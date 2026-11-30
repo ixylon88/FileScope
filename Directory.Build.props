@@ -17,6 +17,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Product>FileScope</Product>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
     <Company></Company>
     <Owners>ixylon88</Owners>
     <Authors>ixylon88</Authors>
