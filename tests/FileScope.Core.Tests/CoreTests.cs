@@ -737,6 +737,48 @@ public sealed class CoreTests
         else Console.WriteLine("SKIP move hardlink fixture: " + Marshal.GetLastWin32Error());
     }
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ASharingViolationKeepsBothStreamsAndAllowsAnExplicitMoveRetry()
+    {
+        var locked = Path.Combine(_directory, "locked.bin");
+        var ready = Path.Combine(_directory, "ready.bin");
+        byte[] lockedNote = [0, 255, 1];
+        byte[] readyNote = [0, 254, 2];
+        File.WriteAllText(locked, "locked content");
+        File.WriteAllBytes(locked + ":note", lockedNote);
+        File.WriteAllText(ready, "ready content");
+        File.WriteAllBytes(ready + ":note", readyNote);
+
+        var mover = new FileMoveService();
+        var listed = new HashSet<string>();
+        var journalDirectory = Path.Combine(_directory, "journal");
+        var lockedTarget = Path.Combine(_directory, "moved", "locked.bin");
+        var readyTarget = Path.Combine(_directory, "moved", "ready.bin");
+
+        using (File.OpenRead(locked)) // A reader permits reads but denies renaming the file.
+        using (var journal = new FileOperationJournal(journalDirectory))
+        {
+            var results = mover.MoveToSubfolder([locked, ready], "moved", listed, journal);
+            CollectionAssert.AreEqual(new[] { FileMoveOutcome.Failed, FileMoveOutcome.Moved },
+                results.Select(result => result.Outcome).ToArray());
+            Assert.AreEqual("locked content", File.ReadAllText(locked));
+            CollectionAssert.AreEqual(lockedNote, File.ReadAllBytes(locked + ":note"));
+            Assert.IsFalse(File.Exists(lockedTarget));
+        }
+
+        Assert.IsFalse(File.Exists(ready));
+        Assert.AreEqual("ready content", File.ReadAllText(readyTarget));
+        CollectionAssert.AreEqual(readyNote, File.ReadAllBytes(readyTarget + ":note"));
+
+        using var retry = new FileOperationJournal(journalDirectory);
+        var result = mover.MoveToSubfolder([locked], "moved", listed, retry).Single();
+        Assert.AreEqual(FileMoveOutcome.Moved, result.Outcome, result.Detail);
+        Assert.IsFalse(File.Exists(locked));
+        Assert.AreEqual("locked content", File.ReadAllText(lockedTarget));
+        CollectionAssert.AreEqual(lockedNote, File.ReadAllBytes(lockedTarget + ":note"));
+    }
+
     private sealed class CancelAfterFirstList(string[] values, CancellationTokenSource cancellation) : IReadOnlyList<string>
     {
         public int Count => values.Length;

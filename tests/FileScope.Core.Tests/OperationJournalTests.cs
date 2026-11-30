@@ -9,13 +9,18 @@ public sealed class OperationJournalTests
 {
     [TestMethod]
     public Task KillingTheMoverLeavesOneConfirmedOneUnclearAndOneUntouchedFile() =>
-        JournalCrashCheck.RunAsync(typeof(OperationJournalTests), nameof(KillingTheMoverLeavesOneConfirmedOneUnclearAndOneUntouchedFile),
-            "moved", (root, paths, move) =>
-            {
-                using var journal = new FileOperationJournal(root);
-                new FileMoveService(move).MoveToSubfolder(paths, "moved", new HashSet<string>(), journal);
-                return Task.CompletedTask;
-            });
+        JournalCrashCheck.RunAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: false, MoveFiles);
+
+    [TestMethod]
+    public Task KillingTheMoverBeforeTheSecondMoveLeavesTheUnconfirmedFileAtItsSource() =>
+        JournalCrashCheck.RunAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: true, MoveFiles);
+
+    private static Task MoveFiles(string root, string[] paths, Action<string, string> move)
+    {
+        using var journal = new FileOperationJournal(root);
+        new FileMoveService(move).MoveToSubfolder(paths, "moved", new HashSet<string>(), journal);
+        return Task.CompletedTask;
+    }
 
     [TestMethod]
     public async Task AnIncompleteLastRecordPreservesTheDurablePrefixAndActiveInstancesAreSkipped()

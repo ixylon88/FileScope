@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using FileScope.Core.Files;
 
 namespace FileScope.TestSupport;
 
-/// <summary>Stops a child test between a real move in a private fixture and the production service's receipt.</summary>
+/// <summary>Stops a child at the second file, before or after the real move, while its handoff is unconfirmed.</summary>
 internal static class JournalCrashCheck
 {
     private const string FixtureVariable = "FILESCOPE_JOURNAL_CRASH_FIXTURE";
@@ -11,8 +12,8 @@ internal static class JournalCrashCheck
 
     internal static string[] SourcePaths(string directory) => Names.Select(name => Path.Combine(directory, name)).ToArray();
 
-    internal static async Task RunAsync(Type fixture, string testMethod, string? destinationFolder,
-        Func<string, string[], Action<string, string>, Task> runBatch)
+    internal static async Task RunAsync(Type fixture, string? destinationFolder, bool stopBeforeSecondMove,
+        Func<string, string[], Action<string, string>, Task> runBatch, [CallerMemberName] string testMethod = "")
     {
         if (Environment.GetEnvironmentVariable(FixtureVariable) is { } name)
         {
@@ -22,13 +23,9 @@ internal static class JournalCrashCheck
             var candidates = SourcePaths(Path.Combine(childRoot, "input"));
             await runBatch(childRoot, candidates, (source, target) =>
             {
+                if (source == candidates[1] && stopBeforeSecondMove) WaitForTermination(childRoot);
                 File.Move(source, target, overwrite: false);
-                if (source != candidates[1]) return;
-
-                File.WriteAllText(Path.Combine(childRoot, "ready"), "moved");
-                using var input = Console.OpenStandardInput();
-                input.ReadByte();
-                throw new InvalidOperationException("The parent disconnected without terminating the test process.");
+                if (source == candidates[1]) WaitForTermination(childRoot);
             });
             Assert.Fail("The child returned from the blocked move.");
         }
@@ -45,7 +42,7 @@ internal static class JournalCrashCheck
                 foreach (var path in sources) File.Copy(path, Path.Combine(keepers.FullName, Path.GetFileName(path)));
             }
 
-            await KillAfterSecondMoveAsync(fixture, testMethod, root);
+            await KillAtSecondMoveAsync(fixture, testMethod, root);
 
             using var recovered = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(root).Single());
             Assert.IsNotNull(recovered);
@@ -55,12 +52,16 @@ internal static class JournalCrashCheck
             CollectionAssert.AreEqual(new[] { JournalState.Moved, JournalState.Unconfirmed, JournalState.Pending },
                 report.Entries.Select(entry => entry.State).ToArray());
 
-            foreach (var path in sources.Take(2))
+            for (var i = 0; i < sources.Length; i++)
             {
-                Assert.IsFalse(File.Exists(path));
-                Assert.AreEqual(Path.GetFileName(path), File.ReadAllText(Path.Combine(input, "moved", Path.GetFileName(path))));
+                var fileName = Path.GetFileName(sources[i]);
+                var target = Path.Combine(input, "moved", fileName);
+                var moved = i == 0 || (i == 1 && !stopBeforeSecondMove);
+                Assert.AreEqual(!moved, File.Exists(sources[i]), sources[i]);
+                Assert.AreEqual(moved, File.Exists(target), target);
+                Assert.AreEqual(fileName, File.ReadAllText(moved ? target : sources[i]));
             }
-            Assert.AreEqual(Path.GetFileName(sources[2]), File.ReadAllText(sources[2]));
+
             if (destinationFolder == null)
             {
                 foreach (var keeper in SourcePaths(Path.Combine(root, "keepers")))
@@ -70,7 +71,15 @@ internal static class JournalCrashCheck
         finally { await TestDirectory.DeleteAsync(root); }
     }
 
-    private static async Task KillAfterSecondMoveAsync(Type fixture, string testMethod, string root)
+    private static void WaitForTermination(string root)
+    {
+        File.WriteAllText(Path.Combine(root, "ready"), "second handoff");
+        using var input = Console.OpenStandardInput();
+        input.ReadByte();
+        throw new InvalidOperationException("The parent disconnected without terminating the test process.");
+    }
+
+    private static async Task KillAtSecondMoveAsync(Type fixture, string testMethod, string root)
     {
         var assembly = fixture.Assembly.Location;
         // The apphost matches the test RID even when an x64 machine runs the x86 suite.
