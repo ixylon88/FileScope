@@ -1,11 +1,17 @@
 using System.Collections.ObjectModel;
+using FileScope.Core.Files;
 using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Core.Models;
 
 public sealed record SearchRoot(string Path, int Priority);
-public sealed record ScanIssue(string Path, string Reason);
+public sealed record ScanIssue(string Path, string Reason)
+{
+    public MissingPath? NotFound { get; init; }
+
+    internal ScanIssue(string path, Exception error) : this(path, error.Message) => NotFound = MissingPath.From(error, path);
+}
 public sealed record ScanProgress(string Stage, string Path, int Completed, int Total);
 public enum StreamComparison { Unmatched, Identical, Different, Unknown }
 public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool Embedded, bool Catalogs, RevocationMode Revocation)
@@ -31,6 +37,13 @@ public sealed class FoundFile
     public int Variant { get; internal set; }
     public StreamComparison Streams { get; internal set; }
     public string? Diagnostic { get; internal set; }
+    public MissingPath? NotFound { get; private set; }
+
+    internal void RecordError(Exception error)
+    {
+        Diagnostic = error.Message;
+        NotFound = MissingPath.From(error, Path);
+    }
     public IReadOnlyDictionary<ChecksumAlgorithm, string> Hashes { get; internal set; } = ReadOnlyDictionary<ChecksumAlgorithm, string>.Empty;
     public SignatureResult Embedded { get; internal set; } = SignatureResult.NotChecked;
     public CatalogLookup? Catalogs { get; internal set; }

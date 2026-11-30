@@ -447,7 +447,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (result is null || _disposed) return;
         var warning = result.Issues.Count == 0 && result.SkippedDirectoryLinks == 0 ? ""
             : _strings.Format("FolderScanWarning", result.Issues.Count, result.SkippedDirectoryLinks);
-        if (result.Issues.Count > 0) warning += $"\n{result.Issues[0].Path}: {result.Issues[0].Message}";
+        if (result.Issues.Count > 0)
+        {
+            var issue = result.Issues[0];
+            warning += $"\n{issue.Path}: {FileDiagnosticText.Format(issue.NotFound, issue.Message, _strings, issue.Path)}";
+        }
         await AddFilesAsync(result.Files, warning, filter);
         if (result.Files.Count == 0 && result.Issues.Count == 0) SetStatus("FolderEmpty");
     }
@@ -472,7 +476,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 // A dropped folder may disappear or become inaccessible after confirmation.
                 // Retain other roots and directly dropped files, while reporting the omission.
-                issues.Add(new FolderScanIssue(folder, ex.Message));
+                issues.Add(new FolderScanIssue(folder, ex.Message) { NotFound = MissingPath.From(ex, folder) });
             }
         }
         token.ThrowIfCancellationRequested();

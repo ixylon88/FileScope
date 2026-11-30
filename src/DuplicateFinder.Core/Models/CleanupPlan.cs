@@ -1,3 +1,5 @@
+using FileScope.Core.Files;
+
 namespace DuplicateFinder.Core.Models;
 
 public sealed record CleanupItem(FoundFile File, FoundFile? Keeper)
@@ -37,4 +39,7 @@ public sealed record CleanupPlan(IReadOnlyList<CleanupItem> Items)
     }
 }
 
-public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason, bool Unconfirmed = false);
+public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason, bool Unconfirmed = false)
+{
+    public MissingPath? NotFound { get; init; }
+}

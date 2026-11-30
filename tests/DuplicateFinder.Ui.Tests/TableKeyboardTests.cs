@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
@@ -14,6 +15,83 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task VerticalArrowsVisitHeadersAndOnlyTheRowsOfExpandedFilteredGroups() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        string[] names = ["show-a", "hidden", "show-b"];
+        model.Replace(Enumerable.Range(1, 3).SelectMany(group => names
+            .Select(name => new FoundFile($@"C:\{group}\{name}", new("root", 1)) { Group = group, Variant = group })));
+        model.SearchText = "show";
+        var window = ShowResults(model, new ThemeService(app));
+        var grid = (DataGrid)window.FindName("Files");
+        window.UpdateLayout();
+        var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+        var headers = groups.Select(group =>
+        {
+            var expander = VisualChildren<Expander>(grid).Single(e => e.DataContext == group);
+            expander.IsExpanded = group != groups[1];
+            return (ToggleButton)expander.Template.FindName("HeaderSite", expander);
+        }).ToArray();
+        window.UpdateLayout();
+
+        Assert.IsTrue(headers[0].Focus());
+        Row(Key.Down, groups[0].Items[0]);
+        Row(Key.Down, groups[0].Items[1]);
+        Header(Key.Down, 1);
+        Header(Key.Down, 2);
+        Row(Key.Down, groups[2].Items[0]);
+        Header(Key.Up, 2);
+        Header(Key.Up, 1);
+        Row(Key.Up, groups[0].Items[1]);
+        Row(Key.Up, groups[0].Items[0]);
+        Header(Key.Up, 0);
+        Assert.AreEqual(0, model.MarkedCount);
+        Assert.IsFalse(((Expander)headers[1].TemplatedParent).IsExpanded);
+
+        void Header(Key key, int index)
+        {
+            PressKey(key);
+            Assert.AreSame(headers[index], Keyboard.FocusedElement);
+        }
+
+        void Row(Key key, object file)
+        {
+            PressKey(key);
+            var cell = Assert.IsInstanceOfType<DataGridCell>(Keyboard.FocusedElement);
+            Assert.AreSame(file, cell.DataContext);
+            Assert.AreSame(file, grid.SelectedItem);
+        }
+    });
+
+    [TestMethod]
+    public Task ArrowsReachVirtualizedGroupHeadersWithoutExpandingThem() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace(Enumerable.Range(1, 100).SelectMany(group => Enumerable.Range(1, 2)
+            .Select(file => new FoundFile($@"C:\{group}\{file}", new("root", 1)) { Group = group, Variant = group })));
+        var window = ShowResults(model, new ThemeService(app));
+        window.Height = 530;
+        window.UpdateLayout();
+        var grid = (DataGrid)window.FindName("Files");
+        var groups = grid.Items.Groups;
+        var top = VisualChildren<Expander>(grid).Single(expander => expander.DataContext == groups[0]);
+        Assert.IsTrue(((ToggleButton)top.Template.FindName("HeaderSite", top)).Focus());
+
+        for (var step = 1; step <= 45; step++)
+        {
+            PressKey(Key.Down);
+            DrainLayout();
+            Assert.AreSame(groups[step], Assert.IsInstanceOfType<ToggleButton>(Keyboard.FocusedElement).DataContext);
+        }
+
+        PressKey(Key.Up);
+        Assert.AreSame(groups[44], Assert.IsInstanceOfType<ToggleButton>(Keyboard.FocusedElement).DataContext);
+        Assert.IsFalse(VisualChildren<Expander>(grid).Any(group => group.IsExpanded));
+        Assert.IsLessThan(groups.Count, VisualChildren<GroupItem>(grid).Count());
+        Assert.AreEqual(0, model.MarkedCount);
+    });
+
     [TestMethod]
     public Task SpaceTogglesOnlyTheFocusedGroupOrFile() => WpfTestHost.RunAsync((app, _) =>
     {

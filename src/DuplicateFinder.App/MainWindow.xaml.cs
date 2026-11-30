@@ -77,6 +77,7 @@ public partial class MainWindow : Window
     private void InitializeResultsView()
     {
         DataContext = _model;
+        Files.PreviewKeyDown += Behaviors.GroupKeyboardNavigation.OnPreviewKeyDown;
         _model.SetHashFormat(_preferences.HashFormat);
         SetPathWidth(_preferences.PathAutoWidth);
         _model.PropertyChanged += ModelChanged;
@@ -293,7 +294,12 @@ public partial class MainWindow : Window
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
         {
-            var lines = result.Select(item => $"{strings[item.Moved ? "Moved" : item.Unconfirmed ? "JournalUnconfirmed" : "Skipped"]} · {item.File.Path}  {item.Reason}").ToList();
+            var lines = result.Select(item =>
+            {
+                var status = strings[item.Moved ? "Moved" : item.Unconfirmed ? "JournalUnconfirmed" : "Skipped"];
+                var reason = FileDiagnosticText.Format(item.NotFound, item.Reason, strings, item.File.Path);
+                return $"{status} · {item.File.Path}  {reason}";
+            }).ToList();
             if (result.Count < items.Count) lines.Add(strings.Format("Unprocessed", items.Count - result.Count));
             return lines;
         }
@@ -355,7 +361,7 @@ public partial class MainWindow : Window
 
     private void ShowIssues() =>
         ShowOwnedDialog(ReportDialog.ForLines("Issues", strings => strings["Diagnostics"],
-            _ => _issues.Select(issue => $"{issue.Path} · {issue.Reason}").ToArray()));
+            strings => _issues.Select(issue => $"{issue.Path} · {FileDiagnosticText.Format(issue.NotFound, issue.Reason, strings, issue.Path)}").ToArray()));
 
     private void ShowOwnedDialog(Window window)
     {

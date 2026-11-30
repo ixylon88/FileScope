@@ -241,7 +241,7 @@
     <value>Focus the table filter</value>
   </data>
   <data name="ShortcutMarkAction" xml:space="preserve">
-    <value>Toggle the Recycle Bin check mark on the focused file</value>
+    <value>Expand or collapse the focused group, or toggle the Recycle Bin check mark on a file</value>
   </data>
   <data name="Moved" xml:space="preserve">
     <value>Recycled</value>

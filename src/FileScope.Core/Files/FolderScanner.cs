@@ -1,6 +1,9 @@
 namespace FileScope.Core.Files;
 
-public sealed record FolderScanIssue(string Path, string Message);
+public sealed record FolderScanIssue(string Path, string Message)
+{
+    public MissingPath? NotFound { get; init; }
+}
 
 public sealed record FolderScanResult(
     IReadOnlyList<string> Files, IReadOnlyList<FolderScanIssue> Issues, int SkippedDirectoryLinks);
@@ -88,7 +91,7 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
                 or System.Security.SecurityException)
             {
                 // Preserve files already found and continue with sibling folders.
-                issues.Add(new FolderScanIssue(directory, ex.Message));
+                issues.Add(new FolderScanIssue(directory, ex.Message) { NotFound = MissingPath.From(ex, directory) });
             }
         }
 

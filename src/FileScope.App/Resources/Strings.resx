@@ -252,9 +252,6 @@
   <data name="Error_DirectoryNotSupported" xml:space="preserve">
     <value>Please add files, not folders</value>
   </data>
-  <data name="Error_NotFound" xml:space="preserve">
-    <value>File not found</value>
-  </data>
   <data name="Error_AccessDenied" xml:space="preserve">
     <value>Access denied</value>
   </data>

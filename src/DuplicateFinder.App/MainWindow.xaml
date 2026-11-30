@@ -59,7 +59,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="GroupItem">
-            <Expander Template="{StaticResource ImmediateDownExpanderTemplate}" IsExpanded="False" AutomationProperties.Name="{Binding Name}">
+            <Expander x:Name="GroupExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" IsExpanded="False" AutomationProperties.Name="{Binding Name}">
               <Expander.Header>
                 <StackPanel Orientation="Horizontal">
                   <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />

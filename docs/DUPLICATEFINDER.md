@@ -35,13 +35,15 @@ Hauptfenster, Optionen, Über und Tastenkürzel merken sich ihre normale Größe
 
 Das Suchfeld findet Datei-Prüfsummen sowohl als Hex-Wert ohne Trennzeichen als auch in der gewählten Darstellung. Teilwerte genügen. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung.
 
-Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` (Katalogsuche unvollständig). Eine abgeschlossene Suche ohne Treffer (`1C`) gilt als reguläres Ergebnis.
+Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` (Katalogsuche unvollständig). Eine abgeschlossene Suche ohne Treffer (`1C`) gilt als reguläres Ergebnis. Meldet Windows oder .NET eine fehlende Datei oder einen fehlenden Pfad, zeigt DuplicateFinder den Grund in der gewählten App-Sprache an. Andere technische Meldungen können in der Sprache des Anbieters erscheinen.
 
 **Filter zurücksetzen** leert die Textsuche und setzt Ergebnisart und Signaturfilter auf „Alle“. Die Häkchen an Dateien und die Größenbegrenzung für den Suchlauf bleiben erhalten. Im Dropdown **Signaturstatus** lassen sich die primäre eingebettete Signatur, Katalogtreffer oder beide Quellen auswerten. Die Katalogspalte zeigt für jeden unterschiedlichen Code ein farbiges Badge. Stehen dort etwa `12` und `17`, finden beide Einzelcodes die Datei. Beim Bereinigen mit „Nur angezeigte Dateien“ gilt auch der gewählte Signaturfilter. [Sammelfilter, Hexcodes und Farben](../README.md#signaturstatus-filtern)
 
 **Über DuplicateFinder** zeigt das DF-Symbol, die laufende Version, den Ablauf der Duplikatsuche und den vollständigen MIT-Lizenztext. Der Repository-Link führt zum gemeinsamen Projekt. [PNG-Vorlage des DF-Symbols](DuplicateFinder.png)
 
 Ein Klick auf den Gruppenkopf klappt die Gruppe auf oder zu. Der Pfeil bleibt auch beim seitlichen Scrollen in der Mitte des sichtbaren Tabellenbereichs. In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Die Tabelle zeigt das **Änderungsdatum** mit Uhrzeit in UTC. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
+
+Mit **↑** und **↓** bewegt sich der Fokus der Reihe nach durch die Gruppenköpfe und die Dateizeilen aufgeklappter Gruppen. **↑** führt von der ersten Zeile zum eigenen Gruppenkopf, **↓** von der letzten zum nächsten Gruppenkopf. Die **Leertaste** klappt die fokussierte Gruppe auf oder zu.
 
 In der Tabelle erweitert **Umschalt+Pfeil auf/ab** die Zeilenauswahl. **Strg+A** wählt alle Dateien der gefilterten Ansicht aus, auch in zugeklappten Gruppen. **Strg+C** kopiert die ausgewählten Zeilen mit Spaltenüberschriften. Die Häkchen für den Papierkorb bleiben bei diesen Tastenkürzeln und bei der Zeilenauswahl per **Strg+Klick** oder **Umschalt+Klick** erhalten.
 
@@ -85,7 +87,7 @@ Bei einer von Windows gemeldeten Dateisperre gibt es keine eigene Wartefrist und
 
 Ein benannter NTFS-Datenstrom kann Metadaten wie die Herkunftszone (`Zone.Identifier`) oder eigene Nutzdaten enthalten. Innerhalb einer Gruppe mit identischem Hauptdatenstrom werden deshalb auch die Namen und die vollständigen Inhalte der Zusatzdatenströme verglichen. Ein nur einseitig vorhandener Strom zählt als Unterschied. [Microsoft Learn zu NTFS-Datenströmen](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams)
 
-Die Gruppennummer bestätigt die byteweise Übereinstimmung der Hauptdatenströme. Unterscheiden sich Namen oder Längen der Zusatzdatenströme, stehen bereits verschiedene Varianten fest. Bei gleichen Namen und Längen vergleicht DuplicateFinder auch deren Inhalte Byte für Byte.
+Die Gruppennummer bestätigt die byteweise Übereinstimmung der Hauptdatenströme. Die Spalte **Variante** nummeriert die unterscheidbaren Datenstromvarianten über den gesamten Suchlauf fortlaufend ab 1. Dateiname, Endung und Ordnerpriorität gehen in den Vergleich nicht ein. Die 0 bedeutet, dass der Datei keine Variante zugeordnet wurde, etwa bei Einzeldateien oder unvollständiger Prüfung. Zwei Nullen belegen daher keine Übereinstimmung. Unterscheiden sich Namen oder Längen der Zusatzdatenströme, stehen bereits verschiedene Varianten fest. Bei gleichen Namen und Längen vergleicht DuplicateFinder auch deren Inhalte Byte für Byte.
 
 Nach einem unterbrochenen Papierkorbvorgang zeigt DuplicateFinder beim nächsten Start die bestätigten Verschiebungen, Dateien mit unklarem Ausgang sowie übersprungene und noch unbearbeitete Dateien an. Bei **Ausgang unklar** bitte den ursprünglichen Ordner und den Windows-Papierkorb prüfen. Mehrere offene Aufträge erscheinen gemeinsam in einer Ablage mit Startzeit, Dateianzahl und erstem Quellpfad. Ein einzelner Bericht öffnet sich direkt. Jeder Bericht lässt sich auf später verschieben oder einzeln quittieren. Weitere Verschiebungen erfordern einen neuen Auftrag. [Gemeinsames Vorgangsjournal](../README.md#verschieben-und-abschlussbericht)
 

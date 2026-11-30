@@ -1,11 +1,44 @@
+using System.IO;
 using System.Windows.Controls;
 using DuplicateFinder.App.ViewModels;
+using FileScope.Core.Files;
 using FileScope.Ui.Tests;
 
 namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task MissingFileDiagnosticsFollowTheAppLanguageAndKeepTheAffectedPath() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        var file = FileAt(@"C:\copies\candidate.bin", 1);
+        var keeper = @"D:\archive\original.bin";
+        file.RecordError(new FileNotFoundException("Could not find file.", file.Path));
+        var model = new ResultsViewModel();
+        model.Replace([file]);
+        var row = model.Rows.Single();
+
+        foreach (var (culture, label) in new[] { ("de", "Datei nicht gefunden"), ("zh-Hans", "找不到文件"), ("en", "File not found") })
+        {
+            strings.SetCulture(culture);
+            model.Relocalize();
+            Assert.AreEqual($"{label} · {file.Path}", row.Diagnostic);
+            Assert.Contains(label, row.Details);
+            Assert.DoesNotContain("Could not find file", row.Details);
+        }
+
+        strings.SetCulture("de");
+        model.Relocalize();
+        var error = new FileNotFoundException("Could not find file.", keeper);
+        model.RemoveMoved([new(file, false, error.Message) { NotFound = MissingPath.From(error) }]);
+        Assert.AreEqual($"Datei nicht gefunden · {keeper}", row.Diagnostic);
+        Assert.Contains(keeper, row.Details);
+
+        const string providerMessage = "Unrecognized provider error 123.";
+        model.RemoveMoved([new(file, false, providerMessage)]);
+        Assert.AreEqual(providerMessage, row.Diagnostic);
+    });
+
     [TestMethod]
     public Task DiagnosticsIncludeIncompleteCatalogsAndExcludeCleanMisses() => WpfTestHost.RunAsync((_, strings) =>
     {

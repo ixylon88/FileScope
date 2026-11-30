@@ -144,7 +144,7 @@
               Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}">
         <ToggleButton x:Name="HeaderSite" Content="{TemplateBinding Header}" Padding="{TemplateBinding Padding}"
-                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
                       Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
                       FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
                       Template="{DynamicResource DefaultExpanderToggleButtonDownStyle}"

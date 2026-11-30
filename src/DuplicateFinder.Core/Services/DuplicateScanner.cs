@@ -62,7 +62,7 @@ public sealed class DuplicateScanner
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex))
             {
-                file.Diagnostic = ex.Message;
+                file.RecordError(ex);
             }
         }
     }
@@ -121,7 +121,7 @@ public sealed class DuplicateScanner
 
                 var found = scanner.Scan(root.Path, IncludeFile, ReportSearch, completedDirectories, token);
                 ReportSearch(root.Path);
-                issues.AddRange(found.Issues.Select(i => new ScanIssue(i.Path, i.Message)));
+                issues.AddRange(found.Issues.Select(i => new ScanIssue(i.Path, i.Message) { NotFound = i.NotFound }));
 
                 for (var index = 0; index < found.Files.Count; index++)
                 {
@@ -148,11 +148,13 @@ public sealed class DuplicateScanner
                         if (sizes != default)
                         {
                             // A file of unknown size cannot qualify for an active range.
-                            issues.Add(new(path, ex.Message));
+                            issues.Add(new(path, ex));
                         }
                         else
                         {
-                            files.Add(new FoundFile(path, root) { Diagnostic = ex.Message });
+                            var file = new FoundFile(path, root);
+                            file.RecordError(ex);
+                            files.Add(file);
                         }
                         continue;
                     }
@@ -160,7 +162,7 @@ public sealed class DuplicateScanner
                     files.Add(new FoundFile(path, root) { Stamp = stamp });
                 }
             }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex.Message)); }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
         }
 
         return files;
@@ -177,7 +179,7 @@ public sealed class DuplicateScanner
                 var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path));
                 ordered.Add(root with { Path = path });
             }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex.Message)); }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
         }
 
         return ordered;
@@ -237,7 +239,7 @@ public sealed class DuplicateScanner
                 using var input = FileAccessChecks.OpenVerified(file, _facts);
                 file.Hashes = await _checksums.ComputeAsync(input, algorithms, cancellationToken: token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.Diagnostic = ex.Message; }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
         }
     }
 
@@ -271,7 +273,7 @@ public sealed class DuplicateScanner
                         inspectSignatures(file, input);
                         file.Manifest = _facts.Streams(input);
                     }
-                    catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.Diagnostic = ex.Message; }
+                    catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
                 }
 
                 var variants = Partition(group.Where(f => f.Manifest != null), namedStreams: true, progress, token);
@@ -321,7 +323,7 @@ public sealed class DuplicateScanner
                 }
                 catch (ComparisonReadException ex)
                 {
-                    ex.File.Diagnostic = ex.Message;
+                    ex.File.RecordError(ex);
                     if (ReferenceEquals(ex.File, candidate)) return;
 
                     // Retry the same candidate against the next confirmed peer or the next class.

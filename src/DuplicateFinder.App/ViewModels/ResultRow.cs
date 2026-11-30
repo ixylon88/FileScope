@@ -11,7 +11,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     public FoundFile File { get; } = file;
     public bool Marked { get; set => SetProperty(ref field, value); }
-    internal string? RecycleError
+    internal RecycleResult? RecycleFailure
     {
         get;
         set
@@ -29,7 +29,9 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     {
         get
         {
-            var error = RecycleError ?? File.Diagnostic;
+            var error = RecycleFailure is { } failure
+                ? FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings)
+                : FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings);
             var catalog = CatalogPresentation.IncompleteDiagnostic(File.Catalogs, Strings);
             if (catalog is null) return error;
 
@@ -74,8 +76,9 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         lines.Add($"{Strings["SignatureFilterLabel"]} · {Signature}");
 
         if (File.IsHardLink) lines.Add(Strings["HardLink"]);
-        if (File.Diagnostic != null) lines.Add(File.Diagnostic);
-        if (RecycleError != null) lines.Add(RecycleError);
+        if (FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings, File.Path) is { } scanError) lines.Add(scanError);
+        if (RecycleFailure is { } failure && FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings, File.Path) is { } recycleError)
+            lines.Add(recycleError);
         if (File.Embedded.Diagnostic != null) lines.Add(File.Embedded.Diagnostic);
         lines.AddRange(File.Embedded.Signatures.Select(FormatSigner));
 

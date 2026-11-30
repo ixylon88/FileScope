@@ -241,7 +241,7 @@
     <value>将焦点移到表格筛选框</value>
   </data>
   <data name="ShortcutMarkAction" xml:space="preserve">
-    <value>勾选或取消勾选当前文件的回收站复选框</value>
+    <value>展开或折叠当前组，或切换文件的回收站复选框</value>
   </data>
   <data name="Moved" xml:space="preserve">
     <value>已移到回收站</value>
