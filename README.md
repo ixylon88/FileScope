@@ -233,9 +233,17 @@ Jede Datei kommt in einen Unterordner **ihres bisherigen direkten Elternordners*
 
 Die Aktion läuft im Hintergrund und lässt sich zwischen Dateien abbrechen. Bereits ausgeführte Verschiebungen bleiben bestehen; es gibt kein automatisches Zurückverschieben. Erfolgreiche Zeilen erhalten sofort nach Abschluss des Vorgangs den neuen Pfad, behalten aber Analysewerte und ausgewählte Signatur. Explorer, Details, Suche und CSV/JSON-Export verwenden anschließend diesen Pfad. Zugriffsfehler betreffen nur die jeweilige Datei. Der skalierbare Abschlussdialog enthält Anzahl, Erfolge, übersprungene bzw. abgebrochene Einträge und Fehler mit Quell-/Zielpfaden; sein Text lässt sich markieren und kopieren. Dafür werden die Quelldateien nicht neu analysiert.
 
+#### Dateisperren und Volumegrenzen
+
+Ein Virenscanner oder Editor kann das Lesen einer Datei erlauben und zugleich das Umbenennen sperren. Meldet Windows einen Zugriffskonflikt, vermerkt FileScope den betroffenen Pfad und fährt ohne eigene Wartefrist oder automatische Wiederholung mit der nächsten Datei fort. Die Dauer des Windows-Aufrufs selbst kann variieren. Ein verweigerter Lesezugriff erscheint als Analysefehler. Fehlt die Bestätigung nach einem Verschiebeversuch, steht im Bericht **Ausgang unklar**. Vor einem neuen Versuch Quell- und Zielordner prüfen. [Windows-Freigaberegeln](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew)
+
+Beim Verschieben in den Status-Unterordner erhält dieselbe Datei auf demselben **Volume** einen neuen Pfad. Im normalen Betrieb wird für diesen Namenswechsel kein Dateiinhalt kopiert. Bei einem Wechsel auf ein anderes Volume, etwa zwischen zwei Partitionen derselben Festplatte, kopiert Windows im Regelfall die Datei und löscht anschließend die Quelle. Scheitert dieser zweite Schritt, können zwei vollständige Kopien bestehen bleiben. FileScope bietet für seine Statusordner kein Ziel auf einem anderen Volume an. [Umbenennen innerhalb eines Volumes](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) · [Volumewechsel mit File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move#remarks)
+
+**Atomar** beschreibt eine einzelne, unteilbare Änderung. **Dauerhaft** beschreibt, ob das Ergebnis nach einem Stromausfall erhalten bleibt. **Eine Transaktion über den ganzen Stapel** würde alle Dateien gemeinsam übernehmen oder alle Änderungen zurücknehmen. FileScope protokolliert und bestätigt jede Datei einzeln. Der normale Namenswechsel liefert keine pauschale Zusage „nach Stromausfall immer genau A oder B“ für NTFS, ReFS und exFAT. NTFS protokolliert Änderungen an Metadaten, übliches exFAT führt kein solches Journal. [Transaktionseigenschaften](https://learn.microsoft.com/windows/win32/cossdk/acid-properties) · [Dateisystemvergleich](https://learn.microsoft.com/windows/win32/fileio/filesystem-functionality-comparison#journaling-and-change-log)
+
 ### Nach einem unterbrochenen Verschiebevorgang
 
-Liegen mehrere offene Aufträge vor, zeigt FileScope beim nächsten Start eine gemeinsame Ablage mit Startzeit, Dateianzahl und erstem Quellpfad. Ein einzelner Bericht öffnet sich direkt. Jeder Bericht zeigt die ursprünglichen Pfade, die vorgesehenen Ziele und den letzten bestätigten Stand. **Ausgang unklar** bedeutet, dass die App den Vorgang angekündigt hat, aber keine Bestätigung speichern konnte. Vor einer neuen Verschiebung bitte Quell- und Zielordner prüfen. **Beim nächsten Start wieder anzeigen** hebt den Bericht auf. **Bericht quittieren** entfernt nur diesen Bericht. Ein neuer Auftrag erfordert eine neue Auswahl.
+Liegen mehrere offene Aufträge vor, zeigt FileScope beim nächsten Start eine gemeinsame Ablage mit Startzeit, Dateianzahl und erstem Quellpfad. Ein einzelner Bericht öffnet sich direkt. Jeder Bericht zeigt die ursprünglichen Pfade, die vorgesehenen Ziele und den letzten bestätigten Stand. **Ausgang unklar** bedeutet, dass die App den Vorgang angekündigt hat, aber keine Bestätigung speichern konnte. Vor einer neuen Verschiebung bitte Quell- und Zielordner prüfen. Auch am ursprünglichen Pfad kann inzwischen eine andere Datei liegen. **Beim nächsten Start wieder anzeigen** hebt den Bericht auf. **Bericht quittieren** entfernt nur diesen Bericht. Ein neuer Auftrag erfordert eine neue Auswahl.
 
 ### Über FileScope
 
@@ -245,7 +253,7 @@ Repository und Online-Lizenz werden erst beim Anklicken im Standardbrowser geöf
 
 ### Tastenkürzel
 
-Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
+Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Der aufklappbare Abschnitt **Dateien verschieben** erklärt das jeweilige Ziel, Dateisperren und Volumegrenzen. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
 Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
 

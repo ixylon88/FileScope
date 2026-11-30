@@ -660,6 +660,9 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>fehler</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope verschiebt jede Datei in einen Status-Unterordner auf demselben Volume. Eine vorhandene Zieldatei bleibt erhalten. Bei unklarem Ausgang vor einem neuen Versuch Quell- und Zielordner prüfen.</value>
+  </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Strg+O</value>
   </data>

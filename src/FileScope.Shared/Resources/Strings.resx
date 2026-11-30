@@ -174,6 +174,15 @@
   <data name="ShortcutsHint" xml:space="preserve">
     <value>Table shortcuts apply while the results table has keyboard focus. In text fields, the usual text shortcuts apply.</value>
   </data>
+  <data name="FileMoveHelpHeading" xml:space="preserve">
+    <value>Moving files</value>
+  </data>
+  <data name="FileMoveLockHelp" xml:space="preserve">
+    <value>If Windows reports a file lock, the app records the affected path and continues with the next file without an automatic retry.</value>
+  </data>
+  <data name="FileMoveVolumeHelp" xml:space="preserve">
+    <value>In general, moving a file to another volume means copying it first, then removing the source. If removal fails, both copies can remain.</value>
+  </data>
   <data name="ShortcutsGroupActions" xml:space="preserve">
     <value>Actions</value>
   </data>

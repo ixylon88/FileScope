@@ -660,6 +660,9 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>failed</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope moves each file into a status subfolder on the same volume. An existing destination file is kept. If the outcome is unclear, check both folders before trying again.</value>
+  </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Ctrl+O</value>
   </data>

@@ -228,6 +228,9 @@
   <data name="LastCopy" xml:space="preserve">
     <value>Diese Auswahl umfasst für {0:N0} Dateiinhalte oder Datenstromvarianten sämtliche bekannten Kopien.</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>Bereinigen und manuelles Verschieben verwenden ausschließlich den Windows-Papierkorb. Die Datei gilt als verschoben, sobald Windows einen Papierkorbeintrag zurückgibt. Bei unklarem Ausgang den ursprünglichen Ordner und den Papierkorb prüfen.</value>
+  </data>
   <data name="ShortcutScanKeys" xml:space="preserve">
     <value>F5</value>
   </data>

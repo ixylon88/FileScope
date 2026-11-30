@@ -18,6 +18,15 @@ internal static class ShortcutDialogChecks
         CheckGroup("Navigation", ["TableEnds", "Page", "RowEnds", "Rows"]);
         CheckGroup("Selection", ["SelectAll", "Extend", "Copy", .. extraSelection]);
 
+        var moveHelp = (Expander)dialog.FindName("FileMoveHelp");
+        Assert.IsFalse(moveHelp.IsExpanded);
+        CheckText("FileMoveHelpHeading", moveHelp.Header);
+        moveHelp.IsExpanded = true;
+        CheckText("FileMoveDestinationHelp", ((TextBlock)dialog.FindName("MoveDestination")).Text);
+        CheckText("FileMoveLockHelp", ((TextBlock)dialog.FindName("MoveLocks")).Text);
+        CheckText("FileMoveVolumeHelp", ((TextBlock)dialog.FindName("MoveVolumes")).Text);
+        moveHelp.IsExpanded = false;
+
         void CheckGroup(string group, string[] shortcuts)
         {
             var heading = (TextBlock)dialog.FindName("ShortcutsGroup" + group);

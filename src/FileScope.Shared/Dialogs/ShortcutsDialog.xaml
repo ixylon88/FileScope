@@ -66,6 +66,14 @@
           <HeaderedContentControl Header="{loc:Loc ShortcutExtendKeys}" Content="{loc:Loc ShortcutExtendAction}" />
           <HeaderedContentControl Header="{loc:Loc ShortcutCopyKeys}" Content="{loc:Loc ShortcutCopyAction}" />
         </StackPanel>
+
+        <Expander x:Name="FileMoveHelp" Header="{loc:Loc FileMoveHelpHeading}" Margin="0,14,0,0">
+          <StackPanel Margin="0,6,0,0">
+            <TextBlock x:Name="MoveDestination" Text="{loc:Loc FileMoveDestinationHelp}" TextWrapping="Wrap" />
+            <TextBlock x:Name="MoveLocks" Text="{loc:Loc FileMoveLockHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock x:Name="MoveVolumes" Text="{loc:Loc FileMoveVolumeHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Expander>
       </StackPanel>
     </ScrollViewer>
     <Grid Grid.Row="2" Margin="0,18,0,0">
