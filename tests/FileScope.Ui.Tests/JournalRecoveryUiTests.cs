@@ -33,7 +33,7 @@ public sealed class JournalRecoveryUiTests
                 owner.Show();
                 var inboxVisits = 0;
                 var reports = 0;
-                ReadReports(dialog =>
+                ReadReports(owner, directory, dialog =>
                 {
                     var list = (ListBox)dialog.FindName("Lines");
                     var lines = list.Items.Cast<string>().ToArray();
@@ -73,7 +73,7 @@ public sealed class JournalRecoveryUiTests
                 Assert.AreEqual(3, inboxVisits);
                 Assert.AreEqual(2, reports);
                 Assert.HasCount(2, FileOperationJournal.PendingFiles(directory)); // Deferred report and live writer.
-                ReadReports(dialog =>
+                ReadReports(owner, directory, dialog =>
                 {
                     reports++;
                     Assert.AreEqual(strings["JournalTitle"], dialog.Title, "a single pending report opens directly");
@@ -86,16 +86,106 @@ public sealed class JournalRecoveryUiTests
                 Assert.AreEqual(3, reports);
                 Assert.AreEqual(live.FileName, FileOperationJournal.PendingFiles(directory).Single());
                 owner.Close();
-
-                void ReadReports(Action<ReportDialog> inspect) =>
-                    WpfTestHost.InspectOwnedDialogs(owner, window => inspect(Assert.IsInstanceOfType<ReportDialog>(window)), () =>
-                    {
-                        var task = OperationJournalReports.ShowPendingAsync(owner, directory);
-                        WpfTestHost.PumpUntil(() => task.IsCompleted);
-                        task.GetAwaiter().GetResult();
-                    });
             });
         }
         finally { await TestDirectory.DeleteAsync(directory); }
     }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "Another instance opens the selected report")]
+    [DataRow(true, DisplayName = "Another instance acknowledges the selected report")]
+    public async Task AReportTakenWhileTheInboxIsOpenDoesNotBlockTheRemainingReport(bool acknowledgeElsewhere)
+    {
+        var directory = Directory.CreateTempSubdirectory("FileScope-reports-").FullName;
+        try
+        {
+            var taken = WritePending("taken.bin");
+            var available = WritePending("available.bin");
+
+            await WpfTestHost.RunAsync((_, strings) =>
+            {
+                var owner = new Window { ShowInTaskbar = false, ShowActivated = false };
+                owner.Show();
+                FileOperationJournal? otherInstance = null;
+                var dialogsOpened = 0;
+                try
+                {
+                    ReadReports(owner, directory, dialog =>
+                    {
+                        var list = (ListBox)dialog.FindName("Lines");
+                        var lines = list.Items.Cast<string>().ToArray();
+                        switch (++dialogsOpened)
+                        {
+                            case 1:
+                                Assert.AreEqual(strings["JournalInbox"], dialog.Title);
+                                Assert.HasCount(2, lines);
+                                list.SelectedItem = lines.Single(line => line.EndsWith("taken.bin", StringComparison.Ordinal));
+
+                                otherInstance = FileOperationJournal.OpenPending(taken);
+                                Assert.IsNotNull(otherInstance);
+                                if (acknowledgeElsewhere)
+                                {
+                                    otherInstance.Acknowledge();
+                                    otherInstance.Dispose();
+                                    otherInstance = null;
+                                }
+                                break;
+
+                            case 2:
+                                Assert.AreEqual(strings["JournalInbox"], dialog.Title);
+                                Assert.EndsWith("available.bin", lines.Single());
+                                list.SelectedIndex = 0;
+                                break;
+
+                            case 3:
+                                Assert.AreEqual(strings["JournalTitle"], dialog.Title);
+                                Assert.AreEqual($"{strings["JournalPending"]} · available.bin", lines.Single());
+                                break;
+
+                            default:
+                                Assert.Fail($"Unexpected dialog: {dialog.Title}");
+                                break;
+                        }
+
+                        dialog.ConfirmCommand.Execute(null);
+                    });
+                }
+                finally
+                {
+                    otherInstance?.Dispose();
+                    owner.Close();
+                }
+
+                Assert.AreEqual(3, dialogsOpened);
+            });
+
+            Assert.IsFalse(File.Exists(available));
+            if (acknowledgeElsewhere)
+            {
+                Assert.IsEmpty(FileOperationJournal.PendingFiles(directory));
+            }
+            else
+            {
+                using var remaining = FileOperationJournal.OpenPending(taken);
+                Assert.IsNotNull(remaining);
+                Assert.AreEqual(new JournalEntry("taken.bin", JournalState.Pending), remaining.ReadReport().Entries.Single());
+            }
+        }
+        finally { await TestDirectory.DeleteAsync(directory); }
+
+        string WritePending(string source)
+        {
+            using var journal = new FileOperationJournal(directory);
+            journal.Prepare([source]);
+            return journal.FileName;
+        }
+    }
+
+    private static void ReadReports(Window owner, string directory, Action<ReportDialog> inspect) =>
+        WpfTestHost.InspectOwnedDialogs(owner, window => inspect(Assert.IsInstanceOfType<ReportDialog>(window)), () =>
+        {
+            var task = OperationJournalReports.ShowPendingAsync(owner, directory);
+            WpfTestHost.PumpUntil(() => task.IsCompleted);
+            task.GetAwaiter().GetResult();
+        });
 }

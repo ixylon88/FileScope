@@ -42,6 +42,45 @@ public sealed partial class DuplicateTests
     }
 
     [TestMethod]
+    public async Task CancellingAtTheFinalRecycleCheckLeavesTheNextFilePending()
+    {
+        var keeper = Put("9", "keep", "same");
+        var first = Put("1", "a", "same");
+        var cancelled = Put("1", "b", "same");
+        var pending = Put("1", "c", "same");
+        var plan = CleanupPlan.Create((await ScanAsync()).Files);
+
+        using var stop = new CancellationTokenSource();
+        var attempts = 0;
+        var bin = new Bin(beforeValidate: () =>
+        {
+            if (++attempts == 2) stop.Cancel();
+        });
+
+        var directory = Path.Combine(_dir, "journal");
+        using (var journal = new FileOperationJournal(directory))
+        {
+            var results = new CleanupService(bin, _facts).Execute(plan.Items, journal, null, stop.Token);
+            var completed = results.Single();
+            Assert.AreEqual(first, completed.File.Path);
+            Assert.IsTrue(completed.Moved);
+        }
+
+        Assert.AreEqual(2, attempts);
+        CollectionAssert.AreEqual(new[] { first }, bin.Paths);
+        Assert.AreEqual("same", File.ReadAllText(keeper));
+        Assert.AreEqual("same", File.ReadAllText(cancelled));
+        Assert.AreEqual("same", File.ReadAllText(pending));
+
+        using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(directory).Single());
+        Assert.IsNotNull(reader);
+        var entries = reader.ReadReport().Entries;
+        CollectionAssert.AreEqual(new[] { first, cancelled, pending }, entries.Select(entry => entry.Source).ToArray());
+        CollectionAssert.AreEqual(new[] { JournalState.Moved, JournalState.Skipped, JournalState.Pending },
+            entries.Select(entry => entry.State).ToArray());
+    }
+
+    [TestMethod]
     public async Task AnUnavailableJournalStopsCleanupBeforeAnyShellCall()
     {
         Put("9", "keep", "identical");

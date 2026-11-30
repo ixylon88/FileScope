@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FileScope.Core.Files;
 using FileScope.TestSupport;
 
@@ -41,6 +42,85 @@ public sealed class OperationJournalTests
             CollectionAssert.AreEqual(new[] { JournalState.Moved, JournalState.Unconfirmed, JournalState.Pending }, states);
         }
         finally { await TestDirectory.DeleteAsync(directory); }
+    }
+
+    [TestMethod]
+    [DataRow(1, JournalState.Moved, DisplayName = "A move receipt without a handoff is rejected")]
+    [DataRow(0, JournalState.Skipped, DisplayName = "A confirmed move cannot be changed to skipped")]
+    [DataRow(2, JournalState.Unconfirmed, DisplayName = "A receipt cannot introduce an unplanned file")]
+    public async Task InvalidReceiptsLeaveTheOriginalJournalAvailable(int index, JournalState state)
+    {
+        var directory = Directory.CreateTempSubdirectory("FileScope-journal-").FullName;
+        try
+        {
+            string path;
+            using (var writer = new FileOperationJournal(directory))
+            {
+                writer.Prepare(["first", "second"]);
+                writer.Starting(0);
+                writer.Finish(0, true);
+                path = writer.FileName;
+            }
+
+            var receipt = JsonSerializer.Serialize(new { Index = index, State = state, Detail = (string?)null });
+            File.AppendAllText(path, receipt + "\n");
+            var original = File.ReadAllBytes(path);
+
+            using (var reader = FileOperationJournal.OpenPending(path))
+            {
+                Assert.IsNotNull(reader);
+                Assert.AreEqual(2, reader.ReadSummary().FileCount, "the intact plan remains visible in the inbox");
+                Assert.Throws<InvalidDataException>(reader.ReadReport);
+            }
+
+            Assert.AreEqual(path, FileOperationJournal.PendingFiles(directory).Single());
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+        }
+        finally { await TestDirectory.DeleteAsync(directory); }
+    }
+
+    [TestMethod]
+    public async Task ATargetCreatedAfterTheExistenceCheckSurvivesTheMove()
+    {
+        var root = Directory.CreateTempSubdirectory("FileScope-move-").FullName;
+        try
+        {
+            var source = Path.Combine(root, "first.bin");
+            var next = Path.Combine(root, "second.bin");
+            File.WriteAllText(source, "original source");
+            File.WriteAllText(next, "next file");
+
+            var folder = Path.Combine(root, "moved");
+            var target = Path.Combine(folder, Path.GetFileName(source));
+            var journalDirectory = Path.Combine(root, "journal");
+            var targetCreated = false;
+            using (var journal = new FileOperationJournal(journalDirectory, stream =>
+            {
+                stream.Flush(flushToDisk: true);
+                // The plan precedes folder creation. The first handoff is flushed after the target check.
+                if (targetCreated || !Directory.Exists(folder)) return;
+
+                File.WriteAllText(target, "created by someone else");
+                targetCreated = true;
+            }))
+            {
+                var results = new FileMoveService().MoveToSubfolder([source, next], "moved", new HashSet<string>(), journal);
+                Assert.IsTrue(targetCreated);
+                Assert.IsTrue(results[0].Unconfirmed);
+                Assert.AreEqual(FileMoveOutcome.Moved, results[1].Outcome);
+            }
+
+            Assert.AreEqual("original source", File.ReadAllText(source));
+            Assert.AreEqual("created by someone else", File.ReadAllText(target));
+            Assert.IsFalse(File.Exists(next));
+            Assert.AreEqual("next file", File.ReadAllText(Path.Combine(folder, Path.GetFileName(next))));
+
+            using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(journalDirectory).Single());
+            Assert.IsNotNull(reader);
+            var states = reader.ReadReport().Entries.Select(entry => entry.State).ToArray();
+            CollectionAssert.AreEqual(new[] { JournalState.Unconfirmed, JournalState.Moved }, states);
+        }
+        finally { await TestDirectory.DeleteAsync(root); }
     }
 
     [TestMethod]
