@@ -51,6 +51,10 @@ Ein einfacher Klick auf eine Dateizeile oder ihr Kästchen schaltet das Häkchen
 
 **In den Papierkorb** zeigt wie der gleichnamige Knopf alle angekreuzten Dateien zur Bestätigung an, auch wenn ein Filter einige davon ausblendet. Während eines laufenden Vorgangs sind die drei Menübefehle gesperrt.
 
+### Wenn das Fenster nicht mehr reagiert
+
+Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf `DuplicateFinder.App.exe` klicken und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
+
 ## Wie die Duplikatsuche arbeitet
 
 1. **Dateien erfassen.** Für die Größenvorauswahl nutzt DuplicateFinder die Größe aus dem Verzeichniseintrag. Eine gewöhnliche Datei außerhalb der Grenzen wird damit schon vor dem Öffnen aussortiert. Bei Kandidaten prüft DuplicateFinder die Größe erneut am geöffneten Handle und ermittelt Änderungszeit und Datei-ID. Mehrere Hardlinks auf dieselbe Datei zählen einmal.
