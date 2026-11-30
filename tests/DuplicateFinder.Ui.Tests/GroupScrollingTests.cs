@@ -54,7 +54,7 @@ public sealed partial class WindowTests
         DrainLayout();
 
         var realized = VisualChildren<DataGridRow>(grid).Count(row => row.IsVisible);
-        Assert.IsTrue(realized > 0 && realized < largeGroupSize / 2, $"Realized {realized} of {largeGroupSize} rows.");
+        Assert.IsTrue(realized is > 0 and < largeGroupSize / 2, $"Realized {realized} of {largeGroupSize} rows.");
         Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < groups / 2, "Off-screen groups must be virtualized.");
         var bottom = viewer.VerticalOffset;
         Wheel(viewer, 120);
