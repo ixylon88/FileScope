@@ -1,4 +1,4 @@
-# Build, Verifikation und Release-Plan
+# Build, Verifikation und Releases
 
 ## Gemeinsame Skripte für lokale Entwicklung und CI
 
@@ -262,7 +262,7 @@ Gleiche Skripte und ein festgelegtes SDK machen Builds nachvollziehbar, sind abe
 noch keine Zusage byteidentischer ZIPs. Dafür müssten zusätzlich Commit/Tag,
 Paketauflösung und Paketquellen, Build-Eigenschaften, Werkzeug-/Runner-Versionen,
 Quellpfade und Archivmetadaten kontrolliert werden. NuGet-Lockdateien und
-`--locked-mode` sind bei Einführung der Release-Pipeline zu prüfen. Derzeit ist
+`--locked-mode` sind mögliche weitere Schritte. Derzeit ist
 kein Build-Zeitstempel als Assembly-Attribut eingebunden; die Copyright-Jahreszahl
 in `Directory.Build.props` hängt allerdings vom Buildjahr ab. Signierung und
 ZIP-Zeitstempel können spätere Paketvergleiche ebenfalls beeinflussen.
@@ -302,8 +302,8 @@ framework-dependent und self-contained. Die Upload-Schritte archivieren jeweils
 den vollständigen Publish-Ordner einschließlich Lizenz und Sprachressourcen.
 Die vier Artefakte heißen `FileScope-<Runtime>-framework-dependent` bzw.
 `FileScope-<Runtime>-self-contained` und bleiben 14 Tage verfügbar. Ein fehlender
-Publish-Ordner ist ein Fehler. Die Pipeline erzeugt noch keinen GitHub-Release
-und prüft das sichtbare Erscheinungsbild der veröffentlichten EXEs nicht.
+Publish-Ordner ist ein Fehler. Die Freigabe der ZIPs erfolgt über den
+[Release-Workflow](#tagbasierte-releases).
 
 Der Workflow benötigt nur `contents: read`, keine zusätzlichen Secrets und
 keine Schreibrechte auf Branches oder Releases. Die verwendeten GitHub-Actions
@@ -321,30 +321,38 @@ GitHub-Referenzen:
 [Runner-Auswahl](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job),
 [SDK aus global.json](https://github.com/actions/setup-dotnet#using-the-global-json-file-input).
 
-## Geplant: Tagbasierte Releases
+## Tagbasierte Releases
 
-Dieser Abschnitt hält den vereinbarten Vorschlag für die separate
-Release-Pipeline fest. Sie ist noch nicht implementiert.
+Unter **Actions → Release** erscheinen Versions-Tags und ihre manuell gestarteten
+Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
+**Actions → CI**. Beide Workflows nutzen dieselben Windows-Jobs und `Verify.ps1`.
 
-1. `release.yml`: Ein Versions-Tag wie `v1.0.0` oder `v1.1.0-rc.1` löst die
-   Prüfung genau dieses Commits aus. Anschließend erzeugt `Build.ps1` vier ZIPs:
-   x64/ARM64, jeweils framework-dependent und self-contained. SHA-256-Prüfsummen
-   gehören zu den Release-Dateien.
-2. Der Vorschlag zur Versionsableitung bleibt **MinVer als reine
-   Build-Abhängigkeit** mit `PrivateAssets=all` und Tagpräfix `v`. MinVer ist für
-   Git-Tag-Trigger nicht erforderlich, kann aber Assembly-/Produktversion und
-   Paketnamen aus demselben Tag ableiten. Dafür sind vollständige Git-Historie
-   und Tags nötig; manuelle konkurrierende Versionsangaben wären zu entfernen.
-3. Die veröffentlichten EXEs auf der passenden Windows-Architektur starten.
-   `Verify.ps1` allein startet nicht die fertigen Publish-Pakete. Symbol, Splash
-   sowie helles/dunkles Design sind zusätzlich sichtbar zu prüfen. Der erste
-   Release kann dazu zunächst als Entwurf erstellt werden. Native ARM64-Tests
-   laufen auf Windows ARM64, nicht auf einem x64-Runner.
+1. Den Release-Stand per Pull Request nach `master` übernehmen und bei GitHub
+   die Kennzeichnung **Verified** am gewünschten Commit prüfen. Beim Squash-Merge
+   im GitHub-Webinterface signiert GitHub den neuen Commit.
+2. Auf diesen Commit einen Tag wie `v1.1.0` oder `v1.1.0-rc.1` setzen und den
+   Tag pushen. Zum Start über einen Tag muss dieser den Release-Workflow bereits
+   enthalten. MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
+   Git-Historie für die Produktversion. Vor dem Paketbau prüft die Pipeline,
+   dass beispielsweise `v1.2.3-rc.1` die Produktversion `1.2.3-rc.1` ergibt.
+3. Nach erfolgreichen Tests auf Windows x64 und ARM64 erstellt der Workflow
+   einen **Release-Entwurf** mit vier ZIPs je im Tag enthaltener Anwendung, den beiden
+   MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
+   der passenden Architektur starten, Symbol, Splash und beide Designs prüfen,
+   die Release Notes ergänzen und den Entwurf veröffentlichen.
 
-Der gemeldete Theme-Unterschied zwischen self-contained und framework-dependent
-ist noch nicht als Runtime-Fehler nachgewiesen. Die tatsächlich gebündelte bzw.
-geladene WPF-Runtime ist bei einem Vergleich mitzuerfassen. Die geänderte
-Patchauswahl allein gilt nicht als Beleg für eine Behebung.
+Für eine **Nachprüfung** unter **Actions → Release → Run workflow** den
+Standardbranch als Workflow-Quelle auswählen und den bestehenden Release-Tag
+eingeben. Die Windows-Jobs prüfen genau dessen Commit, auch bei älteren Tags.
+Fehlende Berichtsarchive werden am Release ergänzt. Bereits veröffentlichte
+Pakete und Prüfberichte behalten ihre ursprünglichen Bytes. Die direkt im
+Release verlinkten TRX-Archive bleiben beim Aufräumen der normalen CI-Läufe
+verfügbar.
+
+Beim [FileScope-Release 1.0.0](https://github.com/ixylon88/FileScope/releases/tag/v1.0.0)
+verweist der ursprüngliche Tag auf den damals veröffentlichten Commit. Die
+Release Notes verlinken zusätzlich einen von GitHub signierten Commit mit
+demselben Git-Quellbaum.
 
 ## Später: WiX 7 mit Burn-Setup
 
