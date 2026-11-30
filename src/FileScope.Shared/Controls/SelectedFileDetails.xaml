@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:FileScope.Shared.Localization"
              Focusable="False" IsTabStop="False" HorizontalContentAlignment="Stretch">
-  <Expander x:Name="DetailsExpander" IsExpanded="False" HorizontalContentAlignment="Stretch">
+  <Expander x:Name="DetailsExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" IsExpanded="False" HorizontalContentAlignment="Stretch">
     <Expander.Header>
       <Grid>
         <Grid.ColumnDefinitions>

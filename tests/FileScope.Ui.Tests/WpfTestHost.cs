@@ -21,6 +21,13 @@ internal static class WpfTestHost
         lock (StartupLock) return _shared ??= StartAsync();
     }
 
+    internal static void DrainLayout()
+    {
+        var frame = new DispatcherFrame();
+        _ = Dispatcher.CurrentDispatcher.InvokeAsync(() => frame.Continue = false, DispatcherPriority.ApplicationIdle);
+        Dispatcher.PushFrame(frame);
+    }
+
     public static async Task RunAsync(Action<Application, LocalizationService> scenario)
     {
         var host = await GetHostAsync().ConfigureAwait(false);

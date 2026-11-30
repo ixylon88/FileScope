@@ -31,7 +31,7 @@
     </Grid.RowDefinitions>
 
     <Border x:Name="MenuFrame" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12" Margin="0,0,0,10">
-      <Expander x:Name="MenuExpander" Header="{loc:Loc MenuTitle}" IsExpanded="True" Padding="14,8">
+      <Expander x:Name="MenuExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" Header="{loc:Loc MenuTitle}" IsExpanded="True" Padding="14,8">
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
           <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
             <StackPanel Orientation="Horizontal">
@@ -97,7 +97,7 @@
               <Style TargetType="GroupItem">
                 <Setter Property="Template"><Setter.Value>
                   <ControlTemplate TargetType="GroupItem">
-                    <Expander IsExpanded="False" AutomationProperties.Name="{Binding Name}">
+                    <Expander Template="{StaticResource ImmediateDownExpanderTemplate}" IsExpanded="False" AutomationProperties.Name="{Binding Name}">
                       <Expander.Header><StackPanel Orientation="Horizontal">
                         <TextBlock FontWeight="SemiBold" Text="{Binding Name}"/>
                         <TextBlock Margin="10,0" Foreground="{DynamicResource MutedBrush}" Text="{Binding ItemCount}"/>

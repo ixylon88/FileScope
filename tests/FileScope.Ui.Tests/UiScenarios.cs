@@ -2716,13 +2716,8 @@ public sealed partial class UiTests
         }
     }
 
-    private static void DrainDispatcher()
-    {
-        var frame = new DispatcherFrame();
-        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-            new Action(() => frame.Continue = false));
-        Dispatcher.PushFrame(frame);
-    }
+    private static void DrainDispatcher() => WpfTestHost.DrainLayout();
+
     private static void PumpUntil(Func<bool> condition)
     {
         if (condition()) { DrainDispatcher(); return; }
