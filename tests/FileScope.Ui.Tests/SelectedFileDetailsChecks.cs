@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
 namespace FileScope.Ui.Tests;
@@ -36,6 +37,12 @@ internal sealed class SelectedFileDetailsChecks
         Assert.IsTrue(Path.Margin.Left >= 16);
         Assert.IsTrue(Editor.IsReadOnly);
 
+        var menu = (Expander)Window.GetWindow(Expander)!.FindName("MenuExpander");
+        CheckChevronAtRight(menu);
+        var chevron = CheckChevronAtRight(Expander);
+        var glyphLeft = chevron.TranslatePoint(new Point(), Path).X;
+        Assert.IsGreaterThanOrEqualTo(12d, glyphLeft - Path.ActualWidth, "Keep a gap even if the path fills its column.");
+
         Editor.Focus();
         grid.CurrentCell = new DataGridCellInfo();
         Editor.SelectAll();
@@ -54,5 +61,14 @@ internal sealed class SelectedFileDetailsChecks
         grid.UnselectAll();
         Assert.AreEqual("", Path.Text);
         Assert.AreEqual("", Editor.Text);
+    }
+
+    private static TextBlock CheckChevronAtRight(Expander expander)
+    {
+        var header = (ToggleButton)expander.Template.FindName("HeaderSite", expander);
+        var glyph = (TextBlock)header.Template.FindName("ControlChevronIcon", header);
+        var right = glyph.TranslatePoint(new Point(glyph.ActualWidth, 0), expander).X;
+        Assert.IsTrue(expander.ActualWidth - right is >= 0 and <= 32, $"Chevron at {right} of {expander.ActualWidth}.");
+        return glyph;
     }
 }

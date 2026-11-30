@@ -5,6 +5,27 @@ namespace DuplicateFinder.Tests;
 public sealed partial class DuplicateTests
 {
     [TestMethod]
+    public async Task VariantsAreNumberedAcrossTheScanByContentsRegardlessOfFileNames()
+    {
+        var first = Put("1", "test.exe", "ABC");
+        var renamed = Put("2", "test (2).exe", "ABC");
+        var text = Put("3", "blabla.txt", "ABC");
+        var other = Put("2", "lala.txt", "DEF");
+        var sameName = Put("3", "test.exe", "DEF");
+        var single = Put("1", "single.txt", "unique");
+
+        var files = (await ScanAsync()).Files.ToDictionary(file => file.Path);
+        var a = files[first].Variant;
+        var b = files[other].Variant;
+        Assert.AreEqual(1, Math.Min(a, b));
+        Assert.AreEqual(2, Math.Max(a, b));
+        Assert.AreEqual(a, files[renamed].Variant);
+        Assert.AreEqual(a, files[text].Variant);
+        Assert.AreEqual(b, files[sameName].Variant);
+        Assert.AreEqual(0, files[single].Variant);
+    }
+
+    [TestMethod]
     public async Task DifferentStreamNamesOrLengthsNeedNoPairwiseFileOpensAfterTheMainBytesMatch()
     {
         const int lengths = 4;

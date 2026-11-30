@@ -252,9 +252,6 @@
   <data name="Error_DirectoryNotSupported" xml:space="preserve">
     <value>请添加文件，而不是文件夹</value>
   </data>
-  <data name="Error_NotFound" xml:space="preserve">
-    <value>找不到文件</value>
-  </data>
   <data name="Error_AccessDenied" xml:space="preserve">
     <value>访问被拒绝</value>
   </data>

@@ -58,7 +58,8 @@ public sealed class CleanupService
         // The shell can translate failures to several managed exception types. A failed journal stops the batch.
         catch (Exception ex) when (journal?.WriteError == null && ex is not OutOfMemoryException)
         {
-            return new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true);
+            // The missing path may be a keeper or a named stream, rather than the candidate.
+            return new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true) { NotFound = MissingPath.From(ex) };
         }
     }
 

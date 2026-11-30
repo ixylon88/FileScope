@@ -75,22 +75,22 @@ public sealed class ResultsViewModel : ObservableObject
         if (result.Count == 0) return;
 
         var moved = result.Where(r => r.Moved).Select(r => r.File).ToHashSet();
-        var failed = result.Where(r => !r.Moved).ToDictionary(r => r.File, r => r.Reason);
+        var failed = result.Where(r => !r.Moved && r.Reason != null).ToDictionary(r => r.File);
         if (failed.Count > 0) ApplyRecycleErrors(failed, updateView: moved.Count == 0);
         if (moved.Count > 0) Install(new(_rows.Where(row => !moved.Contains(row.File))));
     }
 
-    private void ApplyRecycleErrors(Dictionary<FoundFile, string?> failures, bool updateView)
+    private void ApplyRecycleErrors(Dictionary<FoundFile, RecycleResult> failures, bool updateView)
     {
         var filterUsesDiagnostics = updateView && (_kind == ResultKind.Diagnostics || _query.Length > 0);
         var visibilityChanged = false;
         for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
-            if (!failures.TryGetValue(row.File, out var error) || error is null || error == row.RecycleError) continue;
+            if (!failures.TryGetValue(row.File, out var error) || error == row.RecycleFailure) continue;
 
             var wasVisible = filterUsesDiagnostics && Matches(row);
-            row.RecycleError = error;
+            row.RecycleFailure = error;
             if (filterUsesDiagnostics && wasVisible != Matches(row))
             {
                 // A source Replace lets WPF add or remove only this row from the filtered group.

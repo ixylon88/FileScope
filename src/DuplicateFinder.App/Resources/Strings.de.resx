@@ -241,7 +241,7 @@
     <value>Zum Tabellenfilter springen</value>
   </data>
   <data name="ShortcutMarkAction" xml:space="preserve">
-    <value>Häkchen für den Papierkorb bei der fokussierten Datei setzen oder entfernen</value>
+    <value>Fokussierte Gruppe auf- oder zuklappen oder das Papierkorb-Häkchen einer Datei umschalten</value>
   </data>
   <data name="Moved" xml:space="preserve">
     <value>In den Papierkorb verschoben</value>

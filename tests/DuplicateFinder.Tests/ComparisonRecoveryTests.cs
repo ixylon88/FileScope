@@ -44,6 +44,7 @@ public sealed partial class DuplicateTests
         var candidate = scan.Files.Single(file => file.Path == copy);
 
         Assert.IsNotNull(missing.Diagnostic);
+        Assert.AreEqual(reference, missing.NotFound?.Path);
         Assert.AreEqual(0, missing.Group);
         Assert.IsNull(keeper.Diagnostic);
         Assert.IsNull(candidate.Diagnostic);

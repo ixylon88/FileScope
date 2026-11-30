@@ -50,7 +50,7 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex))
             {
-                issues.Add(new(path, ex.Message));
+                issues.Add(new(path, ex));
                 _unreadablePath = true;
                 continue;
             }
