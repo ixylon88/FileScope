@@ -1,5 +1,0 @@
-Release verification workspace for FileScope v1.0.0.
-
-The published commit is 272f3c95b0d73d4f464e23db2bdc5851dff6fb42.
-Its Git tree is fd270d429c9b63f0889d29bd9080e1fdf63c20aa.
-Removing this temporary marker in GitHub's editor restores that exact tree.
