@@ -335,9 +335,10 @@ Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
 2. Auf diesen Commit einen Tag wie `v1.1.0` oder `v1.1.0-rc.1` setzen und den
    Tag pushen. Zum Start über einen Tag muss dieser den Release-Workflow bereits
    enthalten. MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
-   Git-Historie für die Produktversion.
+   Git-Historie für die Produktversion. Vor dem Paketbau prüft die Pipeline,
+   dass beispielsweise `v1.2.3-rc.1` die Produktversion `1.2.3-rc.1` ergibt.
 3. Nach erfolgreichen Tests auf Windows x64 und ARM64 erstellt der Workflow
-   einen **Release-Entwurf** mit vier ZIPs pro Anwendung, den beiden
+   einen **Release-Entwurf** mit vier ZIPs je im Tag enthaltener Anwendung, den beiden
    MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
    der passenden Architektur starten, Symbol, Splash und beide Designs prüfen,
    die Release Notes ergänzen und den Entwurf veröffentlichen.

@@ -29,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.source.outputs.sha }}
+      duplicate_finder: ${{ steps.source.outputs.duplicate_finder }}
     steps:
       - name: Resolve tag and verify its source
         id: source
@@ -48,6 +49,13 @@ jobs:
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
             gh release view "$TAG" --json tagName
           else
+            # Select packages from the tagged source. A missing build artifact must fail the release.
+            tree=$(jq -er '.commit.tree.sha' <<< "$commit")
+            duplicate_finder=$(gh api "repos/$GH_REPO/git/trees/$tree?recursive=1" --jq '
+              if .truncated then error("Incomplete Git tree") else
+                any(.tree[]; .path == "src/DuplicateFinder.App/DuplicateFinder.App.csproj") end')
+            echo "duplicate_finder=$duplicate_finder" >> "$GITHUB_OUTPUT"
+
             # Annotated tags may identify a tag object in the push event.
             object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')
             if [[ $GITHUB_SHA != "$sha" && $GITHUB_SHA != "$object" ]]; then
@@ -89,4 +97,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          DUPLICATE_FINDER: ${{ needs.source.outputs.duplicate_finder }}
         run: bash .github/scripts/archive-release.sh

@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || inputs.source_sha || github.ref }}
+  group: ci-${{ github.workflow }}-${{ inputs.source_sha && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -63,6 +63,17 @@ jobs:
       # Each job executes WPF and native Windows checks on its own architecture.
       - name: Build and verify, including WPF
         run: ./Verify.ps1 -Runtime ${{ matrix.runtime }} -NoColor
+
+      - name: Check version against the release tag
+        if: ${{ inputs.source_sha && !inputs.reports_only }}
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = dotnet msbuild src/FileScope.Core/FileScope.Core.csproj -nologo -v:quiet -t:MinVer -getProperty:InformationalVersion
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($version -cne $env:RELEASE_TAG.Substring(1)) {
+            throw "MinVer produced '$version' for tag '$env:RELEASE_TAG'."
+          }
 
       # Keep completed test results even when a later suite fails.
       - name: Upload test reports

@@ -29,6 +29,13 @@ collect() {
   printf '%s  %s\n' "${digest#sha256:}" "$file" | sha256sum --check --status
 }
 
+products=(FileScope)
+title=FileScope
+if [[ ${DUPLICATE_FINDER:-} == true ]]; then
+  products+=(DuplicateFinder)
+  title='FileScope & DuplicateFinder'
+fi
+
 reports=()
 for runtime in win-x64 win-arm64; do
   report="FileScope-$version-test-results-$runtime.zip"
@@ -36,7 +43,7 @@ for runtime in win-x64 win-arm64; do
   reports+=("$report")
 
   if [[ $reports_only == false ]]; then
-    for app in FileScope DuplicateFinder; do
+    for app in "${products[@]}"; do
       for mode in framework-dependent self-contained; do
         collect "$app-$runtime-$mode" "$app-$version-$runtime-$mode.zip"
       done
@@ -76,11 +83,23 @@ else
       printf 'MSTest reports: [Windows x64](%s/%s) · [Windows ARM64](%s/%s).\n\n' "$download_url" "${reports[0]}" "$download_url" "${reports[1]}"
       printf '[Release workflow](%s) · [SHA-256 checksums](%s/SHA256SUMS)\n' "$run_url" "$download_url"
     } > notes.md
-    gh release create "$TAG" --draft --verify-tag "${prerelease[@]}" --title "FileScope & DuplicateFinder $version" --notes-file notes.md
+    gh release create "$TAG" --draft --verify-tag "${prerelease[@]}" --title "$title $version" --notes-file notes.md
   fi
 
-  # A retry can finish the artifacts of this run's draft after a partial upload.
-  gh release upload "$TAG" --clobber -- *.zip SHA256SUMS
+  # A failed upload can be resumed with the same artifacts. Never overwrite a release file.
+  release_id=$(gh release view "$TAG" --json databaseId --jq '.databaseId')
+  assets=$(gh api "repos/$GH_REPO/releases/$release_id/assets?per_page=100")
+  for file in *.zip SHA256SUMS; do
+    if existing=$(jq -er --arg file "$file" '.[] | select(.name == $file) | .digest' <<< "$assets"); then
+      actual=$(sha256sum -- "$file")
+      if [[ $existing != "sha256:${actual%% *}" ]]; then
+        echo "::error::The draft already contains different bytes for $file."
+        exit 1
+      fi
+    else
+      gh release upload "$TAG" "$file"
+    fi
+  done
 fi
 
 printf 'Verified [`%s`](%s/%s/commit/%s) on native Windows x64 and ARM64. [Release and TRX reports](%s).\n' \
