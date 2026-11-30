@@ -9,17 +9,59 @@ public sealed class OperationJournalTests
 {
     [TestMethod]
     public Task KillingTheMoverLeavesOneConfirmedOneUnclearAndOneUntouchedFile() =>
-        JournalCrashCheck.RunAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: false, MoveFiles);
+        JournalRecoveryCheck.RunWithProcessKillAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: false, MoveFiles);
 
     [TestMethod]
     public Task KillingTheMoverBeforeTheSecondMoveLeavesTheUnconfirmedFileAtItsSource() =>
-        JournalCrashCheck.RunAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: true, MoveFiles);
+        JournalRecoveryCheck.RunWithProcessKillAsync(typeof(OperationJournalTests), "moved", stopBeforeSecondMove: true, MoveFiles);
+
+    [TestMethod]
+    public Task ACompletedMoveWithALostConfirmationLeavesTheReplacementUntouchedAndContinues() =>
+        JournalRecoveryCheck.RunWithLostConfirmationAsync("moved", MoveFiles);
 
     private static Task MoveFiles(string root, string[] paths, Action<string, string> move)
     {
         using var journal = new FileOperationJournal(root);
         new FileMoveService(move).MoveToSubfolder(paths, "moved", new HashSet<string>(), journal);
         return Task.CompletedTask;
+    }
+
+    [TestMethod]
+    public async Task ChangingTheSelectionAfterThePlanIsWrittenCannotRedirectAMove()
+    {
+        var root = Directory.CreateTempSubdirectory("FileScope-move-").FullName;
+        try
+        {
+            var first = Path.Combine(root, "first");
+            var second = Path.Combine(root, "second");
+            var unselected = Path.Combine(root, "unselected");
+            foreach (var path in new[] { first, second, unselected }) File.WriteAllText(path, Path.GetFileName(path));
+
+            string[] selection = [first, second];
+            using (var journal = new FileOperationJournal(root, stream =>
+            {
+                stream.Flush(flushToDisk: true);
+                selection[1] = unselected;
+            }))
+            {
+                var results = new FileMoveService().MoveToSubfolder(selection, "moved", new HashSet<string>(), journal);
+                Assert.AreEqual(unselected, selection[1]);
+                CollectionAssert.AreEqual(new[] { first, second }, results.Select(result => result.SourcePath).ToArray());
+                Assert.IsTrue(results.All(result => result.Outcome == FileMoveOutcome.Moved));
+            }
+
+            var folder = Path.Combine(root, "moved");
+            Assert.AreEqual("unselected", File.ReadAllText(unselected));
+            Assert.IsFalse(File.Exists(Path.Combine(folder, "unselected")));
+            Assert.AreEqual("first", File.ReadAllText(Path.Combine(folder, "first")));
+            Assert.AreEqual("second", File.ReadAllText(Path.Combine(folder, "second")));
+
+            using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(root).Single());
+            Assert.IsNotNull(reader);
+            JournalEntry[] expected = [new(first, JournalState.Moved), new(second, JournalState.Moved)];
+            CollectionAssert.AreEqual(expected, reader.ReadReport().Entries.ToArray());
+        }
+        finally { await TestDirectory.DeleteAsync(root); }
     }
 
     [TestMethod]
@@ -137,7 +179,7 @@ public sealed class OperationJournalTests
         var root = Directory.CreateTempSubdirectory("FileScope-journal-").FullName;
         try
         {
-            var paths = JournalCrashCheck.SourcePaths(root);
+            var paths = JournalRecoveryCheck.SourcePaths(root);
             foreach (var path in paths) File.WriteAllText(path, "test data");
 
             var writes = 0;

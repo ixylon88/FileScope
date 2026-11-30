@@ -7,6 +7,41 @@ namespace DuplicateFinder.Tests;
 public sealed partial class DuplicateTests
 {
     [TestMethod]
+    public async Task ChangingTheSelectionDuringCleanupCannotSubstituteAManualRemovalOfTheKeeper()
+    {
+        var keeper = Put("9", "keep", "same");
+        var first = Put("1", "a", "same");
+        var second = Put("1", "b", "same");
+        var files = (await ScanAsync()).Files;
+        var selection = CleanupPlan.Create(files).Items.ToArray();
+        var manualRemoval = new CleanupItem(files.Single(file => file.Path == keeper), null);
+        var progress = new Stages(update =>
+        {
+            if (update.Path == first) selection[1] = manualRemoval;
+        });
+
+        var trash = Directory.CreateDirectory(Path.Combine(_dir, "trash")).FullName;
+        var bin = new DirectoryRecycleBin(trash, File.Move);
+        using (var journal = new FileOperationJournal(_dir))
+        {
+            var results = new CleanupService(bin, _facts).Execute(selection, journal, progress, CancellationToken.None);
+            Assert.AreSame(manualRemoval, selection[1]);
+            CollectionAssert.AreEqual(new[] { first, second }, results.Select(result => result.File.Path).ToArray());
+            Assert.IsTrue(results.All(result => result.Moved));
+        }
+
+        Assert.AreEqual("same", File.ReadAllText(keeper));
+        Assert.IsFalse(File.Exists(Path.Combine(trash, "keep")));
+        Assert.AreEqual("same", File.ReadAllText(Path.Combine(trash, "a")));
+        Assert.AreEqual("same", File.ReadAllText(Path.Combine(trash, "b")));
+
+        using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(_dir).Single());
+        Assert.IsNotNull(reader);
+        JournalEntry[] expected = [new(first, JournalState.Moved), new(second, JournalState.Moved)];
+        CollectionAssert.AreEqual(expected, reader.ReadReport().Entries.ToArray());
+    }
+
+    [TestMethod]
     public async Task JournalDistinguishesRefusedValidationFromAnUnconfirmedShellHandoff()
     {
         var keeper = Put("9", "keep", "same");

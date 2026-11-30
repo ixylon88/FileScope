@@ -6,7 +6,7 @@
     <Compile Include="../../src/DuplicateFinder.App/Presentation/FileSizeInput.cs" Link="App/Presentation/FileSizeInput.cs" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../JournalCrashCheck.cs" Link="JournalCrashCheck.cs" />
+    <Compile Include="../JournalRecoveryCheck.cs" Link="JournalRecoveryCheck.cs" />
     <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
   </ItemGroup>
 </Project>

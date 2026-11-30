@@ -5,15 +5,76 @@ using FileScope.Core.Files;
 
 namespace FileScope.TestSupport;
 
-/// <summary>Stops a child at the second file, before or after the real move, while its handoff is unconfirmed.</summary>
-internal static class JournalCrashCheck
+/// <summary>Checks the journal against the files left on disk after a transfer loses its confirmation.</summary>
+internal static class JournalRecoveryCheck
 {
     private const string FixtureVariable = "FILESCOPE_JOURNAL_CRASH_FIXTURE";
     private static readonly string[] Names = ["1-first", "2-zweite 中文", "3-last"];
 
     internal static string[] SourcePaths(string directory) => Names.Select(name => Path.Combine(directory, name)).ToArray();
 
-    internal static async Task RunAsync(Type fixture, string? destinationFolder, bool stopBeforeSecondMove,
+    private static string[] CreateFiles(string root, bool withKeepers)
+    {
+        var input = Directory.CreateDirectory(Path.Combine(root, "input")).FullName;
+        var sources = SourcePaths(input);
+        foreach (var path in sources) File.WriteAllText(path, Path.GetFileName(path));
+
+        if (withKeepers)
+        {
+            var keepers = Directory.CreateDirectory(Path.Combine(root, "keepers"));
+            foreach (var path in sources) File.Copy(path, Path.Combine(keepers.FullName, Path.GetFileName(path)));
+        }
+
+        return sources;
+    }
+
+    private static void CheckKeepers(string root)
+    {
+        foreach (var keeper in SourcePaths(Path.Combine(root, "keepers")))
+            Assert.AreEqual(Path.GetFileName(keeper), File.ReadAllText(keeper));
+    }
+
+    internal static async Task RunWithLostConfirmationAsync(string? destinationFolder,
+        Func<string, string[], Action<string, string>, Task> runBatch)
+    {
+        const string failure = "The transfer completed but its confirmation was lost.";
+        const string replacement = "A new file at the original path.";
+        var root = Directory.CreateTempSubdirectory("FileScope-transfer-").FullName;
+        try
+        {
+            var sources = CreateFiles(root, withKeepers: destinationFolder == null);
+            var attempts = new List<string>();
+            await runBatch(root, sources, (source, target) =>
+            {
+                attempts.Add(source);
+                File.Move(source, target, overwrite: false);
+                if (source != sources[1]) return;
+
+                File.WriteAllText(source, replacement);
+                throw new IOException(failure);
+            });
+
+            CollectionAssert.AreEqual(sources, attempts, "Each planned path must be handed off exactly once.");
+            var input = Path.Combine(root, "input");
+            foreach (var name in Names) Assert.AreEqual(name, File.ReadAllText(Path.Combine(input, "moved", name)));
+            CollectionAssert.AreEqual(new[] { sources[1] }, sources.Where(File.Exists).ToArray());
+            Assert.AreEqual(replacement, File.ReadAllText(sources[1]));
+            if (destinationFolder == null) CheckKeepers(root);
+
+            using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(root).Single());
+            Assert.IsNotNull(reader);
+            JournalEntry[] expected =
+            [
+                new(sources[0], JournalState.Moved),
+                new(sources[1], JournalState.Unconfirmed, failure),
+                new(sources[2], JournalState.Moved)
+            ];
+            CollectionAssert.AreEqual(expected, reader.ReadReport().Entries.ToArray());
+        }
+        finally { await TestDirectory.DeleteAsync(root); }
+    }
+
+    internal static async Task RunWithProcessKillAsync(Type fixture, string? destinationFolder, bool stopBeforeSecondMove,
         Func<string, string[], Action<string, string>, Task> runBatch, [CallerMemberName] string testMethod = "")
     {
         if (Environment.GetEnvironmentVariable(FixtureVariable) is { } name)
@@ -34,14 +95,7 @@ internal static class JournalCrashCheck
         var root = Directory.CreateTempSubdirectory("FileScope-crash-").FullName;
         try
         {
-            var input = Directory.CreateDirectory(Path.Combine(root, "input")).FullName;
-            var sources = SourcePaths(input);
-            foreach (var path in sources) File.WriteAllText(path, Path.GetFileName(path));
-            if (destinationFolder == null)
-            {
-                var keepers = Directory.CreateDirectory(Path.Combine(root, "keepers"));
-                foreach (var path in sources) File.Copy(path, Path.Combine(keepers.FullName, Path.GetFileName(path)));
-            }
+            var sources = CreateFiles(root, withKeepers: destinationFolder == null);
 
             var journalPath = await KillAtSecondMoveAsync(fixture, testMethod, root);
             Assert.AreEqual(journalPath, FileOperationJournal.PendingFiles(root).Single());
@@ -55,18 +109,14 @@ internal static class JournalCrashCheck
             for (var i = 0; i < sources.Length; i++)
             {
                 var fileName = Path.GetFileName(sources[i]);
-                var target = Path.Combine(input, "moved", fileName);
+                var target = Path.Combine(root, "input", "moved", fileName);
                 var moved = i == 0 || (i == 1 && !stopBeforeSecondMove);
                 Assert.AreEqual(!moved, File.Exists(sources[i]), sources[i]);
                 Assert.AreEqual(moved, File.Exists(target), target);
                 Assert.AreEqual(fileName, File.ReadAllText(moved ? target : sources[i]));
             }
 
-            if (destinationFolder == null)
-            {
-                foreach (var keeper in SourcePaths(Path.Combine(root, "keepers")))
-                    Assert.AreEqual(Path.GetFileName(keeper), File.ReadAllText(keeper));
-            }
+            if (destinationFolder == null) CheckKeepers(root);
         }
         finally { await TestDirectory.DeleteAsync(root); }
     }

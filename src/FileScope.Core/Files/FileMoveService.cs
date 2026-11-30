@@ -40,7 +40,14 @@ public sealed class FileMoveService : IFileMoveService
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(listedPaths);
         if (!IsValidFolderName(folderName)) throw new ArgumentException("Expected a simple folder name with at most eight characters.", nameof(folderName));
-        journal?.Prepare(sources, folderName);
+
+        if (journal != null)
+        {
+            // A caller can still edit the list behind IReadOnlyList after the plan is written.
+            sources = sources.ToArray();
+            journal.Prepare(sources, folderName);
+        }
+
         var results = new List<FileMoveResult>(sources.Count);
         foreach (var source in sources)
         {

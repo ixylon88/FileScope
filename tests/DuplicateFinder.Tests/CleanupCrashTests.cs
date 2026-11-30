@@ -1,4 +1,3 @@
-using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
 using FileScope.Core.Checksums;
@@ -14,11 +13,15 @@ public sealed class CleanupCrashTests
 {
     [TestMethod]
     public Task KillingCleanupAfterTheSecondTransferPreservesAllHighestPriorityCopies() =>
-        JournalCrashCheck.RunAsync(typeof(CleanupCrashTests), null, stopBeforeSecondMove: false, CleanFilesAsync);
+        JournalRecoveryCheck.RunWithProcessKillAsync(typeof(CleanupCrashTests), null, stopBeforeSecondMove: false, CleanFilesAsync);
 
     [TestMethod]
     public Task KillingCleanupBeforeTheSecondTransferPreservesTheUnconfirmedCopyAndItsKeeper() =>
-        JournalCrashCheck.RunAsync(typeof(CleanupCrashTests), null, stopBeforeSecondMove: true, CleanFilesAsync);
+        JournalRecoveryCheck.RunWithProcessKillAsync(typeof(CleanupCrashTests), null, stopBeforeSecondMove: true, CleanFilesAsync);
+
+    [TestMethod]
+    public Task ACompletedRecycleWithALostConfirmationLeavesTheReplacementAndKeepersUntouchedAndContinues() =>
+        JournalRecoveryCheck.RunWithLostConfirmationAsync(null, CleanFilesAsync);
 
     private static async Task CleanFilesAsync(string root, string[] paths, Action<string, string> move)
     {
@@ -33,15 +36,6 @@ public sealed class CleanupCrashTests
 
         var bin = Directory.CreateDirectory(Path.Combine(input, "moved")).FullName;
         using var journal = new FileOperationJournal(root);
-        new CleanupService(new FixtureBin(bin, move), facts).Execute(plan.Items, journal, null, CancellationToken.None);
-    }
-
-    private sealed class FixtureBin(string directory, Action<string, string> move) : IRecycleBin
-    {
-        public void Recycle(string path, Action validate)
-        {
-            validate();
-            move(path, Path.Combine(directory, Path.GetFileName(path)));
-        }
+        new CleanupService(new DirectoryRecycleBin(bin, move), facts).Execute(plan.Items, journal, null, CancellationToken.None);
     }
 }

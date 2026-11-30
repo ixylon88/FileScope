@@ -20,10 +20,10 @@ public sealed class CleanupService
     public IReadOnlyList<RecycleResult> Execute(IEnumerable<CleanupItem> selection, FileOperationJournal? journal,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        // Use exactly the same order for the durable plan and the shell calls, including one-shot enumerables.
         if (journal != null)
         {
-            var items = selection as IReadOnlyList<CleanupItem> ?? selection.ToArray();
+            // Keep both candidates and their keepers fixed for the journal and the subsequent shell calls.
+            var items = selection.ToArray();
             journal.Prepare(items.Select(item => item.File.Path).ToArray());
             selection = items;
         }
