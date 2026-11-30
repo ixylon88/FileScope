@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using FileScope.Core.Files;
 
@@ -42,10 +43,9 @@ internal static class JournalCrashCheck
                 foreach (var path in sources) File.Copy(path, Path.Combine(keepers.FullName, Path.GetFileName(path)));
             }
 
-            await KillAtSecondMoveAsync(fixture, testMethod, root);
-
-            using var recovered = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(root).Single());
-            Assert.IsNotNull(recovered);
+            var journalPath = await KillAtSecondMoveAsync(fixture, testMethod, root);
+            Assert.AreEqual(journalPath, FileOperationJournal.PendingFiles(root).Single());
+            using var recovered = await ClaimAfterExitAsync(journalPath);
             var report = recovered.ReadReport();
             Assert.AreEqual(destinationFolder, report.DestinationFolder);
             CollectionAssert.AreEqual(sources, report.Entries.Select(entry => entry.Source).ToArray());
@@ -73,13 +73,17 @@ internal static class JournalCrashCheck
 
     private static void WaitForTermination(string root)
     {
-        File.WriteAllText(Path.Combine(root, "ready"), "second handoff");
+        // Publish the actual journal owner's PID only once the marker can be read in full.
+        var draft = Path.Combine(root, "writer.tmp");
+        File.WriteAllText(draft, Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+        File.Move(draft, Path.Combine(root, "ready"));
+
         using var input = Console.OpenStandardInput();
         input.ReadByte();
         throw new InvalidOperationException("The parent disconnected without terminating the test process.");
     }
 
-    private static async Task KillAtSecondMoveAsync(Type fixture, string testMethod, string root)
+    private static async Task<string> KillAtSecondMoveAsync(Type fixture, string testMethod, string root)
     {
         var assembly = fixture.Assembly.Location;
         // The apphost matches the test RID even when an x64 machine runs the x86 suite.
@@ -98,18 +102,44 @@ internal static class JournalCrashCheck
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         try
         {
-            while (!File.Exists(Path.Combine(root, "ready")))
+            var marker = Path.Combine(root, "ready");
+            while (!File.Exists(marker))
             {
                 if (process.HasExited) Assert.Fail($"The child exited before the second move (exit {process.ExitCode}).");
                 await Task.Delay(25, timeout.Token);
             }
+
+            var journalPath = FileOperationJournal.PendingFiles(root).Single();
+            using (var active = FileOperationJournal.OpenPending(journalPath))
+                Assert.IsNull(active, "The paused writer must still own the journal.");
+
+            // Waiting for the launcher alone does not wait for any descendant executing the test.
+            using var writer = Process.GetProcessById(int.Parse(File.ReadAllText(marker), CultureInfo.InvariantCulture));
+            var writerExited = writer.WaitForExitAsync(timeout.Token);
             process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(timeout.Token);
+            await Task.WhenAll(writerExited, process.WaitForExitAsync(timeout.Token));
+            return journalPath;
         }
         finally
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    private static async Task<FileOperationJournal> ClaimAfterExitAsync(string path)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            var journal = FileOperationJournal.OpenPending(path);
+            if (journal != null) return journal;
+
+            Assert.IsTrue(File.Exists(path), $"The journal disappeared after the writer exited: {path}");
+            if (elapsed.Elapsed >= TimeSpan.FromSeconds(5))
+                throw new TimeoutException($"The journal stayed locked after the writer exited: {path}");
+
+            await Task.Delay(25);
         }
     }
 }
