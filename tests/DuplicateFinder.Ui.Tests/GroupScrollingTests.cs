@@ -32,9 +32,8 @@ public sealed partial class WindowTests
         DrainLayout();
         Assert.IsTrue(grid.Columns[^1].ActualWidth > viewport.ActualWidth);
 
-        foreach (var fraction in new[] { 0d, 0.5, 1d })
+        foreach (var offset in new[] { 0d, viewer.ScrollableWidth / 2, viewer.ScrollableWidth })
         {
-            var offset = fraction * viewer.ScrollableWidth;
             viewer.ScrollToHorizontalOffset(offset);
             DrainLayout();
             Assert.AreEqual(offset, viewer.HorizontalOffset, 1.0);
