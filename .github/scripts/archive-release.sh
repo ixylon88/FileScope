@@ -86,8 +86,20 @@ else
     gh release create "$TAG" --draft --verify-tag "${prerelease[@]}" --title "$title $version" --notes-file notes.md
   fi
 
-  # A retry can finish the artifacts of this run's draft after a partial upload.
-  gh release upload "$TAG" --clobber -- *.zip SHA256SUMS
+  # A failed upload can be resumed with the same artifacts. Never overwrite a release file.
+  release_id=$(gh release view "$TAG" --json databaseId --jq '.databaseId')
+  assets=$(gh api "repos/$GH_REPO/releases/$release_id/assets?per_page=100")
+  for file in *.zip SHA256SUMS; do
+    if existing=$(jq -er --arg file "$file" '.[] | select(.name == $file) | .digest' <<< "$assets"); then
+      actual=$(sha256sum -- "$file")
+      if [[ $existing != "sha256:${actual%% *}" ]]; then
+        echo "::error::The draft already contains different bytes for $file."
+        exit 1
+      fi
+    else
+      gh release upload "$TAG" "$file"
+    fi
+  done
 fi
 
 printf 'Verified [`%s`](%s/%s/commit/%s) on native Windows x64 and ARM64. [Release and TRX reports](%s).\n' \
