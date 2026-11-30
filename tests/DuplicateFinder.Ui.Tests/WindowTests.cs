@@ -363,9 +363,11 @@ public sealed partial class WindowTests
             var singles = groups.Single(g => AutomationProperties.GetName(g) == strings["Singles"]);
             Assert.IsFalse(duplicates.IsExpanded || singles.IsExpanded);
 
-            // The shared template takes its focus style, chevron and brushes from the active Fluent theme.
+            // The shared expander and the group chevron take their visuals from the active Fluent theme.
             Assert.IsInstanceOfType<Style>(duplicates.TryFindResource("DefaultControlFocusVisualStyle"));
-            Assert.IsInstanceOfType<ControlTemplate>(duplicates.TryFindResource("DefaultExpanderToggleButtonDownStyle"));
+            Assert.IsInstanceOfType<FontFamily>(duplicates.TryFindResource("SymbolThemeFontFamily"));
+            Assert.IsInstanceOfType<string>(duplicates.TryFindResource("ExpanderChevronDownGlyph"));
+            Assert.IsInstanceOfType<double>(duplicates.TryFindResource("ExpanderChevronSize"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderContentBackground"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderHeaderBorderPointerOverBrush"));
 
