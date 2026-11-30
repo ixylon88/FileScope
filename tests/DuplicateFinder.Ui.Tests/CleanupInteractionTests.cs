@@ -1,3 +1,4 @@
+using FileScope.Core.Files;
 using System.IO;
 using System.Windows.Controls;
 using DuplicateFinder.App;
@@ -33,15 +34,19 @@ public sealed partial class WindowTests
         // The worker waits for the real Cancel command after the first simulated shell handoff.
         // This fixes the cancellation point independently of disk speed or dispatcher timing.
         var cancelEnabled = false;
+        var activeJournalLocked = false;
         bin.AfterRecycle = () => window.Dispatcher.Invoke(() =>
         {
+            var journal = FileOperationJournal.PendingFiles(_settingsFolder).Single();
+            using var claim = FileOperationJournal.OpenPending(journal);
+            activeJournalLocked = claim == null;
             cancelEnabled = cancel.IsEnabled;
             cancel.Command.Execute(null);
         });
 
         string? scopeCount = null, summary = null;
         string[]? lines = null;
-        InspectOwnedDialogs(window, dialog =>
+        WpfTestHost.InspectOwnedDialogs(window, dialog =>
         {
             if (dialog is ScopeWindow scope)
             {
@@ -62,7 +67,8 @@ public sealed partial class WindowTests
         });
 
         Assert.AreEqual(strings.Format("Counts", 2, 1), scopeCount);
-        Assert.IsTrue(cancelEnabled);
+        Assert.IsTrue(cancelEnabled && activeJournalLocked);
+        Assert.IsEmpty(FileOperationJournal.PendingFiles(_settingsFolder), "the completed report was shown and acknowledged");
         CollectionAssert.AreEqual(new[] { download.Path }, bin.Paths);
         Assert.AreEqual(strings.Format("RecycledCount", 1, 2), summary);
         CollectionAssert.AreEqual(new[] { $"{strings["Moved"]} · {download.Path}", strings.Format("Unprocessed", 1) }, lines);

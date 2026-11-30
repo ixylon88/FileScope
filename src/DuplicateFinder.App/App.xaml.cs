@@ -1,3 +1,4 @@
+using FileScope.Core.Files;
 using System.Windows;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -15,6 +16,7 @@ public partial class App : Application
 
         var settings = new SettingsStore();
         var preferences = settings.Load();
+        var journalDirectory = FileOperationJournal.DirectoryFor("DuplicateFinder");
         var strings = LocalizationService.Instance;
         var theme = new ThemeService(this);
         strings.SetCulture(preferences.Language);
@@ -22,7 +24,8 @@ public partial class App : Application
         theme.Apply(preferences.Theme);
 
         MainWindow = new MainWindow(new ResultsViewModel(), new DuplicateScanner(),
-            new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService());
+            new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService(), journalDirectory);
+        OperationJournalReports.OnFirstRender(MainWindow, journalDirectory);
         MainWindow.Show();
     }
 }

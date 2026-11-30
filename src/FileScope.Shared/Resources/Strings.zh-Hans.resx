@@ -411,4 +411,33 @@
   <data name="Options" xml:space="preserve">
     <value>选项…</value>
   </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>上次文件操作</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>操作开始于 {0:g}。已移动 {1} 项，结果不明 {2} 项，尚未开始 {3} 项，已跳过 {4} 项。请在开始新操作前检查结果不明的文件。</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>已确认移动</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>结果不明</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>尚未开始</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>确认已阅</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>下次启动时再次显示</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>无法处理操作日志。请在开始新操作之前检查相关文件。
+{0}
+{1}</value>
+  </data>
 </root>

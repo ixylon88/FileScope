@@ -1,3 +1,4 @@
+using FileScope.Core.Files;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
@@ -13,31 +14,55 @@ public sealed class CleanupService
     internal CleanupService(IRecycleBin bin, IFileFacts facts) { _bin = bin; _facts = facts; }
 
     public IReadOnlyList<RecycleResult> Execute(IEnumerable<CleanupItem> selection,
-        IProgress<ScanProgress>? progress = null, CancellationToken token = default)
+        IProgress<ScanProgress>? progress = null, CancellationToken token = default) =>
+        Execute(selection, null, progress, token);
+
+    public IReadOnlyList<RecycleResult> Execute(IEnumerable<CleanupItem> selection, FileOperationJournal? journal,
+        IProgress<ScanProgress>? progress, CancellationToken token)
     {
+        // Use exactly the same order for the durable plan and the shell calls, including one-shot enumerables.
+        if (journal != null)
+        {
+            var items = selection as IReadOnlyList<CleanupItem> ?? selection.ToArray();
+            journal.Prepare(items.Select(item => item.File.Path).ToArray());
+            selection = items;
+        }
+
         var results = new List<RecycleResult>();
         foreach (var item in selection)
         {
             if (token.IsCancellationRequested) break;
+            var index = results.Count;
             try
             {
-                progress?.Report(new("Recycle", item.File.Path, results.Count, 0));
-                Recycle(item, token);
-                results.Add(new(item.File, true, null));
+                progress?.Report(new("Recycle", item.File.Path, index, 0));
+                var result = RecycleOne(item, journal, index, token);
+                results.Add(result);
+                journal?.Finish(index, result.Moved, result.Reason);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
-            // A shell provider can translate failures to several managed exception types.
-            // Keep completed entries in the report and allow the remaining items to proceed.
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                results.Add(new(item.File, false, ex.Message));
-            }
+            catch (IOException) when (journal?.WriteError != null) { break; }
         }
 
         return results;
     }
 
-    private void Recycle(CleanupItem item, CancellationToken token)
+    private RecycleResult RecycleOne(CleanupItem item, FileOperationJournal? journal, int index, CancellationToken token)
+    {
+        try
+        {
+            Recycle(item, journal, index, token);
+            return new(item.File, true, null);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        // The shell can translate failures to several managed exception types. A failed journal stops the batch.
+        catch (Exception ex) when (journal?.WriteError == null && ex is not OutOfMemoryException)
+        {
+            return new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true);
+        }
+    }
+
+    private void Recycle(CleanupItem item, FileOperationJournal? journal, int index, CancellationToken token)
     {
         var candidate = item.File;
         using var source = FileAccessChecks.OpenVerified(candidate, _facts, movable: true);
@@ -86,7 +111,11 @@ public sealed class CleanupService
             }
 
             Validate();
-            _bin.Recycle(candidate.Path, Validate);
+            _bin.Recycle(candidate.Path, () =>
+            {
+                if (journal == null) Validate();
+                else journal.Starting(index, Validate);
+            });
         }
         finally
         {

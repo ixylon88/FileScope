@@ -46,9 +46,10 @@ public partial class ReportDialog : Window
     }
 
     public static ReportDialog ForLines(string titleKey, Func<LocalizationService, string> summary,
-        Func<LocalizationService, IReadOnlyList<string>> lines, string? confirmationKey = null)
+        Func<LocalizationService, IReadOnlyList<string>> lines, string? confirmationKey = null, string? dismissKey = null)
     {
         var dialog = new ReportDialog(titleKey, confirmationKey, null);
+        if (dismissKey != null) dialog.CloseButton.SetBinding(ContentControl.ContentProperty, LocExtension.CreateBinding(dismissKey));
         dialog.Lines.Visibility = Visibility.Visible;
         dialog.Localize(summary, strings => dialog.Lines.ItemsSource = lines(strings));
         return dialog;

@@ -1,3 +1,4 @@
+using System.Windows.Interop;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,6 +28,32 @@ internal static class WpfTestHost
         var frame = new DispatcherFrame();
         _ = Dispatcher.CurrentDispatcher.InvokeAsync(() => frame.Continue = false, DispatcherPriority.ApplicationIdle);
         Dispatcher.PushFrame(frame);
+    }
+
+    internal static void InspectOwnedDialogs(Window owner, Action<Window> inspect, Action run)
+    {
+        var inspections = new List<DispatcherOperation>();
+        void OnEnterModal(object? sender, EventArgs args)
+        {
+            // Each ShowDialog starts its own dispatcher frame, including reports opened after a worker returns.
+            inspections.Add(owner.Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = owner.OwnedWindows.Cast<Window>().Single(window => window.IsVisible);
+                try { inspect(dialog); }
+                finally { if (dialog.IsVisible) dialog.Close(); }
+            }, DispatcherPriority.ApplicationIdle));
+        }
+
+        ComponentDispatcher.EnterThreadModal += OnEnterModal;
+        try { run(); }
+        finally
+        {
+            ComponentDispatcher.EnterThreadModal -= OnEnterModal;
+            foreach (var inspection in inspections) inspection.Abort();
+        }
+
+        // Surface assertions from the nested modal frame on the MSTest thread.
+        foreach (var inspection in inspections) inspection.Task.GetAwaiter().GetResult();
     }
 
     internal static void PumpUntil(Func<bool> condition)

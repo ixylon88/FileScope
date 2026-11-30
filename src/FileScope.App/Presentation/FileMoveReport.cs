@@ -15,7 +15,7 @@ public static class FileMoveReport
         var text = new StringBuilder();
         foreach (var result in results)
         {
-            text.AppendLine(strings["MoveOutcome_" + result.Outcome]);
+            text.AppendLine(strings[result.Unconfirmed ? "JournalUnconfirmed" : "MoveOutcome_" + result.Outcome]);
             text.AppendLine(strings.Format("MoveReportSource", result.SourcePath));
             text.AppendLine(strings.Format("MoveReportDestination", result.DestinationPath ?? "—"));
             if (!string.IsNullOrWhiteSpace(result.Detail)) text.AppendLine(result.Detail);

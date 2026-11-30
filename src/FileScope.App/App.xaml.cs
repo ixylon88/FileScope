@@ -20,13 +20,15 @@ public partial class App : Application
         var checksumService = new StreamChecksumService(new ChecksumStrategyFactory());
         var analysis = new FileAnalysisService(checksumService, new WindowsAuthenticodeInspector(),
             new FilePropertiesInspector(), new PeHeaderInspector());
+        var journalDirectory = FileOperationJournal.DirectoryFor("FileScope");
         var strings = LocalizationService.Instance;
         var options = new OptionsViewModel(strings, new PreferencesStore(PreferencesStore.DefaultPath), new ThemeService(this));
         var viewModel = new MainViewModel(analysis, new FilePickerService(), strings, options,
             new FolderScanner(), new ResultExporter([new CsvExportStrategy(), new JsonExportStrategy()]),
-            new ConfirmationService(), new FileShellService(), new FileMoveService(), new FileMoveReportService());
+            new ConfirmationService(), new FileShellService(), new FileMoveService(), new FileMoveReportService(), journalDirectory);
         var window = new MainWindow(viewModel);
         MainWindow = window;
+        OperationJournalReports.OnFirstRender(window, journalDirectory);
         window.Show();
     }
 }

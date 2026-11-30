@@ -273,7 +273,7 @@ public sealed partial class WindowTests
         strings.SetCulture("de");
         var model = new ResultsViewModel();
         var settings = new Preferences();
-        var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(new WindowsRecycleBin()), settings, Store, theme, new FileShellService());
+        var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(new WindowsRecycleBin()), settings, Store, theme, new FileShellService(), _settingsFolder);
         window.Show();
         var button = (Button)window.FindName("RecycleButton");
         Assert.IsFalse(button.IsEnabled);
@@ -619,7 +619,7 @@ public sealed partial class WindowTests
         IFileShellService? shell = null, IRecycleBin? recycleBin = null)
     {
         var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(recycleBin ?? new RecordingRecycleBin()),
-            preferences ?? new Preferences(), Store, theme, shell ?? new FileShellService());
+            preferences ?? new Preferences(), Store, theme, shell ?? new FileShellService(), _settingsFolder);
         window.Show();
         return window;
     }

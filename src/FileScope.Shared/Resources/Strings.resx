@@ -411,4 +411,33 @@
   <data name="Options" xml:space="preserve">
     <value>Options…</value>
   </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>Previous file operation</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>Operation started on {0:g}. Moved: {1} · Outcome unclear: {2} · Not started: {3} · Skipped: {4}. Review the unclear entries before starting another operation.</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>Move confirmed</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>Outcome unclear</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>Dismiss report</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>Show again next time</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>The operation journal could not be processed. Check the listed files before starting another operation.
+{0}
+{1}</value>
+  </data>
 </root>

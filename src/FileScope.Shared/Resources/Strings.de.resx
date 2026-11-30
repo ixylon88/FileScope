@@ -411,4 +411,33 @@
   <data name="Options" xml:space="preserve">
     <value>Optionen…</value>
   </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>Früherer Dateivorgang</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>Vorgang vom {0:g}. Verschoben: {1} · Ausgang unklar: {2} · Nicht begonnen: {3} · Übersprungen: {4}. Bitte prüfe die unklaren Einträge vor einem neuen Vorgang.</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>Verschiebung bestätigt</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>Ausgang unklar</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>Nicht begonnen</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>Übersprungen</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>Bericht quittieren</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>Beim nächsten Start wieder anzeigen</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>Das Vorgangsjournal konnte nicht verarbeitet werden. Bitte prüfe die betroffenen Dateien vor einem neuen Vorgang.
+{0}
+{1}</value>
+  </data>
 </root>

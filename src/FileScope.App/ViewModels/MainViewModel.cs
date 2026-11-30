@@ -24,6 +24,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly IConfirmationService _confirmation;
     private readonly IFileMoveService _fileMover;
     private readonly IFileMoveReportService _moveReports;
+    private readonly string _journalDirectory;
     private FileRowViewModel[] _selectedRows = [];
     private HashSet<FileRowViewModel>? _listedRows;
     private readonly FileShellCommands<FileRowViewModel> _fileActions;
@@ -73,7 +74,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel(IFileAnalysisService analysis, IFilePickerService picker, LocalizationService strings,
         OptionsViewModel options, IFolderScanner folderScanner, IResultExporter exporter, IConfirmationService confirmation,
-        IFileShellService fileShell, IFileMoveService fileMover, IFileMoveReportService moveReports)
+        IFileShellService fileShell, IFileMoveService fileMover, IFileMoveReportService moveReports, string journalDirectory)
     {
         _analysis = analysis;
         _picker = picker;
@@ -82,6 +83,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _confirmation = confirmation;
         _fileMover = fileMover;
         _moveReports = moveReports;
+        _journalDirectory = journalDirectory;
         _strings = strings;
         Options = options;
         // Restore before attaching change handlers: initialization must not save
@@ -520,11 +522,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var folder = SignatureMoveSelection.FolderName(status, _strings);
         var listedPaths = new HashSet<string>(_paths, StringComparer.OrdinalIgnoreCase);
         var token = BeginFileOperation("MovingFiles");
+        using var journal = new FileOperationJournal(_journalDirectory);
         IReadOnlyList<FileMoveResult> results;
         try
         {
             // The service records cancellation per file, preserving completed moves.
-            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths, token));
+            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths, journal, token));
             foreach (var result in results)
             {
                 if (result.Outcome != FileMoveOutcome.Moved || result.DestinationPath is null) continue;
@@ -539,7 +542,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         finally { EndFileOperation(); }
         if (_disposed) return;
         RefreshView();
-        _moveReports.Show(results);
+        _moveReports.Show(results, journal);
     }
 
     private CancellationToken BeginFileOperation(string status)

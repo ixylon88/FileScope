@@ -1,3 +1,4 @@
+using FileScope.Core.Files;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     private readonly ResultsViewModel _model;
     private readonly DuplicateScanner _scanner;
     private readonly CleanupService _cleanup;
+    private readonly string _journalDirectory;
     private readonly SettingsStore _store;
     private readonly IThemeService _theme;
     private readonly WindowPlacement _placement;
@@ -47,11 +49,12 @@ public partial class MainWindow : Window
     private bool CanRecycle => _job is null && _model.MarkedCount > 0;
 
     public MainWindow(ResultsViewModel model, DuplicateScanner scanner, CleanupService cleanup,
-        Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell)
+        Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory)
     {
         _model = model;
         _scanner = scanner;
         _cleanup = cleanup;
+        _journalDirectory = journalDirectory;
         _preferences = preferences;
         _store = store;
         _theme = theme;
@@ -264,14 +267,15 @@ public partial class MainWindow : Window
 
     private async Task RecycleAsync(IReadOnlyList<CleanupItem> items)
     {
-        IReadOnlyList<RecycleResult> result = [];
+        using var journal = new FileOperationJournal(_journalDirectory);
+        IReadOnlyList<RecycleResult>? result = null;
         await RunJobAsync(async token =>
         {
             // The shell transfer provider lives on one STA for the entire operation.
             var completion = new TaskCompletionSource<IReadOnlyList<RecycleResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
-                try { completion.SetResult(_cleanup.Execute(items, _progress, token)); }
+                try { completion.SetResult(_cleanup.Execute(items, journal, _progress, token)); }
                 catch (Exception ex) { completion.SetException(ex); }
             })
             { IsBackground = true };
@@ -282,12 +286,14 @@ public partial class MainWindow : Window
             _model.RemoveMoved(result);
         });
 
+        if (result == null) return;
         var moved = result.Count(item => item.Moved);
         ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, items.Count), ReportLines));
+        OperationJournalReports.AfterReport(journal, this);
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
         {
-            var lines = result.Select(item => $"{strings[item.Moved ? "Moved" : "Skipped"]} · {item.File.Path}  {item.Reason}").ToList();
+            var lines = result.Select(item => $"{strings[item.Moved ? "Moved" : item.Unconfirmed ? "JournalUnconfirmed" : "Skipped"]} · {item.File.Path}  {item.Reason}").ToList();
             if (result.Count < items.Count) lines.Add(strings.Format("Unprocessed", items.Count - result.Count));
             return lines;
         }
