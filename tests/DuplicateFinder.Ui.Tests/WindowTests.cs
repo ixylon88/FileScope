@@ -898,12 +898,7 @@ public sealed partial class WindowTests
         public object? GetService(Type serviceType) => serviceType == typeof(IProvideValueTarget) ? this : null;
     }
 
-    private static void DrainLayout()
-    {
-        var frame = new DispatcherFrame();
-        _ = Dispatcher.CurrentDispatcher.InvokeAsync(() => frame.Continue = false, DispatcherPriority.ApplicationIdle);
-        Dispatcher.PushFrame(frame);
-    }
+    private static void DrainLayout() => WpfTestHost.DrainLayout();
 
     private static void InOptions(MainWindow owner, Action<OptionsWindow> inspect)
     {

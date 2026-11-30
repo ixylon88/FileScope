@@ -1,8 +1,5 @@
-using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Ui.Tests;
@@ -27,7 +24,7 @@ public sealed partial class WindowTests
         window.Height = 560;
         window.UpdateLayout();
         var grid = (DataGrid)window.FindName("Files");
-        var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+        var scroll = new ResultGridScrollChecks(grid);
         Expander Group(int number) => VisualChildren<Expander>(grid)
             .Single(g => AutomationProperties.GetName(g) == strings.Format("GroupNumber", number));
 
@@ -41,55 +38,22 @@ public sealed partial class WindowTests
         ToggleGroupHeader(grid, first);
         Group(groups - 2).IsExpanded = true;
         window.UpdateLayout();
-        if (SystemParameters.WheelScrollLines != 0) ScrollBackAcrossGroupHeaders(viewer);
+        scroll.CheckWheelRoundTripFromTop();
 
-        viewer.ScrollToBottom();
-        DrainLayout();
+        scroll.ScrollToBottom();
         Group(1).IsExpanded = true;
         window.UpdateLayout();
-        viewer.ScrollToBottom();
-        DrainLayout();
+        scroll.ScrollToBottom();
 
         var realized = VisualChildren<DataGridRow>(grid).ToArray();
         Assert.IsTrue(realized.Any(row => row.IsVisible));
         Assert.IsTrue(realized.Length < largeGroupSize / 2, $"Realized {realized.Length} of {largeGroupSize} rows.");
         Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < groups / 2, "Off-screen groups must be virtualized.");
-        if (SystemParameters.WheelScrollLines != 0)
-        {
-            var bottom = viewer.VerticalOffset;
-            Wheel(viewer, 120);
-            Assert.IsTrue(viewer.VerticalOffset < bottom, $"Wheel up in the large open group: {bottom} to {viewer.VerticalOffset}.");
-        }
+        scroll.CheckWheelUp();
 
-        // Use the same routed command as a vertical scroll thumb dragged back to the top.
-        ScrollBar.ScrollToVerticalOffsetCommand.Execute(0d, viewer);
-        DrainLayout();
-        Assert.AreEqual(0d, viewer.VerticalOffset);
+        scroll.CheckScrollBarReturnsToTop();
         Assert.IsTrue(Group(groups).IsExpanded);
         Assert.IsFalse(Group(groups - 1).IsExpanded);
         Assert.IsTrue(Group(groups - 2).IsExpanded);
     }).WaitAsync(TimeSpan.FromSeconds(45));
-
-    private static void ScrollBackAcrossGroupHeaders(ScrollViewer viewer)
-    {
-        for (var i = 0; i < 10; i++) Wheel(viewer, -120);
-        var belowTop = viewer.VerticalOffset;
-        Assert.IsTrue(belowTop > 0);
-
-        Wheel(viewer, 120);
-        Assert.IsTrue(viewer.VerticalOffset < belowTop, $"Wheel up across groups: {belowTop} to {viewer.VerticalOffset}.");
-        for (var i = 0; i < 30 && viewer.VerticalOffset > 0; i++) Wheel(viewer, 120);
-        Assert.AreEqual(0d, viewer.VerticalOffset, "Repeated wheel input must reach the open group at the top.");
-    }
-
-    private static void Wheel(ScrollViewer viewer, int delta)
-    {
-        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
-        {
-            RoutedEvent = UIElement.MouseWheelEvent
-        };
-        viewer.RaiseEvent(wheel);
-        DrainLayout();
-        Assert.IsTrue(wheel.Handled);
-    }
 }
