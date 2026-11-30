@@ -10,9 +10,11 @@ namespace FileScope.Shared.Dialogs;
 public partial class ReportDialog : Window
 {
     private readonly bool _canConfirm;
+    private bool _chooseLine;
+    public int SelectedLine => Lines.SelectedIndex;
 
     public RelayCommand CloseCommand => field ??= new(Close);
-    public RelayCommand ConfirmCommand => field ??= new(() => DialogResult = true, () => _canConfirm);
+    public RelayCommand ConfirmCommand => field ??= new(() => DialogResult = true, () => _canConfirm && (!_chooseLine || SelectedLine >= 0));
 
     private ReportDialog(string titleKey, string? confirmationKey, WindowSize? size)
     {
@@ -51,7 +53,23 @@ public partial class ReportDialog : Window
         var dialog = new ReportDialog(titleKey, confirmationKey, null);
         if (dismissKey != null) dialog.CloseButton.SetBinding(ContentControl.ContentProperty, LocExtension.CreateBinding(dismissKey));
         dialog.Lines.Visibility = Visibility.Visible;
-        dialog.Localize(summary, strings => dialog.Lines.ItemsSource = lines(strings));
+        dialog.Localize(summary, strings =>
+        {
+            var selected = dialog.SelectedLine;
+            dialog.Lines.ItemsSource = lines(strings);
+            if (dialog._chooseLine && dialog.Lines.Items.Count > 0)
+                dialog.Lines.SelectedIndex = Math.Clamp(selected, 0, dialog.Lines.Items.Count - 1);
+        });
+        return dialog;
+    }
+
+    public static ReportDialog ChooseLine(string titleKey, Func<LocalizationService, string> summary,
+        Func<LocalizationService, IReadOnlyList<string>> lines, string openKey)
+    {
+        var dialog = ForLines(titleKey, summary, lines, openKey, "Close");
+        dialog._chooseLine = true;
+        dialog.ConfirmButton.IsDefault = true;
+        dialog.Lines.SelectionChanged += (_, _) => dialog.ConfirmCommand.NotifyCanExecuteChanged();
         return dialog;
     }
 

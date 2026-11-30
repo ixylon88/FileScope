@@ -31,32 +31,55 @@ public sealed class JournalRecoveryUiTests
 
                 var owner = new Window { ShowInTaskbar = false, ShowActivated = false };
                 owner.Show();
+                var inboxVisits = 0;
                 var reports = 0;
                 ReadReports(dialog =>
                 {
-                    var lines = ((ListBox)dialog.FindName("Lines")).Items.Cast<string>().ToArray();
-                    reports++;
+                    var list = (ListBox)dialog.FindName("Lines");
+                    var lines = list.Items.Cast<string>().ToArray();
                     Assert.IsFalse(lines.Any(line => line.Contains("still working", StringComparison.Ordinal)));
-                    if (lines.Length == 1)
+                    if (dialog.Title == strings["JournalInbox"])
                     {
-                        Assert.AreEqual($"{strings["JournalMoved"]} · first", lines[0]);
+                        inboxVisits++;
+                        if (inboxVisits == 3)
+                        {
+                            Assert.HasCount(1, lines);
+                            Assert.EndsWith("second", lines[0]);
+                            dialog.CloseCommand.Execute(null);
+                            return;
+                        }
+
+                        // Open the second job first. Deferring it must leave both entries in the overview.
+                        Assert.HasCount(2, lines);
+                        var name = inboxVisits == 1 ? "second" : "first";
+                        list.SelectedItem = lines.Single(line => line.EndsWith(name, StringComparison.Ordinal));
+                        dialog.ConfirmCommand.Execute(null);
+                        return;
+                    }
+
+                    reports++;
+                    if (reports == 1)
+                    {
+                        CollectionAssert.AreEqual(new[] { $"{strings["JournalUnconfirmed"]} · second", $"{strings["JournalPending"]} · third" }, lines);
                         dialog.CloseCommand.Execute(null);
                     }
                     else
                     {
-                        CollectionAssert.AreEqual(new[] { $"{strings["JournalUnconfirmed"]} · second", $"{strings["JournalPending"]} · third" }, lines);
+                        Assert.AreEqual($"{strings["JournalMoved"]} · first", lines.Single());
                         dialog.ConfirmCommand.Execute(null);
                     }
                 });
 
+                Assert.AreEqual(3, inboxVisits);
                 Assert.AreEqual(2, reports);
                 Assert.HasCount(2, FileOperationJournal.PendingFiles(directory)); // Deferred report and live writer.
                 ReadReports(dialog =>
                 {
                     reports++;
-                    Assert.HasCount(1, ((ListBox)dialog.FindName("Lines")).Items);
+                    Assert.AreEqual(strings["JournalTitle"], dialog.Title, "a single pending report opens directly");
+                    Assert.HasCount(2, ((ListBox)dialog.FindName("Lines")).Items);
                     var deferredPath = FileOperationJournal.PendingFiles(directory).Single(path => path != live.FileName);
-                    Assert.IsNull(FileOperationJournal.OpenPending(deferredPath), "Another instance cannot claim a visible report.");
+                    Assert.IsNull(FileOperationJournal.OpenPending(deferredPath), "another instance cannot claim a visible report");
                     dialog.ConfirmCommand.Execute(null);
                 });
 

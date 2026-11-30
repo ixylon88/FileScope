@@ -502,7 +502,7 @@ public sealed partial class DuplicateTests
         internal string[] Paths(string stage) => Updates.Where(update => update.Stage == stage).Select(update => update.Path).ToArray();
     }
 
-    private sealed class Facts : IFileFacts
+    internal sealed class Facts : IFileFacts
     {
         internal Dictionary<string, FileKey> Keys { get; } = [];
         internal Dictionary<string, uint> Links { get; } = [];

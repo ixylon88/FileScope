@@ -440,4 +440,16 @@
 {0}
 {1}</value>
   </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>待查看的文件操作</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>有 {0} 份待查看的报告。请选择要查看的操作。</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · 共 {1} 个文件 · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>打开报告</value>
+  </data>
 </root>

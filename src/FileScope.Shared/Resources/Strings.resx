@@ -440,4 +440,16 @@
 {0}
 {1}</value>
   </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>Open file operations</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>Reports available: {0}. Select the operation you want to inspect.</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · Files: {1} · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>Open report</value>
+  </data>
 </root>

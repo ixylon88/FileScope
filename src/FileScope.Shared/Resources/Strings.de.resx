@@ -440,4 +440,16 @@
 {0}
 {1}</value>
   </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>Offene Dateivorgänge</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>Offene Berichte: {0}. Wähle den Vorgang, dessen Dateien du prüfen möchtest.</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · Dateien: {1} · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>Bericht öffnen</value>
+  </data>
 </root>

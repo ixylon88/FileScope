@@ -45,22 +45,40 @@ public sealed partial class FileOperationJournal
         { return null; }
     }
 
-    public JournalReport ReadReport()
+    /// <summary>The inbox reads only the plan header. Detailed receipts are read when a report is opened.</summary>
+    public JournalSummary ReadSummary()
+    {
+        using var reader = OpenReader(out var completeTail);
+        var plan = ReadPlan(reader, completeTail);
+        return new(FileName, plan.StartedAt, plan.Sources.Count, plan.Sources.Count == 0 ? "" : plan.Sources[0]);
+    }
+
+    private StreamReader OpenReader(out bool completeTail)
     {
         var stream = _stream ?? throw new InvalidOperationException("Open the pending journal first.");
-        // A newline terminates a committed record. A killed writer may leave even valid JSON without its terminator.
+        // A killed writer may leave even valid JSON without its terminating newline.
         if (stream.Length == 0) throw new InvalidDataException("Empty journal.");
         stream.Seek(-1, SeekOrigin.End);
-        var completeTail = stream.ReadByte() == '\n';
+        completeTail = stream.ReadByte() == '\n';
         stream.Position = 0;
-        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        return new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+    }
+
+    private static Plan ReadPlan(StreamReader reader, bool completeTail)
+    {
         var header = reader.ReadLine();
         if (header == null || (reader.EndOfStream && !completeTail)) throw new InvalidDataException("Incomplete journal plan.");
-
         var plan = JsonSerializer.Deserialize<Plan>(header, ReaderOptions);
         if (plan is not { Version: 1, Sources: not null } || plan.Sources.Any(string.IsNullOrEmpty))
             throw new InvalidDataException("Unrecognized journal plan.");
 
+        return plan;
+    }
+
+    public JournalReport ReadReport()
+    {
+        using var reader = OpenReader(out var completeTail);
+        var plan = ReadPlan(reader, completeTail);
         var entries = plan.Sources.Select(source => new JournalEntry(source, JournalState.Pending)).ToArray();
         while (reader.ReadLine() is { } line)
         {

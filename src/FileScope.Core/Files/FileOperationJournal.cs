@@ -7,6 +7,7 @@ namespace FileScope.Core.Files;
 public enum JournalState { Pending, Unconfirmed, Moved, Skipped }
 
 public sealed record JournalEntry(string Source, JournalState State, string? Detail = null);
+public sealed record JournalSummary(string FileName, DateTimeOffset StartedAt, int FileCount, string FirstSource);
 public sealed record JournalReport(DateTimeOffset StartedAt, string? DestinationFolder, IReadOnlyList<JournalEntry> Entries);
 
 /// <summary>A write-ahead journal for one batch. The exclusive handle also identifies a live batch to other instances.</summary>
