@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
@@ -13,6 +14,52 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task SpaceTogglesOnlyTheFocusedGroupOrFile() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace([FileAt(@"C:\archive\setup.exe", 3), FileAt(@"C:\backup\setup.exe", 1)]);
+        var window = ShowResults(model, new ThemeService(app));
+        var grid = (DataGrid)window.FindName("Files");
+        window.UpdateLayout();
+        var group = VisualChildren<Expander>(grid).Single();
+        var header = (ToggleButton)group.Template.FindName("HeaderSite", group);
+        var changes = 0;
+        group.Expanded += (_, _) => changes++;
+        group.Collapsed += (_, _) => changes++;
+
+        Assert.IsTrue(header.Focus());
+        PressKey(Key.Space);
+        DrainLayout();
+        Assert.IsTrue(group.IsExpanded);
+        Assert.AreEqual(1, changes);
+        Assert.AreEqual(0, model.MarkedCount);
+
+        var file = model.Rows[1];
+        var cell = VisualChildren<DataGridCell>(grid).Single(c => c.Column == grid.Columns[1] && c.DataContext == file);
+        var box = VisualChildren<CheckBox>(grid).Single(c => c.DataContext == file);
+        var markChanges = 0;
+        file.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(ResultRow.Marked)) markChanges++; };
+        Assert.IsTrue(cell.Focus());
+        PressKey(Key.Space);
+        Assert.IsTrue(box.IsChecked);
+        Assert.IsTrue(file.Marked);
+        Assert.AreEqual(1, markChanges);
+        Assert.AreEqual(1, model.MarkedCount);
+
+        PressKey(Key.Space);
+        Assert.IsFalse(box.IsChecked);
+        Assert.AreEqual(2, markChanges);
+        Assert.AreEqual(0, model.MarkedCount);
+        Assert.AreEqual(1, changes);
+
+        Assert.IsTrue(header.Focus());
+        PressKey(Key.Space);
+        Assert.IsFalse(group.IsExpanded);
+        Assert.AreEqual(2, changes);
+        Assert.AreEqual(0, model.MarkedCount);
+    });
+
     [TestMethod]
     public Task TableShortcutsSelectAndCopyFilteredRowsIndependentlyOfRecycleMarks() => WpfTestHost.RunAsync((app, strings) =>
     {
@@ -74,33 +121,40 @@ public sealed partial class WindowTests
 
     private static void PressKey(Key key, ModifierKeys modifier = ModifierKeys.None)
     {
-        var target = Assert.IsInstanceOfType<UIElement>(Keyboard.FocusedElement);
         var original = new byte[256];
         Assert.AreNotEqual(0, GetKeyboardState(original));
 
         // WPF reads modifiers from this STA thread's input queue, even for routed key events.
         var state = new byte[256];
-        state[KeyInterop.VirtualKeyFromKey(key)] = 0x80;
+        var virtualKey = KeyInterop.VirtualKeyFromKey(key);
+        state[virtualKey] = 0x80;
         if (modifier == ModifierKeys.Shift) state[0x10] = state[KeyInterop.VirtualKeyFromKey(Key.LeftShift)] = 0x80;
         if (modifier == ModifierKeys.Control) state[0x11] = state[KeyInterop.VirtualKeyFromKey(Key.LeftCtrl)] = 0x80;
 
         try
         {
             Assert.AreNotEqual(0, SetKeyboardState(state));
-            var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target)!, Environment.TickCount, key)
-            {
-                RoutedEvent = Keyboard.PreviewKeyDownEvent
-            };
-            target.RaiseEvent(args);
-            if (!args.Handled)
-            {
-                args.RoutedEvent = Keyboard.KeyDownEvent;
-                target.RaiseEvent(args);
-            }
+            Route(Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent);
+
+            // A native ToggleButton clicks when Space is released. Focus can change on key-down.
+            state[virtualKey] = 0;
+            Assert.AreNotEqual(0, SetKeyboardState(state));
+            Route(Keyboard.PreviewKeyUpEvent, Keyboard.KeyUpEvent);
         }
         finally
         {
             Assert.AreNotEqual(0, SetKeyboardState(original));
+        }
+
+        void Route(RoutedEvent preview, RoutedEvent bubble)
+        {
+            var target = Assert.IsInstanceOfType<UIElement>(Keyboard.FocusedElement);
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target)!, Environment.TickCount, key)
+            { RoutedEvent = preview };
+            target.RaiseEvent(args);
+            if (args.Handled) return;
+            args.RoutedEvent = bubble;
+            target.RaiseEvent(args);
         }
     }
 

@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using DuplicateFinder.App.ViewModels;
 using FileScope.Ui.Tests;
 
@@ -7,6 +9,32 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    private static void InspectOwnedDialogs(Window owner, Action<Window> inspect, Action run)
+    {
+        var inspections = new List<DispatcherOperation>();
+        void OnEnterModal(object? sender, EventArgs args)
+        {
+            // Each ShowDialog starts its own dispatcher frame, including reports opened after a worker returns.
+            inspections.Add(owner.Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = owner.OwnedWindows.Cast<Window>().Single(window => window.IsVisible);
+                try { inspect(dialog); }
+                finally { if (dialog.IsVisible) dialog.Close(); }
+            }, DispatcherPriority.ApplicationIdle));
+        }
+
+        ComponentDispatcher.EnterThreadModal += OnEnterModal;
+        try { run(); }
+        finally
+        {
+            ComponentDispatcher.EnterThreadModal -= OnEnterModal;
+            foreach (var inspection in inspections) inspection.Abort();
+        }
+
+        // Surface assertions from the nested modal frame on the MSTest thread.
+        foreach (var inspection in inspections) inspection.Task.GetAwaiter().GetResult();
+    }
+
     [TestMethod]
     public Task ReportVirtualizesLongListsAndRequiresExplicitConfirmation() => WpfTestHost.RunAsync((app, strings) =>
     {

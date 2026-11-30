@@ -1,7 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
+using System.Windows.Interop;
 using DuplicateFinder.App.ViewModels;
 using FileScope.Ui.Tests;
 using static FileScope.Ui.Tests.FileMenuChecks;
@@ -12,6 +15,111 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task RecycledRowUsesItsCurrentExplorerPathAndTheOriginalRecycleMark() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace(Enumerable.Range(0, 400).Select(index => FileAt($@"C:\copies\{index:D3}\setup.exe", 1)));
+        var shell = new RecordingFileShell();
+        var bin = new RecordingRecycleBin();
+        var window = ShowResults(model, new ThemeService(app), shell: shell, recycleBin: bin);
+        window.Height = 560;
+        var grid = ExpandResults(window);
+        var checkedFile = model.Rows[1];
+        var checkbox = VisualChildren<CheckBox>(grid).Single(box => box.DataContext == checkedFile);
+        var container = DataGridRow.GetRowContainingElement(checkbox);
+        var menu = container.ContextMenu;
+        ((IToggleProvider)new CheckBoxAutomationPeer(checkbox).GetPattern(PatternInterface.Toggle)!).Toggle();
+        Assert.IsTrue(checkedFile.Marked);
+
+        // WPF chooses which off-screen container to reuse. Follow this particular one to its next file.
+        ResultRow? clickedFile = null;
+        for (var index = 60; index < model.Rows.Count; index += 30)
+        {
+            grid.ScrollIntoView(model.Rows[index], grid.Columns[1]);
+            DrainLayout();
+            if (container.Item is ResultRow row && row != checkedFile && grid.IsAncestorOf(container))
+            {
+                clickedFile = row;
+                break;
+            }
+        }
+        Assert.IsNotNull(clickedFile, "The container of the checked file must have been recycled.");
+        Assert.AreEqual(checkedFile.File.Name, clickedFile.File.Name);
+        Assert.AreNotEqual(checkedFile.File.Path, clickedFile.File.Path);
+
+        grid.ScrollIntoView(clickedFile, grid.Columns[1]);
+        DrainLayout();
+        Assert.AreSame(clickedFile, container.Item);
+        Assert.IsFalse(VisualChildren<CheckBox>(container).Single().IsChecked);
+        var cell = VisualChildren<DataGridCell>(container).Single(item => item.Column == grid.Columns[1]);
+        try
+        {
+            RightClick(window, cell);
+            Assert.IsTrue(menu.IsOpen);
+            Assert.AreSame(clickedFile, grid.SelectedItem);
+            InvokeMenuItem(MenuFor(menu, window.ShowInExplorerCommand));
+            DrainLayout();
+            CollectionAssert.AreEqual(new[] { ("explorer", clickedFile.File.Path) }, shell.Requests);
+
+            menu.IsOpen = false;
+            DrainLayout();
+            RightClick(window, cell);
+            Assert.IsTrue(menu.IsOpen);
+            var paths = ReadRecycleConfirmation(window, MenuFor(menu, window.RecycleCommand));
+            CollectionAssert.AreEqual(new[] { checkedFile.File.Path }, paths);
+        }
+        finally { menu.IsOpen = false; }
+
+        grid.ScrollIntoView(checkedFile, grid.Columns[0]);
+        DrainLayout();
+        Assert.IsTrue(VisualChildren<CheckBox>(grid).Single(box => box.DataContext == checkedFile).IsChecked);
+        Assert.AreEqual(1, model.MarkedCount);
+        Assert.IsEmpty(bin.Paths);
+    });
+
+    private static void RightClick(Window window, DataGridCell cell)
+    {
+        var center = new Point(cell.ActualWidth / 2, cell.ActualHeight / 2);
+        var position = cell.TranslatePoint(center, window);
+        var hit = window.InputHitTest(position) as DependencyObject;
+        Assert.IsTrue(hit == cell || (hit != null && cell.IsAncestorOf(hit)), "The clicked cell must be visible.");
+
+        // Send client-coordinate mouse messages only to the test window. Leave the desktop pointer in place.
+        const uint mouseMove = 0x0200, rightDown = 0x0204, rightUp = 0x0205;
+        var source = (HwndSource)PresentationSource.FromVisual(window)!;
+        var pixels = source.CompositionTarget.TransformToDevice.Transform(position);
+        var point = (nint)(((int)Math.Round(pixels.Y) << 16) | ((int)Math.Round(pixels.X) & 0xffff));
+        Assert.IsTrue(Mouse.Capture(window, CaptureMode.SubTree));
+        try
+        {
+            SendMessage(source.Handle, mouseMove, 0, point);
+            SendMessage(source.Handle, rightDown, 2, point);
+            SendMessage(source.Handle, rightUp, 0, point);
+        }
+        finally { if (Mouse.Captured == window) Mouse.Capture(null); }
+        DrainLayout();
+    }
+
+#pragma warning disable SYSLIB1054 // Keep the WPF test project free of unsafe code.
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
+#pragma warning restore SYSLIB1054
+
+    private static string[] ReadRecycleConfirmation(Window window, MenuItem recycle)
+    {
+        string[]? paths = null;
+        InspectOwnedDialogs(window, dialog =>
+        {
+            var report = Assert.IsInstanceOfType<ReportDialog>(dialog);
+            Assert.IsTrue(((Button)report.FindName("ConfirmButton")).IsVisible);
+            paths = ((ListBox)report.FindName("Lines")).Items.Cast<string>().ToArray();
+        }, () => { InvokeMenuItem(recycle); DrainLayout(); });
+        Assert.IsNotNull(paths);
+        return paths;
+    }
+
     [TestMethod]
     public Task FileMenuUsesSingleSelectionAndConfirmsTheSameRecycleMarksAsTheToolbar() =>
         WpfTestHost.RunAsync((app, strings) =>
@@ -78,17 +186,7 @@ public sealed partial class WindowTests
             Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled && recycle.IsEnabled);
 
             // Cancel the real confirmation after recording its proposed paths.
-            string[]? proposed = null;
-            _ = window.Dispatcher.InvokeAsync(() =>
-            {
-                var dialog = app.Windows.OfType<ReportDialog>().SingleOrDefault(report => report.Owner == window);
-                if (dialog == null) return;
-                try { proposed = ((ListBox)dialog.FindName("Lines")).Items.Cast<string>().ToArray(); }
-                finally { dialog.Close(); }
-            }, DispatcherPriority.ApplicationIdle);
-            InvokeMenuItem(recycle);
-            DrainLayout();
-            Assert.IsNotNull(proposed);
+            var proposed = ReadRecycleConfirmation(window, recycle);
             CollectionAssert.AreEqual(new[] { checkedFile.Path }, proposed);
             Assert.HasCount(2, model.Rows);
             Assert.AreEqual(1, model.MarkedCount);
