@@ -103,7 +103,7 @@ public sealed partial class WindowTests
     private static string[] ReadRecycleConfirmation(Window window, MenuItem recycle)
     {
         string[]? paths = null;
-        InspectOwnedDialogs(window, dialog =>
+        WpfTestHost.InspectOwnedDialogs(window, dialog =>
         {
             var report = Assert.IsInstanceOfType<ReportDialog>(dialog);
             Assert.IsTrue(((Button)report.FindName("ConfirmButton")).IsVisible);

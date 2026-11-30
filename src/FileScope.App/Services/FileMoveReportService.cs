@@ -6,7 +6,7 @@ namespace FileScope.App.Services;
 
 public interface IFileMoveReportService
 {
-    void Show(IReadOnlyList<FileMoveResult> results);
+    void Show(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null);
 }
 
 public sealed class FileMoveReportService : IFileMoveReportService
@@ -20,10 +20,11 @@ public sealed class FileMoveReportService : IFileMoveReportService
             new WindowSize(960, 640, 480, 320));
     }
 
-    public void Show(IReadOnlyList<FileMoveResult> results)
+    public void Show(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
     {
         var window = CreateDialog(results);
         if (Application.Current.MainWindow is { IsVisible: true } owner) window.Owner = owner;
         window.ShowDialog();
+        if (journal != null) OperationJournalReports.AfterReport(journal, window.Owner);
     }
 }

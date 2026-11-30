@@ -1,3 +1,4 @@
+using FileScope.Core.Files;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -140,9 +141,16 @@ public sealed partial class WindowsTests
             var facts = new WindowsFileFacts();
             var entry = new FoundFile(path, new(root.FullName, 1));
             using (var opened = File.OpenRead(path)) entry.Stamp = facts.Read(opened);
-            var result = new CleanupService(bin).Execute([new(entry, null)]).Single();
-            Assert.IsTrue(result.Moved, result.Reason);
+            using (var journal = new FileOperationJournal(root.FullName))
+            {
+                var result = new CleanupService(bin).Execute([new(entry, null)], journal, null, CancellationToken.None).Single();
+                Assert.IsTrue(result.Moved, result.Reason);
+            }
+
             Assert.IsFalse(File.Exists(path));
+            using var recovered = FileOperationJournal.OpenPending(Directory.GetFiles(root.FullName, "*.jsonl").Single());
+            Assert.IsNotNull(recovered);
+            Assert.AreEqual(JournalState.Moved, recovered.ReadReport().Entries.Single().State);
         }
         finally { root.Delete(true); }
     }

@@ -394,8 +394,8 @@ public sealed partial class UiTests
         mover.OnMove = (paths, folder, token) =>
         {
             entered.Set();
-            using var registration = token.Register(release.Set);
-            release.Wait(CancellationToken.None); // Cancellation releases the fake and returns partial results.
+            // A filesystem call already in progress may return only after the user has cancelled.
+            if (!release.Wait(TimeSpan.FromSeconds(10), CancellationToken.None)) throw new TimeoutException("Test move was not released.");
             return paths.Select((path, index) => new FileMoveResult(path,
                 Path.Combine(Path.GetDirectoryName(path)!, folder, Path.GetFileName(path)),
                 index == 0 ? FileMoveOutcome.Moved : token.IsCancellationRequested ? FileMoveOutcome.Cancelled : FileMoveOutcome.TargetExists)).ToArray();
@@ -494,6 +494,8 @@ public sealed partial class UiTests
             vm.MoveSelectedCommand.Execute(null);
             PumpUntil(() => entered.IsSet);
             vm.CancelCommand.Execute(null);
+            Assert.IsTrue(vm.IsBusy && !vm.CancelCommand.CanExecute(null), "the window accepted cancellation while the file operation was blocked");
+            release.Set();
             PumpUntil(() => !vm.IsBusy && reports.Results!.Any(result => result.Outcome == FileMoveOutcome.Cancelled));
             Assert.IsTrue(second.FullPath == Path.Combine(directory, "ohnesig", "second.exe") && vm.Rows[3].FullPath == paths[0]
                 && reports.Results!.Select(result => result.Outcome).SequenceEqual([FileMoveOutcome.Moved, FileMoveOutcome.Cancelled]),
@@ -2733,7 +2735,7 @@ public sealed partial class UiTests
         IFileMoveService? fileMover = null, IFileMoveReportService? moveReports = null) =>
         new(analysis, picker, strings, options, scanner ?? new FolderScanner(),
             exporter ?? new ResultExporter([new CsvExportStrategy(), new JsonExportStrategy()]), confirmation ?? new TestConfirmation(),
-            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports());
+            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 
     private sealed class RecordingFileMover : IFileMoveService
     {
@@ -2743,7 +2745,7 @@ public sealed partial class UiTests
         public int ThreadId { get; private set; }
         public Func<IReadOnlyList<string>, string, CancellationToken, IReadOnlyList<FileMoveResult>>? OnMove { get; set; }
         public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-            IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default)
+            IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default)
         {
             Sources = sources.ToArray();
             Folder = folderName;
@@ -2758,7 +2760,7 @@ public sealed partial class UiTests
     {
         public IReadOnlyList<FileMoveResult>? Results { get; private set; }
         public int ThreadId { get; private set; }
-        public void Show(IReadOnlyList<FileMoveResult> results)
+        public void Show(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
         {
             Results = results;
             ThreadId = Environment.CurrentManagedThreadId;

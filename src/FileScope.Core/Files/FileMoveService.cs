@@ -7,31 +7,76 @@ public enum FileMoveOutcome
     Moved, TargetExists, AlreadyInFolder, SourceMissing, SourceLink, TargetLink, TargetListed, Cancelled, Failed
 }
 
-public sealed record FileMoveResult(string SourcePath, string? DestinationPath, FileMoveOutcome Outcome, string? Detail = null);
+public sealed record FileMoveResult(string SourcePath, string? DestinationPath, FileMoveOutcome Outcome, string? Detail = null)
+{
+    public bool Unconfirmed { get; init; }
+}
 
 public interface IFileMoveService
 {
     IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-        IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default);
+        IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default) =>
+        MoveToSubfolder(sources, folderName, listedPaths, null, cancellationToken);
+
+    IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
+        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Moves each file into its own parent's subfolder, never replacing an existing path.</summary>
 public sealed class FileMoveService : IFileMoveService
 {
+    private readonly Action<string, string> _move;
+
+    public FileMoveService() : this((source, destination) => File.Move(source, destination, overwrite: false)) { }
+    internal FileMoveService(Action<string, string> move) => _move = move;
+
     public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-        IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default)
+        IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default) =>
+        MoveToSubfolder(sources, folderName, listedPaths, null, cancellationToken);
+
+    public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
+        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(listedPaths);
         if (!IsValidFolderName(folderName)) throw new ArgumentException("Expected a simple folder name with at most eight characters.", nameof(folderName));
+
+        if (journal != null)
+        {
+            // A caller can still edit the list behind IReadOnlyList after the plan is written.
+            sources = sources.ToArray();
+            journal.Prepare(sources, folderName);
+        }
+
         var results = new List<FileMoveResult>(sources.Count);
         foreach (var source in sources)
         {
-            // Return partial results on cancellation; never lose track of completed moves.
-            results.Add(cancellationToken.IsCancellationRequested
-                ? new FileMoveResult(source, null, FileMoveOutcome.Cancelled)
-                : MoveOne(source, folderName, listedPaths));
+            var index = results.Count;
+            if (cancellationToken.IsCancellationRequested)
+            {
+                results.Add(new(source, null, FileMoveOutcome.Cancelled));
+                continue;
+            }
+
+            try
+            {
+                var result = MoveOne(source, folderName, listedPaths, journal, index, cancellationToken);
+                if (result.Outcome != FileMoveOutcome.Moved && journal?.IsUnconfirmed(index) == true)
+                    result = result with { Unconfirmed = true };
+                results.Add(result);
+                if (result.Outcome != FileMoveOutcome.Cancelled)
+                    journal?.Finish(index, result.Outcome == FileMoveOutcome.Moved, result.Detail);
+            }
+            catch (IOException) when (journal?.WriteError != null)
+            {
+                // Include each untouched source in the live report. A completed move already has its result.
+                for (var pending = results.Count; pending < sources.Count; pending++)
+                    results.Add(new(sources[pending], null, FileMoveOutcome.Cancelled));
+
+                break;
+            }
         }
+
         return results.AsReadOnly();
     }
 
@@ -48,7 +93,8 @@ public sealed class FileMoveService : IFileMoveService
                 && stem[3] is >= '1' and <= '9');
     }
 
-    private static FileMoveResult MoveOne(string source, string folderName, IReadOnlySet<string> listedPaths)
+    private FileMoveResult MoveOne(string source, string folderName, IReadOnlySet<string> listedPaths,
+        FileOperationJournal? journal, int index, CancellationToken cancellationToken)
     {
         string? destination = null;
         try
@@ -70,12 +116,15 @@ public sealed class FileMoveService : IFileMoveService
             if (Path.Exists(destination)) return Result(FileMoveOutcome.TargetExists);
             // The native no-overwrite operation remains decisive if a target appears
             // after the preceding existence check. No copy/delete fallback is added here.
-            File.Move(source, destination, overwrite: false);
+            if (cancellationToken.IsCancellationRequested) return Result(FileMoveOutcome.Cancelled);
+            journal?.Starting(index, cancellationToken.ThrowIfCancellationRequested);
+            _move(source, destination);
             return Result(FileMoveOutcome.Moved);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return Result(FileMoveOutcome.Cancelled); }
         catch (FileNotFoundException ex) { return Result(FileMoveOutcome.SourceMissing, ex.Message); }
         catch (DirectoryNotFoundException ex) { return Result(FileMoveOutcome.SourceMissing, ex.Message); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (journal?.WriteError == null && ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
             return Result(FileMoveOutcome.Failed, ex.Message);
         }

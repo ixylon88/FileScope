@@ -174,6 +174,15 @@
   <data name="ShortcutsHint" xml:space="preserve">
     <value>表格快捷键在结果表格获得键盘焦点时生效。在文本框中使用常规文本快捷键。</value>
   </data>
+  <data name="FileMoveHelpHeading" xml:space="preserve">
+    <value>移动文件</value>
+  </data>
+  <data name="FileMoveLockHelp" xml:space="preserve">
+    <value>如果 Windows 报告文件被占用，应用会记录该路径并继续处理下一个文件，不会自动重试。</value>
+  </data>
+  <data name="FileMoveVolumeHelp" xml:space="preserve">
+    <value>一般来说，跨卷移动时，Windows 会先复制文件，再删除源文件。如果删除失败，两份文件都可能保留。</value>
+  </data>
   <data name="ShortcutsGroupActions" xml:space="preserve">
     <value>操作</value>
   </data>
@@ -410,5 +419,46 @@
   </data>
   <data name="Options" xml:space="preserve">
     <value>选项…</value>
+  </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>上次文件操作</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>操作开始于 {0:g}。已移动 {1} 项，结果不明 {2} 项，尚未开始 {3} 项，已跳过 {4} 项。请在开始新操作前检查结果不明的文件。</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>已确认移动</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>结果不明</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>尚未开始</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>确认已阅</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>下次启动时再次显示</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>无法处理操作日志。请在开始新操作之前检查相关文件。
+{0}
+{1}</value>
+  </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>待查看的文件操作</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>有 {0} 份待查看的报告。请选择要查看的操作。</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · 共 {1} 个文件 · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>打开报告</value>
   </data>
 </root>

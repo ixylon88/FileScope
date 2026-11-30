@@ -228,6 +228,9 @@
   <data name="LastCopy" xml:space="preserve">
     <value>This selection includes all known copies of {0:N0} contents or stream variants.</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>Both cleanup and manual recycling use only the Windows Recycle Bin. A move is confirmed when Windows returns a Recycle Bin item. If the outcome is unclear, check the original folder and the Recycle Bin.</value>
+  </data>
   <data name="ShortcutScanKeys" xml:space="preserve">
     <value>F5</value>
   </data>

@@ -228,6 +228,9 @@
   <data name="LastCopy" xml:space="preserve">
     <value>对于 {0:N0} 项文件内容或数据流变体，已选中全部已知副本。</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>自动清理和手动移除都只使用 Windows 回收站。Windows 返回回收站项目后，才会将文件标记为已移动。如果结果不明，请检查原文件夹和回收站。</value>
+  </data>
   <data name="ShortcutScanKeys" xml:space="preserve">
     <value>F5</value>
   </data>

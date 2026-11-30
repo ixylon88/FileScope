@@ -37,4 +37,4 @@ public sealed record CleanupPlan(IReadOnlyList<CleanupItem> Items)
     }
 }
 
-public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason);
+public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason, bool Unconfirmed = false);

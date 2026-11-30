@@ -660,6 +660,9 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>检查失败</value>
   </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope 将每个文件移到同一卷上按签名状态命名的子文件夹中，并保留已有的目标文件。如果结果不明，请先检查源文件夹和目标文件夹，再重试。</value>
+  </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Ctrl+O</value>
   </data>
