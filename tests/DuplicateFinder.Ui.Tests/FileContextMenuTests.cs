@@ -1,10 +1,8 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using DuplicateFinder.App.ViewModels;
 using FileScope.Ui.Tests;
 using static FileScope.Ui.Tests.FileMenuChecks;
@@ -85,27 +83,22 @@ public sealed partial class WindowTests
         var hit = window.InputHitTest(position) as DependencyObject;
         Assert.IsTrue(hit == cell || (hit != null && cell.IsAncestorOf(hit)), "The clicked cell must be visible.");
 
-        // Send client-coordinate mouse messages only to the test window. Leave the desktop pointer in place.
-        const uint mouseMove = 0x0200, rightDown = 0x0204, rightUp = 0x0205;
-        var source = (HwndSource)PresentationSource.FromVisual(window)!;
-        var pixels = source.CompositionTarget.TransformToDevice.Transform(position);
-        var point = (nint)(((int)Math.Round(pixels.Y) << 16) | ((int)Math.Round(pixels.X) & 0xffff));
-        Assert.IsTrue(Mouse.Capture(window, CaptureMode.SubTree));
+        // WPF opens mouse context menus on the element under the pointer. Capture the hit cell
+        // for this press and release so the test also works on unattended Windows desktops.
+        Assert.IsTrue(cell.CaptureMouse());
         try
         {
-            SendMessage(source.Handle, mouseMove, 0, point);
-            SendMessage(source.Handle, rightDown, 2, point);
-            SendMessage(source.Handle, rightUp, 0, point);
+            Mouse.Synchronize();
+            Assert.AreSame(cell, Mouse.DirectlyOver);
+            RightButton(Mouse.PreviewMouseDownEvent);
+            RightButton(Mouse.PreviewMouseUpEvent);
         }
-        finally { if (Mouse.Captured == window) Mouse.Capture(null); }
+        finally { if (cell.IsMouseCaptured) cell.ReleaseMouseCapture(); }
         DrainLayout();
-    }
 
-#pragma warning disable SYSLIB1054 // Keep the WPF test project free of unsafe code.
-    [DllImport("user32.dll", EntryPoint = "SendMessageW", ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
-#pragma warning restore SYSLIB1054
+        void RightButton(RoutedEvent routedEvent) => InputManager.Current.ProcessInput(
+            new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = routedEvent, Source = cell });
+    }
 
     private static string[] ReadRecycleConfirmation(Window window, MenuItem recycle)
     {
