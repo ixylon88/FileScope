@@ -2718,19 +2718,7 @@ public sealed partial class UiTests
 
     private static void DrainDispatcher() => WpfTestHost.DrainLayout();
 
-    private static void PumpUntil(Func<bool> condition)
-    {
-        if (condition()) { DrainDispatcher(); return; }
-        var clock = Stopwatch.StartNew();
-        var frame = new DispatcherFrame();
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
-        timer.Tick += (_, _) => { if (condition() || clock.Elapsed > TimeSpan.FromSeconds(10)) frame.Continue = false; };
-        timer.Start();
-        try { Dispatcher.PushFrame(frame); }
-        finally { timer.Stop(); }
-        if (!condition()) throw new TimeoutException("UI check timed out.");
-        DrainDispatcher();
-    }
+    private static void PumpUntil(Func<bool> condition) => WpfTestHost.PumpUntil(condition);
 
     private sealed class EmptyPicker : IFilePickerService
     {

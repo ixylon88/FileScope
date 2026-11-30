@@ -18,11 +18,13 @@ using DuplicateFinder.App;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
+using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
 using FileScope.Core.Models;
 using FileScope.Presentation.Tests;
+using FileScope.TestSupport;
 using FileScope.Ui.Tests;
 
 using static FileScope.Ui.Tests.VisualTreeQueries;
@@ -36,10 +38,7 @@ public sealed partial class WindowTests
     private SettingsStore Store => new(Path.Combine(_settingsFolder, "settings.json"));
 
     [TestCleanup]
-    public void RemoveSettings()
-    {
-        if (Directory.Exists(_settingsFolder)) Directory.Delete(_settingsFolder, true);
-    }
+    public Task RemoveSettings() => Directory.Exists(_settingsFolder) ? TestDirectory.DeleteAsync(_settingsFolder) : Task.CompletedTask;
 
     private static FoundFile FileAt(string name, int priority) => new(name, new("search", priority))
     { Group = 1, Variant = 1, Streams = StreamComparison.Identical };
@@ -616,9 +615,10 @@ public sealed partial class WindowTests
         Assert.AreEqual(Visibility.Hidden, meter.Visibility);
     });
 
-    private MainWindow ShowResults(ResultsViewModel model, IThemeService theme, Preferences? preferences = null, IFileShellService? shell = null)
+    private MainWindow ShowResults(ResultsViewModel model, IThemeService theme, Preferences? preferences = null,
+        IFileShellService? shell = null, IRecycleBin? recycleBin = null)
     {
-        var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(new WindowsRecycleBin()),
+        var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(recycleBin ?? new RecordingRecycleBin()),
             preferences ?? new Preferences(), Store, theme, shell ?? new FileShellService());
         window.Show();
         return window;
