@@ -174,6 +174,10 @@ Kurz erklärt: `\.` steht für einen echten Punkt, `$` für das Ende und `^` fü
 
 Ein ungültiges Muster wird direkt am Feld gemeldet; die Dateiaufnahme bleibt bis zur Korrektur gesperrt. Dauert eine Prüfung zu lange, wird die neue Aufnahme abgebrochen, ohne einen Teil ihrer Treffer hinzuzufügen. Bereits vorhandene Ergebnisse bleiben erhalten. Nach einer erfolgreichen Aufnahme nennt die Statusleiste auch die Zahl der durch den Filter ausgeschlossenen Kandidaten.
 
+### Wenn das Fenster nicht mehr reagiert
+
+Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf den betroffenen Prozess klicken (`FileScope.App.exe` oder `DuplicateFinder.App.exe`) und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
+
 ## Funktionen im Detail
 
 ### Startanzeige
@@ -648,11 +652,11 @@ Aktueller Ausführungsstand:
 | PowerShell-Skripte | **94 Prüfbedingungen unter Linux bestanden**, darunter VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen. |
 | Core | **36 Fälle** für Prüfsummen, Dateisuche, Exporte, PE/NE, Metadaten und Signaturen. Geprüft werden auch die Zuordnung der Hashalgorithmen bei Signaturen und Katalogen, die Katalogsuche, das Wiederherstellen des Dateizeigers, der Erhalt der Prüfsummen bei Katalogfehlern und das Aufräumen bei vorübergehenden und anhaltenden Windows-Dateisperren. |
 | Präsentation, Einstellungen und Ressourcen | **53 Fälle**, darunter die bedarfsgerechte Darstellung und Suche von Prüfsummen und Zertifikatsfingerabdrücken, Optionsvorschau, Rücknahme und Schreibfehler sowie die Filter für beide Signaturquellen und ihre Hexcodes in drei Sprachen, Katalogdetails in Suche und Export, Detailtexte beim Phasenwechsel und 15 Konsistenzprüfungen einschließlich der XAML-Textschlüssel und Button-Commands beider Anwendungen. |
-| WPF / UI / MVVM | **42 Fälle** für Oberfläche und Bedienabläufe, einschließlich Katalog-Badges, eigenständig ladbarer Optionsfußzeile, Abbrechen mit manuellen Spaltenbreiten, Katalogauswahl mit aktivem Einlesefilter, Leerzeichen im Tabellenfilter, der Detailanzeige während einer laufenden Analyse und großer Mehrfachauswahlen beim Verschieben. |
+| WPF / UI / MVVM | **43 Fälle** für Oberfläche und Bedienabläufe, einschließlich Katalog-Badges, eigenständig ladbarer Optionsfußzeile, Abbrechen mit manuellen Spaltenbreiten, Katalogauswahl mit aktivem Einlesefilter, Leerzeichen im Tabellenfilter, der Detailanzeige während einer laufenden Analyse und großer Mehrfachauswahlen beim Verschieben. Ein Test mit 1.500 Dateizeilen prüft Mausrad und Scrollbalken beim Auf- und Zuklappen von Menü und Dateidetails. |
 | DuplicateFinder / Core und Windows-Integration | **58 Fälle** für Größenvorauswahl beim Auflisten, überlappende Suchordner, Suchläufe mit ausschließlich einmaligen Dateigrößen, Fortschritt der Dateisuche, Hash-Vorauswahl, ausgefallene Vergleichsdateien, Bereinigung bestätigter Kopien bei unlesbaren NTFS-Zusatzdatenströmen, Katalogzuordnung, Dateisperren und die letzte Prüfung vor der Übergabe an den Papierkorb. |
 | DuplicateFinder / WPF | **27 Fälle** für das Scrollen durch teilweise aufgeklappte Gruppen, Markierungen und manuelle Auswahl von Einzeldateien, gefilterte Bereinigungspläne, Erhalt der Tabellenansicht bei Abbruch und Papierkorbfehlern, bedarfsgerechte Hashdarstellung, Dateidetails bei Format- und Sprachwechsel, Katalog-Badges und Diagnosefilter, Commands, Darstellungsoptionen, erneutes Speichern oder Abbrechen nach einem Schreibfehler, Fensterzustand, Designertexte, geteilte Dialoge, Tastaturauswahl und Kopieren sowie das Dateikontextmenü mit Papierkorbbestätigung und lange Pfadlisten im Berichtsdialog. |
 
-Die Suite umfasst **216 C#-Testfälle**. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **217 C#-Testfälle**. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

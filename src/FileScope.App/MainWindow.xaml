@@ -44,7 +44,7 @@
     </Grid>
 
     <Border Grid.Row="1" Margin="24,0,24,18" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12">
-      <Expander x:Name="MenuExpander" Padding="14,8" IsExpanded="True" AutomationProperties.Name="{loc:Loc MenuTitle}">
+      <Expander x:Name="MenuExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" Padding="14,8" IsExpanded="True" AutomationProperties.Name="{loc:Loc MenuTitle}">
         <Expander.Header>
           <TextBlock Text="{loc:Loc MenuTitle}" VerticalAlignment="Center" />
         </Expander.Header>

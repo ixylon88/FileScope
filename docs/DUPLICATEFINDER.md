@@ -53,7 +53,7 @@ Ein einfacher Klick auf eine Dateizeile oder ihr Kästchen schaltet das Häkchen
 
 ### Wenn das Fenster nicht mehr reagiert
 
-Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf `DuplicateFinder.App.exe` klicken und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
+Die Anleitung für beide Programme beschreibt, wie sich der Zustand von DuplicateFinder vor dem Beenden sichern lässt. [Speicherabbild im Task-Manager erstellen](../README.md#wenn-das-fenster-nicht-mehr-reagiert)
 
 ## Wie die Duplikatsuche arbeitet
 

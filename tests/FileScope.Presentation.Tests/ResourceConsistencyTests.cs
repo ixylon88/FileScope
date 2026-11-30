@@ -132,11 +132,13 @@ public sealed partial class ResourceConsistencyTests
     [TestMethod]
     public void DynamicResourcesExistInBothPalettes()
     {
-        // These brushes are supplied by WPF's Fluent theme, not by our palettes.
+        // WPF's Fluent theme supplies these resources.
         string[] fluentKeys =
         [
             "SystemFillColorAttentionBrush", "SystemFillColorCriticalBrush",
-            "TextOnAccentFillColorSelectedTextBrush", "DataGridHeaderBackgroundPointerOver"
+            "TextOnAccentFillColorSelectedTextBrush", "DataGridHeaderBackgroundPointerOver",
+            "DefaultControlFocusVisualStyle", "DefaultExpanderToggleButtonDownStyle",
+            "ExpanderContentBackground", "ExpanderHeaderBorderPointerOverBrush"
         ];
         var light = PaletteKeys(ReadXamlFile("LightThemePalette.xaml"));
         var dark = PaletteKeys(ReadXamlFile("DarkThemePalette.xaml"));
@@ -202,8 +204,12 @@ public sealed partial class ResourceConsistencyTests
     {
         var controls = ReadXamlFile("Controls.xaml");
 
-        Assert.IsFalse(controls.Descendants(Wpf + "ControlTemplate").Any(),
-            "Shared styles must preserve WPF's native control templates.");
+        var template = controls.Descendants(Wpf + "ControlTemplate").Single();
+        Assert.AreSame(controls.Root, template.Parent);
+        Assert.AreEqual("ImmediateDownExpanderTemplate", (string?)template.Attribute(Xaml + "Key"));
+        Assert.AreEqual("Expander", (string?)template.Attribute("TargetType"));
+        Assert.IsFalse(controls.Descendants(Wpf + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Template"),
+            "Views opt in to the immediate expander. Shared styles must keep the native templates.");
 
         var tab = controls.Descendants(Wpf + "Style").Single(style => (string?)style.Attribute(Xaml + "Key") == "TabItemStyle");
         var hover = tab.Descendants(Wpf + "MultiTrigger").Single();

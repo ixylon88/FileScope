@@ -136,6 +136,38 @@
     </ItemsControl>
   </DataTemplate>
 
+  <!-- Downward expanders around result grids share a stable layout. The chevron animates,
+       while the table can use the new viewport or recycled group position on the first layout pass. -->
+  <ControlTemplate x:Key="ImmediateDownExpanderTemplate" TargetType="Expander">
+    <DockPanel>
+      <Border x:Name="HeaderBorder" DockPanel.Dock="Top" CornerRadius="4"
+              Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}">
+        <ToggleButton x:Name="HeaderSite" Content="{TemplateBinding Header}" Padding="{TemplateBinding Padding}"
+                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                      Foreground="{TemplateBinding Foreground}" AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
+                      FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}"
+                      Template="{DynamicResource DefaultExpanderToggleButtonDownStyle}"
+                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+      </Border>
+      <Border x:Name="Body" Visibility="Collapsed" Padding="{TemplateBinding Padding}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1,0,1,1" CornerRadius="0,0,4,4"
+              Background="{DynamicResource ExpanderContentBackground}">
+        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+      </Border>
+    </DockPanel>
+    <ControlTemplate.Triggers>
+      <Trigger Property="IsExpanded" Value="True">
+        <Setter TargetName="HeaderBorder" Property="CornerRadius" Value="4,4,0,0" />
+        <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+      </Trigger>
+      <Trigger SourceName="HeaderSite" Property="IsMouseOver" Value="True">
+        <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource ExpanderHeaderBorderPointerOverBrush}" />
+      </Trigger>
+    </ControlTemplate.Triggers>
+  </ControlTemplate>
+
   <Style x:Key="ResultsGridStyle" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
     <Setter Property="IsReadOnly" Value="True" />
     <Setter Property="CanUserAddRows" Value="False" />
