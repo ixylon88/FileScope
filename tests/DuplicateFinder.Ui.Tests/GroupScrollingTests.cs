@@ -1,5 +1,8 @@
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Ui.Tests;
@@ -10,6 +13,60 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task GroupChevronStaysCenteredInTheVisibleColumns() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var folders = string.Join('\\', Enumerable.Repeat("long-archive-folder-name", 24));
+        var model = new ResultsViewModel();
+        model.Replace([FileAt($@"C:\{folders}\keep.bin", 10), FileAt(@"D:\copy.bin", 1)]);
+
+        var window = ShowResults(model, new ThemeService(app));
+        window.Width = 760;
+        var grid = ExpandResults(window);
+        var group = VisualChildren<Expander>(grid).Single();
+        var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+        var viewport = (ScrollContentPresenter)viewer.Template.FindName("PART_ScrollContentPresenter", viewer);
+
+        // Bring the automatic path column into view so WPF measures the long path.
+        grid.ScrollIntoView(model.Rows[0], grid.Columns[^1]);
+        DrainLayout();
+        Assert.IsTrue(grid.Columns[^1].ActualWidth > viewport.ActualWidth);
+
+        foreach (var offset in new[] { 0d, viewer.ScrollableWidth / 2, viewer.ScrollableWidth })
+        {
+            viewer.ScrollToHorizontalOffset(offset);
+            DrainLayout();
+            Assert.AreEqual(offset, viewer.HorizontalOffset, 1.0);
+            CheckGroupChevron(group, viewport);
+        }
+
+        window.Width = 970;
+        DrainLayout();
+        CheckGroupChevron(group, viewport);
+
+        ToggleGroupHeader(grid, group);
+        Assert.IsFalse(group.IsExpanded);
+        CheckGroupChevron(group, viewport);
+        Assert.AreEqual(0, model.MarkedCount);
+    });
+
+    private static void CheckGroupChevron(Expander group, ScrollContentPresenter viewport)
+    {
+        var toggle = (ToggleButton)group.Template.FindName("HeaderSite", group);
+        var glyph = (TextBlock)toggle.Template.FindName("ControlChevronIcon", toggle);
+        Assert.IsFalse(string.IsNullOrWhiteSpace(glyph.Text));
+        var center = glyph.TranslatePoint(new Point(glyph.ActualWidth / 2, glyph.ActualHeight / 2), viewport);
+        var headerMiddle = toggle.TranslatePoint(new Point(0, toggle.ActualHeight / 2), viewport);
+
+        Assert.AreEqual(viewport.ActualWidth / 2, center.X, 2.0, "Center the arrow in the visible columns.");
+        Assert.AreEqual(headerMiddle.Y, center.Y, 1.0, "Center the arrow vertically in the header.");
+        foreach (var x in new[] { 16d, center.X, viewport.ActualWidth - 16 })
+        {
+            var hit = viewport.InputHitTest(new Point(x, center.Y)) as Visual;
+            Assert.IsTrue(hit == toggle || (hit != null && toggle.IsAncestorOf(hit)), "The whole visible header toggles the group.");
+        }
+    }
+
     [TestMethod]
     public Task ScrollingBackThroughPartlyExpandedGroupsKeepsRowsVirtualized() => WpfTestHost.RunAsync((app, strings) =>
     {
