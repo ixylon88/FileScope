@@ -97,6 +97,58 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
+    public Task ClearMarksIncludesHiddenFilesAndKeepsTheSelectedRow() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        strings.SetCulture("de");
+        var model = new ResultsViewModel();
+        model.Replace([FileAt(@"C:\shown\keep.bin", 10), FileAt(@"D:\hidden\copy.bin", 1),
+            new(@"C:\shown\single.bin", new("root", 1))]);
+        var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [new(@"C:\shown", 1)] });
+        var grid = (DataGrid)window.FindName("Files");
+        var clear = (Button)window.FindName("ClearMarksButton");
+        var recycle = (Button)window.FindName("RecycleButton");
+        Assert.AreEqual("Alle Häkchen entfernen", clear.Content);
+        Assert.IsFalse(clear.IsEnabled);
+
+        model.SearchText = "shown";
+        var selected = model.Rows[0];
+        selected.Group!.IsExpanded = true;
+        grid.SelectedItem = selected;
+        foreach (var row in model.Rows) row.Marked = true;
+        DrainLayout();
+
+        Assert.AreEqual(2, model.VisibleCount);
+        Assert.IsTrue(clear.IsEnabled && recycle.IsEnabled);
+        var check = VisualChildren<CheckBox>(grid).Single(box => box.DataContext == selected);
+        Assert.IsTrue(check.IsChecked);
+
+        var countChanges = 0;
+        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.MarkedCount)) countChanges++; };
+        InvokeButton(clear);
+
+        Assert.AreEqual(1, countChanges);
+        Assert.AreEqual(0, model.MarkedCount);
+        Assert.IsEmpty(model.Manual());
+        Assert.IsFalse(check.IsChecked);
+        Assert.IsFalse(clear.IsEnabled || recycle.IsEnabled);
+        Assert.AreEqual(strings.Format("Summary", 2, 3, 0, 0), ((TextBlock)window.FindName("Status")).Text);
+        Assert.AreSame(selected, grid.SelectedItem);
+        Assert.AreEqual(selected.File.Path, new SelectedFileDetailsChecks(window).Path.Text);
+        Assert.AreEqual("shown", model.SearchText);
+        Assert.IsTrue(selected.Group.IsExpanded);
+        Assert.IsFalse(model.Rows[2].Group!.IsExpanded);
+
+        // Hidden marks can still be cleared when the filter hides every result.
+        model.Rows[1].Marked = true;
+        model.SearchText = "no matching file";
+        Assert.AreEqual(0, model.VisibleCount);
+        Assert.IsTrue(clear.IsEnabled);
+        InvokeButton(clear);
+        Assert.IsFalse(model.Rows[1].Marked);
+        Assert.AreEqual(0, model.MarkedCount);
+    });
+
+    [TestMethod]
     public Task AboutShowsDuplicateFinderBrandVersionAndOfflineLicense() => WpfTestHost.RunAsync((app, strings) =>
     {
         var owner = ShowResults(new ResultsViewModel(), new ThemeService(app));
@@ -359,16 +411,15 @@ public sealed partial class WindowTests
             Assert.AreEqual(strings["Name"], grid.Columns[0].Header);
             Assert.IsFalse(VisualChildren<Button>(grid).Any(b => b.Command == DataGrid.SelectAllCommand && b.IsVisible));
             var groups = VisualChildren<Expander>(grid).ToArray();
-            var duplicates = groups.Single(g => AutomationProperties.GetName(g) == model.Rows[0].GroupTitle);
+            var duplicates = groups.Single(g => AutomationProperties.GetName(g) == strings.Format("GroupNumber", model.Rows[0].CurrentGroup));
             var singles = groups.Single(g => AutomationProperties.GetName(g) == strings["Singles"]);
             CheckGroupState(duplicates, expanded: false);
             CheckGroupState(singles, expanded: false);
 
-            // The shared expander and the group chevron take their visuals from the active Fluent theme.
+            // The group arrow and shared expander follow the active theme.
+            var (header, chevron) = GroupChevron(duplicates);
+            Assert.AreSame(header.Foreground, chevron.Stroke);
             Assert.IsInstanceOfType<Style>(duplicates.TryFindResource("DefaultControlFocusVisualStyle"));
-            Assert.IsInstanceOfType<FontFamily>(duplicates.TryFindResource("SymbolThemeFontFamily"));
-            Assert.IsInstanceOfType<string>(duplicates.TryFindResource("ExpanderChevronDownGlyph"));
-            Assert.IsInstanceOfType<double>(duplicates.TryFindResource("ExpanderChevronSize"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderContentBackground"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderHeaderBorderPointerOverBrush"));
 
@@ -409,6 +460,13 @@ public sealed partial class WindowTests
             window.Close();
         }
     });
+
+    private static void InvokeButton(Button button)
+    {
+        var peer = new ButtonAutomationPeer(button);
+        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!).Invoke();
+        DrainLayout();
+    }
 
     private static void ToggleGroupHeader(DataGrid grid, Expander group)
     {
@@ -573,12 +631,13 @@ public sealed partial class WindowTests
         var grid = ExpandResults(window);
         var check = VisualChildren<CheckBox>(grid).Single();
         var recycle = (Button)window.FindName("RecycleButton");
+        var clear = (Button)window.FindName("ClearMarksButton");
         var surface = VisualChildren<Border>(grid).First(border => border.TemplatedParent == grid);
         var normalColor = ((SolidColorBrush)surface.Background).Color;
         var line = window.FindResource("LineBrush");
         Assert.AreSame(line, ((Border)window.FindName("ResultsFrame")).BorderBrush);
         Assert.AreSame(line, ((Border)window.FindName("MenuFrame")).BorderBrush);
-        Assert.IsTrue(recycle.IsEnabled && check.IsEnabled);
+        Assert.IsTrue(recycle.IsEnabled && check.IsEnabled && clear.IsEnabled);
 
         var cancel = (Button)window.FindName("CancelButton");
         var options = (Button)window.FindName("OptionsButton");
@@ -593,6 +652,7 @@ public sealed partial class WindowTests
         (Visibility Visibility, double Width) activeMeter = default;
         (bool GridEnabled, bool CanMark, bool CanRecycle, bool CanCancel, Color Background, string? Path) busy = default;
         (bool Enabled, bool CanExecute, double Opacity) busyOptions = default;
+        (bool Enabled, bool CanExecute) busyClear = default;
         (TaskbarItemProgressState Start, TaskbarItemProgressState Counting, double Fraction) taskbar = default;
         var job = window.RunJobAsync(_ =>
         {
@@ -600,6 +660,8 @@ public sealed partial class WindowTests
             window.UpdateLayout();
             activeMeter = (meter.Visibility, meter.DesiredSize.Width);
             busyOptions = (options.IsEnabled, options.Command.CanExecute(null), options.Opacity);
+            busyClear = (clear.IsEnabled, clear.Command.CanExecute(null));
+            clear.Command.Execute(null);
             busy = (grid.IsEnabled, check.IsEnabled, recycle.IsEnabled, cancel.IsEnabled, ((SolidColorBrush)surface.Background).Color, header.Text);
             var startingState = window.TaskbarItemInfo.ProgressState;
             meter.Maximum = 8;
@@ -618,9 +680,10 @@ public sealed partial class WindowTests
         Assert.IsLessThan(1.0, busyOptions.Opacity);
         Assert.IsTrue(busy.GridEnabled && busy.CanCancel);
         Assert.IsFalse(busy.CanMark || busy.CanRecycle);
+        Assert.IsFalse(busyClear.Enabled || busyClear.CanExecute);
         Assert.AreEqual(normalColor, busy.Background);
         Assert.AreEqual("keep.dat", busy.Path);
-        Assert.IsTrue(job.IsCompletedSuccessfully && recycle.IsEnabled && check.IsEnabled);
+        Assert.IsTrue(job.IsCompletedSuccessfully && recycle.IsEnabled && check.IsEnabled && clear.IsEnabled);
         Assert.IsTrue(options.IsEnabled && options.Command.CanExecute(null));
         Assert.AreEqual(1.0, options.Opacity);
         Assert.AreEqual(1, model.MarkedCount);

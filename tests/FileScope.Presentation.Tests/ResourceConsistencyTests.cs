@@ -138,8 +138,7 @@ public sealed partial class ResourceConsistencyTests
             "SystemFillColorAttentionBrush", "SystemFillColorCriticalBrush",
             "TextOnAccentFillColorSelectedTextBrush", "DataGridHeaderBackgroundPointerOver",
             "DefaultControlFocusVisualStyle", "DefaultExpanderToggleButtonDownStyle",
-            "ExpanderContentBackground", "ExpanderHeaderBorderPointerOverBrush",
-            "SymbolThemeFontFamily", "ExpanderChevronSize", "ExpanderChevronDownGlyph", "ExpanderChevronUpGlyph"
+            "ExpanderContentBackground", "ExpanderHeaderBorderPointerOverBrush"
         ];
         var light = PaletteKeys(ReadXamlFile("LightThemePalette.xaml"));
         var dark = PaletteKeys(ReadXamlFile("DarkThemePalette.xaml"));

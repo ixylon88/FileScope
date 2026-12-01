@@ -186,6 +186,18 @@
   <data name="Duplicates" xml:space="preserve">
     <value>Duplikatgruppen</value>
   </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>Alle Häkchen entfernen</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>Entfernt die Häkchen auch bei ausgefilterten Dateien und in zugeklappten Gruppen.</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>Alles aufklappen</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>Alles zuklappen</value>
+  </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>Gruppe {0}</value>
   </data>
