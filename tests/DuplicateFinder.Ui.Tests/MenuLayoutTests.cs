@@ -28,9 +28,10 @@ public sealed partial class WindowTests
         var buttons = fileActions.Concat(tableActions).Concat(dialogs).ToArray();
         Rect Bounds(Button button) => button.TransformToAncestor(viewport).TransformBounds(new Rect(button.RenderSize));
 
-        foreach (var width in new[] { window.MinWidth, 1160d })
+        const double wideWindow = 1600;
+        foreach (var width in new[] { window.MinWidth, 1160d, wideWindow })
         {
-            // Exercise both menu widths even on a desktop smaller than the normal window.
+            // Size the real menu independently of the test desktop's maximum window size.
             frame.Width = width - chromeWidth;
             window.UpdateLayout();
             DrainLayout();
@@ -42,12 +43,12 @@ public sealed partial class WindowTests
             Assert.IsTrue(fileActions.Max(button => Bounds(button).Right) + 12 <= left);
             Assert.IsTrue(right + 12 <= dialogs.Min(button => Bounds(button).Left));
 
-            if (width == window.MinWidth)
+            if (width < wideWindow)
             {
-                dialogs[^1].BringIntoView();
+                var lastDialog = dialogs.MaxBy(button => Bounds(button).Right)!;
+                lastDialog.BringIntoView();
                 DrainLayout();
-                var about = Bounds(dialogs[^1]);
-                Assert.IsTrue(about.Left >= -1 && about.Right <= viewport.ActualWidth + 1);
+                Assert.IsTrue(dialogs.All(button => Bounds(button).Left >= -1 && Bounds(button).Right <= viewport.ActualWidth + 1));
             }
             else
             {
@@ -55,8 +56,8 @@ public sealed partial class WindowTests
                     $"offset {scroller.HorizontalOffset}, columns {string.Join(", ", band.ColumnDefinitions.Select(column => column.ActualWidth))}.";
                 Assert.AreEqual(0d, scroller.ScrollableWidth, 1d, layout);
                 Assert.AreEqual(viewport.ActualWidth / 2, (left + right) / 2, 8d, layout);
-                foreach (var dialog in dialogs)
-                    Assert.AreEqual(viewport.ActualWidth, Bounds(dialog).Right + dialog.Margin.Right, 2d, dialog.Name);
+                // Options sits beside the other dialog buttons. The group's right edge meets the viewport.
+                Assert.AreEqual(viewport.ActualWidth, dialogs.Max(button => Bounds(button).Right + button.Margin.Right), 2d, layout);
             }
         }
 

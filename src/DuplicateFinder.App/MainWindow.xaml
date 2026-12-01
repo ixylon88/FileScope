@@ -77,54 +77,53 @@
       <Expander x:Name="MenuExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" Header="{loc:Loc MenuTitle}"
                 IsExpanded="True" HorizontalContentAlignment="Stretch" Padding="14,8">
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-          <Grid Margin="0,6,0,0" Grid.IsSharedSizeScope="True"
-                MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+          <Grid Margin="0,6,0,0" MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
             <Grid.Resources>
               <Style TargetType="Button" BasedOn="{StaticResource BandButton}">
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
               </Style>
             </Grid.Resources>
             <Grid.ColumnDefinitions>
-              <!-- Equal side columns keep the table actions centered even when the ScrollViewer measures without a width limit. -->
-              <ColumnDefinition Width="Auto" SharedSizeGroup="MenuSide" />
               <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" SharedSizeGroup="MenuSide" />
             </Grid.ColumnDefinitions>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-              <StackPanel>
+              <StackPanel Orientation="Vertical">
                 <Button x:Name="ScanButton" Command="{Binding ScanCommand, ElementName=WindowRoot}" Content="{loc:Loc Scan}" />
                 <Button x:Name="CancelButton" Command="{Binding CancelCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" />
-                <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
               </StackPanel>
+              <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
+
               <Border Style="{StaticResource BandDivider}" />
-              <StackPanel>
+              <StackPanel Orientation="Vertical">
                 <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" />
                 <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" />
               </StackPanel>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
               <Border Style="{StaticResource BandDivider}" />
-              <StackPanel>
+              <StackPanel Orientation="Vertical">
                 <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}"
                         ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
                 <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}"
                         ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
-                <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
-                        ToolTip="{loc:Loc ClearMarksTip}" />
               </StackPanel>
+              <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
+                        ToolTip="{loc:Loc ClearMarksTip}" />
               <Border Style="{StaticResource BandDivider}" />
             </StackPanel>
 
-            <StackPanel Grid.Column="4" HorizontalAlignment="Right">
+            <StackPanel Orientation="Horizontal" Grid.Column="2" HorizontalAlignment="Right">
               <Button x:Name="OptionsButton" Command="{Binding OptionsCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc Options}"
                       ContentTemplate="{StaticResource OptionsButtonContent}" />
-              <Button x:Name="ShortcutsButton" Command="ApplicationCommands.Help"
-                      ToolTip="{loc:Loc ShortcutsTip}" AutomationProperties.Name="{loc:Loc ShortcutsTitle}"
-                      ContentTemplate="{StaticResource ShortcutsButtonContent}" />
-              <Button x:Name="AboutButton" Command="{Binding AboutCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc AboutButton}"
-                      ContentTemplate="{StaticResource AboutButtonContent}" />
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="AboutButton" Command="{Binding AboutCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc AboutButton}"
+                        ContentTemplate="{StaticResource AboutButtonContent}" />
+                <Button x:Name="ShortcutsButton" Command="ApplicationCommands.Help"
+                        ToolTip="{loc:Loc ShortcutsTip}" AutomationProperties.Name="{loc:Loc ShortcutsTitle}"
+                        ContentTemplate="{StaticResource ShortcutsButtonContent}" />
+              </StackPanel>
             </StackPanel>
           </Grid>
         </ScrollViewer>
@@ -157,17 +156,12 @@
     </Grid>
 
     <Border x:Name="ResultsFrame" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+      <!-- Keep the unused native row header from indenting the name cell when WPF reuses a file row. -->
       <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"
                 CanUserSortColumns="False" IsSynchronizedWithCurrentItem="False" SelectionChanged="FileSelectionChanged"
-                HeadersVisibility="Column" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                HeadersVisibility="Column" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
                 ScrollViewer.CanContentScroll="True">
-        <!-- The checkbox is in the name cell. A recycled row header must reserve no gutter. -->
-        <DataGrid.RowHeaderStyle>
-          <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource DefaultDataGridRowHeaderStyle}">
-            <Setter Property="MaxWidth" Value="0" />
-          </Style>
-        </DataGrid.RowHeaderStyle>
         <DataGrid.GroupStyle>
           <GroupStyle ContainerStyle="{StaticResource ResultGroup}">
             <GroupStyle.Panel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></GroupStyle.Panel>
