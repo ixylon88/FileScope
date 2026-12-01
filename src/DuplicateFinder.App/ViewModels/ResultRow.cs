@@ -61,7 +61,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     public string Signature => SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(Strings)
         ?? Strings["Signature_CheckFailed"];
     public string Sha256 => _hashes.Formatted.GetValueOrDefault(ChecksumAlgorithm.SHA256, "");
-    public string ModifiedText => File.ModifiedUtc is { } utc ? $"{utc.ToString("g", Strings.Culture)} UTC" : "";
+    public string ModifiedText => Strings.FormatModificationTime(File.ModifiedUtc);
     public CatalogPresentation CatalogResult { get; } = CatalogPresentation.From(file.Catalogs);
     public IEnumerable<SignatureBadgeItem> CatalogBadges => CatalogResult.Badges(Strings);
     public string Catalog => CatalogResult.Summary(Strings);
