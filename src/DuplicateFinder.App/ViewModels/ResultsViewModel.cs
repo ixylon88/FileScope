@@ -16,6 +16,7 @@ public sealed class ResultsViewModel : ObservableObject
     private string _query = "";
     private ResultKind _kind;
     private SignatureFilter _signature;
+    private bool _clearingMarks;
 
     private HashFormat _hashFormat;
 
@@ -34,6 +35,7 @@ public sealed class ResultsViewModel : ObservableObject
     public ResultKind SelectedKind { get => _kind; set => Filter(_searchText, value, _signature); }
     public SignatureFilter SelectedSignature { get => _signature; set => Filter(_searchText, _kind, value); }
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
+    public RelayCommand ClearMarksCommand => field ??= new(ClearMarks, () => HasEditableMarks);
     public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetGroupsExpanded(true), () => VisibleCount > 0);
     public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetGroupsExpanded(false), () => VisibleCount > 0);
 
@@ -47,11 +49,14 @@ public sealed class ResultsViewModel : ObservableObject
         get;
         internal set
         {
-            if (SetProperty(ref field, value)) OnPropertyChanged(nameof(CanMark));
+            if (!SetProperty(ref field, value)) return;
+            OnPropertyChanged(nameof(CanMark));
+            ClearMarksCommand.NotifyCanExecuteChanged();
         }
     }
 
     public bool CanMark => !IsBusy;
+    internal bool HasEditableMarks => CanMark && MarkedCount > 0;
 
     public void Replace(IEnumerable<FoundFile> files)
     {
@@ -137,7 +142,7 @@ public sealed class ResultsViewModel : ObservableObject
         }
 
         MarkedCount = rows.Count(r => r.Marked);
-        OnPropertyChanged(nameof(MarkedCount));
+        NotifyMarkedCountChanged();
         View = BuildView();
         NotifyVisibleCountChanged();
     }
@@ -146,7 +151,28 @@ public sealed class ResultsViewModel : ObservableObject
     {
         if (e.PropertyName != nameof(ResultRow.Marked) || sender is not ResultRow row) return;
         MarkedCount += row.Marked ? 1 : -1;
+        if (!_clearingMarks) NotifyMarkedCountChanged();
+    }
+
+    private void ClearMarks()
+    {
+        // Update each checkbox, then refresh the commands and status once for the whole list.
+        _clearingMarks = true;
+        try
+        {
+            foreach (var row in _rows) row.Marked = false;
+        }
+        finally
+        {
+            _clearingMarks = false;
+            NotifyMarkedCountChanged();
+        }
+    }
+
+    private void NotifyMarkedCountChanged()
+    {
         OnPropertyChanged(nameof(MarkedCount));
+        ClearMarksCommand.NotifyCanExecuteChanged();
     }
 
     private ListCollectionView BuildView()

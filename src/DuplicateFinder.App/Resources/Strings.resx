@@ -186,6 +186,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>Duplicate groups</value>
   </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>Uncheck all files</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>Also clears checkboxes for filtered-out files and files in collapsed groups.</value>
+  </data>
   <data name="ExpandAllGroups" xml:space="preserve">
     <value>Expand all</value>
   </data>

@@ -127,10 +127,14 @@
               VerticalAlignment="Bottom" Padding="12,7" MinHeight="34" />
     </Grid>
 
-    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,6">
-      <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}" Margin="0,0,6,0" />
-      <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}" />
-    </StackPanel>
+    <DockPanel Grid.Row="2" Margin="0,0,0,6">
+      <Button x:Name="ClearMarksButton" DockPanel.Dock="Left" Command="{Binding ClearMarksCommand}"
+              Content="{loc:Loc ClearMarks}" ToolTip="{loc:Loc ClearMarksTip}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}" Margin="0,0,6,0" />
+        <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}" />
+      </StackPanel>
+    </DockPanel>
 
     <Border x:Name="ResultsFrame" Grid.Row="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
       <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"

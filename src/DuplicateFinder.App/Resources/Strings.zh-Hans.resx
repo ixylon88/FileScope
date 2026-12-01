@@ -186,6 +186,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>重复文件组</value>
   </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>取消勾选所有文件</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>同时取消勾选被筛选隐藏的文件和已折叠组中的文件。</value>
+  </data>
   <data name="ExpandAllGroups" xml:space="preserve">
     <value>全部展开</value>
   </data>

@@ -1,6 +1,4 @@
 using System.Windows;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
@@ -103,13 +101,13 @@ public sealed partial class WindowTests
         selected.Marked = true;
         grid.SelectedItem = selected;
 
-        InvokeGroupButton(expand);
+        InvokeButton(expand);
         Assert.IsTrue(groups.All(group => ((ResultGroup)group.Name).IsExpanded));
         Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < DuplicateGroups / 2);
         Assert.IsTrue(VisualChildren<DataGridRow>(grid).Count() < SingleFiles / 2);
         CheckGroupState(ShowGroupHeader(grid, groups[^1]), expanded: true);
 
-        InvokeGroupButton(collapse);
+        InvokeButton(collapse);
         Assert.IsTrue(groups.All(group => !((ResultGroup)group.Name).IsExpanded));
         CheckGroupState(ShowGroupHeader(grid, groups[0]), expanded: false);
         Assert.AreSame(selected, grid.SelectedItem);
@@ -128,9 +126,9 @@ public sealed partial class WindowTests
         var collapse = (Button)window.FindName("CollapseAllGroupsButton");
 
         model.SelectedKind = ResultKind.Duplicates;
-        InvokeGroupButton(expand);
+        InvokeButton(expand);
         model.SelectedKind = ResultKind.Singles;
-        InvokeGroupButton(collapse);
+        InvokeButton(collapse);
         strings.SetCulture("de");
         model.ResetFiltersCommand.Execute(null);
         DrainLayout();
@@ -149,13 +147,6 @@ public sealed partial class WindowTests
         DrainLayout();
         CheckGroupState(ShowGroupHeader(grid, (CollectionViewGroup)grid.Items.Groups[0]), expanded: false);
     });
-
-    private static void InvokeGroupButton(Button button)
-    {
-        var peer = new ButtonAutomationPeer(button);
-        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!).Invoke();
-        DrainLayout();
-    }
 
     private static Expander ShowGroupHeader(DataGrid grid, CollectionViewGroup group)
     {

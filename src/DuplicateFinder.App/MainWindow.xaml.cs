@@ -34,7 +34,7 @@ public partial class MainWindow : Window
 
     public AsyncRelayCommand ScanCommand => field ??= new(StartScanAsync, ShowError, _ => CanScan);
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
-    public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => CanRecycle);
+    public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => _model.HasEditableMarks);
 
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
@@ -46,7 +46,6 @@ public partial class MainWindow : Window
 
     private bool CanScan => _job is null && _preferences.Roots.Length > 0;
     private bool CanClean => _job is null && _model.Rows.Count > 0;
-    private bool CanRecycle => _job is null && _model.MarkedCount > 0;
 
     public MainWindow(ResultsViewModel model, DuplicateScanner scanner, CleanupService cleanup,
         Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory)
