@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Ui.Tests;
@@ -37,9 +39,11 @@ public sealed partial class WindowTests
 
         var moved = model.Manual().Select(item => new RecycleResult(item.File, true, null)).ToArray();
         Assert.HasCount(pairsRemoved, moved);
+        grid.SelectedItem = model.Rows.First(row => row.Marked);
         model.RemoveMoved(moved);
         DrainLayout();
         Assert.AreEqual(remainingGroups * 2, grid.Items.Count);
+        CheckVisibleFileAlignment(grid);
 
         // A fresh scan supplies new file and group instances to the same open window.
         var removedPaths = moved.Select(result => result.File.Path).ToHashSet();
@@ -61,6 +65,16 @@ public sealed partial class WindowTests
         CheckVisibleFileAlignment(grid);
         scroll.CheckScrollBarReturnsToTop();
         CheckVisibleFileAlignment(grid);
+
+        // Fluent hides each row header through an ancestor binding. Exercise its fallback on one
+        // visible row independently of when the dispatcher reconnects a recycled container.
+        var firstRow = VisualChildren<DataGridRow>(grid).Single(row => row.Item == grid.Items[0]);
+        if (VisualChildren<DataGridRowHeader>(firstRow).SingleOrDefault() is { } nativeHeader)
+        {
+            BindingOperations.ClearBinding(nativeHeader, UIElement.VisibilityProperty);
+            grid.UpdateLayout();
+            CheckVisibleFileAlignment(grid);
+        }
     });
 
     private static void CheckVisibleFileAlignment(DataGrid grid)
@@ -76,14 +90,13 @@ public sealed partial class WindowTests
             "The viewport must contain both members of at least one duplicate pair.");
 
         double Left(FrameworkElement element) => element.TranslatePoint(new Point(), viewport).X;
-        var firstCell = grid.Columns[0];
-        var secondCell = grid.Columns[1];
         var positions = rows.Select(row =>
         {
             var cells = VisualChildren<DataGridCell>(row).ToArray();
-            var name = cells.Single(cell => cell.Column == firstCell);
+            var name = cells.Single(cell => cell.Column == grid.Columns[0]);
             var mark = VisualChildren<CheckBox>(name).Single();
-            var priority = cells.Single(cell => cell.Column == secondCell);
+            var priority = cells.Single(cell => cell.Column == grid.Columns[1]);
+            Assert.AreEqual(Left(row), Left(name), 1d, $"Unexpected gutter before {((ResultRow)row.Item).File.Path}.");
             return (File: ((ResultRow)row.Item).File.Path, Name: Left(name), Mark: Left(mark), Priority: Left(priority));
         }).ToArray();
 
