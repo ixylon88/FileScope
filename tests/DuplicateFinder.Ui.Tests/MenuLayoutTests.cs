@@ -13,11 +13,12 @@ public sealed partial class WindowTests
         strings.SetCulture("de");
         var window = ShowResults(new ResultsViewModel(), new ThemeService(app));
         window.UpdateLayout();
+        var frame = (Border)window.FindName("MenuFrame");
+        var chromeWidth = window.ActualWidth - frame.ActualWidth;
         var menu = (Expander)window.FindName("MenuExpander");
         var scroller = (ScrollViewer)menu.Content;
         var band = (Grid)scroller.Content;
         var viewport = (ScrollContentPresenter)scroller.Template.FindName("PART_ScrollContentPresenter", scroller);
-        var chromeWidth = window.ActualWidth - viewport.ActualWidth;
 
         Button FindButton(string name) => (Button)window.FindName(name);
         Button[] fileActions = [FindButton("ScanButton"), FindButton("CancelButton"), FindButton("IssuesButton"),
@@ -29,9 +30,11 @@ public sealed partial class WindowTests
 
         foreach (var width in new[] { window.MinWidth, 1160d })
         {
-            window.Width = width;
-            // A native resize can arrive after the dispatcher first reaches idle.
-            WpfTestHost.PumpUntil(() => Math.Abs(viewport.ActualWidth - (width - chromeWidth)) <= 1);
+            // Exercise both menu widths even on a desktop smaller than the normal window.
+            frame.Width = width - chromeWidth;
+            window.UpdateLayout();
+            DrainLayout();
+            Assert.AreEqual(width - chromeWidth, frame.ActualWidth, 1d);
             Assert.IsTrue(buttons.All(button => menu.IsAncestorOf(button) && button.IsVisible));
 
             var left = tableActions.Min(button => Bounds(button).Left);
