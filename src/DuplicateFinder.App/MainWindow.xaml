@@ -153,12 +153,17 @@
     </Grid>
 
     <Border x:Name="ResultsFrame" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
-      <!-- The checkbox belongs to the name cell. Even a recycled row must reserve no space for a row header. -->
       <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"
                 CanUserSortColumns="False" IsSynchronizedWithCurrentItem="False" SelectionChanged="FileSelectionChanged"
-                HeadersVisibility="Column" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                HeadersVisibility="Column" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
                 ScrollViewer.CanContentScroll="True">
+        <!-- The checkbox is in the name cell. A recycled row header must reserve no gutter. -->
+        <DataGrid.RowHeaderStyle>
+          <Style TargetType="DataGridRowHeader" BasedOn="{StaticResource DefaultDataGridRowHeaderStyle}">
+            <Setter Property="MaxWidth" Value="0" />
+          </Style>
+        </DataGrid.RowHeaderStyle>
         <DataGrid.GroupStyle>
           <GroupStyle ContainerStyle="{StaticResource ResultGroup}">
             <GroupStyle.Panel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></GroupStyle.Panel>

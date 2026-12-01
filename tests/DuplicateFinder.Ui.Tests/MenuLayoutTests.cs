@@ -13,11 +13,11 @@ public sealed partial class WindowTests
         strings.SetCulture("de");
         var window = ShowResults(new ResultsViewModel(), new ThemeService(app));
         window.UpdateLayout();
-        var frame = (Border)window.FindName("MenuFrame");
-        var chromeWidth = window.ActualWidth - frame.ActualWidth;
         var menu = (Expander)window.FindName("MenuExpander");
         var scroller = (ScrollViewer)menu.Content;
+        var band = (Grid)scroller.Content;
         var viewport = (ScrollContentPresenter)scroller.Template.FindName("PART_ScrollContentPresenter", scroller);
+        var chromeWidth = window.ActualWidth - viewport.ActualWidth;
 
         Button FindButton(string name) => (Button)window.FindName(name);
         Button[] fileActions = [FindButton("ScanButton"), FindButton("CancelButton"), FindButton("IssuesButton"),
@@ -29,12 +29,9 @@ public sealed partial class WindowTests
 
         foreach (var width in new[] { window.MinWidth, 1160d })
         {
-            // Give the real menu the client space for each window size. Native resize messages
-            // on a headless desktop can arrive after the dispatcher has already reached idle.
-            frame.Width = width - chromeWidth;
-            window.UpdateLayout();
-            DrainLayout();
-            Assert.AreEqual(width - chromeWidth, frame.ActualWidth, 1d);
+            window.Width = width;
+            // A native resize can arrive after the dispatcher first reaches idle.
+            WpfTestHost.PumpUntil(() => Math.Abs(viewport.ActualWidth - (width - chromeWidth)) <= 1);
             Assert.IsTrue(buttons.All(button => menu.IsAncestorOf(button) && button.IsVisible));
 
             var left = tableActions.Min(button => Bounds(button).Left);
@@ -51,9 +48,10 @@ public sealed partial class WindowTests
             }
             else
             {
-                Assert.AreEqual(0d, scroller.ScrollableWidth, 1d,
-                    $"Menu width {frame.ActualWidth}, viewport {scroller.ViewportWidth}, extent {scroller.ExtentWidth}.");
-                Assert.AreEqual(viewport.ActualWidth / 2, (left + right) / 2, 8d);
+                var layout = $"Window {window.ActualWidth}, viewport {viewport.ActualWidth}, band {band.ActualWidth}, " +
+                    $"offset {scroller.HorizontalOffset}, columns {string.Join(", ", band.ColumnDefinitions.Select(column => column.ActualWidth))}.";
+                Assert.AreEqual(0d, scroller.ScrollableWidth, 1d, layout);
+                Assert.AreEqual(viewport.ActualWidth / 2, (left + right) / 2, 8d, layout);
                 foreach (var dialog in dialogs)
                     Assert.AreEqual(viewport.ActualWidth, Bounds(dialog).Right + dialog.Margin.Right, 2d, dialog.Name);
             }
