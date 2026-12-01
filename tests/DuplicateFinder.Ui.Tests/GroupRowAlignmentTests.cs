@@ -1,0 +1,98 @@
+using System.Windows;
+using System.Windows.Controls;
+using DuplicateFinder.App.ViewModels;
+using DuplicateFinder.Core.Models;
+using FileScope.Ui.Tests;
+
+using static FileScope.Ui.Tests.VisualTreeQueries;
+
+namespace DuplicateFinder.Ui.Tests;
+
+public sealed partial class WindowTests
+{
+    [TestMethod]
+    public Task DuplicateOnlyRescanKeepsRecycledFileRowsAligned() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var theme = new ThemeService(app);
+        theme.Apply(AppTheme.Dark);
+        var model = new ResultsViewModel();
+        model.Replace(GroupedFiles());
+        var window = ShowResults(model, theme);
+        var grid = (DataGrid)window.FindName("Files");
+        var filter = (ComboBox)window.FindName("KindBox");
+        var expand = (Button)window.FindName("ExpandAllGroupsButton");
+        filter.SelectedValue = ResultKind.Duplicates;
+        InvokeButton(expand);
+
+        var scroll = new ResultGridScrollChecks(grid);
+        scroll.ScrollToBottom();
+        scroll.CheckScrollBarReturnsToTop();
+        Assert.AreEqual(DuplicateGroups * 2, grid.Items.Count);
+
+        // Remove one member from each of three pairs. The filter hides their surviving copies.
+        const int pairsRemoved = 3;
+        var remainingGroups = DuplicateGroups - pairsRemoved;
+        foreach (var row in model.Rows.Where(row => row.File.Group > remainingGroups && row.File.Name == "second.bin"))
+            row.Marked = true;
+
+        var moved = model.Manual().Select(item => new RecycleResult(item.File, true, null)).ToArray();
+        Assert.HasCount(pairsRemoved, moved);
+        model.RemoveMoved(moved);
+        DrainLayout();
+        Assert.AreEqual(remainingGroups * 2, grid.Items.Count);
+
+        // A fresh scan supplies new file and group instances to the same open window.
+        var removedPaths = moved.Select(result => result.File.Path).ToHashSet();
+        var rescanned = GroupedFiles().Where(file => !removedPaths.Contains(file.Path)).ToArray();
+        foreach (var survivor in rescanned.Where(file => file.Group > remainingGroups))
+        {
+            survivor.Group = 0;
+            survivor.Variant = 0;
+        }
+        model.Replace(rescanned);
+        DrainLayout();
+        Assert.AreEqual(ResultKind.Duplicates, filter.SelectedValue);
+        Assert.AreEqual(remainingGroups * 2, grid.Items.Count);
+        Assert.AreEqual(SingleFiles + pairsRemoved, model.Rows.Count(row => row.CurrentGroup == 0));
+
+        InvokeButton(expand);
+        CheckVisibleFileAlignment(grid);
+        scroll.ScrollToBottom();
+        CheckVisibleFileAlignment(grid);
+        scroll.CheckScrollBarReturnsToTop();
+        CheckVisibleFileAlignment(grid);
+    });
+
+    private static void CheckVisibleFileAlignment(DataGrid grid)
+    {
+        var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+        var viewport = (ScrollContentPresenter)viewer.Template.FindName("PART_ScrollContentPresenter", viewer);
+        var rows = VisualChildren<DataGridRow>(viewport).Where(row =>
+        {
+            var center = row.TranslatePoint(new Point(0, row.ActualHeight / 2), viewport);
+            return row.IsVisible && center.Y >= 0 && center.Y < viewport.ActualHeight;
+        }).ToArray();
+        Assert.IsTrue(rows.GroupBy(row => ((ResultRow)row.Item).Group).Any(group => group.Count() == 2),
+            "The viewport must contain both members of at least one duplicate pair.");
+
+        double Left(FrameworkElement element) => element.TranslatePoint(new Point(), viewport).X;
+        var firstCell = grid.Columns[0];
+        var secondCell = grid.Columns[1];
+        var positions = rows.Select(row =>
+        {
+            var cells = VisualChildren<DataGridCell>(row).ToArray();
+            var name = cells.Single(cell => cell.Column == firstCell);
+            var mark = VisualChildren<CheckBox>(name).Single();
+            var priority = cells.Single(cell => cell.Column == secondCell);
+            return (File: ((ResultRow)row.Item).File.Path, Name: Left(name), Mark: Left(mark), Priority: Left(priority));
+        }).ToArray();
+
+        var first = positions[0];
+        foreach (var row in positions.Skip(1))
+        {
+            Assert.AreEqual(first.Mark, row.Mark, 1d, $"Recycle checkboxes for {first.File} and {row.File}.");
+            Assert.AreEqual(first.Name, row.Name, 1d, $"Name cells for {first.File} and {row.File}.");
+            Assert.AreEqual(first.Priority, row.Priority, 1d, $"Priority cells for {first.File} and {row.File}.");
+        }
+    }
+}
