@@ -129,7 +129,7 @@ public sealed partial class ResourceConsistencyTests
         AssertSameKeys(light, dark, "Light / Dark palettes");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Shared")]
     public void DynamicResourcesExistInBothPalettes()
     {
         // WPF's Fluent theme supplies these resources.
@@ -139,12 +139,12 @@ public sealed partial class ResourceConsistencyTests
             "TextOnAccentFillColorSelectedTextBrush", "DataGridHeaderBackgroundPointerOver",
             "DefaultControlFocusVisualStyle", "DefaultExpanderToggleButtonDownStyle",
             "ExpanderContentBackground", "ExpanderHeaderBorderPointerOverBrush",
-            "SymbolThemeFontFamily", "ExpanderChevronSize", "ExpanderChevronDownGlyph"
+            "SymbolThemeFontFamily", "ExpanderChevronSize", "ExpanderChevronDownGlyph", "ExpanderChevronUpGlyph"
         ];
         var light = PaletteKeys(ReadXamlFile("LightThemePalette.xaml"));
         var dark = PaletteKeys(ReadXamlFile("DarkThemePalette.xaml"));
 
-        foreach (var (name, document) in ReadXaml())
+        foreach (var (name, document) in ReadXaml().Concat(ReadXaml("DuplicateFinder.Xaml.")))
         {
             foreach (var attribute in document.Descendants().Attributes())
             {

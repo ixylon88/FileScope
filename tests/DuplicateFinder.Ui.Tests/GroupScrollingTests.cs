@@ -50,10 +50,15 @@ public sealed partial class WindowTests
         Assert.AreEqual(0, model.MarkedCount);
     });
 
-    private static void CheckGroupChevron(Expander group, ScrollContentPresenter viewport)
+    private static (ToggleButton Header, TextBlock Glyph) GroupChevron(Expander group)
     {
         var toggle = (ToggleButton)group.Template.FindName("HeaderSite", group);
-        var glyph = (TextBlock)toggle.Template.FindName("ControlChevronIcon", toggle);
+        return (toggle, (TextBlock)toggle.Template.FindName("ControlChevronIcon", toggle));
+    }
+
+    private static void CheckGroupChevron(Expander group, ScrollContentPresenter viewport)
+    {
+        var (toggle, glyph) = GroupChevron(group);
         Assert.IsFalse(string.IsNullOrWhiteSpace(glyph.Text));
         var center = glyph.TranslatePoint(new Point(glyph.ActualWidth / 2, glyph.ActualHeight / 2), viewport);
         var headerMiddle = toggle.TranslatePoint(new Point(0, toggle.ActualHeight / 2), viewport);
@@ -65,6 +70,15 @@ public sealed partial class WindowTests
             var hit = viewport.InputHitTest(new Point(x, center.Y)) as Visual;
             Assert.IsTrue(hit == toggle || (hit != null && toggle.IsAncestorOf(hit)), "The whole visible header toggles the group.");
         }
+    }
+
+    private static void CheckGroupState(Expander group, bool expanded)
+    {
+        var direction = expanded ? "ExpanderChevronUpGlyph" : "ExpanderChevronDownGlyph";
+
+        Assert.AreEqual(expanded, group.IsExpanded);
+        Assert.AreEqual(expanded, ((ItemsPresenter)group.Content).IsVisible);
+        Assert.AreEqual((string)group.FindResource(direction), GroupChevron(group).Glyph.Text, AutomationProperties.GetName(group));
     }
 
     [TestMethod]
@@ -87,10 +101,9 @@ public sealed partial class WindowTests
 
         var first = Group(groups);
         ToggleGroupHeader(grid, first);
-        var items = (ItemsPresenter)first.Content;
-        Assert.IsTrue(items.IsVisible);
+        CheckGroupState(first, expanded: true);
         ToggleGroupHeader(grid, first);
-        Assert.IsFalse(items.IsVisible, "Collapsing a group must remove its rows from layout immediately.");
+        CheckGroupState(first, expanded: false);
 
         ToggleGroupHeader(grid, first);
         Group(groups - 2).IsExpanded = true;
@@ -109,8 +122,8 @@ public sealed partial class WindowTests
         scroll.CheckWheelUp();
 
         scroll.CheckScrollBarReturnsToTop();
-        Assert.IsTrue(Group(groups).IsExpanded);
-        Assert.IsFalse(Group(groups - 1).IsExpanded);
-        Assert.IsTrue(Group(groups - 2).IsExpanded);
+        CheckGroupState(Group(groups), expanded: true);
+        CheckGroupState(Group(groups - 1), expanded: false);
+        CheckGroupState(Group(groups - 2), expanded: true);
     }).WaitAsync(TimeSpan.FromSeconds(45));
 }

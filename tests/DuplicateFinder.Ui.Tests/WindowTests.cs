@@ -360,7 +360,8 @@ public sealed partial class WindowTests
             var groups = VisualChildren<Expander>(grid).ToArray();
             var duplicates = groups.Single(g => AutomationProperties.GetName(g) == model.Rows[0].GroupTitle);
             var singles = groups.Single(g => AutomationProperties.GetName(g) == strings["Singles"]);
-            Assert.IsFalse(duplicates.IsExpanded || singles.IsExpanded);
+            CheckGroupState(duplicates, expanded: false);
+            CheckGroupState(singles, expanded: false);
 
             // The shared expander and the group chevron take their visuals from the active Fluent theme.
             Assert.IsInstanceOfType<Style>(duplicates.TryFindResource("DefaultControlFocusVisualStyle"));
@@ -371,8 +372,8 @@ public sealed partial class WindowTests
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderHeaderBorderPointerOverBrush"));
 
             ToggleGroupHeader(grid, duplicates);
-            Assert.IsTrue(duplicates.IsExpanded);
-            Assert.IsFalse(singles.IsExpanded);
+            CheckGroupState(duplicates, expanded: true);
+            CheckGroupState(singles, expanded: false);
             Assert.AreEqual(0, model.MarkedCount);
 
             var rows = VisualChildren<DataGridRow>(duplicates).Where(r => r.IsVisible).ToArray();
@@ -392,9 +393,9 @@ public sealed partial class WindowTests
             Assert.IsTrue(model.Rows[1].Marked);
 
             ToggleGroupHeader(grid, duplicates);
-            Assert.IsFalse(duplicates.IsExpanded);
+            CheckGroupState(duplicates, expanded: false);
             ToggleGroupHeader(grid, duplicates);
-            Assert.IsTrue(duplicates.IsExpanded);
+            CheckGroupState(duplicates, expanded: true);
             Assert.IsTrue(VisualChildren<CheckBox>(duplicates).Single(c => c.DataContext == model.Rows[1]).IsChecked);
             Assert.AreEqual(1, model.MarkedCount);
 
