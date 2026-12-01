@@ -443,7 +443,7 @@ public sealed partial class WindowTests
         var modifiedColumn = grid.Columns.Single(c => Equals(c.Header, strings["Modified"]));
         grid.ScrollIntoView(row, modifiedColumn);
         window.UpdateLayout();
-        var expectedTime = date.ToString("g", strings.Culture) + " UTC";
+        var expectedTime = $"{date.ToString("d", strings.Culture)} 17:42:00 UTC";
         var modifiedCell = VisualChildren<DataGridCell>(grid).Single(cell => cell.Column == modifiedColumn && cell.DataContext == row);
         Assert.AreEqual(expectedTime, ((TextBlock)modifiedCell.Content).Text);
         Assert.Contains(expectedTime, details.Editor.Text);

@@ -52,6 +52,9 @@ public sealed class LocalizationService : ObservableObject
 
     public string Format(string key, params object?[] arguments) => string.Format(Culture, this[key], arguments);
 
+    public string FormatModificationTime(DateTimeOffset? timestamp) =>
+        timestamp is { } value ? $"{value.UtcDateTime.ToString("G", Culture)} UTC" : "";
+
     private void ApplyCulture()
     {
         CultureInfo.CurrentCulture = Culture;

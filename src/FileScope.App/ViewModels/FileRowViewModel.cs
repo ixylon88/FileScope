@@ -61,7 +61,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public double Progress { get; private set; }
     public long? Length => Result?.Length;
     public string SizeText => Length?.ToString("N0", strings.Culture) ?? "";
-    public string ModifiedText => FormatDate(Result?.LastWriteTime);
+    public string ModifiedText => strings.FormatModificationTime(Result?.LastWriteTime);
     public string MD5 => Hash(ChecksumAlgorithm.MD5);
     public string SHA1 => Hash(ChecksumAlgorithm.SHA1);
     public string SHA256 => Hash(ChecksumAlgorithm.SHA256);

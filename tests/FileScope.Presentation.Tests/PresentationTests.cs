@@ -871,6 +871,32 @@ public sealed partial class PresentationTests
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); strings.SetCulture("en"); }
     }
+
+    [TestMethod]
+    public void ModificationTimeShowsUtcSecondsInTheTableDetailsAndExport()
+    {
+        var strings = LocalizationService.Instance;
+        var row = new FileRowViewModel("sample.bin", strings);
+        var column = ColumnOption.CreateDefaults(strings).Single(option => option.Id == "Modified");
+        Assert.AreEqual("", row.ModifiedText);
+
+        var modified = new DateTimeOffset(2026, 2, 4, 0, 42, 7, TimeSpan.FromHours(2));
+        var utc = modified.UtcDateTime;
+        row.Complete(new FileAnalysisResult(row.FullPath, 1, modified,
+            new Dictionary<ChecksumAlgorithm, string>(), SignatureResult.NotChecked));
+
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            var expected = $"{utc.ToString("d", strings.Culture)} {utc.ToString("T", strings.Culture)} UTC";
+
+            Assert.Contains(":42:07", row.ModifiedText);
+            Assert.AreEqual(expected, row.ModifiedText);
+            Assert.Contains(expected, row.Details);
+            Assert.AreEqual(expected, ResultExportProjection.Capture([row], [column]).Rows[0][0]);
+        }
+    }
+
     [TestMethod]
     public void ExportProjection()
     {
