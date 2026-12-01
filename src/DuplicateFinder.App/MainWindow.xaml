@@ -156,9 +156,10 @@
     </Grid>
 
     <Border x:Name="ResultsFrame" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+      <!-- Keep the unused native row header from indenting the name cell when WPF reuses a file row. -->
       <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"
                 CanUserSortColumns="False" IsSynchronizedWithCurrentItem="False" SelectionChanged="FileSelectionChanged"
-                HeadersVisibility="Column" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                HeadersVisibility="Column" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
                 ScrollViewer.CanContentScroll="True">
         <DataGrid.GroupStyle>
