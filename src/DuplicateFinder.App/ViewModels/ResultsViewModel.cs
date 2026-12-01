@@ -10,6 +10,7 @@ public enum ResultKind { AllFiles, Duplicates, Singles, Diagnostics }
 public sealed class ResultsViewModel : ObservableObject
 {
     private ObservableCollection<ResultRow> _rows = [];
+    private readonly Dictionary<int, ResultGroup> _groups = [];
     private ListCollectionView _view;
     private string _searchText = "";
     private string _query = "";
@@ -33,6 +34,8 @@ public sealed class ResultsViewModel : ObservableObject
     public ResultKind SelectedKind { get => _kind; set => Filter(_searchText, value, _signature); }
     public SignatureFilter SelectedSignature { get => _signature; set => Filter(_searchText, _kind, value); }
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
+    public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetGroupsExpanded(true), () => VisibleCount > 0);
+    public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetGroupsExpanded(false), () => VisibleCount > 0);
 
     public int VisibleCount => View.Count;
     public ListCollectionView View { get => _view; private set => SetProperty(ref _view, value); }
@@ -50,7 +53,19 @@ public sealed class ResultsViewModel : ObservableObject
 
     public bool CanMark => !IsBusy;
 
-    public void Replace(IEnumerable<FoundFile> files) => Install(new(files.Select(f => new ResultRow(f, _hashFormat))));
+    public void Replace(IEnumerable<FoundFile> files)
+    {
+        var rows = new ObservableCollection<ResultRow>(files.Select(f => new ResultRow(f, _hashFormat)));
+        _groups.Clear();
+        Install(rows);
+    }
+
+    private void SetGroupsExpanded(bool expanded)
+    {
+        // The collection view includes filtered-in groups even before WPF creates their headers.
+        foreach (var group in View.Groups.Cast<CollectionViewGroup>())
+            ((ResultGroup)group.Name).IsExpanded = expanded;
+    }
 
     public void SetHashFormat(HashFormat format)
     {
@@ -65,6 +80,7 @@ public sealed class ResultsViewModel : ObservableObject
     {
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
+        foreach (var group in _groups.Values) group.Relocalize();
         foreach (var row in _rows) row.Relocalize();
 
         RefreshView();
@@ -99,7 +115,7 @@ public sealed class ResultsViewModel : ObservableObject
             }
         }
 
-        if (visibilityChanged) OnPropertyChanged(nameof(VisibleCount));
+        if (visibilityChanged) NotifyVisibleCountChanged();
     }
 
     private void Install(ObservableCollection<ResultRow> rows)
@@ -109,14 +125,21 @@ public sealed class ResultsViewModel : ObservableObject
         var counts = rows.Where(r => r.File.Group > 0).CountBy(r => r.File.Group).ToDictionary();
         foreach (var row in rows)
         {
-            if (row.File.Group > 0) row.CurrentGroup = counts[row.File.Group] > 1 ? row.File.Group : 0;
+            var number = counts.GetValueOrDefault(row.File.Group) > 1 ? row.File.Group : 0;
+            if (!_groups.TryGetValue(number, out var group))
+            {
+                group = new(number);
+                _groups.Add(number, group);
+            }
+
+            row.Group = group;
             row.PropertyChanged += MarkChanged;
         }
 
         MarkedCount = rows.Count(r => r.Marked);
         OnPropertyChanged(nameof(MarkedCount));
         View = BuildView();
-        OnPropertyChanged(nameof(VisibleCount));
+        NotifyVisibleCountChanged();
     }
 
     private void MarkChanged(object? sender, PropertyChangedEventArgs e)
@@ -132,7 +155,7 @@ public sealed class ResultsViewModel : ObservableObject
         using (view.DeferRefresh())
         {
             view.Filter = value => Matches((ResultRow)value);
-            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ResultRow.GroupTitle)));
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ResultRow.Group)));
             view.SortDescriptions.Add(new(nameof(ResultRow.CurrentGroup), ListSortDirection.Descending));
             view.SortDescriptions.Add(new("File.Root.Priority", ListSortDirection.Descending));
             view.SortDescriptions.Add(new("File.Path", ListSortDirection.Ascending));
@@ -156,7 +179,14 @@ public sealed class ResultsViewModel : ObservableObject
     private void RefreshView()
     {
         View.Refresh();
+        NotifyVisibleCountChanged();
+    }
+
+    private void NotifyVisibleCountChanged()
+    {
         OnPropertyChanged(nameof(VisibleCount));
+        ExpandAllGroupsCommand.NotifyCanExecuteChanged();
+        CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
     private bool MatchesKind(ResultRow row) => _kind switch

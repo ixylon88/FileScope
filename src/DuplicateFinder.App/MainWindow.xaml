@@ -35,24 +35,31 @@
               <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" ClipToBounds="True" />
-            <TextBlock x:Name="ControlChevronIcon" Grid.Column="1" VerticalAlignment="Center"
-                       Foreground="{TemplateBinding Foreground}" FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                       FontSize="{DynamicResource ExpanderChevronSize}" Text="{DynamicResource ExpanderChevronDownGlyph}" />
+            <Path x:Name="GroupChevron" Grid.Column="1" Width="18" Height="12" VerticalAlignment="Center"
+                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeLineJoin="Round"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+              <Path.Style>
+                <Style TargetType="Path">
+                  <Setter Property="Data" Value="M 1,2 L 9,10 17,2" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
+                      <Setter Property="Data" Value="M 1,10 L 9,2 17,10" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Path.Style>
+            </Path>
           </Grid>
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="ControlChevronIcon" Property="Text" Value="{DynamicResource ExpanderChevronUpGlyph}" />
-            </Trigger>
-          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Style.Resources>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="GroupItem">
-            <Expander x:Name="GroupExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" IsExpanded="False" AutomationProperties.Name="{Binding Name}">
+            <Expander x:Name="GroupExpander" Template="{StaticResource ImmediateDownExpanderTemplate}"
+                      IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Name.Title}">
               <Expander.Header>
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Name.Title}" />
                   <TextBlock Margin="10,0" Foreground="{DynamicResource MutedBrush}" Text="{Binding ItemCount}" />
                 </StackPanel>
               </Expander.Header>
@@ -65,7 +72,7 @@
   </Window.Resources>
   <Grid Margin="18,14,18,10">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
       <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
@@ -123,7 +130,12 @@
               VerticalAlignment="Bottom" Padding="12,7" MinHeight="34" />
     </Grid>
 
-    <Border x:Name="ResultsFrame" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,6">
+      <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}" Margin="0,0,6,0" />
+      <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}" />
+    </StackPanel>
+
+    <Border x:Name="ResultsFrame" Grid.Row="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
       <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"
                 CanUserSortColumns="False" IsSynchronizedWithCurrentItem="False" SelectionChanged="FileSelectionChanged"
                 HeadersVisibility="Column" EnableRowVirtualization="True" EnableColumnVirtualization="True"
@@ -183,7 +195,7 @@
       </DataGrid>
     </Border>
 
-    <shared:SelectedFileDetails x:Name="DetailsPanel" Grid.Row="3" Margin="0,8,0,0"
+    <shared:SelectedFileDetails x:Name="DetailsPanel" Grid.Row="4" Margin="0,8,0,0"
                                 FilePath="{Binding File.Path, Mode=OneWay, TargetNullValue='', FallbackValue=''}"
                                 DetailsText="{Binding Details, Mode=OneWay, TargetNullValue='', FallbackValue=''}">
       <shared:SelectedFileDetails.Style>
@@ -197,12 +209,12 @@
         </Style>
       </shared:SelectedFileDetails.Style>
     </shared:SelectedFileDetails>
-    <DockPanel Grid.Row="4" Margin="0,9,0,0">
+    <DockPanel Grid.Row="5" Margin="0,9,0,0">
       <shared:JobProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
                    DockPanel.Dock="Right" Width="115" Height="8" Margin="12,0,0,0" />
       <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
     </DockPanel>
-    <TextBlock x:Name="FileActionErrorText" Grid.Row="5" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+    <TextBlock x:Name="FileActionErrorText" Grid.Row="6" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                Visibility="Collapsed" TextWrapping="Wrap" Margin="0,6,0,0" />
   </Grid>
 </Window>

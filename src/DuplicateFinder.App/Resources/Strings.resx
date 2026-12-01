@@ -186,6 +186,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>Duplicate groups</value>
   </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>Expand all</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>Group {0}</value>
   </data>

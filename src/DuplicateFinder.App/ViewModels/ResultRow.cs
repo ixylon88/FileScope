@@ -39,7 +39,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         }
     }
 
-    public int CurrentGroup
+    public ResultGroup? Group
     {
         get;
         internal set
@@ -49,13 +49,13 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
             _details.Clear();
 
             OnPropertyChanged();
-            OnPropertyChanged(nameof(GroupTitle));
+            OnPropertyChanged(nameof(CurrentGroup));
             OnPropertyChanged(nameof(Streams));
             OnPropertyChanged(nameof(Details));
         }
     }
 
-    public string GroupTitle => CurrentGroup == 0 ? Strings["Singles"] : Strings.Format("GroupNumber", File.Group);
+    public int CurrentGroup => Group?.Number ?? 0;
     public string Streams => Strings["Streams_" + (CurrentGroup == 0 ? StreamComparison.Unmatched : File.Streams)];
     public StatusTone SignatureTone => SignatureGroup.ToneFor(File.Embedded.Status);
     public string Signature => SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(Strings)

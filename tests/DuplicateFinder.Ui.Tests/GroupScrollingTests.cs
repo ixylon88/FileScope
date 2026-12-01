@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using ChevronPath = System.Windows.Shapes.Path;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Ui.Tests;
@@ -50,16 +51,16 @@ public sealed partial class WindowTests
         Assert.AreEqual(0, model.MarkedCount);
     });
 
-    private static (ToggleButton Header, TextBlock Glyph) GroupChevron(Expander group)
+    private static (ToggleButton Header, ChevronPath Chevron) GroupChevron(Expander group)
     {
         var toggle = (ToggleButton)group.Template.FindName("HeaderSite", group);
-        return (toggle, (TextBlock)toggle.Template.FindName("ControlChevronIcon", toggle));
+        return (toggle, (ChevronPath)toggle.Template.FindName("GroupChevron", toggle));
     }
 
     private static void CheckGroupChevron(Expander group, ScrollContentPresenter viewport)
     {
         var (toggle, glyph) = GroupChevron(group);
-        Assert.IsFalse(string.IsNullOrWhiteSpace(glyph.Text));
+        Assert.IsFalse(glyph.RenderedGeometry.IsEmpty());
         var center = glyph.TranslatePoint(new Point(glyph.ActualWidth / 2, glyph.ActualHeight / 2), viewport);
         var headerMiddle = toggle.TranslatePoint(new Point(0, toggle.ActualHeight / 2), viewport);
 
@@ -74,11 +75,16 @@ public sealed partial class WindowTests
 
     private static void CheckGroupState(Expander group, bool expanded)
     {
-        var direction = expanded ? "ExpanderChevronUpGlyph" : "ExpanderChevronDownGlyph";
-
         Assert.AreEqual(expanded, group.IsExpanded);
         Assert.AreEqual(expanded, ((ItemsPresenter)group.Content).IsVisible);
-        Assert.AreEqual((string)group.FindResource(direction), GroupChevron(group).Glyph.Text, AutomationProperties.GetName(group));
+
+        var chevron = GroupChevron(group).Chevron;
+        var geometry = chevron.RenderedGeometry;
+        var bounds = geometry.Bounds;
+        var middle = bounds.Left + bounds.Width / 2;
+        var pen = new Pen(chevron.Stroke, chevron.StrokeThickness);
+        Assert.AreEqual(expanded, geometry.StrokeContains(pen, new Point(middle, bounds.Top)), AutomationProperties.GetName(group));
+        Assert.AreEqual(!expanded, geometry.StrokeContains(pen, new Point(middle, bounds.Bottom)), AutomationProperties.GetName(group));
     }
 
     [TestMethod]

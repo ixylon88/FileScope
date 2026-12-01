@@ -186,6 +186,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>重复文件组</value>
   </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>全部展开</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>全部折叠</value>
+  </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>第 {0} 组</value>
   </data>

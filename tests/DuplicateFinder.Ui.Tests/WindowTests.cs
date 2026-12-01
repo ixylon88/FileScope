@@ -359,16 +359,15 @@ public sealed partial class WindowTests
             Assert.AreEqual(strings["Name"], grid.Columns[0].Header);
             Assert.IsFalse(VisualChildren<Button>(grid).Any(b => b.Command == DataGrid.SelectAllCommand && b.IsVisible));
             var groups = VisualChildren<Expander>(grid).ToArray();
-            var duplicates = groups.Single(g => AutomationProperties.GetName(g) == model.Rows[0].GroupTitle);
+            var duplicates = groups.Single(g => AutomationProperties.GetName(g) == strings.Format("GroupNumber", model.Rows[0].CurrentGroup));
             var singles = groups.Single(g => AutomationProperties.GetName(g) == strings["Singles"]);
             CheckGroupState(duplicates, expanded: false);
             CheckGroupState(singles, expanded: false);
 
-            // The shared expander and the group chevron take their visuals from the active Fluent theme.
+            // The group arrow and shared expander follow the active theme.
+            var (header, chevron) = GroupChevron(duplicates);
+            Assert.AreSame(header.Foreground, chevron.Stroke);
             Assert.IsInstanceOfType<Style>(duplicates.TryFindResource("DefaultControlFocusVisualStyle"));
-            Assert.IsInstanceOfType<FontFamily>(duplicates.TryFindResource("SymbolThemeFontFamily"));
-            Assert.IsInstanceOfType<string>(duplicates.TryFindResource("ExpanderChevronDownGlyph"));
-            Assert.IsInstanceOfType<double>(duplicates.TryFindResource("ExpanderChevronSize"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderContentBackground"));
             Assert.IsInstanceOfType<Brush>(duplicates.TryFindResource("ExpanderHeaderBorderPointerOverBrush"));
 

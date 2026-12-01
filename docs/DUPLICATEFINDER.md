@@ -43,7 +43,11 @@ Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` 
 
 **Über DuplicateFinder** zeigt das DF-Symbol, die laufende Version, den Ablauf der Duplikatsuche und den vollständigen MIT-Lizenztext. Der Repository-Link führt zum gemeinsamen Projekt. [PNG-Vorlage des DF-Symbols](DuplicateFinder.png)
 
-Ein Klick auf den Gruppenkopf klappt die Gruppe auf oder zu. Bei zugeklappter Gruppe zeigt der Pfeil nach unten, bei aufgeklappter nach oben. Auch beim seitlichen Scrollen bleibt er in der Mitte des sichtbaren Tabellenbereichs. In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
+Ein Klick auf einen Gruppenkopf klappt die Gruppe auf oder zu. Der Pfeil zeigt bei einer geschlossenen Gruppe nach unten und bei einer offenen nach oben. Beim seitlichen Scrollen bleibt er in der Mitte des sichtbaren Tabellenbereichs.
+
+**Alles aufklappen** und **Alles zuklappen** oberhalb der Tabelle wirken auf alle Gruppen, die zum aktuellen Filter passen, einschließlich der Gruppe für Einzeldateien. Auch Gruppen außerhalb des Bildschirms werden erfasst. Dateimarkierungen bleiben erhalten. Eine neue Suche beginnt mit geschlossenen Gruppen.
+
+In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
 
 Mit **↑** und **↓** bewegt sich der Fokus der Reihe nach durch die Gruppenköpfe und die Dateizeilen aufgeklappter Gruppen. **↑** führt von der ersten Zeile zum eigenen Gruppenkopf, **↓** von der letzten zum nächsten Gruppenkopf. Die **Leertaste** klappt die fokussierte Gruppe auf oder zu.
 
