@@ -192,6 +192,9 @@
   <data name="ClearMarksTip" xml:space="preserve">
     <value>同时取消勾选被筛选隐藏的文件和已折叠组中的文件。</value>
   </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>仅对符合当前筛选条件的重复文件组生效。</value>
+  </data>
   <data name="ExpandAllGroups" xml:space="preserve">
     <value>全部展开</value>
   </data>
