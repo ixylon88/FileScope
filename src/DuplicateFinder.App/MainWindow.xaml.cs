@@ -310,6 +310,7 @@ public partial class MainWindow : Window
         if (_job != null) return;
         using var job = new CancellationTokenSource();
         _job = job;
+        Meter.IsIndeterminate = true;
         UpdateButtons();
         _timer.Start();
         var cancelled = false;

@@ -19,6 +19,7 @@
     <Compile Include="../FileScope.Ui.Tests/OptionsHeaderChecks.cs" Link="OptionsHeaderChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/ResultGridScrollChecks.cs" Link="ResultGridScrollChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/SelectedFileDetailsChecks.cs" Link="SelectedFileDetailsChecks.cs" />
+    <Compile Include="../FileScope.Ui.Tests/OriginDetailsChecks.cs" Link="OriginDetailsChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/ShortcutDialogChecks.cs" Link="ShortcutDialogChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/TabHeaderChecks.cs" Link="TabHeaderChecks.cs" />
   </ItemGroup>

@@ -23,6 +23,8 @@ Unter **Optionen → Suchordner → Dateigröße beim Einlesen** lassen sich ein
 
 Bei **Dateien suchen** zeigt die Statusleiste den aktuellen Pfad und zählt alle gesichteten Dateieinträge, einschließlich der Einträge außerhalb des Größenbereichs. Die anschließende Metadatenprüfung und der Aufbau des Katalogindex zeigen jeweils den bearbeiteten Dateipfad.
 
+Das Taskleistensymbol zeigt denselben Fortschritt wie der Balken im Fenster. Während der Ordnersuche ist die Gesamtmenge offen. Sobald ein Arbeitsschritt eine Gesamtzahl meldet, zeigt der Balken den erledigten Anteil. Nach Abschluss oder Abbruch verschwindet er.
+
 Der Bereich gilt vor Prüfsummen, Signaturprüfung und Binärvergleich. Auch **Alle gescannten Dateien** beim Bereinigen umfasst nur Dateien aus diesem Bereich. Nach einer Änderung der Grenzen startet **F5** einen neuen Suchlauf. Der Tabellenfilter lässt sich anschließend jederzeit ändern. Bei aktiver Katalogsuche merkt sich DuplicateFinder die Pfade von `.cat`-Dateien außerhalb des Größenbereichs. Er öffnet sie erst für die erste byteweise bestätigte Duplikatgruppe. So kann auch ein kleiner Katalog die Signaturinformationen zu einer großen Datei liefern.
 
 Die eigenständige WPF-App übernimmt das helle und dunkle Theme sowie die Aufteilung von FileScope mit einklappbarem Menü, filterbarer Tabelle, Detailansicht und Statusleiste. **F1** oder der Knopf **Tastenkürzel** öffnet die gemeinsame Übersicht. **Esc** oder **Enter** schließt sie. Darin stehen auch die DuplicateFinder-Befehle **F5** für die Suche und **Strg+F** für den Filter. [Gemeinsame Tabellenkürzel](../README.md#tastenkürzel)
@@ -84,6 +86,8 @@ Beide Aktionen verschieben ausschließlich in den Windows-Papierkorb. Eine abgew
 Bei einer von Windows gemeldeten Dateisperre gibt es keine eigene Wartefrist und keine automatische Wiederholung der Papierkorbübergabe. Eine für die Bereinigung gesperrte oder nicht mehr überprüfbare Datei wird mit ihrem Pfad gemeldet. Andere Dateien im Stapel können weiterverarbeitet werden. Jede bestätigte Verschiebung gilt für genau eine Datei. Windows muss dafür den zugehörigen Papierkorbeintrag zurückgeben. Kann der Speicherort keinen Papierkorb bereitstellen, fordert die App keine endgültige Löschung an. **F1 → Dateien verschieben** erklärt das Verhalten auch direkt in der Anwendung. [Windows-Papierkorboperation](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itransfersource-recycleitem) · [Dateisperren und Volumegrenzen](../README.md#dateisperren-und-volumegrenzen)
 
 ## NTFS-Zusatzdatenströme und Authenticode
+
+Im aufgeklappten Detailfeld zeigt eine einzelne ausgewählte Datei auch die gespeicherten Herkunftsangaben. Das funktioniert ebenso bei Einzeldateien. Dieser Lesezugriff erfolgt erst bei der Auswahl und ist unabhängig vom byteweisen Duplikatvergleich. [Reihenfolge und Bedeutung der Herkunftsfelder](../README.md#dateiherkunft-aus-zoneidentifier)
 
 Ein benannter NTFS-Datenstrom kann Metadaten wie die Herkunftszone (`Zone.Identifier`) oder eigene Nutzdaten enthalten. Innerhalb einer Gruppe mit identischem Hauptdatenstrom werden deshalb auch die Namen und die vollständigen Inhalte der Zusatzdatenströme verglichen. Ein nur einseitig vorhandener Strom zählt als Unterschied. [Microsoft Learn zu NTFS-Datenströmen](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams)
 

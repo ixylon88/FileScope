@@ -14,6 +14,7 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Navigation;
+using System.Windows.Shell;
 using FileScope.App.Behaviors;
 using FileScope.App.Presentation;
 using System.Windows.Threading;
@@ -1799,6 +1800,7 @@ public sealed partial class UiTests
             var meter = (ProgressBar)window.FindName("OperationProgress");
             window.UpdateLayout();
             Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+            Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
             var idleHeight = meter.DesiredSize.Height;
             Assert.IsGreaterThan(0.0, idleHeight, "The idle progress row reserves its height.");
 
@@ -1821,6 +1823,8 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.SearchText.Length == 0 && vm.StateFilter.Value == null, "programmatic filter changes cannot force mid-batch refreshes");
             for (var i = 1; i <= 20000; i++) analysis.Progress!.Report(new AnalysisProgress(AnalysisStage.Reading, i, 40000));
             PumpUntil(() => vm.Progress > 0 && vm.Rows[0].Stage == AnalysisStage.Reading);
+            Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+            Assert.AreEqual(vm.Progress / 100, window.TaskbarItemInfo.ProgressValue, 0.00001);
             Assert.IsTrue(notifications < 100 && !wrongThread && analysis.WorkerThread != ownerThread,
                 "progress bursts coalesce into UI-thread updates while analysis runs off the dispatcher");
             Assert.IsTrue(vm.StatusText.Contains(strings["Reading"], StringComparison.Ordinal) && resets == 0,
@@ -1833,6 +1837,7 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.StatusText.Contains(strings["ReadingPeHeader"], StringComparison.Ordinal), "EXE headers have their own visible phase");
             analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingSignature, 40000, 40000));
             PumpUntil(() => vm.IsCheckingSignature);
+            Assert.AreEqual(TaskbarItemProgressState.Indeterminate, window.TaskbarItemInfo.ProgressState);
             Assert.IsTrue(vm.IsProgressIndeterminate && vm.StatusText.Contains(strings["CheckingSignatureOnline"], StringComparison.Ordinal)
                 && vm.Rows[0].StateText == strings["CheckingSignatureOnline"],
                 "native signature checking explicitly includes online revocation without inventing network percentage progress");
@@ -1840,6 +1845,7 @@ public sealed partial class UiTests
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(vm.Rows.All(row => row.State == RowStatus.Completed) && vm.Progress == 100 && vm.CurrentFile.Length == 0,
                 "batch completion flushes all results and final progress immediately");
+            Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
             Assert.IsTrue(resets == 1 && vm.RowsView.Count == 2 && ReferenceEquals(vm.RowsView.GetItemAt(0), vm.Rows[1])
                 && filters.IsEnabled && grid.CanUserSortColumns,
                 "completion applies the existing filter and sort once and restores the controls");

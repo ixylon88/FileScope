@@ -129,6 +129,15 @@
   <data name="DetailsHint" xml:space="preserve">
     <value>Eine Tabellenzeile auswählen. Der Detailtext lässt sich markieren und mit Strg+C kopieren.</value>
   </data>
+  <data name="OriginTitle" xml:space="preserve">
+    <value>Dateiherkunft (Zone.Identifier)</value>
+  </data>
+  <data name="OriginUnreadable" xml:space="preserve">
+    <value>Die Herkunftsangaben konnten nicht gelesen werden.</value>
+  </data>
+  <data name="OriginTooLarge" xml:space="preserve">
+    <value>Die Herkunftsangaben überschreiten die Anzeigegrenze von 1 MiB.</value>
+  </data>
   <data name="AboutButton" xml:space="preserve">
     <value>Über…</value>
   </data>

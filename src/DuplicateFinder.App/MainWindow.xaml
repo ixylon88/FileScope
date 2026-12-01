@@ -198,7 +198,7 @@
       </shared:SelectedFileDetails.Style>
     </shared:SelectedFileDetails>
     <DockPanel Grid.Row="4" Margin="0,9,0,0">
-      <ProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
+      <shared:JobProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
                    DockPanel.Dock="Right" Width="115" Height="8" Margin="12,0,0,0" />
       <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
     </DockPanel>

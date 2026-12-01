@@ -129,6 +129,15 @@
   <data name="DetailsHint" xml:space="preserve">
     <value>Select a table row. The details are selectable and can be copied with Ctrl+C.</value>
   </data>
+  <data name="OriginTitle" xml:space="preserve">
+    <value>File origin (Zone.Identifier)</value>
+  </data>
+  <data name="OriginUnreadable" xml:space="preserve">
+    <value>The origin information could not be read.</value>
+  </data>
+  <data name="OriginTooLarge" xml:space="preserve">
+    <value>The origin information exceeds the 1 MiB display limit.</value>
+  </data>
   <data name="AboutButton" xml:space="preserve">
     <value>About…</value>
   </data>

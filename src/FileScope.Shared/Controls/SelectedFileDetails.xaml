@@ -17,7 +17,7 @@
       </Grid>
     </Expander.Header>
 
-    <TextBox x:Name="DetailsBox" Text="{Binding DetailsText, ElementName=DetailsRoot, Mode=OneWay}"
+    <TextBox x:Name="DetailsBox"
              IsReadOnly="True" TextWrapping="NoWrap" MinHeight="90" MaxHeight="160" Padding="12"
              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
              FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI" FontSize="12"
