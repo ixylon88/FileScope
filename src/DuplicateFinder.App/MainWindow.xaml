@@ -31,29 +31,19 @@
           <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
                 HorizontalAlignment="Left" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
                 Background="Transparent">
-            <VisualStateManager.VisualStateGroups>
-              <VisualStateGroup x:Name="CheckStates">
-                <VisualStateGroup.Transitions>
-                  <VisualTransition GeneratedDuration="0:0:0.167" />
-                </VisualStateGroup.Transitions>
-                <VisualState x:Name="Unchecked" />
-                <VisualState x:Name="Checked">
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="ChevronRotation" Storyboard.TargetProperty="Angle" To="180" Duration="0" />
-                  </Storyboard>
-                </VisualState>
-              </VisualStateGroup>
-            </VisualStateManager.VisualStateGroups>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" ClipToBounds="True" />
-            <TextBlock x:Name="ControlChevronIcon" Grid.Column="1" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+            <TextBlock x:Name="ControlChevronIcon" Grid.Column="1" VerticalAlignment="Center"
                        Foreground="{TemplateBinding Foreground}" FontFamily="{DynamicResource SymbolThemeFontFamily}"
-                       FontSize="{DynamicResource ExpanderChevronSize}" Text="{DynamicResource ExpanderChevronDownGlyph}">
-              <TextBlock.RenderTransform><RotateTransform x:Name="ChevronRotation" /></TextBlock.RenderTransform>
-            </TextBlock>
+                       FontSize="{DynamicResource ExpanderChevronSize}" Text="{DynamicResource ExpanderChevronDownGlyph}" />
           </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="ControlChevronIcon" Property="Text" Value="{DynamicResource ExpanderChevronUpGlyph}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
         </ControlTemplate>
       </Style.Resources>
       <Setter Property="Template">

@@ -109,7 +109,7 @@ public sealed partial class WindowTests
         Assert.IsTrue(header.Focus());
         PressKey(Key.Space);
         DrainLayout();
-        Assert.IsTrue(group.IsExpanded);
+        CheckGroupState(group, expanded: true);
         Assert.AreEqual(1, changes);
         Assert.AreEqual(0, model.MarkedCount);
 
@@ -133,7 +133,7 @@ public sealed partial class WindowTests
 
         Assert.IsTrue(header.Focus());
         PressKey(Key.Space);
-        Assert.IsFalse(group.IsExpanded);
+        CheckGroupState(group, expanded: false);
         Assert.AreEqual(2, changes);
         Assert.AreEqual(0, model.MarkedCount);
     });

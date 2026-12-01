@@ -136,8 +136,7 @@
     </ItemsControl>
   </DataTemplate>
 
-  <!-- Downward expanders around result grids share a stable layout. The chevron animates,
-       while the table can use the new viewport or recycled group position on the first layout pass. -->
+  <!-- Content visibility follows IsExpanded on the first layout pass, including for recycled groups. -->
   <ControlTemplate x:Key="ImmediateDownExpanderTemplate" TargetType="Expander">
     <DockPanel>
       <Border x:Name="HeaderBorder" DockPanel.Dock="Top" CornerRadius="4"
