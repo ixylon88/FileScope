@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Ui.Tests;
@@ -66,12 +65,12 @@ public sealed partial class WindowTests
         scroll.CheckScrollBarReturnsToTop();
         CheckVisibleFileAlignment(grid);
 
-        // Fluent hides each row header through an ancestor binding. Exercise its fallback on one
-        // visible row independently of when the dispatcher reconnects a recycled container.
+        // Fluent normally hides this part through an ancestor binding. Force its visible
+        // fallback on one row so the regression does not depend on dispatcher timing.
         var firstRow = VisualChildren<DataGridRow>(grid).Single(row => row.Item == grid.Items[0]);
         if (VisualChildren<DataGridRowHeader>(firstRow).SingleOrDefault() is { } nativeHeader)
         {
-            BindingOperations.ClearBinding(nativeHeader, UIElement.VisibilityProperty);
+            nativeHeader.Visibility = Visibility.Visible;
             grid.UpdateLayout();
             CheckVisibleFileAlignment(grid);
         }
