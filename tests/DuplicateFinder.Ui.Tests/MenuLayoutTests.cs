@@ -47,7 +47,8 @@ public sealed partial class WindowTests
             {
                 Assert.AreEqual(0d, scroller.ScrollableWidth, 1d);
                 Assert.AreEqual(viewport.ActualWidth / 2, (left + right) / 2, 8d);
-                Assert.AreEqual(viewport.ActualWidth, Bounds(dialogs[^1]).Right + dialogs[^1].Margin.Right, 2d);
+                foreach (var dialog in dialogs)
+                    Assert.AreEqual(viewport.ActualWidth, Bounds(dialog).Right + dialog.Margin.Right, 2d, dialog.Name);
             }
         }
 

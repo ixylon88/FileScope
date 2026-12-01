@@ -171,8 +171,15 @@ public sealed partial class WindowTests
         var groups = grid.Items.Groups;
         var target = groups.IndexOf(group);
 
-        // A collapsed group has no row to scroll into view. Page through the real scroll viewer.
-        for (var page = 0; page <= groups.Count; page++)
+        // An open group has an addressable row, even when its header has been recycled.
+        if (group.Name is ResultGroup { IsExpanded: true } && grid.ItemContainerGenerator.ContainerFromItem(group) is null)
+        {
+            grid.ScrollIntoView(group.Items[0]);
+            DrainLayout();
+        }
+
+        // A collapsed group has to be reached by scrolling. A tall open group can span several pages.
+        for (var page = 0; page <= groups.Count + grid.Items.Count; page++)
         {
             var realized = VisualChildren<Expander>(grid).Where(e => e.DataContext is CollectionViewGroup).ToArray();
             if (realized.FirstOrDefault(e => e.DataContext == group) is { } expander)

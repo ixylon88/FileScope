@@ -78,20 +78,25 @@
                 IsExpanded="True" HorizontalContentAlignment="Stretch" Padding="14,8">
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
           <Grid Margin="0,6,0,0" MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+            <Grid.Resources>
+              <Style TargetType="Button" BasedOn="{StaticResource BandButton}">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+              </Style>
+            </Grid.Resources>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
               <StackPanel>
-                <Button x:Name="ScanButton" Command="{Binding ScanCommand, ElementName=WindowRoot}" Content="{loc:Loc Scan}" Style="{StaticResource BandButton}" />
-                <Button x:Name="CancelButton" Command="{Binding CancelCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" Style="{StaticResource BandButton}" />
-                <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" Style="{StaticResource BandButton}" />
+                <Button x:Name="ScanButton" Command="{Binding ScanCommand, ElementName=WindowRoot}" Content="{loc:Loc Scan}" />
+                <Button x:Name="CancelButton" Command="{Binding CancelCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" />
+                <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
               </StackPanel>
               <Border Style="{StaticResource BandDivider}" />
               <StackPanel>
-                <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" Style="{StaticResource BandButton}" />
-                <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" Style="{StaticResource BandButton}" />
+                <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" />
+                <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" />
               </StackPanel>
             </StackPanel>
 
@@ -99,22 +104,22 @@
               <Border Style="{StaticResource BandDivider}" />
               <StackPanel>
                 <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}"
-                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" Style="{StaticResource BandButton}" />
+                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
                 <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}"
-                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" Style="{StaticResource BandButton}" />
+                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
                 <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
-                        ToolTip="{loc:Loc ClearMarksTip}" Style="{StaticResource BandButton}" />
+                        ToolTip="{loc:Loc ClearMarksTip}" />
               </StackPanel>
               <Border Style="{StaticResource BandDivider}" />
             </StackPanel>
 
             <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-              <Button x:Name="OptionsButton" Command="{Binding OptionsCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" AutomationProperties.Name="{loc:Loc Options}"
+              <Button x:Name="OptionsButton" Command="{Binding OptionsCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc Options}"
                       ContentTemplate="{StaticResource OptionsButtonContent}" />
-              <Button x:Name="ShortcutsButton" Command="ApplicationCommands.Help" Style="{StaticResource BandButton}"
+              <Button x:Name="ShortcutsButton" Command="ApplicationCommands.Help"
                       ToolTip="{loc:Loc ShortcutsTip}" AutomationProperties.Name="{loc:Loc ShortcutsTitle}"
                       ContentTemplate="{StaticResource ShortcutsButtonContent}" />
-              <Button x:Name="AboutButton" Command="{Binding AboutCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" AutomationProperties.Name="{loc:Loc AboutButton}"
+              <Button x:Name="AboutButton" Command="{Binding AboutCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc AboutButton}"
                       ContentTemplate="{StaticResource AboutButtonContent}" />
             </StackPanel>
           </Grid>

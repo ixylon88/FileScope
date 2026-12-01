@@ -45,7 +45,7 @@ Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` 
 
 Ein Klick auf einen Gruppenkopf klappt die Gruppe auf oder zu. Der Pfeil zeigt bei einer geschlossenen Gruppe nach unten und bei einer offenen nach oben. Beim seitlichen Scrollen bleibt er in der Mitte des sichtbaren Tabellenbereichs.
 
-In der Mitte des Menüs öffnen oder schließen **Alles aufklappen** und **Alles zuklappen** die Duplikatgruppen im aktuellen Filter, auch außerhalb des sichtbaren Tabellenbereichs. Die Gruppe **Dateien ohne bestätigtes Duplikat** lässt sich einzeln über ihren Gruppenkopf öffnen und schließen. Mit **Ergebnisse → Duplikatgruppen** lassen sich die Einzeldateien vollständig ausblenden. Eine neue Suche beginnt mit geschlossenen Gruppen.
+In der Mitte des Menüs öffnen oder schließen **Alles aufklappen** und **Alles zuklappen** die Duplikatgruppen im aktuellen Filter, auch außerhalb des sichtbaren Tabellenbereichs. Die Gruppe **Dateien ohne bestätigtes Duplikat** lässt sich einzeln über ihren Gruppenkopf öffnen und schließen. Beim Auf- und Zuklappen bleiben die Dateimarkierungen erhalten. Mit **Ergebnisse → Duplikatgruppen** lassen sich die Einzeldateien vollständig ausblenden. Eine neue Suche beginnt mit geschlossenen Gruppen.
 
 In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
 
