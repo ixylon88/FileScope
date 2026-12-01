@@ -78,13 +78,17 @@ public sealed partial class WindowTests
         Assert.AreEqual(expanded, group.IsExpanded);
         Assert.AreEqual(expanded, ((ItemsPresenter)group.Content).IsVisible);
 
-        var chevron = GroupChevron(group).Chevron;
+        // Keyboard input can arrive between layout passes. Inspect the shape in header coordinates.
+        group.UpdateLayout();
+        var (header, chevron) = GroupChevron(group);
         var geometry = chevron.RenderedGeometry;
-        var bounds = geometry.Bounds;
+        var transform = chevron.TransformToAncestor(header);
+        var bounds = transform.TransformBounds(geometry.Bounds);
+        var inverse = transform.Inverse!;
         var middle = bounds.Left + bounds.Width / 2;
         var pen = new Pen(chevron.Stroke, chevron.StrokeThickness);
-        Assert.AreEqual(expanded, geometry.StrokeContains(pen, new Point(middle, bounds.Top)), AutomationProperties.GetName(group));
-        Assert.AreEqual(!expanded, geometry.StrokeContains(pen, new Point(middle, bounds.Bottom)), AutomationProperties.GetName(group));
+        Assert.AreEqual(expanded, geometry.StrokeContains(pen, inverse.Transform(new Point(middle, bounds.Top))), AutomationProperties.GetName(group));
+        Assert.AreEqual(!expanded, geometry.StrokeContains(pen, inverse.Transform(new Point(middle, bounds.Bottom))), AutomationProperties.GetName(group));
     }
 
     [TestMethod]

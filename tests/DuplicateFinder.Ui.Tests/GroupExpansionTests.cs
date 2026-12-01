@@ -65,6 +65,8 @@ public sealed partial class WindowTests
                 scroll.ScrollToBottom();
                 scroll.CheckWheelUp();
                 Assert.IsTrue(VisualChildren<DataGridRow>(grid).Count() < SingleFiles / 2);
+                grid.ScrollIntoView(group.Items[0]);
+                DrainLayout();
             }
         }
 
@@ -157,19 +159,40 @@ public sealed partial class WindowTests
 
     private static Expander ShowGroupHeader(DataGrid grid, CollectionViewGroup group)
     {
-        if (grid.ItemContainerGenerator.ContainerFromItem(group) is not GroupItem container)
-        {
-            grid.ScrollIntoView(group.Items[0]);
-            DrainLayout();
-            container = Assert.IsInstanceOfType<GroupItem>(grid.ItemContainerGenerator.ContainerFromItem(group));
-        }
+        var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+        var viewport = (ScrollContentPresenter)viewer.Template.FindName("PART_ScrollContentPresenter", viewer);
+        var groups = grid.Items.Groups;
+        var target = groups.IndexOf(group);
 
-        var expander = (Expander)container.Template.FindName("GroupExpander", container);
-        var header = GroupChevron(expander).Header;
-        header.BringIntoView(new Rect(0, 0, 1, header.ActualHeight));
-        DrainLayout();
-        Assert.AreSame(group, expander.DataContext);
-        return expander;
+        // A collapsed group has no row to scroll into view. Page through the real scroll viewer.
+        for (var page = 0; page <= groups.Count; page++)
+        {
+            var realized = VisualChildren<Expander>(grid).Where(e => e.DataContext is CollectionViewGroup).ToArray();
+            if (realized.FirstOrDefault(e => e.DataContext == group) is { } expander)
+            {
+                var header = GroupChevron(expander).Header;
+                header.BringIntoView(new Rect(0, 0, 1, header.ActualHeight));
+                DrainLayout();
+                return VisualChildren<Expander>(grid).Single(e => e.DataContext == group);
+            }
+
+            var previous = viewer.VerticalOffset;
+            if (target == 0) viewer.ScrollToTop();
+            else if (target == groups.Count - 1) viewer.ScrollToBottom();
+            else
+            {
+                var firstOnscreen = realized.First(e =>
+                {
+                    var bounds = e.TransformToAncestor(viewport).TransformBounds(new Rect(e.RenderSize));
+                    return bounds.Bottom > 0 && bounds.Top < viewport.ActualHeight;
+                });
+                if (target < groups.IndexOf(firstOnscreen.DataContext)) viewer.PageUp();
+                else viewer.PageDown();
+            }
+            DrainLayout();
+            Assert.AreNotEqual(previous, viewer.VerticalOffset, $"Stopped scrolling towards group {target} at offset {previous}.");
+        }
+        throw new AssertFailedException($"Group {target} was never displayed.");
     }
 
     private static void CheckGroupRows(Expander header, CollectionViewGroup group)
