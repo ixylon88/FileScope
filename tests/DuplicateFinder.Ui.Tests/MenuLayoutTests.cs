@@ -13,6 +13,8 @@ public sealed partial class WindowTests
         strings.SetCulture("de");
         var window = ShowResults(new ResultsViewModel(), new ThemeService(app));
         window.UpdateLayout();
+        var frame = (Border)window.FindName("MenuFrame");
+        var chromeWidth = window.ActualWidth - frame.ActualWidth;
         var menu = (Expander)window.FindName("MenuExpander");
         var scroller = (ScrollViewer)menu.Content;
         var viewport = (ScrollContentPresenter)scroller.Template.FindName("PART_ScrollContentPresenter", scroller);
@@ -27,8 +29,12 @@ public sealed partial class WindowTests
 
         foreach (var width in new[] { window.MinWidth, 1160d })
         {
-            window.Width = width;
+            // Give the real menu the client space for each window size. Native resize messages
+            // on a headless desktop can arrive after the dispatcher has already reached idle.
+            frame.Width = width - chromeWidth;
+            window.UpdateLayout();
             DrainLayout();
+            Assert.AreEqual(width - chromeWidth, frame.ActualWidth, 1d);
             Assert.IsTrue(buttons.All(button => menu.IsAncestorOf(button) && button.IsVisible));
 
             var left = tableActions.Min(button => Bounds(button).Left);
@@ -45,7 +51,8 @@ public sealed partial class WindowTests
             }
             else
             {
-                Assert.AreEqual(0d, scroller.ScrollableWidth, 1d);
+                Assert.AreEqual(0d, scroller.ScrollableWidth, 1d,
+                    $"Menu width {frame.ActualWidth}, viewport {scroller.ViewportWidth}, extent {scroller.ExtentWidth}.");
                 Assert.AreEqual(viewport.ActualWidth / 2, (left + right) / 2, 8d);
                 foreach (var dialog in dialogs)
                     Assert.AreEqual(viewport.ActualWidth, Bounds(dialog).Right + dialog.Margin.Right, 2d, dialog.Name);
