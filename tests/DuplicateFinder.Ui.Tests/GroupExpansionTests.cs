@@ -84,7 +84,7 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
-    public Task GroupButtonsReachUnrealizedGroupsAndKeepMarksAndSelection() => WpfTestHost.RunAsync((app, _) =>
+    public Task BulkExpansionSkipsSinglesAndReachesOffscreenDuplicateGroups() => WpfTestHost.RunAsync((app, _) =>
     {
         var model = new ResultsViewModel();
         var window = ShowResults(model, new ThemeService(app));
@@ -97,19 +97,26 @@ public sealed partial class WindowTests
         model.Replace(GroupedFiles());
         DrainLayout();
         var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+        var duplicates = groups.Where(group => ((ResultGroup)group.Name).Number > 0).ToArray();
+        var singles = groups.Single(group => ((ResultGroup)group.Name).Number == 0);
+        Assert.HasCount(DuplicateGroups, duplicates);
         var selected = model.Rows[0];
         selected.Marked = true;
         grid.SelectedItem = selected;
 
         InvokeButton(expand);
-        Assert.IsTrue(groups.All(group => ((ResultGroup)group.Name).IsExpanded));
+        Assert.IsTrue(duplicates.All(group => ((ResultGroup)group.Name).IsExpanded));
         Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < DuplicateGroups / 2);
         Assert.IsTrue(VisualChildren<DataGridRow>(grid).Count() < SingleFiles / 2);
-        CheckGroupState(ShowGroupHeader(grid, groups[^1]), expanded: true);
+        var singleHeader = ShowGroupHeader(grid, singles);
+        CheckGroupState(singleHeader, expanded: false);
+        ToggleGroupHeader(grid, singleHeader);
+        CheckGroupState(singleHeader, expanded: true);
 
         InvokeButton(collapse);
-        Assert.IsTrue(groups.All(group => !((ResultGroup)group.Name).IsExpanded));
-        CheckGroupState(ShowGroupHeader(grid, groups[0]), expanded: false);
+        Assert.IsTrue(duplicates.All(group => !((ResultGroup)group.Name).IsExpanded));
+        CheckGroupState(ShowGroupHeader(grid, singles), expanded: true);
+        CheckGroupState(ShowGroupHeader(grid, duplicates[0]), expanded: false);
         Assert.AreSame(selected, grid.SelectedItem);
         Assert.IsTrue(selected.Marked);
         Assert.AreEqual(1, model.MarkedCount);
@@ -119,16 +126,24 @@ public sealed partial class WindowTests
     public Task GroupButtonsFollowTheFilterAndANewScanStartsCollapsed() => WpfTestHost.RunAsync((app, strings) =>
     {
         var model = new ResultsViewModel();
-        model.Replace([FileAt(@"C:\keep.bin", 9), FileAt(@"D:\copy.bin", 1), new(@"C:\single.bin", new("root", 1))]);
+        var root = new SearchRoot("root", 1);
+        model.Replace([FileAt(@"C:\keep.bin", 9), FileAt(@"D:\copy.bin", 1),
+            new(@"C:\other.bin", root) { Group = 2, Variant = 2 }, new(@"D:\other.bin", root) { Group = 2, Variant = 2 },
+            new(@"C:\single.bin", root)]);
         var window = ShowResults(model, new ThemeService(app));
         var grid = (DataGrid)window.FindName("Files");
         var expand = (Button)window.FindName("ExpandAllGroupsButton");
         var collapse = (Button)window.FindName("CollapseAllGroupsButton");
 
         model.SelectedKind = ResultKind.Duplicates;
+        model.SearchText = "keep.bin";
+        Assert.AreEqual(1, model.VisibleCount);
         InvokeButton(expand);
+        model.SearchText = "";
         model.SelectedKind = ResultKind.Singles;
-        InvokeButton(collapse);
+        Assert.AreEqual(1, model.VisibleCount);
+        Assert.IsFalse(expand.IsEnabled);
+        Assert.IsFalse(collapse.IsEnabled);
         strings.SetCulture("de");
         model.ResetFiltersCommand.Execute(null);
         DrainLayout();
@@ -136,8 +151,9 @@ public sealed partial class WindowTests
         Assert.AreEqual("Alles aufklappen", expand.Content);
         Assert.AreEqual("Alles zuklappen", collapse.Content);
         var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
-        CheckGroupState(ShowGroupHeader(grid, groups[0]), expanded: true);
-        CheckGroupState(ShowGroupHeader(grid, groups[1]), expanded: false);
+        Assert.HasCount(3, groups);
+        foreach (var group in groups)
+            CheckGroupState(ShowGroupHeader(grid, group), expanded: ((ResultGroup)group.Name).Number == 1);
 
         model.SearchText = "no matching file";
         Assert.IsFalse(expand.IsEnabled);
@@ -155,8 +171,15 @@ public sealed partial class WindowTests
         var groups = grid.Items.Groups;
         var target = groups.IndexOf(group);
 
-        // A collapsed group has no row to scroll into view. Page through the real scroll viewer.
-        for (var page = 0; page <= groups.Count; page++)
+        // An open group has an addressable row, even when its header has been recycled.
+        if (group.Name is ResultGroup { IsExpanded: true } && grid.ItemContainerGenerator.ContainerFromItem(group) is null)
+        {
+            grid.ScrollIntoView(group.Items[0]);
+            DrainLayout();
+        }
+
+        // A collapsed group has to be reached by scrolling. A tall open group can span several pages.
+        for (var page = 0; page <= groups.Count + grid.Items.Count; page++)
         {
             var realized = VisualChildren<Expander>(grid).Where(e => e.DataContext is CollectionViewGroup).ToArray();
             if (realized.FirstOrDefault(e => e.DataContext == group) is { } expander)

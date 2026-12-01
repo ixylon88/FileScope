@@ -192,6 +192,9 @@
   <data name="ClearMarksTip" xml:space="preserve">
     <value>Entfernt die Häkchen auch bei ausgefilterten Dateien und in zugeklappten Gruppen.</value>
   </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>Wirkt auf alle Duplikatgruppen, die zum aktuellen Filter passen.</value>
+  </data>
   <data name="ExpandAllGroups" xml:space="preserve">
     <value>Alles aufklappen</value>
   </data>

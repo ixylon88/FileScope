@@ -36,8 +36,8 @@ public sealed class ResultsViewModel : ObservableObject
     public SignatureFilter SelectedSignature { get => _signature; set => Filter(_searchText, _kind, value); }
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
     public RelayCommand ClearMarksCommand => field ??= new(ClearMarks, () => HasEditableMarks);
-    public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetGroupsExpanded(true), () => VisibleCount > 0);
-    public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetGroupsExpanded(false), () => VisibleCount > 0);
+    public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(true), HasDuplicateGroupsInView);
+    public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(false), HasDuplicateGroupsInView);
 
     public int VisibleCount => View.Count;
     public ListCollectionView View { get => _view; private set => SetProperty(ref _view, value); }
@@ -65,11 +65,20 @@ public sealed class ResultsViewModel : ObservableObject
         Install(rows);
     }
 
-    private void SetGroupsExpanded(bool expanded)
+    private IEnumerable<ResultGroup> DuplicateGroupsInView()
     {
-        // The collection view includes filtered-in groups even before WPF creates their headers.
+        // Number zero holds the single files. Numbered groups qualify even if the filter shows just one member.
         foreach (var group in View.Groups.Cast<CollectionViewGroup>())
-            ((ResultGroup)group.Name).IsExpanded = expanded;
+        {
+            if (group.Name is ResultGroup { Number: > 0 } duplicate) yield return duplicate;
+        }
+    }
+
+    private bool HasDuplicateGroupsInView() => DuplicateGroupsInView().Any();
+
+    private void SetDuplicateGroupsExpanded(bool expanded)
+    {
+        foreach (var group in DuplicateGroupsInView()) group.IsExpanded = expanded;
     }
 
     public void SetHashFormat(HashFormat format)

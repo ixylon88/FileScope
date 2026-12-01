@@ -192,6 +192,9 @@
   <data name="ClearMarksTip" xml:space="preserve">
     <value>Also clears checkboxes for filtered-out files and files in collapsed groups.</value>
   </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>Applies to duplicate groups that match the current filter.</value>
+  </data>
   <data name="ExpandAllGroups" xml:space="preserve">
     <value>Expand all</value>
   </data>
