@@ -87,12 +87,12 @@ public sealed partial class WindowTests
             return (File: ((ResultRow)row.Item).File.Path, Name: Left(name), Mark: Left(mark), Priority: Left(priority));
         }).ToArray();
 
-        var first = positions[0];
-        foreach (var row in positions.Skip(1))
+        var (firstFile, firstName, firstMark, firstPriority) = positions[0];
+        foreach (var (file, name, mark, priority) in positions.Skip(1))
         {
-            Assert.AreEqual(first.Mark, row.Mark, 1d, $"Recycle checkboxes for {first.File} and {row.File}.");
-            Assert.AreEqual(first.Name, row.Name, 1d, $"Name cells for {first.File} and {row.File}.");
-            Assert.AreEqual(first.Priority, row.Priority, 1d, $"Priority cells for {first.File} and {row.File}.");
+            Assert.AreEqual(firstMark, mark, 1d, $"Recycle checkboxes for {firstFile} and {file}.");
+            Assert.AreEqual(firstName, name, 1d, $"Name cells for {firstFile} and {file}.");
+            Assert.AreEqual(firstPriority, priority, 1d, $"Priority cells for {firstFile} and {file}.");
         }
     }
 }
