@@ -10,6 +10,21 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
+    public Task FileOriginsFollowTheExpandedSingleSelection() => OriginDetailsChecks.WithFilesAsync((first, second) =>
+        WpfTestHost.RunAsync((_, strings) =>
+        {
+            using var options = CreateOptions(strings);
+            using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+            var window = new MainWindow(vm);
+            window.Show();
+            vm.DropFilesCommand.Execute(new[] { first, second });
+            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
+
+            OriginDetailsChecks.Check(window, (DataGrid)window.FindName("ResultsGrid"),
+                vm.Rows.Single(row => row.FullPath == first), vm.Rows.Single(row => row.FullPath == second));
+        }));
+
+    [TestMethod]
     public Task ChangingSignatureInTheGridClearsTheLastFilteredSelectionAndItsFileActions() => WpfTestHost.RunAsync((_, strings) =>
     {
         var analysis = new MultipleSignatureAnalysis();

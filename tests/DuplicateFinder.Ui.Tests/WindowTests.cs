@@ -13,6 +13,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using DuplicateFinder.App;
 using DuplicateFinder.App.Presentation;
@@ -425,6 +426,19 @@ public sealed partial class WindowTests
     }
 
     [TestMethod]
+    public Task FileOriginsAreAvailableOnDemandEvenForSingles() => OriginDetailsChecks.WithFilesAsync((first, second) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            var model = new ResultsViewModel();
+            model.Replace([new FoundFile(first, new("search", 1)), new FoundFile(second, new("search", 1))]);
+            var window = ShowResults(model, new ThemeService(app));
+            var grid = ExpandResults(window);
+
+            OriginDetailsChecks.Check(window, grid, model.Rows.Single(row => row.File.Path == first),
+                model.Rows.Single(row => row.File.Path == second));
+        }));
+
+    [TestMethod]
     public Task SelectedFileDetailsSurviveFocusChangesAndFollowTheVisibleSelection() => WpfTestHost.RunAsync((app, strings) =>
     {
         strings.SetCulture("de");
@@ -572,12 +586,14 @@ public sealed partial class WindowTests
         var header = new SelectedFileDetailsChecks(window).Path;
         var meter = (ProgressBar)window.FindName("Meter");
         Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+        Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
         var idleWidth = meter.DesiredSize.Width;
         Assert.IsGreaterThan(0.0, idleWidth, "The idle progress bar reserves space beside the status text.");
 
         (Visibility Visibility, double Width) activeMeter = default;
         (bool GridEnabled, bool CanMark, bool CanRecycle, bool CanCancel, Color Background, string? Path) busy = default;
         (bool Enabled, bool CanExecute, double Opacity) busyOptions = default;
+        (TaskbarItemProgressState Start, TaskbarItemProgressState Counting, double Fraction) taskbar = default;
         var job = window.RunJobAsync(_ =>
         {
             grid.SelectedItem = model.Rows[0];
@@ -585,10 +601,17 @@ public sealed partial class WindowTests
             activeMeter = (meter.Visibility, meter.DesiredSize.Width);
             busyOptions = (options.IsEnabled, options.Command.CanExecute(null), options.Opacity);
             busy = (grid.IsEnabled, check.IsEnabled, recycle.IsEnabled, cancel.IsEnabled, ((SolidColorBrush)surface.Background).Color, header.Text);
+            var startingState = window.TaskbarItemInfo.ProgressState;
+            meter.Maximum = 8;
+            meter.Value = 3;
+            meter.IsIndeterminate = false;
+            taskbar = (startingState, window.TaskbarItemInfo.ProgressState, window.TaskbarItemInfo.ProgressValue);
             return Task.CompletedTask;
         });
 
         Assert.AreEqual(Visibility.Visible, activeMeter.Visibility);
+        Assert.AreEqual((TaskbarItemProgressState.Indeterminate, TaskbarItemProgressState.Normal, 0.375), taskbar);
+        Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
         Assert.AreEqual(idleWidth, activeMeter.Width);
         Assert.AreEqual(Visibility.Hidden, meter.Visibility);
         Assert.IsFalse(busyOptions.Enabled || busyOptions.CanExecute);
@@ -614,6 +637,7 @@ public sealed partial class WindowTests
         Assert.IsTrue(visibleWhileCancelling);
         Assert.IsTrue(cancelledJob.IsCompletedSuccessfully);
         Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+        Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
     });
 
     private MainWindow ShowResults(ResultsViewModel model, IThemeService theme, Preferences? preferences = null,

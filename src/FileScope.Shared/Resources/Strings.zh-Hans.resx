@@ -129,6 +129,15 @@
   <data name="DetailsHint" xml:space="preserve">
     <value>选择表格中的一行。可选择详情文本并按 Ctrl+C 复制。</value>
   </data>
+  <data name="OriginTitle" xml:space="preserve">
+    <value>文件来源 (Zone.Identifier)</value>
+  </data>
+  <data name="OriginUnreadable" xml:space="preserve">
+    <value>无法读取来源信息。</value>
+  </data>
+  <data name="OriginTooLarge" xml:space="preserve">
+    <value>来源信息超出 1 MiB 的显示上限。</value>
+  </data>
   <data name="AboutButton" xml:space="preserve">
     <value>关于…</value>
   </data>
