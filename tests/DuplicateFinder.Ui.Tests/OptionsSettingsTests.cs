@@ -80,7 +80,7 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
-    public Task FileScopePickerStagesTheFullPathUntilOptionsAreSaved() => WpfTestHost.RunAsync((_, _) =>
+    public Task FileScopePickerStagesTheFullPathUntilOptionsAreSaved() => WpfTestHost.RunAsync((app, _) =>
     {
         Directory.CreateDirectory(_settingsFolder);
         var executable = Path.Combine(_settingsFolder, "FileScope.App.exe");
@@ -92,7 +92,9 @@ public sealed partial class WindowTests
         Store.Save(original);
 
         ChooseAndClose(save: false);
+        var older = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
         ChooseAndClose(save: true);
+        older.Close();
         Assert.AreEqual(executable, FileScopeExecutable.Resolve(Store.Load().FileScopePath));
         var reopened = new OptionsWindow(Store.Load());
         Assert.AreEqual(executable, ((TextBlock)reopened.FindName("FileScopePathText")).Text);
@@ -101,8 +103,9 @@ public sealed partial class WindowTests
         void ChooseAndClose(bool save)
         {
             string? selection = null;
-            var dialog = new OptionsWindow(Store.Load(), (_, _) => selection);
-            dialog.Saving += (next, _) => Store.Save(next);
+            var opened = Store.Load();
+            var dialog = new OptionsWindow(opened, (_, _) => selection);
+            dialog.Saving += (next, _) => Store.SaveChanges(opened, next);
             var inspect = dialog.Dispatcher.InvokeAsync(() =>
             {
                 try
