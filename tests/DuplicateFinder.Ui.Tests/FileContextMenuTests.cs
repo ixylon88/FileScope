@@ -1,8 +1,10 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
+using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using FileScope.Ui.Tests;
 using static FileScope.Ui.Tests.FileMenuChecks;
@@ -13,6 +15,75 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task FileScopeMenuReusesTheExecutableIconAcrossReopensAndRefreshesWithSettings() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_settingsFolder, "FileScope 中文"));
+        var executable = Path.Combine(folder.FullName, "FileScope.App.exe");
+        // A different application's icon proves that the menu reads the selected file.
+        var fixture = Path.Combine(AppContext.BaseDirectory, "DuplicateFinder.App.exe");
+        File.Copy(fixture, executable);
+        var model = new ResultsViewModel();
+        model.Replace([FileAt(@"C:\copies\one.dat", 1), FileAt(@"C:\copies\two.dat", 2)]);
+        var sent = new List<string[]>();
+        var window = ShowResults(model, new ThemeService(app), new Preferences { FileScopePath = executable },
+            openInFileScope: paths => { sent.Add(paths); return Task.CompletedTask; });
+        var grid = ExpandResults(window);
+        grid.SelectedItem = model.Rows[0];
+        var row = DataGridRow.GetRowContainingElement(VisualChildren<DataGridCell>(grid).First(cell => cell.DataContext == grid.SelectedItem));
+        var menu = row.ContextMenu;
+        menu.PlacementTarget = row;
+        try
+        {
+            menu.IsOpen = true;
+            DrainLayout();
+            var analyze = MenuFor(menu, window.AnalyzeInFileScopeCommand);
+            WpfTestHost.PumpUntil(() => analyze.Icon is Image);
+            CheckExecutableIcon(analyze, executable);
+            var firstIcon = analyze.Icon;
+
+            menu.IsOpen = false;
+            DrainLayout();
+            File.WriteAllBytes(executable, []);
+            menu.IsOpen = true;
+            DrainLayout();
+            Assert.AreSame(firstIcon, analyze.Icon, "Reopening the menu must reuse the image even when the executable has changed.");
+            menu.IsOpen = false;
+            DrainLayout();
+            InOptions(window, dialog => dialog.SaveCommand.Execute(null));
+            WpfTestHost.PumpUntil(() => analyze.Icon == null);
+            menu.IsOpen = true;
+            DrainLayout();
+            InvokeMenuItem(analyze);
+            WpfTestHost.PumpUntil(() => sent.Count == 1);
+            CollectionAssert.AreEqual(new[] { model.Rows[0].File.Path }, sent[0]);
+
+            menu.IsOpen = false;
+            DrainLayout();
+            File.Copy(fixture, executable, overwrite: true);
+            InOptions(window, dialog => dialog.SaveCommand.Execute(null));
+            menu.IsOpen = true;
+            WpfTestHost.PumpUntil(() => analyze.Icon is Image);
+            CheckExecutableIcon(analyze, executable);
+
+            menu.IsOpen = false;
+            DrainLayout();
+            InOptions(window, dialog => new OptionsFooterChecks(dialog).RequestReset(confirm: true));
+            menu.IsOpen = true;
+            DrainLayout();
+            if (FileScopeExecutable.Resolve(null) is { } sibling)
+            {
+                WpfTestHost.PumpUntil(() => analyze.Icon is Image);
+                CheckExecutableIcon(analyze, sibling);
+            }
+            else
+            {
+                Assert.IsNull(analyze.Icon);
+            }
+        }
+        finally { menu.IsOpen = false; window.Close(); }
+    });
+
     [TestMethod]
     public Task RecycledRowUsesItsCurrentExplorerPathAndTheOriginalRecycleMark() => WpfTestHost.RunAsync((app, _) =>
     {

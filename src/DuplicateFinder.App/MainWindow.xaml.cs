@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly WindowPlacement _placement;
     private readonly FileShellCommands<ResultRow> _fileActions;
     private readonly Func<string[], Task> _openInFileScope;
+    private FileScopeExecutable.MenuIcon? _fileScopeIcon;
+    private int _fileScopeIconRequest;
     private Preferences _preferences;
     private IReadOnlyList<ScanIssue> _issues = [];
     private CancellationTokenSource? _job;
@@ -33,6 +35,15 @@ public partial class MainWindow : Window
     private bool? _pathAutoWidth;
 
     private static LocalizationService Strings => LocalizationService.Instance;
+
+    public static readonly DependencyProperty FileScopeMenuIconProperty = DependencyProperty.Register(
+        nameof(FileScopeMenuIcon), typeof(Image), typeof(MainWindow));
+
+    public Image? FileScopeMenuIcon
+    {
+        get => (Image?)GetValue(FileScopeMenuIconProperty);
+        private set => SetValue(FileScopeMenuIconProperty, value);
+    }
 
     public AsyncRelayCommand ScanCommand => field ??= new(StartScanAsync, ShowError, _ => CanScan);
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
@@ -71,6 +82,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         // A context menu has its own visual tree. Its commands belong to this window.
         ((FileRowContextMenu)Resources["FileMenu"]).DataContext = this;
+        _ = RefreshFileScopeMenuIconAsync();
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
 
         _placement = new WindowPlacement(this, preferences.MainWindow, centerOnWorkArea: true);
@@ -118,6 +130,30 @@ public partial class MainWindow : Window
     private void FileMenuOpening(object sender, ContextMenuEventArgs args) =>
         FileRowContextMenu.SelectTargetRow(Files, (DataGridRow)sender);
 
+    private void SetSavedPreferences(Preferences next)
+    {
+        if (!string.Equals(next.FileScopePath, _preferences.FileScopePath, StringComparison.OrdinalIgnoreCase))
+        {
+            _fileScopeIcon = null;
+            FileScopeMenuIcon = null;
+        }
+        _preferences = next;
+        _ = RefreshFileScopeMenuIconAsync();
+    }
+
+    private async Task RefreshFileScopeMenuIconAsync()
+    {
+        var configured = _preferences.FileScopePath;
+        var cached = _fileScopeIcon;
+        var request = ++_fileScopeIconRequest;
+
+        // Probe a possibly remote installation off the UI thread. Opening the menu only displays the cached image.
+        var next = await Task.Run(() => FileScopeExecutable.ReadMenuIcon(configured, cached)).ConfigureAwait(true);
+        if (request != _fileScopeIconRequest || ReferenceEquals(next, _fileScopeIcon)) return;
+        _fileScopeIcon = next;
+        FileScopeMenuIcon = FileMenuIcons.CreateImage(next?.Source);
+    }
+
     private void RefreshFileActionError()
     {
         FileActionErrorText.Text = _fileActions.GetErrorText(Strings);
@@ -128,6 +164,7 @@ public partial class MainWindow : Window
     {
         var original = _preferences;
         var resolved = FileScopeExecutable.Resolve(original.FileScopePath);
+        _ = RefreshFileScopeMenuIconAsync();
         var executable = resolved ?? FileScopeExecutable.Choose(this, original.FileScopePath);
         if (executable == null) return;
 
@@ -148,7 +185,7 @@ public partial class MainWindow : Window
         if (resolved == null && ReferenceEquals(_preferences, original))
         {
             var next = _preferences with { FileScopePath = executable };
-            if (TrySave(next)) _preferences = next;
+            if (TrySave(next)) SetSavedPreferences(next);
         }
     }
 
@@ -227,7 +264,7 @@ public partial class MainWindow : Window
         var rescan = !_preferences.Roots.SequenceEqual(next.Roots) || !_preferences.Hashes.SequenceEqual(next.Hashes)
             || _preferences.Embedded != next.Embedded || _preferences.Catalogs != next.Catalogs || _preferences.Online != next.Online
             || _preferences.SizeRange != next.SizeRange;
-        _preferences = next;
+        SetSavedPreferences(next);
         ApplyAppearance(next);
         if (dialog.RestoredDefaults) _placement.RestoreDefaults();
         if (rescan) { _issues = []; _model.Replace([]); }

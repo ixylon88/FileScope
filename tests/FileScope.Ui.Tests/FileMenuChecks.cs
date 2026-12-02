@@ -18,9 +18,11 @@ internal static class FileMenuChecks
     public static void InvokeMenuItem(MenuItem item) =>
         ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)).Invoke();
 
-    public static void CheckExplorerIcon(MenuItem item)
+    public static void CheckExplorerIcon(MenuItem item) =>
+        CheckExecutableIcon(item, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
+
+    public static void CheckExecutableIcon(MenuItem item, string executable)
     {
-        var executable = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
         using var native = File.Exists(executable) ? System.Drawing.Icon.ExtractIcon(executable, 0, smallIcon: true) : null;
         if (native == null)
         {
@@ -58,7 +60,8 @@ internal static class FileMenuChecks
             Assert.IsTrue(label.Left >= gutter.Right - 1 && label.Left <= gutter.Right + 10,
                 $"The label starts at {label.Left} and the icon column ends at {gutter.Right}.");
             widestLabel = Math.Max(widestLabel, label.Width);
-            Assert.IsTrue(item.ActualHeight <= Math.Max(label.Height, 16) + 10, $"Row height: {item.ActualHeight}.");
+            var verticalSpace = item.ActualHeight - Math.Max(label.Height, 16);
+            Assert.IsTrue(verticalSpace is >= 9 and <= 16, $"Row height {item.ActualHeight} leaves {verticalSpace} around the content.");
             var presenter = (ContentPresenter)item.Template.FindName("Icon", item);
             Assert.AreSame(item.Icon, presenter.Content);
             if (item.Icon is Image icon)
