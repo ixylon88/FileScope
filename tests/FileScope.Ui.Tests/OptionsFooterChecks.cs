@@ -22,7 +22,9 @@ internal sealed class OptionsFooterChecks(Window window)
         tabs.SelectedItem = tab;
         window.UpdateLayout();
         var button = (Button)window.FindName("ResetSettingsButton");
-        Assert.IsTrue(button.IsVisible);
+        var hint = (TextBlock)window.FindName("ResetSettingsHint");
+        Assert.AreEqual(LocalizationService.Instance["FactoryDefaultsHint"], hint.Text);
+        Assert.IsTrue(button.IsVisible && hint.IsVisible && hint.TranslatePoint(new Point(), button).Y >= button.ActualHeight);
         var inspect = window.Dispatcher.InvokeAsync(() =>
         {
             var dialog = window.OwnedWindows.OfType<ReportDialog>().Single();

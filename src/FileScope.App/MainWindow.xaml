@@ -174,7 +174,7 @@
                        Selection is synchronized before opening; commands resolve it in the view model. -->
                   <controls:FileRowContextMenu DataContext="{Binding Data, Source={StaticResource ViewModelProxy}}">
                     <controls:FileRowContextMenu.LeadingAction>
-                      <MenuItem Header="{Binding MoveSelectedMenu}" Icon="{controls:ShellMenuIcon Folder}" Command="{Binding MoveSelectedCommand}"
+                      <MenuItem Header="{Binding MoveSelectedMenu}" Icon="{x:Static controls:FileMenuIcons.Move}" Command="{Binding MoveSelectedCommand}"
                                 Visibility="{Binding CanMoveSelected, Converter={StaticResource BoolToVisibility}}" />
                     </controls:FileRowContextMenu.LeadingAction>
                   </controls:FileRowContextMenu>

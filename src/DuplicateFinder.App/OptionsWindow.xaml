@@ -35,9 +35,10 @@
           </Grid.RowDefinitions>
           <TextBlock Text="{loc:Loc PriorityHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
           <DataGrid x:Name="RootsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                    HeadersVisibility="Column" SelectionMode="Extended" AutomationProperties.Name="{loc:Loc SearchFolders}">
+                    HeadersVisibility="Column" SelectionMode="Extended" HorizontalScrollBarVisibility="Visible"
+                    AutomationProperties.Name="{loc:Loc SearchFolders}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="{loc:Loc Folder}" Binding="{Binding Path, Mode=OneWay}" Width="*" IsReadOnly="True" />
+              <DataGridTextColumn Header="{loc:Loc Folder}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
               <DataGridTextColumn Header="{loc:Loc Priority}" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="120" />
             </DataGrid.Columns>
           </DataGrid>
@@ -84,8 +85,12 @@
         </ScrollViewer>
       </TabItem>
       <TabItem x:Name="DefaultsTab" Header="{loc:Loc FactoryDefaults}">
-        <Button x:Name="ResetSettingsButton" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top"
-                Content="{loc:Loc RestoreFactorySettings}" Command="{Binding ResetSettingsCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+        <StackPanel Margin="12">
+          <Button x:Name="ResetSettingsButton" HorizontalAlignment="Left" Content="{loc:Loc RestoreFactorySettings}"
+                  Command="{Binding ResetSettingsCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+          <TextBlock x:Name="ResetSettingsHint" Text="{loc:Loc FactoryDefaultsHint}" TextWrapping="Wrap"
+                     Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+        </StackPanel>
       </TabItem>
     </TabControl>
 

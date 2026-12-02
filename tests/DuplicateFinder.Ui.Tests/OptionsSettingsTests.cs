@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using DuplicateFinder.App;
 using DuplicateFinder.App.Services;
@@ -14,6 +15,29 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task SearchFolderListKeepsHorizontalScrollBarVisible(bool longPath) => WpfTestHost.RunAsync((app, _) =>
+    {
+        var path = longPath
+            ? Path.Combine(_settingsFolder, string.Join(Path.DirectorySeparatorChar, Enumerable.Repeat("Long folder name", 16)))
+            : @"C:\short";
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), new Preferences { Roots = [new SearchRoot(path, 1)] });
+        InOptions(window, dialog =>
+        {
+            var grid = (DataGrid)dialog.FindName("RootsGrid");
+            var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
+            var bar = (ScrollBar)viewer.Template.FindName("PART_HorizontalScrollBar", viewer);
+            Assert.IsTrue(bar.IsVisible);
+            Assert.AreEqual(longPath, viewer.ScrollableWidth > 0);
+            viewer.ScrollToRightEnd();
+            DrainLayout();
+            Assert.AreEqual(viewer.ScrollableWidth, viewer.HorizontalOffset, 1);
+        });
+        window.Close();
+    });
+
     [TestMethod]
     public Task FileScopePickerStagesTheFullPathUntilOptionsAreSaved() => WpfTestHost.RunAsync((_, _) =>
     {

@@ -5,22 +5,51 @@
              xmlns:controls="clr-namespace:FileScope.Shared.Controls"
              Style="{DynamicResource {x:Type ContextMenu}}">
   <ContextMenu.Resources>
-    <!-- Fluent paints the highlighted item's inner border with this brush for mouse and keyboard navigation. -->
+    <!-- Use the same accent for mouse and keyboard navigation. -->
     <SolidColorBrush x:Key="MenuBarItemBackgroundSelected"
                      Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.38" />
+    <!-- Plain file actions have one icon and one label. Keep each icon in the gutter as the label grows. -->
+    <ControlTemplate x:Key="FileActionTemplate" TargetType="MenuItem">
+      <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" Margin="2,0" Padding="0,2">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="30" /><ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <ContentPresenter x:Name="Icon" Content="{TemplateBinding Icon}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <ContentPresenter x:Name="HeaderHost" Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,8,0" />
+        </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsHighlighted" Value="True">
+          <Setter TargetName="Border" Property="Background" Value="{StaticResource MenuBarItemBackgroundSelected}" />
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter TargetName="Border" Property="Opacity" Value="0.5" />
+        </Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+      <Style.Triggers>
+        <MultiTrigger>
+          <MultiTrigger.Conditions>
+            <Condition Property="Role" Value="SubmenuItem" />
+            <Condition Property="IsCheckable" Value="False" />
+            <Condition Property="InputGestureText" Value="" />
+          </MultiTrigger.Conditions>
+          <Setter Property="Template" Value="{StaticResource FileActionTemplate}" />
+        </MultiTrigger>
+      </Style.Triggers>
+    </Style>
   </ContextMenu.Resources>
   <ContextMenu.Template>
     <ControlTemplate TargetType="ContextMenu">
       <Border x:Name="MenuSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
               BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
         <Grid>
-          <!-- Fluent shares this column between items. Reserve the icon and its gap even if the shell has no icons. -->
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="22" SharedSizeGroup="MenuItemIconColumnGroup" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <Border Grid.ColumnSpan="2" Width="33" HorizontalAlignment="Left" Background="#16000000" CornerRadius="7,0,0,7" IsHitTestVisible="False" />
-          <ScrollViewer Grid.ColumnSpan="2" Margin="0,3" CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <Border x:Name="IconGutter" Width="34" HorizontalAlignment="Left" Background="#16000000" CornerRadius="7,0,0,7" IsHitTestVisible="False" />
+          <ScrollViewer Margin="0,2" CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
           </ScrollViewer>
         </Grid>
@@ -28,9 +57,9 @@
     </ControlTemplate>
   </ContextMenu.Template>
   <Separator x:Name="ActionSeparator" Visibility="Collapsed" BorderBrush="{DynamicResource LineBrush}"
-             BorderThickness="0,1,0,0" Margin="6,2" HorizontalAlignment="Stretch" />
+             BorderThickness="0,1,0,0" Margin="6,1" HorizontalAlignment="Stretch" />
   <MenuItem Header="{loc:Loc FilePropertiesMenu}" Icon="{controls:ShellMenuIcon Info}" Command="{Binding ShowFilePropertiesCommand}"
             ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
-  <MenuItem Header="{loc:Loc ShowInExplorerMenu}" Icon="{controls:ShellMenuIcon FolderOpen}" Command="{Binding ShowInExplorerCommand}"
+  <MenuItem Header="{loc:Loc ShowInExplorerMenu}" Icon="{x:Static controls:FileMenuIcons.Explorer}" Command="{Binding ShowInExplorerCommand}"
             ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
 </ContextMenu>

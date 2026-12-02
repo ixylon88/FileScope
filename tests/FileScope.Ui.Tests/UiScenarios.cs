@@ -462,6 +462,14 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.CanMoveSelected && moveItem.IsEnabled && moveItem.Command.CanExecute(moveItem.CommandParameter)
                 && moveItem.Header.ToString() == strings.Format("MoveSelectedMenu", "ohnesig"),
                 "a live move menu remains enabled after language refresh and row recycling");
+            CheckAppearance(menu, themes.CurrentTheme);
+            var image = Assert.IsInstanceOfType<Image>(moveItem.Icon);
+            var drawing = Assert.IsInstanceOfType<DrawingGroup>(Assert.IsInstanceOfType<DrawingImage>(image.Source).Drawing);
+            var folders = drawing.Children.OfType<ImageDrawing>().ToArray();
+            var arrow = drawing.Children.OfType<GeometryDrawing>().Single().Bounds;
+            Assert.HasCount(2, folders);
+            Assert.IsTrue(folders[0].Bounds.Left < arrow.Left && arrow.Right < folders[1].Bounds.Right
+                && arrow.Left <= folders[0].Bounds.Right && arrow.Right >= folders[1].Bounds.Left);
             var hash = first.SHA256;
             InvokeMenuItem(moveItem);
             PumpUntil(() => entered.IsSet);
@@ -604,6 +612,7 @@ public sealed partial class UiTests
             menu = OpenMenu(second);
             var properties = MenuFor(menu, vm.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, vm.ShowInExplorerCommand);
+            CheckExplorerIcon(explorer);
             Assert.IsTrue(menu.Items.Count == 4 && ReferenceEquals(properties.Command, vm.ShowFilePropertiesCommand)
                 && ReferenceEquals(explorer.Command, vm.ShowInExplorerCommand), "row menu binds both file commands");
             Assert.IsTrue(ReferenceEquals(vm.SingleSelectedRow, second) && ReferenceEquals(menu.DataContext, vm)

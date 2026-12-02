@@ -424,7 +424,7 @@
     <value>无法保存设置。</value>
   </data>
   <data name="OptionsPreviewHint" xml:space="preserve">
-    <value>选择“保存”以保留更改。选择“取消”将恢复打开此窗口时的设置。</value>
+    <value>设置更改后会立即显示预览效果。选择“保存”以保留更改。选择“取消”将恢复打开此窗口时的设置。</value>
   </data>
   <data name="Options" xml:space="preserve">
     <value>选项…</value>
@@ -478,6 +478,9 @@
   </data>
   <data name="FactoryDefaults" xml:space="preserve">
     <value>恢复默认设置</value>
+  </data>
+  <data name="FactoryDefaultsHint" xml:space="preserve">
+    <value>将所有用户设置恢复为出厂默认值。</value>
   </data>
   <data name="RestoreFactorySettings" xml:space="preserve">
     <value>恢复默认设置…</value>
