@@ -14,7 +14,10 @@ public sealed record ScanIssue(string Path, string Reason)
 
     internal ScanIssue(string path, Exception error) : this(path, error.Message) => NotFound = MissingPath.From(error, path);
 }
-public sealed record ScanProgress(string Stage, string Path, int Completed, int Total);
+public sealed record ScanProgress(string Stage, string Path, int Completed, int Total)
+{
+    public double? FileFraction { get; init; }
+}
 public enum StreamComparison { Unmatched, Identical, Different, Unknown }
 public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool Embedded, bool Catalogs, RevocationMode Revocation)
 {

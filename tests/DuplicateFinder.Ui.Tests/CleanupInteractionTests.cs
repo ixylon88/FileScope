@@ -46,14 +46,47 @@ public sealed partial class WindowTests
     {
         internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource<ScanResult> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal IProgress<ScanProgress>? Progress { get; private set; }
 
         public Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
             IProgress<ScanProgress>? progress = null, CancellationToken token = default)
         {
+            Progress = progress;
             Started.TrySetResult();
             return Finished.Task;
         }
     }
+
+    [TestMethod]
+    public Task HashStatusShowsTheSizeCandidateCountAndProgressWithinTheSameFile() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var scanner = new FinishingScanner();
+        var preferences = new Preferences { Roots = [new SearchRoot(@"C:\scan", 1)] };
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), preferences, scanner: scanner);
+        var status = (TextBlock)window.FindName("Status");
+        var meter = (ProgressBar)window.FindName("Meter");
+        const string path = @"C:\scan\large.bin";
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+        try
+        {
+            ReadOnlySpan<double> fractions = [0.25, 0.75];
+            foreach (var fraction in fractions)
+            {
+                scanner.Progress!.Report(new("Hash", path, 1, 7) { FileFraction = fraction });
+                var expected = strings.Format("Stage_Hash", 2, 7, fraction) + " · " + path;
+                WpfTestHost.PumpUntil(() => status.Text == expected);
+                Assert.AreEqual(7d, meter.Maximum);
+                Assert.AreEqual(1 + fraction, meter.Value);
+            }
+        }
+        finally
+        {
+            scanner.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+        Assert.AreEqual(strings.Format("Summary", 0, 0, 0, 0), status.Text);
+    });
 
     [TestMethod]
     public Task CancellingCleanupAfterOneCopyKeepsTheGridAndReportInSync() => WpfTestHost.RunAsync((app, strings) =>

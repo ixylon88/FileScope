@@ -115,7 +115,7 @@ public sealed partial class DuplicateTests
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false, DisplayName = "A locked file of unique size needs only its directory entry")]
-    [DataRow(true, DisplayName = "A locked file with a size peer reports the content lock at the hash stage")]
+    [DataRow(true, DisplayName = "A locked size peer rules out the remaining file before hashing")]
     public async Task NativeMetadataIntakeDoesNotRequireContentAccess(bool sameSizePeer)
     {
         var lockedPath = Put("1", "locked.bin", "abcd");
@@ -130,7 +130,8 @@ public sealed partial class DuplicateTests
         Assert.AreEqual(4L, locked.Size);
         Assert.IsNotNull(locked.ModifiedUtc);
         Assert.AreEqual(sameSizePeer, progress.Paths("Metadata").Contains(lockedPath));
-        Assert.AreEqual(sameSizePeer, progress.Paths("Hash").Contains(lockedPath));
+        Assert.IsEmpty(progress.Paths("Hash"));
+        Assert.IsTrue(scan.Files.All(file => file.Hashes.Count == 0));
         Assert.AreEqual(sameSizePeer, locked.Diagnostic != null);
         Assert.IsEmpty(locked.Hashes);
         Assert.IsEmpty(progress.Paths("Signature"));
@@ -226,7 +227,7 @@ public sealed partial class DuplicateTests
         var scan = await scanner.ScanAsync([new(Path.GetDirectoryName(first)!, 2), new(Path.GetDirectoryName(second)!, 1)], Options with { Embedded = true, Catalogs = true }, progress);
 
         Assert.IsEmpty(scan.Issues);
-        CollectionAssert.AreEquivalent(new[] { first, second }, progress.Paths("Hash"));
+        CollectionAssert.AreEquivalent(new[] { first, second }, progress.Paths("Hash").Distinct().ToArray());
         Assert.IsTrue(progress.Updates.Where(p => p.Stage == "Hash").All(p => p.Total == 2));
         Assert.IsEmpty(progress.Paths("Compare"));
         Assert.IsEmpty(_facts.StreamReads);
@@ -659,6 +660,7 @@ public sealed partial class DuplicateTests
         internal HashSet<string> UnreadableSize { get; } = [];
         internal HashSet<string> UnreadableListingSize { get; } = [];
         internal bool ListIds { get; set; } = true;
+        internal Action<string>? AfterMetadata { get; set; }
         internal HashSet<string> Missing { get; } = [];
         internal List<FileStream> Reads { get; } = [];
         private readonly List<string> _metadataReads = [];
@@ -679,7 +681,9 @@ public sealed partial class DuplicateTests
         public FileStamp ReadMetadata(string path)
         {
             _metadataReads.Add(path);
-            return Stamp(path, new FileInfo(path).Length);
+            var stamp = Stamp(path, new FileInfo(path).Length);
+            AfterMetadata?.Invoke(path);
+            return stamp;
         }
 
         public FileStamp Read(FileStream file)

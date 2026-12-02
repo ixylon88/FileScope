@@ -436,10 +436,19 @@ public partial class MainWindow : Window
     private void Tick(object? sender, EventArgs e)
     {
         if (_progress.Take() is not { } update) return;
-        var stage = update.Stage == "Search" ? Strings.Format("Stage_Search", update.Completed) : Strings["Stage_" + update.Stage];
+        var stage = update.Stage switch
+        {
+            "Search" => Strings.Format("Stage_Search", update.Completed),
+            "Hash" => Strings.Format("Stage_Hash", update.Completed + 1, update.Total, update.FileFraction.GetValueOrDefault()),
+            _ => Strings["Stage_" + update.Stage]
+        };
         Status.Text = stage + " · " + update.Path;
         Meter.IsIndeterminate = update.Total == 0;
-        if (update.Total > 0) { Meter.Maximum = update.Total; Meter.Value = update.Completed; }
+        if (update.Total > 0)
+        {
+            Meter.Maximum = update.Total;
+            Meter.Value = update.Completed + update.FileFraction.GetValueOrDefault();
+        }
     }
 
     private void ShowError(Exception ex) => MessageBox.Show(this, ex.Message, "DuplicateFinder", MessageBoxButton.OK, MessageBoxImage.Error);

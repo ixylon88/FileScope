@@ -42,7 +42,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         var files = Discover(roots, options.SizeRange, catalogs, issues, progress, token);
         var candidates = VerifySizePeers(files, options.SizeRange, issues, progress, token);
 
-        if (candidates.Length > 0)
+        if (candidates.Count > 0)
         {
             await HashCandidatesAsync(candidates, options.Hashes, progress, token).ConfigureAwait(false);
             var matches = FilesWithPeers(candidates, ContentKey, token);
@@ -144,7 +144,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         return files;
     }
 
-    private FoundFile[] VerifySizePeers(List<FoundFile> files, FileSizeRange sizes, List<ScanIssue> issues,
+    private List<FoundFile> VerifySizePeers(List<FoundFile> files, FileSizeRange sizes, List<ScanIssue> issues,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
         var peers = FilesWithPeers(files, file => file.Size, token);
@@ -177,8 +177,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
             }
         }
         if (omitted != null) files.RemoveAll(omitted.Contains);
-        // A file can change size or be another name for a candidate on a provider without directory IDs.
-        return FilesWithPeers(verified, file => file.Size, token);
+        return verified;
     }
 
     private static void RecordIntakeError(FoundFile file, Exception error, FileSizeRange sizes, List<ScanIssue> issues)
@@ -225,7 +224,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
     }
 
     // Keep discovery order and allocate comparison groups only for files that actually have a peer.
-    private static FoundFile[] FilesWithPeers<TKey>(IReadOnlyList<FoundFile> files, Func<FoundFile, TKey?> keyOf,
+    private static FoundFile[] FilesWithPeers<TKey>(List<FoundFile> files, Func<FoundFile, TKey?> keyOf,
         CancellationToken token) where TKey : struct
     {
         if (files.Count < 2) return [];
@@ -245,21 +244,70 @@ public sealed class DuplicateScanner : IDuplicateScanner
         return files.Where(file => keyOf(file) is { } key && repeated.Contains(key)).ToArray();
     }
 
-    private async Task HashCandidatesAsync(FoundFile[] candidates, IReadOnlyList<ChecksumAlgorithm> selected,
+    private async Task HashCandidatesAsync(List<FoundFile> candidates, IReadOnlyList<ChecksumAlgorithm> selected,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
+        // A size can become unique during metadata verification, for example after collapsing hard links.
+        var groups = candidates.GroupBy(file => file.Stamp!.Length).Where(group => group.Count() > 1).ToArray();
+        var total = groups.Sum(group => group.Count());
         var algorithms = SearchOptions.ComparisonHashes(selected);
-        for (var index = 0; index < candidates.Length; index++)
+        var nextIndex = 0;
+
+        foreach (var group in groups)
+        {
+            using var files = group.GetEnumerator();
+            if (OpenNext(files) is not { } first) continue;
+            using (first.Input)
+            {
+                // A path can disappear or change after metadata verification. Wait until two distinct
+                // files of this size are open before reading either one's content.
+                if (OpenNext(files) is not { } second) continue;
+                using (second.Input)
+                {
+                    await HashAsync(first).ConfigureAwait(false);
+                    await HashAsync(second).ConfigureAwait(false);
+                }
+            }
+
+            while (OpenNext(files) is { } next)
+            {
+                using (next.Input) await HashAsync(next).ConfigureAwait(false);
+            }
+        }
+
+        (FoundFile File, FileStream Input, int Index)? OpenNext(IEnumerator<FoundFile> files)
+        {
+            while (files.MoveNext())
+            {
+                token.ThrowIfCancellationRequested();
+                var file = files.Current;
+                var index = nextIndex++;
+                try { return (file, FileAccessChecks.OpenVerified(file, _facts), index); }
+                catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+            }
+            return null;
+        }
+
+        async Task HashAsync((FoundFile File, FileStream Input, int Index) entry)
         {
             token.ThrowIfCancellationRequested();
-            var file = candidates[index];
+            var file = entry.File;
+            var bytes = progress == null ? null : new HashProgress(progress, file, entry.Index, total);
+            bytes?.Report(0);
             try
             {
-                progress?.Report(new("Hash", file.Path, index, candidates.Length));
-                using var input = FileAccessChecks.OpenVerified(file, _facts);
-                file.Hashes = await _checksums.ComputeAsync(input, algorithms, cancellationToken: token).ConfigureAwait(false);
+                file.Hashes = await _checksums.ComputeAsync(entry.Input, algorithms, bytes, token).ConfigureAwait(false);
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+        }
+    }
+
+    private sealed class HashProgress(IProgress<ScanProgress> target, FoundFile file, int index, int total) : IProgress<long>
+    {
+        public void Report(long bytes)
+        {
+            var size = file.Stamp!.Length;
+            target.Report(new("Hash", file.Path, index, total) { FileFraction = size == 0 ? 1 : Math.Clamp((double)bytes / size, 0, 1) });
         }
     }
 
