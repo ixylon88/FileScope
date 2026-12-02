@@ -410,8 +410,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         });
     }
 
-    private Task BrowseAsync(object? parameter) =>
-        AddFilesAsync(parameter as string[] ?? _picker.PickFiles(_strings["OpenTitle"], _strings["AllFiles"]));
+    private Task BrowseAsync(object? parameter)
+    {
+        var paths = parameter as string[] ?? _picker.PickFiles(_strings["OpenTitle"], _strings["AllFiles"]);
+        return paths.Length == 0 ? Task.CompletedTask : AddFilesAsync(paths);
+    }
 
     private Task DropFilesAsync(object? parameter) => AddDroppedPathsAsync((string[])parameter!);
 

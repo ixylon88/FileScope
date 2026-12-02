@@ -10,7 +10,13 @@ using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Core.Services;
 
-public sealed class DuplicateScanner
+public interface IDuplicateScanner
+{
+    Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
+        IProgress<ScanProgress>? progress = null, CancellationToken token = default);
+}
+
+public sealed class DuplicateScanner : IDuplicateScanner
 {
     private readonly IFileFacts _facts;
     private readonly IChecksumService _checksums;
@@ -228,7 +234,7 @@ public sealed class DuplicateScanner
     private async Task HashCandidatesAsync(FoundFile[] candidates, IReadOnlyList<ChecksumAlgorithm> selected,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        var algorithms = selected.Append(ChecksumAlgorithm.SHA256).Distinct().ToArray();
+        var algorithms = SearchOptions.ComparisonHashes(selected);
         for (var index = 0; index < candidates.Length; index++)
         {
             token.ThrowIfCancellationRequested();

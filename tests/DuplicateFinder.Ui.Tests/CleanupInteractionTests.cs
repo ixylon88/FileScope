@@ -6,12 +6,55 @@ using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Models;
+using DuplicateFinder.Core.Services;
 using FileScope.Ui.Tests;
 
 namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task CancellingBeforeScanResultsReachTheGridPreservesRowsMarksAndIssues() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var previous = FileAt(@"C:\old\marked.bin", 1);
+        var next = FileAt(@"C:\new\found.bin", 2);
+        var model = new ResultsViewModel();
+        model.Replace([previous]);
+        var row = model.Rows.Single();
+        row.Marked = true;
+        var scanner = new FinishingScanner();
+        var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [next.Root] }, scanner: scanner);
+
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+        // Finish the worker and click Cancel in the same dispatcher turn, before the queued result can reach the grid.
+        scanner.Finished.SetResult(new([next], [new ScanIssue(next.Path, "test issue")]));
+        window.CancelCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        Assert.AreSame(row, model.Rows.Single());
+        Assert.IsTrue(row.Marked);
+        Assert.IsFalse(window.IssuesCommand.CanExecute(null));
+        Assert.StartsWith(strings["Row_Cancelled"], ((TextBlock)window.FindName("Status")).Text);
+
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        Assert.AreSame(next, model.Rows.Single().File);
+        Assert.IsTrue(window.IssuesCommand.CanExecute(null));
+    });
+
+    private sealed class FinishingScanner : IDuplicateScanner
+    {
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<ScanResult> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
+            IProgress<ScanProgress>? progress = null, CancellationToken token = default)
+        {
+            Started.TrySetResult();
+            return Finished.Task;
+        }
+    }
+
     [TestMethod]
     public Task CancellingCleanupAfterOneCopyKeepsTheGridAndReportInSync() => WpfTestHost.RunAsync((app, strings) =>
     {
