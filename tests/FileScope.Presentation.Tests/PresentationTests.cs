@@ -1136,6 +1136,33 @@ public sealed partial class PresentationTests
         Assert.AreEqual("Dark", store.Saved.Theme);
     }
 
+    [TestMethod]
+    public void FactoryResetReplacesOldSettingsWithFirstRunValuesOnDisk()
+    {
+        var strings = LocalizationService.Instance;
+        var directory = Directory.CreateTempSubdirectory("FileScope-defaults-");
+        var path = Path.Combine(directory.FullName, "settings.json");
+        try
+        {
+            var store = new PreferencesStore(path);
+            File.WriteAllText(path, """{"Theme":"Dark","Language":"de","HashFormat":"Base64","ExportColumns":[],"Obsolete":"old"}""");
+            using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
+            options.BeginEdit();
+            Assert.IsTrue(options.TryRestoreDefaults());
+            Assert.AreEqual(new UserPreferences(), store.Load());
+            Assert.DoesNotContain("Obsolete", File.ReadAllText(path));
+
+            using var restarted = new OptionsViewModel(strings, store, new RecordingThemeService());
+            Assert.AreEqual(strings.DefaultLanguage, restarted.SelectedLanguage.CultureName);
+            Assert.AreEqual(AppTheme.Light, restarted.SelectedTheme.Value);
+            Assert.AreEqual(HashFormat.HexUpper, restarted.SelectedHashFormat.Value);
+            Assert.AreEqual(CsvDelimiter.Semicolon, restarted.SelectedCsvDelimiter.Value);
+            Assert.IsTrue(restarted.Columns.All(column => column.IsExportSelected));
+            Assert.AreEqual(new AnalysisPreferences(), restarted.AnalysisPreferences);
+        }
+        finally { directory.Delete(true); }
+    }
+
     private sealed class ThemePreferencesStore(UserPreferences initial) : IPreferencesStore
     {
         public UserPreferences Saved { get; private set; } = initial;

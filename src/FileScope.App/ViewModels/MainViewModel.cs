@@ -34,8 +34,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly HashSet<FileRowViewModel> _multipleSignatures = [];
     private readonly HashSet<FileRowViewModel> _diagnosticRows = [];
     private CancellationTokenSource? _cancellation;
-    private bool _clearRequested, _disposed, _inspectCertificates, _onlineRevocation;
-    private bool _inspectFileProperties, _inspectPeHeader, _inspectCatalogs;
+    private bool _clearRequested, _disposed;
     private int _processed, _batchTotal, _skipped;
     private string _searchText = "";
     private string _query = "";
@@ -46,6 +45,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private DispatcherTimer? _displayTimer;
     private CurrentAnalysis? _displayedAnalysis;
     private AnalysisOptions? _runningOptions;
+    private bool _applyingAnalysisPreferences;
     private bool _diagnosticDisplayDirty;
     // One place to tune display cadence. The worker never waits for this timer.
     public static TimeSpan StatusUpdateInterval { get; } = TimeSpan.FromMilliseconds(100);
@@ -88,20 +88,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Options = options;
         // Restore before attaching change handlers: initialization must not save
         // defaults over the loaded choices or write a partially restored state.
-        var selection = options.AnalysisPreferences;
         ChecksumOptions = Array.AsReadOnly(
         [
-            new ChecksumOption(ChecksumAlgorithm.MD5, "MD5", selection.MD5),
-            new ChecksumOption(ChecksumAlgorithm.SHA1, "SHA-1", selection.SHA1),
-            new ChecksumOption(ChecksumAlgorithm.SHA256, "SHA-256", selection.SHA256),
-            new ChecksumOption(ChecksumAlgorithm.SHA384, "SHA-384", selection.SHA384),
-            new ChecksumOption(ChecksumAlgorithm.SHA512, "SHA-512", selection.SHA512)
+            new ChecksumOption(ChecksumAlgorithm.MD5, "MD5"),
+            new ChecksumOption(ChecksumAlgorithm.SHA1, "SHA-1"),
+            new ChecksumOption(ChecksumAlgorithm.SHA256, "SHA-256"),
+            new ChecksumOption(ChecksumAlgorithm.SHA384, "SHA-384"),
+            new ChecksumOption(ChecksumAlgorithm.SHA512, "SHA-512")
         ]);
-        _inspectCertificates = selection.InspectCertificates;
-        _inspectCatalogs = selection.InspectCatalogs;
-        _onlineRevocation = selection.OnlineRevocation;
-        _inspectFileProperties = selection.InspectFileProperties;
-        _inspectPeHeader = selection.InspectPeHeader;
+        ApplyAnalysisPreferences(options.AnalysisPreferences);
         StateFilters = Array.AsReadOnly(
         [
             new FilterOption<RowStatus?>(null, "AllStates", strings),
@@ -121,6 +116,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _fileActions = new(fileShell, () => IsIdle ? SingleSelectedRow : null, row => row.FullPath,
             row => !_disposed && ContainsRow(row), NotifyFileActionErrorChanged, OnCommandError);
         strings.CultureChanged += OnCultureChanged;
+        options.AnalysisRestored += ApplyAnalysisPreferences;
         options.HashFormatChanged += OnHashFormatChanged;
         options.ExportSelectionChanged += OnExportSelectionChanged;
         foreach (var option in ChecksumOptions) option.PropertyChanged += OnChecksumOptionChanged;
@@ -150,10 +146,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool ShowNoMatches => HasRows && RowsView.Count == 0;
     public bool InspectCertificates
     {
-        get => _inspectCertificates;
+        get;
         set
         {
-            if (!SetProperty(ref _inspectCertificates, value)) return;
+            if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(CanChooseOnlineRevocation));
             OnPropertyChanged(nameof(ShowSignatureSelectorColumn));
             SaveAnalysisPreferences();
@@ -162,10 +158,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool InspectCatalogs
     {
-        get => _inspectCatalogs;
+        get;
         set
         {
-            if (!SetProperty(ref _inspectCatalogs, value)) return;
+            if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(CanChooseOnlineRevocation));
             SaveAnalysisPreferences();
         }
@@ -176,19 +172,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool ShowDiagnosticColumn => DiagnosticRowCount > 0;
     public bool OnlineRevocation
     {
-        get => _onlineRevocation;
-        set { if (SetProperty(ref _onlineRevocation, value)) SaveAnalysisPreferences(); }
+        get;
+        set { if (SetProperty(ref field, value)) SaveAnalysisPreferences(); }
     }
     public bool CanChooseOnlineRevocation => (InspectCertificates || InspectCatalogs) && IsIdle;
     public bool InspectFileProperties
     {
-        get => _inspectFileProperties;
-        set { if (SetProperty(ref _inspectFileProperties, value)) SaveAnalysisPreferences(); }
+        get;
+        set { if (SetProperty(ref field, value)) SaveAnalysisPreferences(); }
     }
     public bool InspectPeHeader
     {
-        get => _inspectPeHeader;
-        set { if (SetProperty(ref _inspectPeHeader, value)) SaveAnalysisPreferences(); }
+        get;
+        set { if (SetProperty(ref field, value)) SaveAnalysisPreferences(); }
     }
     public bool ShowMD5Column => IsChecksumSelected(ChecksumAlgorithm.MD5);
     public bool ShowSHA1Column => IsChecksumSelected(ChecksumAlgorithm.SHA1);
@@ -369,19 +365,50 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SaveAnalysisPreferences();
     }
 
-    private void SaveAnalysisPreferences() => Options.SaveAnalysisPreferences(new AnalysisPreferences
+    private void ApplyAnalysisPreferences(AnalysisPreferences selection)
     {
-        MD5 = IsChecksumSelected(ChecksumAlgorithm.MD5),
-        SHA1 = IsChecksumSelected(ChecksumAlgorithm.SHA1),
-        SHA256 = IsChecksumSelected(ChecksumAlgorithm.SHA256),
-        SHA384 = IsChecksumSelected(ChecksumAlgorithm.SHA384),
-        SHA512 = IsChecksumSelected(ChecksumAlgorithm.SHA512),
-        InspectCertificates = InspectCertificates,
-        InspectCatalogs = InspectCatalogs,
-        OnlineRevocation = OnlineRevocation,
-        InspectFileProperties = InspectFileProperties,
-        InspectPeHeader = InspectPeHeader
-    });
+        _applyingAnalysisPreferences = true;
+        try
+        {
+            foreach (var option in ChecksumOptions)
+            {
+                option.IsSelected = option.Algorithm switch
+                {
+                    ChecksumAlgorithm.MD5 => selection.MD5,
+                    ChecksumAlgorithm.SHA1 => selection.SHA1,
+                    ChecksumAlgorithm.SHA256 => selection.SHA256,
+                    ChecksumAlgorithm.SHA384 => selection.SHA384,
+                    ChecksumAlgorithm.SHA512 => selection.SHA512,
+                    _ => throw new InvalidOperationException($"Unknown checksum algorithm: {option.Algorithm}.")
+                };
+            }
+
+            InspectCertificates = selection.InspectCertificates;
+            InspectCatalogs = selection.InspectCatalogs;
+            OnlineRevocation = selection.OnlineRevocation;
+            InspectFileProperties = selection.InspectFileProperties;
+            InspectPeHeader = selection.InspectPeHeader;
+        }
+        finally { _applyingAnalysisPreferences = false; }
+    }
+
+    private void SaveAnalysisPreferences()
+    {
+        if (_applyingAnalysisPreferences) return;
+        Options.SaveAnalysisPreferences(new AnalysisPreferences
+        {
+            MD5 = IsChecksumSelected(ChecksumAlgorithm.MD5),
+            SHA1 = IsChecksumSelected(ChecksumAlgorithm.SHA1),
+            SHA256 = IsChecksumSelected(ChecksumAlgorithm.SHA256),
+            SHA384 = IsChecksumSelected(ChecksumAlgorithm.SHA384),
+            SHA512 = IsChecksumSelected(ChecksumAlgorithm.SHA512),
+            InspectCertificates = InspectCertificates,
+            InspectCatalogs = InspectCatalogs,
+            OnlineRevocation = OnlineRevocation,
+            InspectFileProperties = InspectFileProperties,
+            InspectPeHeader = InspectPeHeader
+        });
+    }
 
     private Task BrowseAsync(object? parameter) =>
         AddFilesAsync(parameter as string[] ?? _picker.PickFiles(_strings["OpenTitle"], _strings["AllFiles"]));
@@ -981,6 +1008,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _displayTimer?.Stop();
         _analysisDisplay?.Close();
         _strings.CultureChanged -= OnCultureChanged;
+        Options.AnalysisRestored -= ApplyAnalysisPreferences;
         Options.HashFormatChanged -= OnHashFormatChanged;
         Options.ExportSelectionChanged -= OnExportSelectionChanged;
         foreach (var row in Rows) UnsubscribeRow(row);

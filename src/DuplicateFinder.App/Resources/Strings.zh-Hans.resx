@@ -381,4 +381,10 @@
   <data name="FileScopeTransferTimeout" xml:space="preserve">
     <value>FileScope 未能及时接收所选文件。请使用与此版本 DuplicateFinder 配套的 FileScope 版本。</value>
   </data>
+  <data name="SetFileScopePath" xml:space="preserve">
+    <value>设置 FileScope 路径…</value>
+  </data>
+  <data name="FileScopePathUnset" xml:space="preserve">
+    <value>尚未选择 FileScope 路径。</value>
+  </data>
 </root>

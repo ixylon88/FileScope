@@ -476,4 +476,16 @@
   <data name="Error_PathNotFound" xml:space="preserve">
     <value>找不到路径</value>
   </data>
+  <data name="FactoryDefaults" xml:space="preserve">
+    <value>恢复默认设置</value>
+  </data>
+  <data name="RestoreFactorySettings" xml:space="preserve">
+    <value>恢复默认设置…</value>
+  </data>
+  <data name="ResetSettings" xml:space="preserve">
+    <value>重置设置</value>
+  </data>
+  <data name="ConfirmFactoryReset" xml:space="preserve">
+    <value>要将此应用的所有已保存设置恢复为首次启动时的默认值吗？</value>
+  </data>
 </root>

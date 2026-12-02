@@ -11,6 +11,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     private readonly LocalizationService _strings;
     private readonly IPreferencesStore _store;
     private readonly IThemeService _themeService;
+    private readonly AppTheme _defaultTheme;
     private readonly IReadOnlyList<ColumnOption> _defaults;
     private readonly ObservableCollection<ColumnOption> _columns;
     private LanguageOption _selectedLanguage;
@@ -27,6 +28,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
         string[] ColumnOrder, string[] ExportColumns, ColumnOption? SelectedColumn);
 
+    internal event Action<AnalysisPreferences>? AnalysisRestored;
     public event EventHandler? HashFormatChanged;
     public event EventHandler? ColumnOrderChanged;
     public event EventHandler? ExportSelectionChanged;
@@ -69,36 +71,50 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         AboutWindowPreferences = saved.AboutWindow;
         ShortcutsWindowPreferences = saved.ShortcutsWindow;
         AnalysisPreferences = saved.Analysis ?? new AnalysisPreferences();
-        _selectedLanguage = Languages.FirstOrDefault(language => language.CultureName == saved.Language)
-            ?? Languages.First(language => language.CultureName == strings.Culture.Name);
-        strings.SetCulture(_selectedLanguage.CultureName);
+        _themeService = themes;
+        _defaultTheme = themes.CurrentTheme;
+        Themes = AppearanceOptions.Themes(strings);
         HashFormats = AppearanceOptions.HashFormats(strings);
-        var format = Enum.TryParse<HashFormat>(saved.HashFormat, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed : HashFormat.HexUpper;
-        _selectedHashFormat = HashFormats.Single(option => option.Value == format);
         CsvDelimiters = Enum.GetValues<CsvDelimiter>()
             .Select(delimiter => new FilterOption<CsvDelimiter>(delimiter, "CsvDelimiter_" + delimiter, strings)).ToArray();
-        var delimiter = Enum.TryParse<CsvDelimiter>(saved.CsvDelimiter, out var parsedDelimiter)
-            && Enum.IsDefined(parsedDelimiter) ? parsedDelimiter : CsvDelimiter.Semicolon;
-        _selectedCsvDelimiter = CsvDelimiters.Single(option => option.Value == delimiter);
         _defaults = ColumnOption.CreateDefaults(strings);
-        _columns = new ObservableCollection<ColumnOption>(NormalizeOrder(saved.ColumnOrder));
+
+        var values = ReadDialogValues(saved, strings.Culture.Name);
+        _selectedLanguage = values.Language;
+        _selectedTheme = values.Theme;
+        _selectedHashFormat = values.HashFormat;
+        _selectedCsvDelimiter = values.CsvDelimiter;
+        _columns = new ObservableCollection<ColumnOption>(NormalizeOrder(values.ColumnOrder));
         Columns = new ReadOnlyObservableCollection<ColumnOption>(_columns);
-        // null means an older settings file; [] deliberately means no columns.
-        var exported = saved.ExportColumns?.ToHashSet(StringComparer.Ordinal);
+        var exported = values.ExportColumns.ToHashSet(StringComparer.Ordinal);
         foreach (var column in Columns)
         {
-            column.IsExportSelected = exported is null || exported.Contains(column.Id);
+            column.IsExportSelected = exported.Contains(column.Id);
             column.PropertyChanged += OnColumnPropertyChanged;
         }
-        _selectedColumn = Columns[0];
+        _selectedColumn = values.SelectedColumn;
+        strings.SetCulture(_selectedLanguage.CultureName);
         strings.CultureChanged += OnCultureChanged;
-        _themeService = themes;
-        Themes = AppearanceOptions.Themes(strings);
-        var savedTheme = Enum.TryParse<AppTheme>(saved.Theme, out var value) && Enum.IsDefined(value)
-            ? value : themes.CurrentTheme;
-        _selectedTheme = Themes.Single(theme => theme.Value == savedTheme);
         _themeService.Apply(_selectedTheme.Value);
+    }
+
+    private DialogValues ReadDialogValues(UserPreferences saved, string fallbackLanguage)
+    {
+        var order = NormalizeOrder(saved.ColumnOrder).ToArray();
+        var language = Languages.FirstOrDefault(option => option.CultureName == saved.Language)
+            ?? Languages.Single(option => option.CultureName == fallbackLanguage);
+        var ids = order.Select(column => column.Id).ToArray();
+        return new DialogValues(language, FindOption(Themes, saved.Theme, _defaultTheme),
+            FindOption(HashFormats, saved.HashFormat, HashFormat.HexUpper),
+            FindOption(CsvDelimiters, saved.CsvDelimiter, CsvDelimiter.Semicolon), saved.PathAutoWidth,
+            ids, saved.ExportColumns ?? ids, order[0]);
+    }
+
+    private static FilterOption<T> FindOption<T>(IReadOnlyList<FilterOption<T>> choices, string? stored, T fallback)
+        where T : struct, Enum
+    {
+        var value = Enum.TryParse<T>(stored, out var parsed) && Enum.IsDefined(parsed) ? parsed : fallback;
+        return choices.Single(option => option.Value.Equals(value));
     }
 
     // The modal dialog previews the same model used by the table. Keep a value snapshot, including
@@ -122,19 +138,37 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     internal void CancelEdit(WindowPreferences placement)
     {
         var original = _beforeEdit ?? throw new InvalidOperationException("No options dialog is open.");
-        SelectedTheme = original.Theme;
-        SelectedLanguage = original.Language;
-        SelectedHashFormat = original.HashFormat;
-        SelectedCsvDelimiter = original.CsvDelimiter;
-        PathAutoWidth = original.PathAutoWidth;
-
-        SetColumnOrder(original.ColumnOrder);
-        var exported = original.ExportColumns.ToHashSet(StringComparer.Ordinal);
-        SetExportSelection(column => exported.Contains(column.Id));
-        SelectedColumn = original.SelectedColumn;
-
+        ApplyDialogValues(original);
         _beforeEdit = null;
         if (OptionsWindowPreferences != placement || HasSettingsError) SaveOptionsWindowPreferences(placement);
+    }
+
+    internal bool TryRestoreDefaults()
+    {
+        if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
+        var defaults = new UserPreferences();
+        if (!TryWrite(defaults)) return false;
+
+        WindowPreferences = OptionsWindowPreferences = AboutWindowPreferences = ShortcutsWindowPreferences = null;
+        AnalysisPreferences = new AnalysisPreferences();
+        ApplyDialogValues(ReadDialogValues(defaults, _strings.DefaultLanguage));
+        AnalysisRestored?.Invoke(AnalysisPreferences);
+        _beforeEdit = null;
+        return true;
+    }
+
+    private void ApplyDialogValues(DialogValues values)
+    {
+        SelectedTheme = values.Theme;
+        SelectedLanguage = values.Language;
+        SelectedHashFormat = values.HashFormat;
+        SelectedCsvDelimiter = values.CsvDelimiter;
+        PathAutoWidth = values.PathAutoWidth;
+
+        SetColumnOrder(values.ColumnOrder);
+        var exported = values.ExportColumns.ToHashSet(StringComparer.Ordinal);
+        SetExportSelection(column => exported.Contains(column.Id));
+        SelectedColumn = values.SelectedColumn;
     }
 
     public bool PathAutoWidth
@@ -319,25 +353,28 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     // A write originating outside the dialog must never include its unfinished edits.
     private void SaveIndependentSettings() => TryWrite(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences);
 
-    private bool TryWrite(DialogValues values, WindowPreferences? placement)
+    private bool TryWrite(DialogValues values, WindowPreferences? placement) =>
+        TryWrite(new UserPreferences
+        {
+            Theme = values.Theme.Value.ToString(),
+            Language = values.Language.CultureName,
+            HashFormat = values.HashFormat.Value.ToString(),
+            ColumnOrder = values.ColumnOrder,
+            PathAutoWidth = values.PathAutoWidth,
+            ExportColumns = values.ExportColumns,
+            CsvDelimiter = values.CsvDelimiter.Value.ToString(),
+            Window = WindowPreferences,
+            OptionsWindow = placement,
+            AboutWindow = AboutWindowPreferences,
+            ShortcutsWindow = ShortcutsWindowPreferences,
+            Analysis = AnalysisPreferences
+        });
+
+    private bool TryWrite(UserPreferences preferences)
     {
         try
         {
-            _store.Save(new UserPreferences
-            {
-                Theme = values.Theme.Value.ToString(),
-                Language = values.Language.CultureName,
-                HashFormat = values.HashFormat.Value.ToString(),
-                ColumnOrder = values.ColumnOrder,
-                PathAutoWidth = values.PathAutoWidth,
-                ExportColumns = values.ExportColumns,
-                CsvDelimiter = values.CsvDelimiter.Value.ToString(),
-                Window = WindowPreferences,
-                OptionsWindow = placement,
-                AboutWindow = AboutWindowPreferences,
-                ShortcutsWindow = ShortcutsWindowPreferences,
-                Analysis = AnalysisPreferences
-            });
+            _store.Save(preferences);
             _settingsErrorKey = null;
         }
         catch (Exception ex) when (IsSettingsFailure(ex)) { _settingsErrorKey = "SettingsSaveError"; }

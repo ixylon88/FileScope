@@ -468,6 +468,8 @@ Auch eine vollständig abgewählte Prüfauswahl wird gespeichert. Die Online-Spe
 
 Im Code liegen die Bindungswerte in `MainViewModel`: `ChecksumOptions[*].IsSelected`, `InspectCertificates`, `OnlineRevocation`, `InspectFileProperties` und `InspectPeHeader`. Die Startwerte sind zentral in `AnalysisPreferences` in `Services/PreferencesStore.cs` definiert. Ältere Einstellungen ohne den Abschnitt `Analysis` verwenden die bisherigen Standards. Fehlende neue Metadaten-Häkchen sind ausgeschaltet; alle bisherigen Einstellungen bleiben erhalten. `OptionsViewModel` speichert alle Bereiche gemeinsam, damit eine Änderung der Prüf-Häkchen keine anderen Einstellungen überschreibt.
 
+Im dritten Reiter **Werkseinstellungen** setzt **Werkseinstellungen wiederherstellen…** nach einer Rückfrage die Einstellungen von FileScope auf die Werte des ersten Starts zurück. Das umfasst auch die Prüfoptionen, die Spalten- und Exportauswahl und alle gespeicherten Fenstergrößen. Nach erfolgreichem Zurücksetzen schließt sich das Optionsfenster.
+
 #### Fenstergröße der Optionen
 
 Das Optionsfenster speichert seine normale Breite/Höhe und den Maximierungszustand auch beim Abbrechen separat unter `OptionsWindow` in `settings.json`. Beim erneuten Öffnen (auch nach einem Programmneustart) werden diese Werte wiederhergestellt. Minimiertes Schließen erhält die letzte normale bzw. maximierte Ansicht. Ältere Einstellungen verwenden weiterhin die Standardgröße; die Größe wird wie beim Hauptfenster auf die verfügbare primäre Arbeitsfläche begrenzt. Die Position bleibt auf das Besitzerfenster zentriert.

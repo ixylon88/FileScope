@@ -2,7 +2,7 @@ using FileScope.Core.Models;
 
 namespace FileScope.App.ViewModels;
 
-public sealed class ChecksumOption(ChecksumAlgorithm algorithm, string label, bool selected) : ObservableObject
+public sealed class ChecksumOption(ChecksumAlgorithm algorithm, string label, bool selected = false) : ObservableObject
 {
     public ChecksumAlgorithm Algorithm { get; } = algorithm;
     public string Label { get; } = label;

@@ -15,6 +15,31 @@ internal static class FileMenuChecks
     public static void InvokeMenuItem(MenuItem item) =>
         ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)).Invoke();
 
+    public static void CheckAppearance(ContextMenu menu, AppTheme theme)
+    {
+        var surface = (Border)menu.Template.FindName("MenuSurface", menu);
+        var background = Assert.IsInstanceOfType<SolidColorBrush>(surface.Background);
+        Assert.AreEqual(((SolidColorBrush)menu.FindResource("ContextMenuBackground")).Color, background.Color);
+        Assert.AreEqual(theme == AppTheme.Dark, background.Color.R < 128);
+        foreach (var item in menu.Items.OfType<MenuItem>().Where(item => item.IsVisible))
+        {
+            var presenter = (ContentPresenter)item.Template.FindName("Icon", item);
+            var icon = Assert.IsInstanceOfType<Image>(presenter.Content);
+            Assert.IsNotNull(icon.Source);
+            Assert.IsTrue(presenter.IsVisible && icon.ActualWidth > 0);
+        }
+
+        var divider = menu.Items.OfType<Separator>().Single();
+        if (divider.IsVisible)
+        {
+            var line = VisualTreeQueries.VisualChildren<Border>(divider).First();
+            Assert.IsTrue(line.ActualWidth > menu.ActualWidth / 2 && line.BorderThickness.Top >= 1);
+            var brush = Assert.IsInstanceOfType<SolidColorBrush>(line.BorderBrush);
+            Assert.AreNotEqual(background.Color, brush.Color);
+            Assert.IsGreaterThan((byte)0, brush.Color.A);
+        }
+    }
+
     public static void CheckHighlight(MenuItem hovered, MenuItem next)
     {
         hovered.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });

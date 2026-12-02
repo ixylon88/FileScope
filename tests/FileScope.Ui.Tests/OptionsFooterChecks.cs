@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace FileScope.Ui.Tests;
 
@@ -12,6 +13,30 @@ internal sealed class OptionsFooterChecks(Window window)
     public Button Cancel => (Button)_footer.FindName("CancelButton");
     public Button Save => (Button)_footer.FindName("SaveButton");
     public TextBlock Error => (TextBlock)_footer.FindName("ErrorMessage");
+
+    public void RequestReset(bool confirm)
+    {
+        var tab = (TabItem)window.FindName("DefaultsTab");
+        var tabs = (TabControl)ItemsControl.ItemsControlFromItemContainer(tab);
+        Assert.AreSame(tab, tabs.Items[2]);
+        tabs.SelectedItem = tab;
+        window.UpdateLayout();
+        var button = (Button)window.FindName("ResetSettingsButton");
+        Assert.IsTrue(button.IsVisible);
+        var inspect = window.Dispatcher.InvokeAsync(() =>
+        {
+            var dialog = window.OwnedWindows.OfType<ReportDialog>().Single();
+            try
+            {
+                Assert.IsTrue(((Button)dialog.FindName("CloseButton")).IsDefault);
+                (confirm ? dialog.ConfirmCommand : dialog.CloseCommand).Execute(null);
+            }
+            finally { if (dialog.IsVisible) dialog.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        try { button.Command.Execute(null); }
+        finally { inspect.Abort(); }
+        inspect.Task.GetAwaiter().GetResult();
+    }
 
     public void CheckLayout(LocalizationService strings)
     {

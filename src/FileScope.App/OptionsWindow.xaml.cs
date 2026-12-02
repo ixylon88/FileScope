@@ -10,10 +10,13 @@ public partial class OptionsWindow : Window
     private readonly OptionsViewModel _options;
     private readonly WindowPlacement _placement;
     private bool _saveRequested;
+    private bool _resetRequested;
 
     public RelayCommand SaveCommand => field ??= new(SaveAndClose);
     public RelayCommand CancelCommand => field ??= new(Close);
+    public RelayCommand ResetSettingsCommand => field ??= new(ResetSettings);
     internal bool ChangesSaved { get; private set; }
+    internal bool RestoredDefaults { get; private set; }
 
     public OptionsWindow(OptionsViewModel options)
     {
@@ -38,13 +41,26 @@ public partial class OptionsWindow : Window
         finally { _saveRequested = false; }
     }
 
+    private void ResetSettings()
+    {
+        if (!ReportDialog.ConfirmFactoryReset(this)) return;
+        _resetRequested = true;
+        try { Close(); }
+        finally { _resetRequested = false; }
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
         if (e.Cancel) return;
 
         var placement = _placement.Capture();
-        if (_saveRequested)
+        if (_resetRequested)
+        {
+            RestoredDefaults = ChangesSaved = _options.TryRestoreDefaults();
+            e.Cancel = !ChangesSaved;
+        }
+        else if (_saveRequested)
         {
             ChangesSaved = _options.TryCommitEdit(placement);
             e.Cancel = !ChangesSaved;
