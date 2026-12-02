@@ -40,7 +40,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         var issues = new List<ScanIssue>();
         var catalogs = options.Catalogs && OperatingSystem.IsWindows() ? new ScanCatalogs(_facts, issues, progress) : null;
         var files = Discover(roots, options.SizeRange, catalogs, issues, progress, token);
-        var candidates = FilesWithPeers(files, file => file.Size, token);
+        var candidates = VerifySizePeers(files, options.SizeRange, issues, progress, token);
 
         if (candidates.Length > 0)
         {
@@ -90,29 +90,6 @@ public sealed class DuplicateScanner : IDuplicateScanner
             updateClock.Restart();
         }
 
-        bool IncludeFile(FileInfo file)
-        {
-            seen++;
-            if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(file.FullName);
-
-            if (sizes == default) return true;
-
-            try
-            {
-                // Directory enumeration supplies Length on Windows. Reparse points still take the diagnostic path.
-                if ((file.Attributes & FileAttributes.ReparsePoint) != 0 || sizes.Includes(file.Length)) return true;
-
-                // An out-of-range catalog may describe a duplicate. Its path is enough until one is confirmed.
-                if (catalogs != null && CatalogSearch.IsCatalogPath(file.FullName)) catalogs.Remember(file.FullName);
-                return false;
-            }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex))
-            {
-                // Resolve unknown metadata through the usual handle check and its per-file error reporting.
-                return true;
-            }
-        }
-
         var orderedRoots = OrderRoots(roots, issues, token);
         HashSet<string>? completedDirectories = HasOverlappingRoots(orderedRoots)
             ? new(OperatingSystem.IsWindows() ? new DirectoryPathComparer(WindowsFileFacts.TryReadDirectoryKey) : StringComparer.Ordinal) : null;
@@ -125,53 +102,90 @@ public sealed class DuplicateScanner : IDuplicateScanner
                 FileAccessChecks.CheckPath(root.Path);
                 if (completedDirectories?.Contains(root.Path) == true) continue;
 
-                var found = scanner.Scan(root.Path, IncludeFile, ReportSearch, completedDirectories, token);
+                var (directoryIssues, _) = scanner.WalkDirectories(root.Path, ReadDirectory, ReportSearch, completedDirectories, token);
                 ReportSearch(root.Path);
-                issues.AddRange(found.Issues.Select(i => new ScanIssue(i.Path, i.Message) { NotFound = i.NotFound }));
+                issues.AddRange(directoryIssues.Select(i => new ScanIssue(i.Path, i.Message) { NotFound = i.NotFound }));
 
-                for (var index = 0; index < found.Files.Count; index++)
+                void ReadDirectory(string directory, Action<string, FileAttributes> subdirectory)
                 {
-                    token.ThrowIfCancellationRequested();
-                    var path = found.Files[index];
-                    if (!paths.Add(path)) continue;
-
-                    progress?.Report(new("Metadata", path, index, found.Files.Count));
-                    FileStamp stamp;
-                    try
+                    foreach (var entry in _facts.ListDirectory(directory))
                     {
-                        FileAccessChecks.CheckPath(path);
-                        using var input = FileAccessChecks.Open(path);
-                        stamp = _facts.Read(input);
-
-                        // A catalog's own size is independent of the files it describes.
-                        if (catalogs != null && CatalogSearch.IsCatalogPath(path)) catalogs.Remember(path, stamp.Key);
-
-                        // A candidate can change between directory enumeration and opening.
-                        if (!sizes.Includes(stamp.Length) || !identities.Add(stamp.Key)) continue;
-                    }
-                    catch (Exception ex) when (FileAccessChecks.Expected(ex))
-                    {
-                        if (sizes != default)
+                        token.ThrowIfCancellationRequested();
+                        if ((entry.Attributes & FileAttributes.Directory) != 0)
                         {
-                            // A file of unknown size cannot qualify for an active range.
-                            issues.Add(new(path, ex));
+                            subdirectory(entry.Path, entry.Attributes);
+                            continue;
                         }
-                        else
-                        {
-                            var file = new FoundFile(path, root);
-                            file.RecordError(ex);
-                            files.Add(file);
-                        }
-                        continue;
-                    }
 
-                    files.Add(new FoundFile(path, root) { Stamp = stamp });
+                        seen++;
+                        if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(entry.Path);
+                        if (entry.Stamp is not { } listed)
+                        {
+                            if (!paths.Add(entry.Path)) continue;
+                            var file = new FoundFile(entry.Path, root);
+                            RecordIntakeError(file, entry.Error ?? new IOException($"Reparse point: {entry.Path}"), sizes, issues);
+                            if (sizes == default) files.Add(file);
+                            continue;
+                        }
+
+                        // A loose catalog's own size is independent of the files it describes.
+                        var inRange = sizes.Includes(listed.Length);
+                        if (catalogs != null && CatalogSearch.IsCatalogPath(entry.Path))
+                            catalogs.Remember(entry.Path, inRange && listed.Key.Id != Guid.Empty ? listed.Key : null);
+                        if (!inRange || !paths.Add(entry.Path)) continue;
+                        if (listed.Key.Id != Guid.Empty && !identities.Add(listed.Key)) continue;
+                        files.Add(new FoundFile(entry.Path, root, _facts) { Stamp = listed });
+                    }
                 }
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
         }
 
         return files;
+    }
+
+    private FoundFile[] VerifySizePeers(List<FoundFile> files, FileSizeRange sizes, List<ScanIssue> issues,
+        IProgress<ScanProgress>? progress, CancellationToken token)
+    {
+        var peers = FilesWithPeers(files, file => file.Size, token);
+        if (peers.Length == 0) return [];
+
+        var verified = new List<FoundFile>(peers.Length);
+        var identities = new HashSet<FileKey>();
+        HashSet<FoundFile>? omitted = null;
+        for (var index = 0; index < peers.Length; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var file = peers[index];
+            progress?.Report(new("Metadata", file.Path, index, peers.Length));
+            try
+            {
+                FileAccessChecks.CheckPath(file.Path);
+                var stamp = _facts.ReadMetadata(file.Path);
+                if (!sizes.Includes(stamp.Length) || !identities.Add(stamp.Key))
+                {
+                    (omitted ??= []).Add(file);
+                    continue;
+                }
+                file.Stamp = stamp;
+                verified.Add(file);
+            }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex))
+            {
+                RecordIntakeError(file, ex, sizes, issues);
+                if (sizes != default) (omitted ??= []).Add(file);
+            }
+        }
+        if (omitted != null) files.RemoveAll(omitted.Contains);
+        // A file can change size or be another name for a candidate on a provider without directory IDs.
+        return FilesWithPeers(verified, file => file.Size, token);
+    }
+
+    private static void RecordIntakeError(FoundFile file, Exception error, FileSizeRange sizes, List<ScanIssue> issues)
+    {
+        file.Stamp = null;
+        if (sizes == default) file.RecordError(error);
+        else issues.Add(new(file.Path, error));
     }
 
     private static List<SearchRoot> OrderRoots(IReadOnlyList<SearchRoot> roots, List<ScanIssue> issues, CancellationToken token)

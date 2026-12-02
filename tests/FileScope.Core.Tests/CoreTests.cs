@@ -18,7 +18,7 @@ using FileScope.TestSupport;
 namespace FileScope.Core.Tests;
 
 [TestClass]
-public sealed class CoreTests
+public sealed partial class CoreTests
 {
     private static readonly Dictionary<ChecksumAlgorithm, string> KnownDigests = new()
     {

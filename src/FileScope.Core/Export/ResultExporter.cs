@@ -1,3 +1,5 @@
+using FileScope.Core.Files;
+
 namespace FileScope.Core.Export;
 
 public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies) : IResultExporter
@@ -22,17 +24,27 @@ public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies
         }
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
+        var allowReplacement = options.AllowOverwrite && File.Exists(destination);
+        var originalId = allowReplacement && OperatingSystem.IsWindows() ? WindowsFileIdentity.TryReadPath(destination) : null;
+        var sources = options.SourcePaths.ToArray();
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".filescope-export-{Guid.NewGuid():N}.tmp");
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         try
         {
-            // Both strategies replace an existing destination only after success.
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (stream.ConfigureAwait(false))
             {
                 await strategy.WriteAsync(stream, table, options, cancellationToken).ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            var replacing = allowReplacement && File.Exists(destination);
+            ExportSourceGuard.Check(destination, sources, replacing, cancellationToken);
+            if (replacing && originalId.HasValue && originalId != WindowsFileIdentity.TryReadPath(destination))
+                throw new ExportDestinationChangedException(destination);
+            cancellationToken.ThrowIfCancellationRequested();
+            try { File.Move(temporary, destination, overwrite: replacing); }
+            catch (IOException ex) when (!replacing && File.Exists(destination))
+            { throw new ExportDestinationChangedException(destination, ex); }
         }
         finally
         {

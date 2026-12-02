@@ -337,7 +337,7 @@
     <value>空格</value>
   </data>
   <data name="Stage_Metadata" xml:space="preserve">
-    <value>正在核对文件元数据</value>
+    <value>正在检查大小相同的文件</value>
   </data>
   <data name="ResultKind" xml:space="preserve">
     <value>结果</value>

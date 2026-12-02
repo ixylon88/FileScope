@@ -468,6 +468,9 @@
   <data name="ExportSourceConflict" xml:space="preserve">
     <value>请选择其他文件名：导出文件不能覆盖已分析的源文件。</value>
   </data>
+  <data name="ExportDestinationChanged" xml:space="preserve">
+    <value>导出目标现在已被另一个文件占用。请重新选择文件名。</value>
+  </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>正在导出结果…</value>
   </data>

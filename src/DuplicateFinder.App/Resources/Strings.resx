@@ -337,7 +337,7 @@
     <value>Space</value>
   </data>
   <data name="Stage_Metadata" xml:space="preserve">
-    <value>Checking file metadata</value>
+    <value>Checking files of equal size</value>
   </data>
   <data name="ResultKind" xml:space="preserve">
     <value>Results</value>

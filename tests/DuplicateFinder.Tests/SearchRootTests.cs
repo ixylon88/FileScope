@@ -94,7 +94,7 @@ public sealed partial class DuplicateTests
                 Directory.Move(pending, aside);
                 interrupted = true;
             }
-            else if (update.Stage == "Metadata" && update.Path == ready && Directory.Exists(aside))
+            else if (update.Stage == "Search" && update.Path == parent && Directory.Exists(aside))
             {
                 Directory.Move(aside, pending);
             }
