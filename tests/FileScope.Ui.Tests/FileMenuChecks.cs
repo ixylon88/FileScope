@@ -20,7 +20,9 @@ internal static class FileMenuChecks
         hovered.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });
         CheckPaintedHighlight(hovered);
 
-        Assert.IsTrue(next.Focus());
+        // The test window can be inactive. Route the same focus event WPF delivers to a keyboard-selected item.
+        next.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, Environment.TickCount, hovered, next)
+            { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
         CheckPaintedHighlight(next);
         Assert.IsFalse(hovered.IsHighlighted);
 
