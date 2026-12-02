@@ -47,14 +47,9 @@ public sealed class SettingsStore
     {
         try
         {
-            using var input = File.OpenRead(_path);
+            using var input = JsonSettingsFile.OpenRead(_path);
             var settings = JsonSerializer.Deserialize<Preferences>(input);
-            if (settings?.Roots == null || settings.Hashes == null || settings.Roots.Any(r => r == null || !Path.IsPathFullyQualified(r.Path))
-                || !LocalizationService.Instance.Languages.Any(l => l.CultureName == settings.Language) || !Enum.IsDefined(settings.Theme)
-                || !Enum.IsDefined(settings.MinimumSizeUnit) || !Enum.IsDefined(settings.MaximumSizeUnit))
-            {
-                return new();
-            }
+            if (settings == null || !IsUsable(settings)) return new();
 
             return Enum.IsDefined(settings.HashFormat) ? settings : settings with { HashFormat = HashFormat.HexUpper };
         }
@@ -63,4 +58,11 @@ public sealed class SettingsStore
     }
 
     public void Save(Preferences settings) => JsonSettingsFile.Save(_path, settings);
+
+    public void SaveChanges(Preferences previous, Preferences next) => JsonSettingsFile.SaveChanges(_path, previous, next, valid: IsUsable);
+
+    private static bool IsUsable(Preferences settings) => settings.Roots != null && settings.Hashes != null
+        && settings.Roots.All(r => r != null && !string.IsNullOrEmpty(r.Path) && Path.IsPathFullyQualified(r.Path))
+        && LocalizationService.Instance.Languages.Any(l => l.CultureName == settings.Language) && Enum.IsDefined(settings.Theme)
+        && Enum.IsDefined(settings.MinimumSizeUnit) && Enum.IsDefined(settings.MaximumSizeUnit);
 }

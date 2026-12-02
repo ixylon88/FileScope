@@ -62,12 +62,12 @@ public partial class OptionsWindow : Window
         }
         else if (_saveRequested)
         {
-            ChangesSaved = _options.TryCommitEdit(placement);
+            ChangesSaved = _options.TryCommitEdit(placement, _placement.OpeningPlacement);
             e.Cancel = !ChangesSaved;
         }
         else
         {
-            _options.CancelEdit(placement);
+            _options.CancelEdit(placement, _placement.OpeningPlacement);
         }
     }
 

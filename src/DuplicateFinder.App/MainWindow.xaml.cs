@@ -248,9 +248,14 @@ public partial class MainWindow : Window
     private void OpenOptions()
     {
         Dispatcher.VerifyAccess();
-        var dialog = new OptionsWindow(_preferences) { Owner = this };
+        var original = _preferences;
+        var dialog = new OptionsWindow(original) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
-        dialog.Saving += _store.Save;
+        dialog.Saving += (next, reset) =>
+        {
+            if (reset) _store.Save(next);
+            else _store.SaveChanges(original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow }, next);
+        };
 
         if (dialog.ShowDialog() != true)
         {
@@ -277,9 +282,9 @@ public partial class MainWindow : Window
         if (TrySave(next)) _preferences = next;
     }
 
-    private bool TrySave(Preferences preferences)
+    private bool TrySave(Preferences preferences, Preferences? previous = null)
     {
-        try { _store.Save(preferences); return true; }
+        try { _store.SaveChanges(previous ?? _preferences, preferences); return true; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             MessageBox.Show(this, ex.Message, Strings["Options"]);
@@ -458,7 +463,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!e.Cancel) TrySave(_preferences with { MainWindow = _placement.Capture() });
+        if (!e.Cancel)
+        {
+            var opened = _placement.OpeningPlacement ?? _preferences.MainWindow;
+            TrySave(_preferences with { MainWindow = _placement.Capture() }, _preferences with { MainWindow = opened });
+        }
     }
 
     protected override void OnClosed(EventArgs e)

@@ -26,14 +26,14 @@ public partial class OptionsWindow : Window
     private readonly Func<Window, string?, string?> _pickFileScope;
     private string? _fileScopePath;
     private bool _resetRequested;
-    private WindowPreferences? _openingPlacement;
     private CultureInfo _inputCulture = Strings.Culture;
     private string? _errorKey;
     private string? _errorDetail;
 
     internal event Action<Preferences>? PreviewChanged;
-    internal event Action<Preferences>? Saving;
+    internal event Action<Preferences, bool>? Saving;
     internal WindowPreferences? ChangedPlacement { get; private set; }
+    internal WindowPreferences? OpeningPlacement => _placement.OpeningPlacement;
     internal bool RestoredDefaults { get; private set; }
     public Preferences Result { get; private set; }
 
@@ -54,7 +54,6 @@ public partial class OptionsWindow : Window
         ShowFileScopePath();
         Result = preferences;
         _placement = new WindowPlacement(this, preferences.OptionsWindow ?? new WindowPreferences(Width: 730, Height: 800, Maximized: false));
-        Loaded += (_, _) => _openingPlacement = _placement.Capture();
         _roots = new(preferences.Roots.Select(r => new RootEditor(r.Path, r.Priority.ToString(Strings.Culture))));
         RootsGrid.ItemsSource = _roots;
         RootsGrid.SelectionChanged += (_, _) => RemoveFoldersCommand.NotifyCanExecuteChanged();
@@ -155,7 +154,7 @@ public partial class OptionsWindow : Window
         var placement = _placement.Capture();
         if (DialogResult == true)
             e.Cancel = !TrySave(placement);
-        else if (placement != _openingPlacement)
+        else if (placement != _placement.OpeningPlacement)
             ChangedPlacement = placement;
     }
 
@@ -233,7 +232,7 @@ public partial class OptionsWindow : Window
 
     private bool TrySavePreferences(Preferences next)
     {
-        try { Saving?.Invoke(next); }
+        try { Saving?.Invoke(next, _resetRequested); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             ShowError("SettingsSaveError", ex.Message);

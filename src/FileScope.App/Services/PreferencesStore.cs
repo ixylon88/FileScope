@@ -38,6 +38,7 @@ public interface IPreferencesStore
 {
     UserPreferences Load();
     void Save(UserPreferences preferences);
+    void SaveChanges(UserPreferences previous, UserPreferences next) => Save(next);
 }
 
 public sealed class PreferencesStore(string path) : IPreferencesStore
@@ -45,11 +46,20 @@ public sealed class PreferencesStore(string path) : IPreferencesStore
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileScope", "settings.json");
 
-    public UserPreferences Load() => File.Exists(path)
-        ? JsonSerializer.Deserialize<UserPreferences>(File.ReadAllText(path)) ?? new()
-        : new();
+    public UserPreferences Load()
+    {
+        try
+        {
+            using var reader = new StreamReader(JsonSettingsFile.OpenRead(path));
+            return JsonSerializer.Deserialize<UserPreferences>(reader.ReadToEnd()) ?? new();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(); }
+    }
 
     public void Save(UserPreferences preferences) => JsonSettingsFile.Save(path, preferences, SerializationOptions);
+
+    public void SaveChanges(UserPreferences previous, UserPreferences next) =>
+        JsonSettingsFile.SaveChanges(path, previous, next, SerializationOptions, nameof(UserPreferences.Analysis));
 
     private static JsonSerializerOptions SerializationOptions => field ??= new JsonSerializerOptions { WriteIndented = true };
 }

@@ -16,6 +16,47 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task OlderDuplicateFinderWindowKeepsOtherInstancesChangesAndResetWhenClosing() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var original = new Preferences
+        {
+            Language = "en", Roots = [new SearchRoot(_settingsFolder, 5)], FileScopePath = Path.Combine(_settingsFolder, "FileScope.App.exe"),
+            MainWindow = new WindowPreferences(880, 650, false)
+        };
+        Store.Save(original);
+        var editing = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
+        var older = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
+        InOptions(editing, dialog =>
+        {
+            var header = (OptionsHeader)dialog.FindName("DisplayOptions");
+            header.HashFormatSelector.SelectedValue = HashFormat.Base64;
+            dialog.SaveCommand.Execute(null);
+        });
+        InOptions(older, dialog =>
+        {
+            ((CheckBox)dialog.FindName("AutoPathWidth")).IsChecked = false;
+            dialog.SaveCommand.Execute(null);
+        });
+        var saved = Store.Load();
+        Assert.AreEqual((HashFormat.Base64, false, original.FileScopePath), (saved.HashFormat, saved.PathAutoWidth, saved.FileScopePath));
+
+        var beforeReset = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
+        older.Close();
+        Assert.AreEqual(HashFormat.Base64, Store.Load().HashFormat);
+        InOptions(editing, dialog => new OptionsFooterChecks(dialog).RequestReset(confirm: true));
+        beforeReset.Width = 975;
+        DrainLayout();
+        beforeReset.Close();
+        saved = Store.Load();
+        Assert.IsNotNull(saved.MainWindow);
+        Assert.AreEqual(975, saved.MainWindow.Width, 1);
+        Assert.AreEqual(JsonSerializer.Serialize(new Preferences { Language = strings.DefaultLanguage }),
+            JsonSerializer.Serialize(saved with { MainWindow = null }));
+        editing.Close();
+        Assert.AreEqual(saved.MainWindow, Store.Load().MainWindow, "Closing the window that performed the reset keeps the newer dimensions.");
+    });
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task SearchFolderListKeepsHorizontalScrollBarVisible(bool longPath) => WpfTestHost.RunAsync((app, _) =>
@@ -61,7 +102,7 @@ public sealed partial class WindowTests
         {
             string? selection = null;
             var dialog = new OptionsWindow(Store.Load(), (_, _) => selection);
-            dialog.Saving += Store.Save;
+            dialog.Saving += (next, _) => Store.Save(next);
             var inspect = dialog.Dispatcher.InvokeAsync(() =>
             {
                 try
@@ -127,8 +168,7 @@ public sealed partial class WindowTests
         Assert.AreEqual(defaults.Theme, theme.CurrentTheme);
         Assert.IsFalse(window.ScanCommand.CanExecute(null));
         window.Close();
-        var afterClose = Store.Load();
-        Assert.IsFalse(afterClose.MainWindow!.Maximized);
-        Assert.AreEqual(JsonSerializer.Serialize(defaults), JsonSerializer.Serialize(afterClose with { MainWindow = null }));
+        Assert.AreEqual(JsonSerializer.Serialize(defaults), JsonSerializer.Serialize(Store.Load()),
+            "Closing the unchanged main window keeps the factory window settings.");
     });
 }
