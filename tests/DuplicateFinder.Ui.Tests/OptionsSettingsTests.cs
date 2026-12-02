@@ -16,6 +16,34 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task SavingTheFolderEditorAdoptsConcurrentAdditionsAndCancelKeepsPriorities() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var archive = new SearchRoot(_settingsFolder, 2);
+        var drive = new SearchRoot(Path.Combine(_settingsFolder, "external drive"), 7);
+        Store.Save(new Preferences { Roots = [archive] });
+        var original = Store.Load();
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), original);
+
+        InOptions(window, dialog =>
+        {
+            var grid = (DataGrid)dialog.FindName("RootsGrid");
+            grid.Items.OfType<OptionsWindow.RootEditor>().Single().Priority = "8";
+            Store.SaveChanges(original, original with { Roots = [archive, drive] });
+            dialog.SaveCommand.Execute(null);
+        });
+        InOptions(window, dialog =>
+        {
+            var grid = (DataGrid)dialog.FindName("RootsGrid");
+            var rows = grid.Items.OfType<OptionsWindow.RootEditor>().ToArray();
+            CollectionAssert.AreEqual(new[] { archive.Path, drive.Path }, rows.Select(row => row.Path).ToArray());
+            rows[0].Priority = "99";
+            dialog.CloseCommand.Execute(null);
+        });
+        window.Close();
+        CollectionAssert.AreEqual(new[] { archive with { Priority = 8 }, drive }, Store.Load().Roots);
+    });
+
+    [TestMethod]
     public Task OlderDuplicateFinderWindowKeepsOtherInstancesChangesAndResetWhenClosing() => WpfTestHost.RunAsync((app, strings) =>
     {
         var original = new Preferences
@@ -52,6 +80,7 @@ public sealed partial class WindowTests
         Assert.AreEqual(975, saved.MainWindow.Width, 1);
         Assert.AreEqual(JsonSerializer.Serialize(new Preferences { Language = strings.DefaultLanguage }),
             JsonSerializer.Serialize(saved with { MainWindow = null }));
+        Assert.IsEmpty(saved.Roots);
         editing.Close();
         Assert.AreEqual(saved.MainWindow, Store.Load().MainWindow, "Closing the window that performed the reset keeps the newer dimensions.");
     });
@@ -156,17 +185,21 @@ public sealed partial class WindowTests
             Assert.IsTrue(dialog.IsVisible);
             Assert.AreEqual("invalid", maximum.Text);
             Assert.AreEqual(original.FileScopePath, Store.Load().FileScopePath);
-            using (File.OpenRead(Path.Combine(_settingsFolder, "settings.json")))
+            foreach (var path in new[] { Path.Combine(_settingsFolder, "settings.json"), Path.Combine(_settingsFolder, "search-roots.json") })
             {
+                using var locked = File.OpenRead(path);
                 footer.RequestReset(confirm: true);
                 Assert.IsTrue(dialog.IsVisible && footer.Error.IsVisible);
-                Assert.AreEqual(original.FileScopePath, Store.Load().FileScopePath);
+                var afterError = Store.Load();
+                Assert.AreEqual(original.FileScopePath, afterError.FileScopePath);
+                CollectionAssert.AreEqual(original.Roots, afterError.Roots);
             }
             footer.RequestReset(confirm: true);
             Assert.IsFalse(dialog.IsVisible);
         });
         var defaults = new Preferences { Language = strings.DefaultLanguage };
         Assert.AreEqual(JsonSerializer.Serialize(defaults), JsonSerializer.Serialize(Store.Load()));
+        Assert.IsEmpty(Store.Load().Roots);
         Assert.AreEqual(WindowState.Normal, window.WindowState);
         Assert.AreEqual(defaults.Theme, theme.CurrentTheme);
         Assert.IsFalse(window.ScanCommand.CanExecute(null));

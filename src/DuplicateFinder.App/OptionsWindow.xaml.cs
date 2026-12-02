@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using DuplicateFinder.App.Presentation;
@@ -31,7 +30,7 @@ public partial class OptionsWindow : Window
     private string? _errorDetail;
 
     internal event Action<Preferences>? PreviewChanged;
-    internal event Action<Preferences, bool>? Saving;
+    internal event Func<Preferences, bool, Preferences>? Saving;
     internal WindowPreferences? ChangedPlacement { get; private set; }
     internal WindowPreferences? OpeningPlacement => _placement.OpeningPlacement;
     internal bool RestoredDefaults { get; private set; }
@@ -232,14 +231,13 @@ public partial class OptionsWindow : Window
 
     private bool TrySavePreferences(Preferences next)
     {
-        try { Saving?.Invoke(next, _resetRequested); }
+        try { Result = Saving?.Invoke(next, _resetRequested) ?? next; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             ShowError("SettingsSaveError", ex.Message);
             return false;
         }
 
-        Result = next;
         return true;
     }
 

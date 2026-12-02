@@ -1,7 +1,6 @@
 using FileScope.Core.Files;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -253,8 +252,9 @@ public partial class MainWindow : Window
         dialog.PreviewChanged += ApplyAppearance;
         dialog.Saving += (next, reset) =>
         {
-            if (reset) _store.Save(next);
-            else _store.SaveChanges(original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow }, next);
+            if (!reset) return _store.SaveChanges(original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow }, next);
+            _store.Save(next);
+            return next;
         };
 
         if (dialog.ShowDialog() != true)

@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Using Include="FileScope.Shared.Abstractions" />
+    <Using Include="System.IO" />
     <Using Include="FileScope.Shared.Controls" />
     <Using Include="FileScope.Shared.Dialogs" />
     <Using Include="FileScope.Shared.Infrastructure" />
