@@ -9,6 +9,7 @@ public sealed class WindowPlacement
     private readonly WindowPreferences _defaults;
     private readonly bool _centerOnWorkArea;
     private WindowState _lastVisibleState;
+    public WindowPreferences? OpeningPlacement { get; private set; }
 
     public WindowPlacement(Window window, WindowPreferences? saved, bool centerOnWorkArea = false)
     {
@@ -19,9 +20,14 @@ public sealed class WindowPlacement
         Apply(saved ?? _defaults);
         _lastVisibleState = window.WindowState;
         window.StateChanged += OnStateChanged;
+        window.Loaded += (_, _) => OpeningPlacement ??= Capture();
     }
 
-    public void RestoreDefaults() => Apply(_defaults);
+    public void RestoreDefaults()
+    {
+        Apply(_defaults);
+        OpeningPlacement = Capture();
+    }
 
     private void Apply(WindowPreferences placement)
     {
@@ -43,16 +49,14 @@ public sealed class WindowPlacement
         where T : Window
     {
         var placement = new WindowPlacement(dialog, saved);
-        WindowPreferences? initial = null;
         WindowPreferences? final = null;
 
         // Compare actual window bounds after first layout, including DPI rounding.
         // Closing still has RestoreBounds. Closed confirms that closing wasn't cancelled.
-        dialog.Loaded += (_, _) => initial ??= placement.Capture();
         dialog.Closing += (_, _) => final = placement.Capture();
         dialog.Closed += (_, _) =>
         {
-            if (initial != null && final != null && initial != final) save(final);
+            if (placement.OpeningPlacement is { } initial && final != null && initial != final) save(final);
         };
         return dialog;
     }

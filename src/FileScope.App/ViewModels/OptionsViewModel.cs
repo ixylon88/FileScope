@@ -23,6 +23,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     private bool _updatingExportSelection;
     private bool _pathAutoWidth;
     private DialogValues? _beforeEdit;
+    private UserPreferences _lastSaved;
 
     private sealed record DialogValues(LanguageOption Language, FilterOption<AppTheme> Theme,
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
@@ -96,6 +97,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         strings.SetCulture(_selectedLanguage.CultureName);
         strings.CultureChanged += OnCultureChanged;
         _themeService.Apply(_selectedTheme.Value);
+        _lastSaved = Snapshot(CaptureDialogValues(), OptionsWindowPreferences);
     }
 
     private DialogValues ReadDialogValues(UserPreferences saved, string fallbackLanguage)
@@ -125,33 +127,36 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         _beforeEdit = CaptureDialogValues();
     }
 
-    internal bool TryCommitEdit(WindowPreferences placement)
+    internal bool TryCommitEdit(WindowPreferences placement, WindowPreferences? opened = null)
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
-        if (!TryWrite(CaptureDialogValues(), placement)) return false;
+        var previous = opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened };
+        if (!TryWrite(Snapshot(CaptureDialogValues(), placement), previous: previous)) return false;
 
         OptionsWindowPreferences = placement;
         _beforeEdit = null;
         return true;
     }
 
-    internal void CancelEdit(WindowPreferences placement)
+    internal void CancelEdit(WindowPreferences placement, WindowPreferences? opened = null)
     {
         var original = _beforeEdit ?? throw new InvalidOperationException("No options dialog is open.");
         ApplyDialogValues(original);
         _beforeEdit = null;
-        if (OptionsWindowPreferences != placement || HasSettingsError) SaveOptionsWindowPreferences(placement);
+        if (OptionsWindowPreferences != placement || (opened != null && opened != placement) || HasSettingsError)
+            SaveOptionsWindowPreferences(placement, opened);
     }
 
     internal bool TryRestoreDefaults()
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
         var defaults = new UserPreferences();
-        if (!TryWrite(defaults)) return false;
+        if (!TryWrite(defaults, reset: true)) return false;
 
         WindowPreferences = OptionsWindowPreferences = AboutWindowPreferences = ShortcutsWindowPreferences = null;
         AnalysisPreferences = new AnalysisPreferences();
         ApplyDialogValues(ReadDialogValues(defaults, _strings.DefaultLanguage));
+        _lastSaved = Snapshot(CaptureDialogValues(), OptionsWindowPreferences);
         AnalysisRestored?.Invoke(AnalysisPreferences);
         _beforeEdit = null;
         return true;
@@ -278,11 +283,13 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         MoveFirstCommand.NotifyCanExecuteChanged();
         MoveLastCommand.NotifyCanExecuteChanged();
     }
-    public void SaveWindowPreferences(WindowPreferences window) =>
-        SaveWindowPreferences(window, value => WindowPreferences = value);
+    public void SaveWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
+        SaveWindowPreferences(window, value => WindowPreferences = value,
+            opened == null ? _lastSaved : _lastSaved with { Window = opened });
 
-    public void SaveOptionsWindowPreferences(WindowPreferences window) =>
-        SaveWindowPreferences(window, value => OptionsWindowPreferences = value);
+    public void SaveOptionsWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
+        SaveWindowPreferences(window, value => OptionsWindowPreferences = value,
+            opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened });
 
     public void SaveAboutWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => AboutWindowPreferences = value);
@@ -290,7 +297,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     public void SaveShortcutsWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => ShortcutsWindowPreferences = value);
 
-    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign)
+    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign, UserPreferences? baseline = null)
     {
         if (!double.IsFinite(window.Width) || !double.IsFinite(window.Height)
             || window.Width <= 0 || window.Height <= 0)
@@ -299,7 +306,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         }
 
         assign(window);
-        SaveIndependentSettings();
+        SaveIndependentSettings(baseline);
     }
 
     public void SaveAnalysisPreferences(AnalysisPreferences analysis)
@@ -351,10 +358,13 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     }
 
     // A write originating outside the dialog must never include its unfinished edits.
-    private void SaveIndependentSettings() => TryWrite(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences);
+    private void SaveIndependentSettings(UserPreferences? baseline = null) =>
+        TryWrite(Snapshot(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences), previous: baseline);
 
-    private bool TryWrite(DialogValues values, WindowPreferences? placement) =>
-        TryWrite(new UserPreferences
+    private bool TryWrite(DialogValues values, WindowPreferences? placement) => TryWrite(Snapshot(values, placement));
+
+    private UserPreferences Snapshot(DialogValues values, WindowPreferences? placement) =>
+        new()
         {
             Theme = values.Theme.Value.ToString(),
             Language = values.Language.CultureName,
@@ -368,13 +378,16 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
             AboutWindow = AboutWindowPreferences,
             ShortcutsWindow = ShortcutsWindowPreferences,
             Analysis = AnalysisPreferences
-        });
+        };
 
-    private bool TryWrite(UserPreferences preferences)
+    private bool TryWrite(UserPreferences preferences, bool reset = false, UserPreferences? previous = null)
     {
         try
         {
-            _store.Save(preferences);
+            if (reset) _store.Save(preferences);
+            else _store.SaveChanges(previous ?? _lastSaved, preferences);
+            // Keep this instance's baseline. Remote changes have not been made in its UI.
+            _lastSaved = preferences;
             _settingsErrorKey = null;
         }
         catch (Exception ex) when (IsSettingsFailure(ex)) { _settingsErrorKey = "SettingsSaveError"; }
