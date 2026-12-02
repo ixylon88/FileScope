@@ -16,7 +16,7 @@ namespace DuplicateFinder.App;
 public partial class MainWindow : Window
 {
     private readonly ResultsViewModel _model;
-    private readonly DuplicateScanner _scanner;
+    private readonly IDuplicateScanner _scanner;
     private readonly CleanupService _cleanup;
     private readonly string _journalDirectory;
     private readonly SettingsStore _store;
@@ -62,7 +62,7 @@ public partial class MainWindow : Window
     private bool CanScan => _job is null && _preferences.Roots.Length > 0;
     private bool CanClean => _job is null && _model.Rows.Count > 0;
 
-    public MainWindow(ResultsViewModel model, DuplicateScanner scanner, CleanupService cleanup,
+    public MainWindow(ResultsViewModel model, IDuplicateScanner scanner, CleanupService cleanup,
         Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory,
         Func<string[], Task>? openInFileScope = null)
     {
@@ -319,6 +319,7 @@ public partial class MainWindow : Window
         return RunJobAsync(async token =>
         {
             var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
+            token.ThrowIfCancellationRequested();
             _issues = scan.Issues;
             _model.Replace(scan.Files);
         });

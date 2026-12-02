@@ -704,9 +704,10 @@ public sealed partial class WindowTests
     });
 
     private MainWindow ShowResults(ResultsViewModel model, IThemeService theme, Preferences? preferences = null,
-        IFileShellService? shell = null, IRecycleBin? recycleBin = null, Func<string[], Task>? openInFileScope = null)
+        IFileShellService? shell = null, IRecycleBin? recycleBin = null, Func<string[], Task>? openInFileScope = null,
+        IDuplicateScanner? scanner = null)
     {
-        var window = new MainWindow(model, new DuplicateScanner(), new CleanupService(recycleBin ?? new RecordingRecycleBin()),
+        var window = new MainWindow(model, scanner ?? new DuplicateScanner(), new CleanupService(recycleBin ?? new RecordingRecycleBin()),
             preferences ?? new Preferences(), Store, theme, shell ?? new FileShellService(), _settingsFolder, openInFileScope);
         window.Show();
         return window;

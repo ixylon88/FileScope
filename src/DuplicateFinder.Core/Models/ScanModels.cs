@@ -17,6 +17,10 @@ public enum StreamComparison { Unmatched, Identical, Different, Unknown }
 public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool Embedded, bool Catalogs, RevocationMode Revocation)
 {
     public FileSizeRange SizeRange { get; init; }
+
+    // Use the same selection in the options dialog and the scan. SHA-256 is the key for duplicate candidates.
+    public static ChecksumAlgorithm[] ComparisonHashes(IReadOnlyCollection<ChecksumAlgorithm> selected) =>
+        Enum.GetValues<ChecksumAlgorithm>().Where(hash => hash == ChecksumAlgorithm.SHA256 || selected.Contains(hash)).ToArray();
 }
 
 public sealed class FoundFile

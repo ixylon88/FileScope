@@ -538,6 +538,22 @@ public sealed class CoreTests
     }
 
     [TestMethod]
+    public void CancellingAtTheLastDirectoryEntryLeavesTheFolderAvailableForRetry()
+    {
+        var path = CreatePlainFile();
+        var scanner = new FolderScanner();
+        var completed = new HashSet<string>();
+        using var stop = new CancellationTokenSource();
+
+        Assert.ThrowsExactly<OperationCanceledException>(() =>
+            scanner.Scan(_directory, _ => { stop.Cancel(); return true; }, null, completed, stop.Token));
+        Assert.IsEmpty(completed);
+        var retried = scanner.Scan(_directory, null, null, completed, CancellationToken.None);
+        CollectionAssert.AreEqual(new[] { path }, retried.Files.ToArray());
+        Assert.Contains(_directory, completed);
+    }
+
+    [TestMethod]
     public void FolderScan()
     {
         var temp = _directory;

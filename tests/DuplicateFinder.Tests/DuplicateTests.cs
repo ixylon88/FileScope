@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.Text;
+using System.Text.Json.Nodes;
+using DuplicateFinder.App.Services;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
@@ -39,6 +41,44 @@ public sealed partial class DuplicateTests
         var scanner = new DuplicateScanner(_facts, service ?? new StreamChecksumService(new ChecksumStrategyFactory()),
             new WindowsAuthenticodeInspector());
         return scanner.ScanAsync(roots, options ?? Options, progress, token);
+    }
+
+    [TestMethod]
+    [DataRow("[0,999,4,0]", true)]
+    [DataRow("[0,{\"future\":[1]},null,\"unknown\",4]", true)]
+    [DataRow("[999]", false)]
+    [DataRow("null", false)]
+    [DataRow("{}", false)]
+    public async Task DamagedHashSelectionStillFindsRealDuplicates(string hashes, bool hasOptionalHashes)
+    {
+        var original = Put("9", "original.bin", "same bytes");
+        var copy = Put("1", "copy.bin", "same bytes");
+        Put("1", "other.bin", "diff bytes");
+        var path = Path.Combine(_dir, "settings.json");
+        var store = new SettingsStore(path);
+        store.Save(new Preferences
+        {
+            Roots = [new(Path.Combine(_dir, "9"), 9), new(Path.Combine(_dir, "1"), 1)],
+            Language = "de", FileScopePath = "saved executable", Embedded = false, Catalogs = false
+        });
+        var document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        document["Hashes"] = JsonNode.Parse(hashes);
+        document["FutureOption"] = 42;
+        File.WriteAllText(path, document.ToJsonString());
+
+        var settings = store.Load();
+        var scan = await ScanAsync(options: settings.Search, roots: settings.Roots);
+        var group = scan.Files.Where(file => file.Group > 0).ToArray();
+        CollectionAssert.AreEquivalent(new[] { original, copy }, group.Select(file => file.Path).ToArray());
+        Assert.AreEqual(group[0].Group, group[1].Group);
+        Assert.IsTrue(scan.Files.All(file => file.Diagnostic == null));
+        var expected = hasOptionalHashes ? new[] { ChecksumAlgorithm.MD5, ChecksumAlgorithm.SHA256, ChecksumAlgorithm.SHA512 }
+            : [ChecksumAlgorithm.SHA256];
+        CollectionAssert.AreEquivalent(expected, group[0].Hashes.Keys.ToArray());
+        Assert.AreEqual(("de", "saved executable", false, false), (settings.Language, settings.FileScopePath, settings.Embedded, settings.Catalogs));
+        store.SaveChanges(settings, settings with { PathAutoWidth = false });
+        Assert.AreEqual(42, JsonNode.Parse(File.ReadAllText(path))!["FutureOption"]!.GetValue<int>());
+        Assert.AreEqual(settings.FileScopePath, store.Load().FileScopePath);
     }
 
     [TestMethod]

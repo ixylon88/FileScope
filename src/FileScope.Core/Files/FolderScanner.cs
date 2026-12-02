@@ -95,6 +95,7 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (completedDirectories != null)
         {
             completedDirectories.UnionWith(listed!);

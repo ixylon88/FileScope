@@ -1210,6 +1210,14 @@ public sealed partial class UiTests
             PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
             Assert.IsTrue(analysis.Calls == 2 && vm.Rows.All(row => row.State == RowStatus.Completed),
                 "folder command includes subfolders and analyses only new paths");
+            var finished = vm.StatusText;
+            var progress = vm.Progress;
+            var summary = vm.LastRunSummary;
+            picker.Files = [];
+            vm.BrowseCommand.Execute(null);
+            Assert.AreEqual(finished, vm.StatusText, "Dismissing Open preserves the previous analysis summary.");
+            Assert.AreEqual(progress, vm.Progress);
+            Assert.AreSame(summary, vm.LastRunSummary);
             vm.AddFolderCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(analysis.Calls == 2 && vm.Rows.Count == 2, "adding the same folder again skips all duplicates");
@@ -1263,6 +1271,9 @@ public sealed partial class UiTests
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(vm.HasError && File.ReadAllText(picker.Destination) == "keep existing",
                 "unsupported export extension reports an error without overwriting a file");
+            var error = vm.LastError;
+            vm.BrowseCommand.Execute(null);
+            Assert.AreEqual(error, vm.LastError, "Dismissing Open preserves the displayed diagnostic.");
             picker.Destination = first;
             vm.ExportCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);

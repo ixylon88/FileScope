@@ -20,6 +20,7 @@ public sealed record Preferences
     public WindowPreferences? OptionsWindow { get; init; }
     public WindowPreferences? AboutWindow { get; init; }
     public WindowPreferences? ShortcutsWindow { get; init; }
+    [JsonConverter(typeof(HashSelectionConverter))]
     public ChecksumAlgorithm[] Hashes { get; init; } = [ChecksumAlgorithm.SHA256];
     public bool Embedded { get; init; } = true;
     public bool Catalogs { get; init; } = true;
@@ -33,6 +34,29 @@ public sealed record Preferences
     {
         SizeRange = SizeRange
     };
+}
+
+internal sealed class HashSelectionConverter : JsonConverter<ChecksumAlgorithm[]>
+{
+    public override bool HandleNull => true;
+
+    public override ChecksumAlgorithm[] Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        var selected = new HashSet<ChecksumAlgorithm>();
+        if (document.RootElement.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Number && item.TryGetInt32(out var id))
+                    selected.Add((ChecksumAlgorithm)id);
+            }
+        }
+        return SearchOptions.ComparisonHashes(selected);
+    }
+
+    public override void Write(Utf8JsonWriter writer, ChecksumAlgorithm[] value, JsonSerializerOptions options) =>
+        JsonSerializer.Serialize(writer, value, options);
 }
 
 public sealed class SettingsStore
