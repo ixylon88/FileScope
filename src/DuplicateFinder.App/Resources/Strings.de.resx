@@ -283,7 +283,7 @@
     <value>Katalogindex aufbauen</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>Prüfsummen lesen</value>
+    <value>Prüfsummen berechnen · Größenkandidat {0:N0} von {1:N0} · {2:P0}</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
     <value>Eingebettete Signaturen prüfen</value>

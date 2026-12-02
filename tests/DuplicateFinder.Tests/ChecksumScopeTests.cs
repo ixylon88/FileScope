@@ -1,0 +1,149 @@
+using DuplicateFinder.Core.Abstractions;
+using DuplicateFinder.Core.Files;
+using DuplicateFinder.Core.Models;
+using DuplicateFinder.Core.Services;
+using FileScope.Core.Abstractions;
+using FileScope.Core.Checksums;
+using FileScope.Core.Models;
+using FileScope.Core.Signatures;
+
+namespace DuplicateFinder.Tests;
+
+public sealed partial class DuplicateTests
+{
+    [TestMethod]
+    public async Task ActualChecksumReadsMatchExactByteLengthsAcrossSearchRoots()
+    {
+        var first = Directory.CreateDirectory(Path.Combine(_dir, "first")).FullName;
+        var second = Directory.CreateDirectory(Path.Combine(_dir, "second")).FullName;
+        var expectedReads = new Dictionary<string, long>();
+        var duplicates = new List<string>();
+        for (var i = 0; i < 1_000; i++)
+            File.WriteAllBytes(Path.Combine(first, $"single-{i}"), new byte[1_024 + i]);
+
+        // Identical lengths can yield many candidates and zero groups.
+        var block = new byte[4_096];
+        for (var i = 0; i < 160; i++)
+        {
+            var path = Path.Combine(second, $"different-{i}");
+            block[0] = (byte)i;
+            File.WriteAllBytes(path, block);
+            expectedReads.Add(path, block.Length);
+        }
+        for (var i = 0; i < 64; i++)
+        {
+            var data = new byte[8_192 + i];
+            foreach (var root in new[] { first, second })
+            {
+                var path = Path.Combine(root, $"pair-{i}");
+                File.WriteAllBytes(path, data);
+                expectedReads.Add(path, data.Length);
+                duplicates.Add(path);
+            }
+        }
+
+        var checksums = new CountingChecksums();
+        var progress = new Stages();
+        IFileFacts facts = OperatingSystem.IsWindows() ? new WindowsFileFacts() : _facts;
+        var scanner = new DuplicateScanner(facts, checksums, new WindowsAuthenticodeInspector());
+        var scan = await scanner.ScanAsync([new(first, 2), new(second, 1)], Options with { Embedded = true }, progress);
+
+        Assert.HasCount(1_288, scan.Files);
+        Assert.IsEmpty(scan.Issues);
+        Assert.IsTrue(scan.Files.All(file => file.Diagnostic == null));
+        CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), checksums.Bytes.Keys.ToArray());
+        Assert.IsTrue(expectedReads.All(entry => checksums.Bytes[entry.Key] == entry.Value));
+        Assert.AreEqual(1_707_968L, checksums.Bytes.Values.Sum());
+        var hashUpdates = progress.Updates.Where(update => update.Stage == "Hash").ToLookup(update => update.Path);
+        CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), hashUpdates.Select(group => group.Key).ToArray());
+        Assert.IsTrue(hashUpdates.All(group => group.First().FileFraction == 0 && group.Last().FileFraction == 1
+            && group.All(update => update.Total == expectedReads.Count)));
+        CollectionAssert.AreEquivalent(duplicates, scan.Files.Where(f => f.Group > 0).Select(f => f.Path).ToArray());
+        Assert.HasCount(64, scan.Files.Where(f => f.Group > 0).Select(f => f.Group).Distinct());
+        CollectionAssert.AreEquivalent(duplicates, progress.Paths("Signature"));
+        CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), progress.Paths("Metadata"));
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "The first file changes length before hashing")]
+    [DataRow(false, DisplayName = "The second file changes length before hashing")]
+    public async Task AChangedSizePeerCannotTriggerAFullHashOfTheRemainingFile(bool changeFirst)
+    {
+        var first = Put("9", "first", "abcd");
+        var second = Put("1", "second", "abcd");
+        var changed = changeFirst ? first : second;
+        var other = changeFirst ? second : first;
+        _facts.AfterMetadata = path =>
+        {
+            if (path == second) File.AppendAllText(changed, "!");
+        };
+        var checksums = new CountingChecksums();
+        var progress = new Stages();
+        var scan = await ScanAsync(checksums, Options with { Embedded = true }, progress);
+
+        Assert.IsNotNull(scan.Files.Single(f => f.Path == changed).Diagnostic);
+        Assert.IsNull(scan.Files.Single(f => f.Path == other).Diagnostic);
+        Assert.IsEmpty(checksums.Bytes, "Both files have unique byte lengths before the first content read.");
+        Assert.IsEmpty(progress.Paths("Hash"));
+        Assert.IsEmpty(progress.Paths("Signature"));
+        Assert.IsEmpty(progress.Paths("Compare"));
+    }
+
+    [TestMethod]
+    public async Task TwoStableFilesAreStillHashedWhenAThirdSizePeerDisappears()
+    {
+        var first = Put("9", "keep", "same");
+        var missing = Put("5", "missing", "same");
+        var last = Put("1", "copy", "same");
+        _facts.AfterMetadata = path =>
+        {
+            if (path == last) File.Delete(missing);
+        };
+        var checksums = new CountingChecksums();
+        var scan = await ScanAsync(checksums);
+
+        CollectionAssert.AreEquivalent(new[] { first, last }, checksums.Bytes.Keys.ToArray());
+        Assert.AreEqual(missing, scan.Files.Single(file => file.Diagnostic != null).Path);
+        Assert.AreEqual(last, CleanupPlan.Create(scan.Files).Items.Single().File.Path);
+    }
+
+    [TestMethod]
+    public async Task EveryChecksumHasAnOpenSizePeerEvenWhenEarlierFilesDisappear()
+    {
+        var paths = new[] { Put("4", "first", "aaaa"), Put("3", "second", "bbbb"),
+            Put("2", "third", "cccc"), Put("1", "last", "dddd") };
+        var checksums = new CountingChecksums();
+        var progress = new Stages(update =>
+        {
+            if (update.Stage != "Hash" || update.FileFraction != 0) return;
+            var open = _facts.Reads.Where(input => input.CanRead).ToArray();
+            // Remove previously seen paths as soon as the scanner releases them.
+            foreach (var input in _facts.Reads.Where(input => !input.CanRead))
+                File.Delete(input.Name);
+            Assert.HasCount(2, open, $"A distinct same-size file must remain available while hashing {update.Path}.");
+            Assert.IsTrue(open.Any(input => input.Name == update.Path));
+            Assert.IsTrue(open.Any(input => input.Name != update.Path && input.Length == 4));
+        });
+
+        var scan = await ScanAsync(checksums, progress: progress);
+
+        CollectionAssert.AreEquivalent(paths, checksums.Bytes.Keys.ToArray());
+        Assert.IsTrue(scan.Files.All(file => file.Group == 0));
+        Assert.IsEmpty(_facts.Reads.Where(input => input.CanRead));
+    }
+
+    private sealed class CountingChecksums : IChecksumService
+    {
+        private readonly StreamChecksumService _inner = new(new ChecksumStrategyFactory());
+        internal Dictionary<string, long> Bytes { get; } = [];
+
+        public async Task<IReadOnlyDictionary<ChecksumAlgorithm, string>> ComputeAsync(Stream stream,
+            IReadOnlyCollection<ChecksumAlgorithm> algorithms, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
+        {
+            var start = stream.Position;
+            var result = await _inner.ComputeAsync(stream, algorithms, progress, cancellationToken);
+            Bytes.Add(((FileStream)stream).Name, stream.Position - start);
+            return result;
+        }
+    }
+}
