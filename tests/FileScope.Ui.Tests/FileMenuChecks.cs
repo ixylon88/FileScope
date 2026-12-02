@@ -1,6 +1,9 @@
+using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace FileScope.Ui.Tests;
 
@@ -11,6 +14,25 @@ internal static class FileMenuChecks
 
     public static void InvokeMenuItem(MenuItem item) =>
         ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)).Invoke();
+
+    public static void CheckHighlight(MenuItem hovered, MenuItem next)
+    {
+        hovered.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = Mouse.MouseEnterEvent });
+        CheckPaintedHighlight(hovered);
+
+        Assert.IsTrue(next.Focus());
+        CheckPaintedHighlight(next);
+        Assert.IsFalse(hovered.IsHighlighted);
+
+        static void CheckPaintedHighlight(MenuItem item)
+        {
+            Assert.IsTrue(item.IsHighlighted);
+            var border = (Border)item.Template.FindName("Border", item);
+            var brush = Assert.IsInstanceOfType<SolidColorBrush>(border.Background);
+            Assert.AreEqual(SystemColors.AccentColor, brush.Color);
+            Assert.IsGreaterThanOrEqualTo(0.3, brush.Opacity);
+        }
+    }
 
     internal sealed class RecordingFileShell : IFileShellService
     {

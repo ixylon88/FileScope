@@ -372,4 +372,13 @@
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>Binärvergleiche, Zusatzdatenströme und Signaturprüfungen können weitere Lesezugriffe erfordern.</value>
   </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>In FileScope analysieren</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>FileScope.App.exe auswählen</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope hat die Auswahl nicht rechtzeitig übernommen. Bitte die zu dieser DuplicateFinder-Version gehörende FileScope-Version verwenden.</value>
+  </data>
 </root>

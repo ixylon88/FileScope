@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Windows;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
@@ -12,7 +13,9 @@ namespace FileScope.App;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+#pragma warning disable VSTHRD100 // WPF owns this event. Read the incoming selection before the window accepts input.
+    protected override async void OnStartup(StartupEventArgs e)
+#pragma warning restore VSTHRD100
     {
         LocalizationService.Instance.UseApplicationResources(typeof(App).Assembly);
         base.OnStartup(e);
@@ -29,6 +32,23 @@ public partial class App : Application
         var window = new MainWindow(viewModel);
         MainWindow = window;
         OperationJournalReports.OnFirstRender(window, journalDirectory);
+
+        string[] paths = [];
+        string? transferError = null;
+        if (e.Args is [FileSelectionTransfer.Argument, var token] && Guid.TryParseExact(token, "N", out var id))
+        {
+            try { paths = await FileSelectionTransfer.ReceiveAsync(id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException
+                or InvalidDataException or JsonException or TimeoutException)
+            {
+                transferError = strings.Format("SelectionImportError", ex.Message);
+            }
+        }
+
         window.Show();
+        if (transferError != null)
+            MessageBox.Show(window, transferError, "FileScope", MessageBoxButton.OK, MessageBoxImage.Error);
+        else if (paths.Length > 0)
+            viewModel.BrowseCommand.Execute(paths);
     }
 }

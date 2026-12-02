@@ -384,7 +384,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     });
 
     private Task BrowseAsync(object? parameter) =>
-        AddFilesAsync(_picker.PickFiles(_strings["OpenTitle"], _strings["AllFiles"]));
+        AddFilesAsync(parameter as string[] ?? _picker.PickFiles(_strings["OpenTitle"], _strings["AllFiles"]));
 
     private Task DropFilesAsync(object? parameter) => AddDroppedPathsAsync((string[])parameter!);
 

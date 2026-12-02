@@ -13,6 +13,7 @@ public sealed record Preferences
     public AppTheme Theme { get; init; }
     public HashFormat HashFormat { get; init; } = HashFormat.HexUpper;
     public bool PathAutoWidth { get; init; } = true;
+    public string? FileScopePath { get; init; }
     public WindowPreferences? MainWindow { get; init; }
     public WindowPreferences? OptionsWindow { get; init; }
     public WindowPreferences? AboutWindow { get; init; }

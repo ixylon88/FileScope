@@ -1,5 +1,6 @@
 using FileScope.Core.Files;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +11,7 @@ using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
+using Microsoft.Win32;
 
 namespace DuplicateFinder.App;
 
@@ -23,6 +25,7 @@ public partial class MainWindow : Window
     private readonly IThemeService _theme;
     private readonly WindowPlacement _placement;
     private readonly FileShellCommands<ResultRow> _fileActions;
+    private readonly Func<string[], Task> _openInFileScope;
     private Preferences _preferences;
     private IReadOnlyList<ScanIssue> _issues = [];
     private CancellationTokenSource? _job;
@@ -35,6 +38,9 @@ public partial class MainWindow : Window
     public AsyncRelayCommand ScanCommand => field ??= new(StartScanAsync, ShowError, _ => CanScan);
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
     public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => _model.HasEditableMarks);
+    public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
+        _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
+        ShowError, _ => _job is null && IsLoaded && Files.SelectedItems.Count > 0);
 
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
@@ -48,7 +54,8 @@ public partial class MainWindow : Window
     private bool CanClean => _job is null && _model.Rows.Count > 0;
 
     public MainWindow(ResultsViewModel model, DuplicateScanner scanner, CleanupService cleanup,
-        Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory)
+        Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory,
+        Func<string[], Task>? openInFileScope = null)
     {
         _model = model;
         _scanner = scanner;
@@ -57,6 +64,7 @@ public partial class MainWindow : Window
         _preferences = preferences;
         _store = store;
         _theme = theme;
+        _openInFileScope = openInFileScope ?? OpenInFileScopeAsync;
 
         _fileActions = new(fileShell, SelectedFileForShell, row => row.File.Path,
             row => IsLoaded && _model.Rows.Contains(row), RefreshFileActionError, ShowError);
@@ -99,7 +107,13 @@ public partial class MainWindow : Window
 
     private void FileSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (ReferenceEquals(args.OriginalSource, Files)) _fileActions.NotifyCanExecuteChanged();
+        if (ReferenceEquals(args.OriginalSource, Files)) UpdateFileSelectionCommands();
+    }
+
+    private void UpdateFileSelectionCommands()
+    {
+        _fileActions.NotifyCanExecuteChanged();
+        AnalyzeInFileScopeCommand.NotifyCanExecuteChanged();
     }
 
     private void FileMenuOpening(object sender, ContextMenuEventArgs args) =>
@@ -109,6 +123,46 @@ public partial class MainWindow : Window
     {
         FileActionErrorText.Text = _fileActions.GetErrorText(Strings);
         FileActionErrorText.Visibility = _fileActions.HasError ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task OpenInFileScopeAsync(string[] paths)
+    {
+        const string name = "FileScope.App.exe";
+        var executable = _preferences.FileScopePath;
+        if (executable == null || !Path.IsPathFullyQualified(executable) || !File.Exists(executable)
+            || !string.Equals(Path.GetFileName(executable), name, StringComparison.OrdinalIgnoreCase))
+        {
+            executable = Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        var chooseExecutable = !File.Exists(executable);
+        if (chooseExecutable)
+        {
+            var picker = new OpenFileDialog { Title = Strings["ChooseFileScope"], Filter = $"{name}|{name}", FileName = name };
+            if (picker.ShowDialog(this) != true) return;
+            executable = picker.FileName;
+            if (!string.Equals(Path.GetFileName(executable), name, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(Strings["ChooseFileScope"]);
+        }
+
+        try
+        {
+            await FileSelectionTransfer.SendAsync(paths, id =>
+            {
+                using var process = Process.Start(new ProcessStartInfo(executable)
+                {
+                    UseShellExecute = false,
+                    ArgumentList = { FileSelectionTransfer.Argument, id.ToString("N") }
+                });
+            });
+        }
+        catch (TimeoutException ex) { throw new InvalidOperationException(Strings["FileScopeTransferTimeout"], ex); }
+
+        if (chooseExecutable)
+        {
+            var next = _preferences with { FileScopePath = executable };
+            if (TrySave(next)) _preferences = next;
+        }
     }
 
     private void RowClick(object sender, MouseButtonEventArgs e)
@@ -336,7 +390,7 @@ public partial class MainWindow : Window
         ScanCommand.NotifyCanExecuteChanged();
         CleanCommand.NotifyCanExecuteChanged();
         RecycleCommand.NotifyCanExecuteChanged();
-        _fileActions.NotifyCanExecuteChanged();
+        UpdateFileSelectionCommands();
         OptionsCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         IssuesCommand.NotifyCanExecuteChanged();

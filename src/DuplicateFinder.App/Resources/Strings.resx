@@ -372,4 +372,13 @@
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>Byte comparisons, alternate data streams and signature checks can require further reads.</value>
   </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>Analyze in FileScope</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>Select FileScope.App.exe</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope did not accept the selection in time. Use the FileScope version supplied with this version of DuplicateFinder.</value>
+  </data>
 </root>

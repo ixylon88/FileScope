@@ -585,7 +585,7 @@ public sealed partial class UiTests
         try
         {
             window.Show();
-            vm.DropFilesCommand.Execute(new[] { firstPath, secondPath });
+            vm.BrowseCommand.Execute(new[] { firstPath, secondPath });
             PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
             var first = vm.Rows[0];
             var second = vm.Rows[1];
@@ -668,6 +668,7 @@ public sealed partial class UiTests
                     && ReferenceEquals(vm.SingleSelectedRow, second)
                     && MenuFor(menu, vm.ShowInExplorerCommand).IsEnabled && HasNativeTheme(app, theme),
                     "native context menu templates and row commands remain usable after a theme switch / " + theme);
+                CheckHighlight(MenuFor(menu, vm.ShowFilePropertiesCommand), MenuFor(menu, vm.ShowInExplorerCommand));
                 menu.IsOpen = false;
             }
 
