@@ -256,23 +256,28 @@ public sealed class DuplicateScanner : IDuplicateScanner
         foreach (var group in groups)
         {
             using var files = group.GetEnumerator();
-            if (OpenNext(files) is not { } first) continue;
-            using (first.Input)
+            if (OpenNext(files) is not { } peer) continue;
+            var firstPair = true;
+            try
             {
-                // A path can disappear or change after metadata verification. Wait until two distinct
-                // files of this size are open before reading either one's content.
-                if (OpenNext(files) is not { } second) continue;
-                using (second.Input)
+                while (OpenNext(files) is { } next)
                 {
-                    await HashAsync(first).ConfigureAwait(false);
-                    await HashAsync(second).ConfigureAwait(false);
+                    // Keep a verified peer open during each read. The newest file takes over
+                    // for the next candidate so the earlier handle can close.
+                    var previous = peer;
+                    peer = next;
+                    using (previous.Input)
+                    {
+                        if (firstPair)
+                        {
+                            await HashAsync(previous).ConfigureAwait(false);
+                            firstPair = false;
+                        }
+                        await HashAsync(next).ConfigureAwait(false);
+                    }
                 }
             }
-
-            while (OpenNext(files) is { } next)
-            {
-                using (next.Input) await HashAsync(next).ConfigureAwait(false);
-            }
+            finally { peer.Input.Dispose(); }
         }
 
         (FoundFile File, FileStream Input, int Index)? OpenNext(IEnumerator<FoundFile> files)

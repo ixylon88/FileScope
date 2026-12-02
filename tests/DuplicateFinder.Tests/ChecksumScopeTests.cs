@@ -107,6 +107,31 @@ public sealed partial class DuplicateTests
         Assert.AreEqual(last, CleanupPlan.Create(scan.Files).Items.Single().File.Path);
     }
 
+    [TestMethod]
+    public async Task EveryChecksumHasAnOpenSizePeerEvenWhenEarlierFilesDisappear()
+    {
+        var paths = new[] { Put("4", "first", "aaaa"), Put("3", "second", "bbbb"),
+            Put("2", "third", "cccc"), Put("1", "last", "dddd") };
+        var checksums = new CountingChecksums();
+        var progress = new Stages(update =>
+        {
+            if (update.Stage != "Hash" || update.FileFraction != 0) return;
+            var open = _facts.Reads.Where(input => input.CanRead).ToArray();
+            // Remove previously seen paths as soon as the scanner releases them.
+            foreach (var input in _facts.Reads.Where(input => !input.CanRead))
+                File.Delete(input.Name);
+            Assert.HasCount(2, open, $"A distinct same-size file must remain available while hashing {update.Path}.");
+            Assert.IsTrue(open.Any(input => input.Name == update.Path));
+            Assert.IsTrue(open.Any(input => input.Name != update.Path && input.Length == 4));
+        });
+
+        var scan = await ScanAsync(checksums, progress: progress);
+
+        CollectionAssert.AreEquivalent(paths, checksums.Bytes.Keys.ToArray());
+        Assert.IsTrue(scan.Files.All(file => file.Group == 0));
+        Assert.IsEmpty(_facts.Reads.Where(input => input.CanRead));
+    }
+
     private sealed class CountingChecksums : IChecksumService
     {
         private readonly StreamChecksumService _inner = new(new ChecksumStrategyFactory());
