@@ -14,7 +14,7 @@ public sealed partial class CoreTests
     {
         var folder = Directory.CreateDirectory(Path.Combine(_directory, "archive")).FullName;
         var alias = Path.Combine(_directory, "another name");
-        await TestDirectory.CreateDirectoryAliasAsync(alias, folder);
+        using var junction = await TestDirectory.CreateDirectoryAliasAsync(alias, folder);
         var name = format == ResultExportFormat.Csv ? "input.csv" : "input.json";
         var original = Path.Combine(folder, name);
         var aliasPath = Path.Combine(alias, name);

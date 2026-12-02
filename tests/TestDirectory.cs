@@ -4,12 +4,12 @@ namespace FileScope.TestSupport;
 
 internal static class TestDirectory
 {
-    internal static async Task CreateDirectoryAliasAsync(string path, string target)
+    internal static async Task<IDisposable> CreateDirectoryAliasAsync(string path, string target)
     {
         if (!OperatingSystem.IsWindows())
         {
             System.IO.Directory.CreateSymbolicLink(path, target);
-            return;
+            return new DirectoryAlias(path);
         }
 
         // A directory junction works on Windows without the symbolic link privilege.
@@ -23,6 +23,13 @@ internal static class TestDirectory
         using var process = Process.Start(command)!;
         await process.WaitForExitAsync().ConfigureAwait(false);
         if (process.ExitCode != 0) throw new System.IO.IOException("Could not create the test directory junction.");
+        return new DirectoryAlias(path);
+    }
+
+    // Remove the junction itself while its target still exists, before recursively cleaning the fixture.
+    private sealed class DirectoryAlias(string path) : IDisposable
+    {
+        public void Dispose() => System.IO.Directory.Delete(path, recursive: false);
     }
 
     internal static Task DeleteAsync(string path) =>

@@ -13,7 +13,7 @@ public sealed partial class UiTests
         {
             var folder = Directory.CreateDirectory(Path.Combine(root, "inputs")).FullName;
             var link = Path.Combine(root, "linked inputs");
-            await TestDirectory.CreateDirectoryAliasAsync(link, folder);
+            using var junction = await TestDirectory.CreateDirectoryAliasAsync(link, folder);
             var original = Path.Combine(folder, "archive.json");
             File.WriteAllText(original, "original input");
 
