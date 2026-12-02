@@ -57,7 +57,9 @@ Ein einfacher Klick auf eine Dateizeile oder ihr Kästchen schaltet das Häkchen
 
 **Rechtsklick**, **Umschalt+F10** oder die **Menütaste** öffnet das Kontextmenü einer Dateizeile. Ist genau eine Zeile ausgewählt, öffnet **Eigenschaften** den Windows-Eigenschaftendialog. **Im Explorer anzeigen** öffnet den übergeordneten Ordner und markiert die Datei. Ein Rechtsklick innerhalb einer Mehrfachauswahl erhält diese Auswahl. Ein Rechtsklick auf eine andere Datei wählt sie allein aus. Die Häkchen für den Papierkorb bleiben dabei erhalten.
 
-**In den Papierkorb** zeigt wie der gleichnamige Knopf alle angekreuzten Dateien zur Bestätigung an, auch wenn ein Filter einige davon ausblendet. Während eines laufenden Vorgangs sind die drei Menübefehle gesperrt.
+**In FileScope analysieren** öffnet ein neues FileScope-Fenster und analysiert die Dateien der ausgewählten Tabellenzeilen mit den dort gespeicherten Analyseoptionen. Mit **Strg+Klick** lassen sich auch einzelne Zeilen aus verschiedenen Gruppen gemeinsam übergeben. Liegt `FileScope.App.exe` in einem anderen Ordner als DuplicateFinder, fragt DuplicateFinder beim ersten Aufruf nach der Programmdatei und merkt sich den Pfad. Beide Programme müssen die Übergabe unterstützen.
+
+**In den Papierkorb** zeigt wie der gleichnamige Knopf alle angekreuzten Dateien zur Bestätigung an, auch wenn ein Filter einige davon ausblendet. Während eines Such- oder Papierkorbvorgangs sind die Menübefehle gesperrt.
 
 ### Wenn das Fenster nicht mehr reagiert
 

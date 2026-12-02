@@ -372,4 +372,13 @@
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>逐字节比较、备用数据流比较和签名验证可能需要再次读取。</value>
   </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>在 FileScope 中分析</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>选择 FileScope.App.exe</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope 未能及时接收所选文件。请使用与此版本 DuplicateFinder 配套的 FileScope 版本。</value>
+  </data>
 </root>

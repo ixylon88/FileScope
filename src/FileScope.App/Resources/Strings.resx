@@ -708,4 +708,7 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="CheckingCatalogsOnline" xml:space="preserve">
     <value>Checking catalogs (including online revocation)…</value>
   </data>
+  <data name="SelectionImportError" xml:space="preserve">
+    <value>Could not receive the selected files from DuplicateFinder. {0}</value>
+  </data>
 </root>

@@ -122,7 +122,9 @@ public sealed partial class WindowTests
         var clickedFile = FileAt(@"C:\some folder\nested\copy, 中文 & #.dat", 1);
         model.Replace([checkedFile, clickedFile]);
         var shell = new RecordingFileShell();
-        var window = ShowResults(model, new ThemeService(app), shell: shell);
+        var sent = new List<string[]>();
+        var window = ShowResults(model, new ThemeService(app), shell: shell,
+            openInFileScope: paths => { sent.Add(paths); return Task.CompletedTask; });
         var grid = ExpandResults(window);
         var menu = DataGridRow.GetRowContainingElement(CellFor(model.Rows[1])).ContextMenu;
         var recycleButton = (Button)window.FindName("RecycleButton");
@@ -130,6 +132,7 @@ public sealed partial class WindowTests
         Assert.IsNull(grid.ContextMenu);
         Assert.IsTrue(VisualChildren<GroupItem>(grid).All(group => group.ContextMenu == null));
         Assert.IsFalse(window.ShowFilePropertiesCommand.CanExecute(null) || window.ShowInExplorerCommand.CanExecute(null));
+        Assert.IsFalse(window.AnalyzeInFileScopeCommand.CanExecute(null));
 
         try
         {
@@ -140,9 +143,12 @@ public sealed partial class WindowTests
             var recycle = MenuFor(menu, window.RecycleCommand);
             var properties = MenuFor(menu, window.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, window.ShowInExplorerCommand);
+            var analyze = MenuFor(menu, window.AnalyzeInFileScopeCommand);
+            Assert.AreEqual(strings["AnalyzeInFileScope"], analyze.Header);
             Assert.AreSame(recycleButton.Command, recycle.Command);
             Assert.IsFalse(recycle.IsEnabled);
             Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled);
+            CheckHighlight(analyze, properties);
             InvokeMenuItem(properties);
             DrainLayout();
 
@@ -160,6 +166,9 @@ public sealed partial class WindowTests
             Assert.IsFalse(properties.IsEnabled || explorer.IsEnabled);
             Assert.IsTrue(recycle.IsEnabled);
             Assert.AreEqual(1, model.MarkedCount);
+            InvokeMenuItem(analyze);
+            DrainLayout();
+            CollectionAssert.AreEquivalent(new[] { checkedFile.Path, clickedFile.Path }, sent.Single());
 
             // Keep only the unchecked file visible. The hidden file's mark still belongs to both recycle commands.
             menu.IsOpen = false;
@@ -167,16 +176,21 @@ public sealed partial class WindowTests
             ExpandResults(window);
             OpenOn(model.Rows[1]);
             Assert.AreEqual(1, model.View.Count);
+            InvokeMenuItem(analyze);
+            DrainLayout();
+            CollectionAssert.AreEqual(new[] { clickedFile.Path }, sent[1]);
+            Assert.IsTrue(model.Rows[0].Marked);
+            OpenOn(model.Rows[1]);
 
             var anyEnabledDuringJob = true;
             var job = window.RunJobAsync(_ =>
             {
-                anyEnabledDuringJob = properties.IsEnabled || explorer.IsEnabled || recycle.IsEnabled;
+                anyEnabledDuringJob = properties.IsEnabled || explorer.IsEnabled || recycle.IsEnabled || analyze.IsEnabled;
                 return Task.CompletedTask;
             });
             Assert.IsTrue(job.IsCompletedSuccessfully);
             Assert.IsFalse(anyEnabledDuringJob);
-            Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled && recycle.IsEnabled);
+            Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled && recycle.IsEnabled && analyze.IsEnabled);
 
             // Cancel the real confirmation after recording its proposed paths.
             var proposed = ReadRecycleConfirmation(window, recycle);

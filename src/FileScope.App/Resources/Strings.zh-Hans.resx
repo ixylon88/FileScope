@@ -708,4 +708,7 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="CheckingCatalogsOnline" xml:space="preserve">
     <value>正在验证目录签名（包括联机吊销检查）…</value>
   </data>
+  <data name="SelectionImportError" xml:space="preserve">
+    <value>无法接收在 DuplicateFinder 中选定的文件。{0}</value>
+  </data>
 </root>
