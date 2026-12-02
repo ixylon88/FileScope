@@ -8,7 +8,7 @@
       <shared:FileRowContextMenu.LeadingAction>
         <MenuItem Header="{loc:Loc Recycle}" Icon="{shared:ShellMenuIcon Recycler}" Command="{Binding RecycleCommand}" />
       </shared:FileRowContextMenu.LeadingAction>
-      <MenuItem Header="{loc:Loc AnalyzeInFileScope}" Icon="{shared:ShellMenuIcon Find}" Command="{Binding AnalyzeInFileScopeCommand}" />
+      <MenuItem Header="{loc:Loc AnalyzeInFileScope}" Icon="{Binding FileScopeMenuIcon}" Command="{Binding AnalyzeInFileScopeCommand}" />
     </shared:FileRowContextMenu>
     <!-- Fluent's SystemAccentColor is itself a dynamic reference. Ask Windows for the Color directly. -->
     <SolidColorBrush x:Key="MarkedRowBackground" Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.24" />

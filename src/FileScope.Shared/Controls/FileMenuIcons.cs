@@ -11,11 +11,8 @@ namespace FileScope.Shared.Controls;
 
 public static class FileMenuIcons
 {
-    public static Image? Explorer => CreateImage(ReadIcon(() =>
-    {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        return Path.IsPathFullyQualified(windows) ? Icon.ExtractIcon(Path.Combine(windows, "explorer.exe"), 0, smallIcon: true) : null;
-    }));
+    public static Image? Explorer => CreateImage(ReadExecutableIcon(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")));
 
     public static Image? Move
     {
@@ -31,11 +28,17 @@ public static class FileMenuIcons
                 context.DrawImage(folder, new Rect(17, 2, 11, 11));
                 context.DrawGeometry(Brushes.SeaGreen, null, Geometry.Parse("M 10,6.5 H 14 V 4 L 18,7.5 14,11 V 8.5 H 10 Z"));
             }
-            return CreateImage(new DrawingImage(drawing), width: 28);
+            var source = new DrawingImage(drawing);
+            source.Freeze();
+            return CreateImage(source, width: 28);
         }
     }
 
     internal static Image? FromStock(StockIconId id) => CreateImage(ReadStockIcon(id));
+
+    public static BitmapSource? ReadExecutableIcon(string? path) =>
+        string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) ? null
+            : ReadIcon(() => Icon.ExtractIcon(path, 0, smallIcon: true));
 
     private static BitmapSource? ReadStockIcon(StockIconId id) =>
         ReadIcon(() => SystemIcons.GetStockIcon(id, StockIconOptions.SmallIcon));
@@ -45,8 +48,10 @@ public static class FileMenuIcons
         try
         {
             using var icon = load();
-            return icon == null ? null
-                : Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            if (icon == null) return null;
+            var source = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            source.Freeze();
+            return source;
         }
         catch (Exception ex) when (ex is ExternalException or ArgumentException or IOException or NotSupportedException
             or TypeLoadException or UnauthorizedAccessException or InvalidOperationException or NotImplementedException)
@@ -55,10 +60,6 @@ public static class FileMenuIcons
         }
     }
 
-    private static Image? CreateImage(ImageSource? source, double width = 16)
-    {
-        if (source == null) return null;
-        source.Freeze();
-        return new Image { Source = source, Width = width, Height = 16, IsHitTestVisible = false };
-    }
+    public static Image? CreateImage(ImageSource? source, double width = 16) => source == null ? null
+        : new Image { Source = source, Width = width, Height = 16, IsHitTestVisible = false };
 }
