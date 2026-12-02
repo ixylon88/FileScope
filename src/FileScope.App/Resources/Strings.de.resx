@@ -454,7 +454,7 @@
     <value>Übersprungen: {0} nicht lesbare Ordner und {1} Verzeichnisverknüpfungen.</value>
   </data>
   <data name="ExportResults" xml:space="preserve">
-    <value>Exportieren...</value>
+    <value>Exportieren…</value>
   </data>
   <data name="ExportTitle" xml:space="preserve">
     <value>Ergebnisse exportieren</value>
@@ -710,5 +710,8 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   </data>
   <data name="SelectionImportError" xml:space="preserve">
     <value>Die Dateiauswahl aus DuplicateFinder konnte nicht übernommen werden. {0}</value>
+  </data>
+  <data name="ExportTabTitle" xml:space="preserve">
+    <value>Export</value>
   </data>
 </root>

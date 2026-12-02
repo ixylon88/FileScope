@@ -52,7 +52,7 @@
           </WrapPanel>
         </Grid>
       </TabItem>
-      <TabItem x:Name="ExportOptionsTab" Header="{loc:Loc ExportResults}">
+      <TabItem x:Name="ExportOptionsTab" Header="{loc:Loc ExportTabTitle}">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
           <TextBlock Text="{loc:Loc ExportColumnsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
