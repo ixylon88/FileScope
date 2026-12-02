@@ -468,6 +468,9 @@
   <data name="ExportSourceConflict" xml:space="preserve">
     <value>Bitte einen anderen Dateinamen wählen: Eine analysierte Quelldatei darf nicht durch den Export überschrieben werden.</value>
   </data>
+  <data name="ExportDestinationChanged" xml:space="preserve">
+    <value>Am Exportziel liegt inzwischen eine andere Datei. Bitte den Dateinamen erneut wählen.</value>
+  </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>Ergebnisse werden exportiert…</value>
   </data>

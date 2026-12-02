@@ -1,7 +1,30 @@
+using System.Diagnostics;
+
 namespace FileScope.TestSupport;
 
 internal static class TestDirectory
 {
+    internal static async Task CreateDirectoryAliasAsync(string path, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            System.IO.Directory.CreateSymbolicLink(path, target);
+            return;
+        }
+
+        // A directory junction works on Windows without the symbolic link privilege.
+        var command = new ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "cmd.exe"))
+        {
+            Arguments = "/d /v:off /c mklink /j \"%FILESCOPE_TEST_ALIAS%\" \"%FILESCOPE_TEST_TARGET%\"",
+            UseShellExecute = false, CreateNoWindow = true
+        };
+        command.Environment["FILESCOPE_TEST_ALIAS"] = path;
+        command.Environment["FILESCOPE_TEST_TARGET"] = target;
+        using var process = Process.Start(command)!;
+        await process.WaitForExitAsync().ConfigureAwait(false);
+        if (process.ExitCode != 0) throw new System.IO.IOException("Could not create the test directory junction.");
+    }
+
     internal static Task DeleteAsync(string path) =>
         RetrySharingViolationAsync(() => System.IO.Directory.Delete(path, recursive: true));
 

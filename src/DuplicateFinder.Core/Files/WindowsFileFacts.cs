@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Models;
+using FileScope.Core.Files;
 using Microsoft.Win32.SafeHandles;
 
 namespace DuplicateFinder.Core.Files;
@@ -11,31 +12,17 @@ namespace DuplicateFinder.Core.Files;
 /// <summary>Reads identity, link count and named data streams from the opened Windows file.</summary>
 internal sealed partial class WindowsFileFacts : IFileFacts
 {
-    private static unsafe FileId ReadId(SafeFileHandle handle)
+    public FileStamp ReadMetadata(string path)
     {
-        // FILE_ID_INFO contains a volume serial and a 128-bit ID (including on ReFS).
-        FileId id = default;
-        if (!GetFileInformationByHandleEx(handle, 18, &id, (uint)sizeof(FileId)))
-        {
-            var error = Marshal.GetLastPInvokeError();
-            if (error is not (1 or 50 or 87)) throw new Win32Exception(error);
-
-            // Older filesystem providers may expose only the 64-bit file index.
-            if (!GetFileInformationByHandle(handle, out var legacy)) throw new Win32Exception();
-            Span<byte> bytes = stackalloc byte[16];
-            bytes.Clear();
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes, legacy.IndexLow);
-            BinaryPrimitives.WriteUInt32LittleEndian(bytes[4..], legacy.IndexHigh);
-            id = new FileId { Volume = legacy.Volume, Id = new Guid(bytes) };
-        }
-
-        return id;
+        using var handle = WindowsFileIdentity.OpenForAttributes(path, followLinks: false);
+        return Read(handle);
     }
 
-    public unsafe FileStamp Read(FileStream file)
+    public FileStamp Read(FileStream file) => Read(file.SafeFileHandle);
+
+    private static unsafe FileStamp Read(SafeFileHandle handle)
     {
-        var handle = file.SafeFileHandle;
-        var id = ReadId(handle);
+        var id = WindowsFileIdentity.Read(handle);
 
         // FILE_BASIC_INFO and FILE_STANDARD_INFO are read through the same handle.
         // ChangeTime also changes on metadata/stream edits that preserve LastWriteTime.
@@ -57,23 +44,8 @@ internal sealed partial class WindowsFileFacts : IFileFacts
             basic.Changed, standard.Links);
     }
 
-    internal static FileKey? TryReadDirectoryKey(string path)
-    {
-        // BACKUP_SEMANTICS opens directories. OPEN_REPARSE_POINT identifies a link itself.
-        // FILE_READ_ATTRIBUTES requests metadata only. The handle permits concurrent reads, writes and renames.
-        const uint readAttributes = 0x0080;
-        const uint directoryFlags = 0x02000000 | 0x00200000;
-        using var directory = CreateFileW(path, readAttributes, FileShare.ReadWrite | FileShare.Delete,
-            0, FileMode.Open, directoryFlags, 0);
-        if (directory.IsInvalid) return null;
-
-        try
-        {
-            var id = ReadId(directory);
-            return id.Id == Guid.Empty ? null : new(id.Volume, id.Id);
-        }
-        catch (Win32Exception) { return null; }
-    }
+    internal static FileKey? TryReadDirectoryKey(string path) =>
+        WindowsFileIdentity.TryReadPath(path, followLinks: false) is { } id ? new(id.Volume, id.Id) : null;
 
     public unsafe IReadOnlyList<NamedStream> Streams(FileStream file)
     {
@@ -137,26 +109,6 @@ internal sealed partial class WindowsFileFacts : IFileFacts
 
         throw new IOException("Incomplete file stream information.");
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct LegacyInfo
-    {
-        internal uint Attributes, CreatedLow, CreatedHigh, AccessedLow, AccessedHigh, WrittenLow, WrittenHigh;
-        internal uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
-    }
-
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
-        FileMode disposition, uint flags, nint template);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetFileInformationByHandle(SafeFileHandle file, out LegacyInfo information);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileId { internal ulong Volume; internal Guid Id; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct BasicInfo { internal long Created, Accessed, Written, Changed; internal uint Attributes; }

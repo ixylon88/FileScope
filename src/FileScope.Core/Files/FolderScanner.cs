@@ -32,16 +32,7 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
     public FolderScanResult Scan(string folderPath, Func<FileInfo, bool>? includeFile,
         Action<string>? enteringDirectory, ISet<string>? completedDirectories, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
-        cancellationToken.ThrowIfCancellationRequested();
-        var root = Path.GetFullPath(folderPath);
-        if (completedDirectories != null) root = Path.TrimEndingDirectorySeparator(root);
-        var pending = new Stack<string>();
         var files = new List<string>();
-        var issues = new List<FolderScanIssue>();
-        var skippedLinks = 0;
-        List<string>? listed = completedDirectories is null ? null : [];
-        pending.Push(root);
         var options = new EnumerationOptions
         {
             RecurseSubdirectories = false,
@@ -49,6 +40,46 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
             AttributesToSkip = 0,
             ReturnSpecialDirectories = false
         };
+        var (issues, skippedLinks) = WalkDirectories(folderPath, ReadDirectory, enteringDirectory, completedDirectories, cancellationToken);
+        return new(files.AsReadOnly(), issues, skippedLinks);
+
+        void ReadDirectory(string directory, Action<string, FileAttributes> subdirectory)
+        {
+            foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (entry is FileInfo file)
+                {
+                    if (includeFile?.Invoke(file) != false) files.Add(file.FullName);
+                }
+                else
+                {
+                    subdirectory(entry.FullName, entry.Attributes);
+                }
+            }
+        }
+    }
+
+    /// <summary>Walks directories once while the caller processes the files from each listing.</summary>
+    public (IReadOnlyList<FolderScanIssue> Issues, int SkippedDirectoryLinks) WalkDirectories(string folderPath,
+        Action<string, Action<string, FileAttributes>> readDirectory, Action<string>? enteringDirectory,
+        ISet<string>? completedDirectories, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = Path.GetFullPath(folderPath);
+        if (completedDirectories != null) root = Path.TrimEndingDirectorySeparator(root);
+        var pending = new Stack<string>();
+        var issues = new List<FolderScanIssue>();
+        var skippedLinks = 0;
+        List<string>? listed = completedDirectories is null ? null : [];
+        pending.Push(root);
+
+        void VisitSubdirectory(string path, FileAttributes attributes)
+        {
+            if ((attributes & FileAttributes.ReparsePoint) != 0) skippedLinks++;
+            else if (skipDirectory?.Invoke(path) != true) pending.Push(path);
+        }
 
         while (pending.TryPop(out var directory))
         {
@@ -66,29 +97,11 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
                     skippedLinks++;
                     continue;
                 }
-                foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos("*", options))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (entry is FileInfo file)
-                    {
-                        if (includeFile?.Invoke(file) != false) files.Add(file.FullName);
-                    }
-                    else if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
-                    {
-                        // Junctions/symbolic links can escape the selected tree
-                        // or point back to an ancestor. Never recurse into them.
-                        skippedLinks++;
-                    }
-                    else if (skipDirectory?.Invoke(entry.FullName) != true)
-                    {
-                        pending.Push(entry.FullName);
-                    }
-                }
-
+                readDirectory(directory, VisitSubdirectory);
                 listed?.Add(directory);
             }
             catch (Exception ex) when (directory != root && ex is IOException or UnauthorizedAccessException
-                or System.Security.SecurityException)
+                or System.Security.SecurityException or System.ComponentModel.Win32Exception)
             {
                 // Preserve files already found and continue with sibling folders.
                 issues.Add(new FolderScanIssue(directory, ex.Message) { NotFound = MissingPath.From(ex, directory) });
@@ -108,6 +121,6 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
             }
         }
 
-        return new FolderScanResult(files.AsReadOnly(), issues.AsReadOnly(), skippedLinks);
+        return (issues.AsReadOnly(), skippedLinks);
     }
 }

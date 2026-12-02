@@ -75,7 +75,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         lines.Add($"{Streams} · {Strings["Variant"]} {File.Variant}");
         lines.Add($"{Strings["SignatureFilterLabel"]} · {Signature}");
 
-        if (File.IsHardLink) lines.Add(Strings["HardLink"]);
+        if (File.CheckHardLinkForDetails()) lines.Add(Strings["HardLink"]);
         if (FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings, File.Path) is { } scanError) lines.Add(scanError);
         if (RecycleFailure is { } failure && FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings, File.Path) is { } recycleError)
             lines.Add(recycleError);

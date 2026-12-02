@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using DuplicateFinder.Core.Abstractions;
+using DuplicateFinder.Core.Files;
 using FileScope.Core.Files;
 using FileScope.Core.Models;
 using FileScope.Core.Signatures;
@@ -25,10 +27,13 @@ public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool
 
 public sealed class FoundFile
 {
-    internal FoundFile(string path, SearchRoot root)
+    private IFileFacts? _detailFacts;
+
+    internal FoundFile(string path, SearchRoot root, IFileFacts? detailFacts = null)
     {
         Path = path;
         Root = root;
+        _detailFacts = detailFacts;
     }
 
     public string Path { get; }
@@ -37,6 +42,21 @@ public sealed class FoundFile
     public long? Size => Stamp?.Length;
     public DateTime? ModifiedUtc => Stamp?.ModifiedUtc;
     public bool IsHardLink => Stamp?.Links > 1;
+    public bool CheckHardLinkForDetails()
+    {
+        if (Stamp is { Links: null } listed && listed.Key.Id != Guid.Empty && _detailFacts is { } facts)
+        {
+            _detailFacts = null;
+            try
+            {
+                FileAccessChecks.CheckPath(Path);
+                var current = facts.ReadMetadata(Path);
+                if (listed.Matches(current)) Stamp = current;
+            }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { }
+        }
+        return IsHardLink;
+    }
     public int Group { get; internal set; }
     public int Variant { get; internal set; }
     public StreamComparison Streams { get; internal set; }
@@ -58,5 +78,12 @@ public sealed class FoundFile
 
 public sealed record ScanResult(IReadOnlyList<FoundFile> Files, IReadOnlyList<ScanIssue> Issues);
 internal readonly record struct FileKey(ulong Volume, Guid Id);
-internal sealed record FileStamp(FileKey Key, long Length, DateTime ModifiedUtc, long ChangeTime, uint Links);
+internal sealed record FileStamp(FileKey Key, long Length, DateTime ModifiedUtc, long ChangeTime, uint? Links)
+{
+    // Directory records include identity and change time, but no link count.
+    internal bool Matches(FileStamp current) =>
+        Key.Id != Guid.Empty && Key == current.Key && Length == current.Length && ModifiedUtc == current.ModifiedUtc
+        && ChangeTime == current.ChangeTime && (Links == null || Links == current.Links);
+}
+internal readonly record struct ListedEntry(string Path, FileAttributes Attributes, FileStamp? Stamp, Exception? Error = null);
 internal sealed record NamedStream(string Suffix, long Length);

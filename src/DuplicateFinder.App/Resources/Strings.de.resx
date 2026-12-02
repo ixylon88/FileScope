@@ -337,7 +337,7 @@
     <value>Leertaste</value>
   </data>
   <data name="Stage_Metadata" xml:space="preserve">
-    <value>Dateimetadaten prüfen</value>
+    <value>Gleich große Dateien prüfen</value>
   </data>
   <data name="ResultKind" xml:space="preserve">
     <value>Ergebnisse</value>

@@ -30,11 +30,13 @@ internal static class FileAccessChecks
 
     internal static FileStream OpenVerified(FoundFile entry, IFileFacts facts, bool movable = false)
     {
+        if (entry.Stamp is { } listed && listed.Key.Id == Guid.Empty)
+            throw new IOException($"The file system did not provide a file ID in the directory listing: {entry.Path}");
         CheckPath(entry.Path);
         var file = Open(entry.Path, movable);
         try
         {
-            if (entry.Stamp == null || facts.Read(file) != entry.Stamp)
+            if (entry.Stamp == null || !entry.Stamp.Matches(facts.Read(file)))
             {
                 throw new IOException($"File changed since the scan: {entry.Path}");
             }

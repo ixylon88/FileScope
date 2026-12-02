@@ -4,7 +4,17 @@ public enum CsvDelimiter { Semicolon, Comma }
 public enum ResultExportFormat { Csv, Json }
 
 public sealed record ResultExportOptions(
-    ResultExportFormat Format = ResultExportFormat.Csv, CsvDelimiter CsvDelimiter = CsvDelimiter.Semicolon);
+    ResultExportFormat Format = ResultExportFormat.Csv, CsvDelimiter CsvDelimiter = CsvDelimiter.Semicolon)
+{
+    public IReadOnlyCollection<string> SourcePaths { get; init; } = [];
+    public bool AllowOverwrite { get; init; } = true;
+}
+
+public sealed class ExportSourceConflictException(string path)
+    : IOException($"The export destination is a loaded source file: {path}");
+
+public sealed class ExportDestinationChangedException(string path, Exception? inner = null)
+    : IOException($"Another file now occupies the export destination: {path}", inner);
 
 public sealed record ResultExportColumn(string Id, string Header);
 

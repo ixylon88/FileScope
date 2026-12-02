@@ -46,7 +46,7 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
             try
             {
                 FileAccessChecks.CheckPath(path);
-                key = knownKey ?? ReadKey(path);
+                key = knownKey ?? facts.ReadMetadata(path).Key;
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex))
             {
@@ -57,11 +57,5 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
 
             if (seen.Add(key)) yield return path;
         }
-    }
-
-    private FileKey ReadKey(string path)
-    {
-        using var input = FileAccessChecks.Open(path);
-        return facts.Read(input).Key;
     }
 }

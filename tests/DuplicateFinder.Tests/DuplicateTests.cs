@@ -92,13 +92,15 @@ public sealed partial class DuplicateTests
 
         CollectionAssert.AreEquivalent(paths, scan.Files.Select(file => file.Path).ToArray());
         Assert.IsEmpty(scan.Issues);
+        Assert.IsEmpty(_facts.Reads, "Intake of distinct sizes must not need a content reader.");
         Assert.IsEmpty(_facts.StreamReads);
-        Assert.IsTrue(progress.Updates.All(update => update.Stage is "Search" or "Metadata"));
+        Assert.IsTrue(progress.Updates.All(update => update.Stage == "Search"));
         Assert.IsEmpty(CleanupPlan.Create(scan.Files).Items);
 
         foreach (var file in scan.Files)
         {
-            Assert.AreEqual(1, _facts.ReadCount(file.Path));
+            Assert.AreEqual(0, _facts.ReadCount(file.Path));
+            Assert.AreEqual(new FileInfo(file.Path).Length, file.Size);
             var name = file.Name;
             Assert.AreEqual(Path.GetFileName(file.Path), name);
             Assert.AreSame(name, file.Name);
@@ -111,6 +113,108 @@ public sealed partial class DuplicateTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(false, DisplayName = "A locked file of unique size needs only its directory entry")]
+    [DataRow(true, DisplayName = "A locked file with a size peer reports the content lock at the hash stage")]
+    public async Task NativeMetadataIntakeDoesNotRequireContentAccess(bool sameSizePeer)
+    {
+        var lockedPath = Put("1", "locked.bin", "abcd");
+        if (sameSizePeer) Put("2", "peer.bin", "wxyz");
+        using var held = File.Open(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var progress = new Stages();
+        var scan = await new DuplicateScanner().ScanAsync([new(_dir, 1)],
+            Options with { SizeRange = new(4, 4), Embedded = true, Catalogs = true }, progress);
+
+        var locked = scan.Files.Single(file => file.Path == lockedPath);
+        Assert.IsEmpty(scan.Issues);
+        Assert.AreEqual(4L, locked.Size);
+        Assert.IsNotNull(locked.ModifiedUtc);
+        Assert.AreEqual(sameSizePeer, progress.Paths("Metadata").Contains(lockedPath));
+        Assert.AreEqual(sameSizePeer, progress.Paths("Hash").Contains(lockedPath));
+        Assert.AreEqual(sameSizePeer, locked.Diagnostic != null);
+        Assert.IsEmpty(locked.Hashes);
+        Assert.IsEmpty(progress.Paths("Signature"));
+        Assert.IsEmpty(progress.Paths("Catalog"));
+        Assert.AreEqual(0, locked.Group);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(false, DisplayName = "The directory entry identifies the original single file for manual removal")]
+    [DataRow(true, DisplayName = "The directory entry protects a replacement of the same size and write time")]
+    public async Task ManualRemovalOfASingleChecksTheDirectoryEntry(bool replaced)
+    {
+        var path = Put("1", "one.bin", "abcd");
+        var entry = (await new DuplicateScanner().ScanAsync([new(_dir, 1)], Options)).Files.Single();
+        if (replaced)
+        {
+            File.Move(path, path + ".old");
+            File.WriteAllText(path, "wxyz");
+            File.SetLastWriteTimeUtc(path, entry.ModifiedUtc!.Value);
+        }
+
+        var bin = new Bin();
+        var result = new CleanupService(bin).Execute([new(entry, null)]).Single();
+        Assert.AreEqual(!replaced, result.Moved, result.Reason);
+        Assert.AreEqual(!replaced, bin.Paths.Contains(path));
+        Assert.AreEqual(replaced ? "wxyz" : "abcd", File.ReadAllText(path));
+    }
+
+    [TestMethod]
+    public async Task AProviderWithoutDirectoryIdsCanComparePeersAndPreservesAnUnverifiedSingle()
+    {
+        var single = Put("1", "single", "abc");
+        Put("1", "copy", "abcd");
+        Put("2", "keep", "abcd");
+        _facts.ListIds = false;
+
+        var scan = await ScanAsync();
+        Assert.IsEmpty(scan.Issues);
+        Assert.HasCount(1, CleanupPlan.Create(scan.Files).Items);
+        var row = scan.Files.Single(file => file.Path == single);
+        Assert.AreEqual(3L, row.Size);
+        var bin = new Bin();
+        Assert.IsFalse(new CleanupService(bin, _facts).Execute([new(row, null)]).Single().Moved);
+        Assert.IsEmpty(bin.Paths);
+        Assert.AreEqual(0, _facts.ReadCount(single));
+    }
+
+    [TestMethod]
+    public async Task ASingleFilesExternalHardLinkIsCheckedOnlyWhenReadingItsDetails()
+    {
+        var path = Put("1", "single", "data");
+        _facts.Links[path] = 2;
+        var entry = (await ScanAsync()).Files.Single();
+        Assert.AreEqual(0, _facts.ReadCount(path));
+        Assert.IsTrue(entry.CheckHardLinkForDetails());
+        Assert.IsTrue(entry.CheckHardLinkForDetails());
+        Assert.AreEqual(1, _facts.ReadCount(path));
+        Assert.IsEmpty(_facts.Reads);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public async Task NativeDirectoryListingReadsAllBatchesWithoutOpeningSingles()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_dir, "one"));
+        Directory.CreateDirectory(Path.Combine(root.FullName, "empty"));
+        var expected = new Dictionary<string, long>();
+        for (var i = 0; i < 460; i++)
+        {
+            var path = Path.Combine(root.FullName, $"Größe-测试-different-directory-entries-{i:D3}.dat");
+            using var file = File.Create(path);
+            file.SetLength(i);
+            expected.Add(path, i);
+        }
+        var progress = new Stages();
+        var scan = await new DuplicateScanner().ScanAsync([new(root.FullName, 1)], Options, progress);
+        Assert.IsEmpty(scan.Issues);
+        Assert.HasCount(expected.Count, scan.Files);
+        Assert.IsTrue(scan.Files.All(file => expected.Remove(file.Path, out var size) && file.Size == size));
+        Assert.IsTrue(progress.Updates.All(update => update.Stage == "Search"));
+    }
+
+    [TestMethod]
     public async Task HashProgressOnlyReportsFilesWithAnotherCandidateOfTheSameSize()
     {
         var first = Put("1", "first", "ABC");
@@ -119,7 +223,7 @@ public sealed partial class DuplicateTests
         var single = Put("1", "single.cat", "longer");
         var progress = new Stages();
         var scanner = new DuplicateScanner(_facts, new StreamChecksumService(new ChecksumStrategyFactory()), new WindowsAuthenticodeInspector());
-        var scan = await scanner.ScanAsync([new(_dir, 1)], Options with { Embedded = true, Catalogs = true }, progress);
+        var scan = await scanner.ScanAsync([new(Path.GetDirectoryName(first)!, 2), new(Path.GetDirectoryName(second)!, 1)], Options with { Embedded = true, Catalogs = true }, progress);
 
         Assert.IsEmpty(scan.Issues);
         CollectionAssert.AreEquivalent(new[] { first, second }, progress.Paths("Hash"));
@@ -133,7 +237,11 @@ public sealed partial class DuplicateTests
         Assert.IsEmpty(progress.Paths("CatalogIndex"));
         Assert.IsTrue(scan.Files.All(file => file.Embedded == SignatureResult.NotChecked && file.Catalogs == null));
         Assert.IsEmpty(scan.Files.Single(file => file.Path == single).Hashes);
-        Assert.AreEqual(1, _facts.ReadCount(single), "A unique size needs only discovery even with both signature options enabled.");
+        Assert.IsFalse(_facts.Reads.Any(file => file.Name == single));
+        Assert.AreEqual(0, _facts.ReadCount(single), "A unique size needs only its directory entry.");
+        CollectionAssert.AreEquivalent(new[] { first, second }, progress.Paths("Metadata"));
+        Assert.IsLessThan(progress.Updates.FindIndex(update => update.Stage == "Metadata"),
+            progress.Updates.FindLastIndex(update => update.Stage == "Search"), "Finish listing every root before opening candidates.");
         Assert.IsTrue(scan.Files.Where(file => file.Path != single).All(file => file.Hashes.Count == 3));
         Assert.IsTrue(scan.Files.All(file => file.Group == 0));
     }
@@ -221,7 +329,7 @@ public sealed partial class DuplicateTests
     public async Task UnknownSizeWithActiveRangeIsReportedOutsideResults()
     {
         var unknown = Put("1", "unknown", "file");
-        _facts.UnreadableSize.Add(unknown);
+        _facts.UnreadableListingSize.Add(unknown);
         var unrestricted = await ScanAsync();
         Assert.IsNotNull(unrestricted.Files.Single().Diagnostic);
 
@@ -248,7 +356,7 @@ public sealed partial class DuplicateTests
         Assert.AreEqual(30, filtered.Items.Single().Keeper!.Root.Priority);
         Assert.AreEqual(3, scan.Files.Single(f => f.Path == backup).Hashes.Count);
         Assert.IsEmpty(scan.Files.Single(f => f.Name == "only").Hashes);
-        Assert.AreEqual(1, _facts.ReadCount(unique), "With no content checks, the discovery handle is sufficient.");
+        Assert.AreEqual(0, _facts.ReadCount(unique));
     }
 
     [TestMethod]
@@ -549,18 +657,47 @@ public sealed partial class DuplicateTests
         internal Dictionary<string, IReadOnlyList<NamedStream>> Manifests { get; } = [];
         internal HashSet<string> Unreadable { get; } = [];
         internal HashSet<string> UnreadableSize { get; } = [];
+        internal HashSet<string> UnreadableListingSize { get; } = [];
+        internal bool ListIds { get; set; } = true;
         internal HashSet<string> Missing { get; } = [];
         internal List<FileStream> Reads { get; } = [];
+        private readonly List<string> _metadataReads = [];
         internal List<string> StreamReads { get; } = [];
-        internal int ReadCount(string path) => Reads.Count(file => file.Name == path);
+        internal int ReadCount(string path) => _metadataReads.Count(name => name == path) + Reads.Count(file => file.Name == path);
+
+        public IEnumerable<ListedEntry> ListDirectory(string directory)
+        {
+            foreach (var entry in WindowsFileFacts.ListWithoutIds(directory))
+            {
+                if (entry.Stamp == null) yield return entry;
+                else if (UnreadableListingSize.Contains(entry.Path))
+                    yield return entry with { Stamp = null, Error = new IOException("Size unavailable.") };
+                else yield return entry with { Stamp = new(ListIds ? KeyFor(entry.Path) : default, entry.Stamp.Length, DateTime.UnixEpoch, 1, null) };
+            }
+        }
+
+        public FileStamp ReadMetadata(string path)
+        {
+            _metadataReads.Add(path);
+            return Stamp(path, new FileInfo(path).Length);
+        }
 
         public FileStamp Read(FileStream file)
         {
             Reads.Add(file);
-            if (Missing.Contains(file.Name)) throw new FileNotFoundException("File no longer available.", file.Name);
-            if (UnreadableSize.Contains(file.Name)) throw new IOException("Size unavailable.");
-            if (!Keys.TryGetValue(file.Name, out var key)) Keys.Add(file.Name, key = new(1, Guid.NewGuid()));
-            return new(key, file.Length, DateTime.UnixEpoch, 1, Links.GetValueOrDefault(file.Name, 1u));
+            return Stamp(file.Name, file.Length);
+        }
+
+        private FileStamp Stamp(string path, long length)
+        {
+            if (Missing.Contains(path)) throw new FileNotFoundException("File no longer available.", path);
+            if (UnreadableSize.Contains(path)) throw new IOException("Size unavailable.");
+            return new(KeyFor(path), length, DateTime.UnixEpoch, 1, Links.GetValueOrDefault(path, 1u));
+        }
+        private FileKey KeyFor(string path)
+        {
+            if (!Keys.TryGetValue(path, out var key)) Keys.Add(path, key = new(1, Guid.NewGuid()));
+            return key;
         }
         public IReadOnlyList<NamedStream> Streams(FileStream file)
         {

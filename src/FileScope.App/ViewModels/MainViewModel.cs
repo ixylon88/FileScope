@@ -518,6 +518,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (!IsIdle || !HasRows || !Options.HasExportColumns) return;
         var path = _picker.PickExportDestination(_strings["ExportTitle"], _strings["CsvFiles"], _strings["JsonFiles"]);
         if (path is null) return;
+        var allowOverwrite = File.Exists(path);
         // A manually typed filename must never replace an analyzed source file.
         if (_paths.Contains(Path.GetFullPath(path)))
         {
@@ -537,10 +538,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             // Rows, not RowsView: filters/selection never omit loaded files.
             var table = ResultExportProjection.Capture(Rows, Options.Columns);
-            var options = new ResultExportOptions(format, Options.SelectedCsvDelimiter.Value);
+            var options = new ResultExportOptions(format, Options.SelectedCsvDelimiter.Value)
+            {
+                AllowOverwrite = allowOverwrite,
+                SourcePaths = allowOverwrite ? _paths.ToArray() : []
+            };
             await Task.Run(() => _exporter.ExportAsync(path, table, options, token), token);
             _processed = table.Rows.Count;
             SetStatus("ResultsExported");
+        }
+        catch (IOException ex) when (ex is ExportSourceConflictException or ExportDestinationChangedException)
+        {
+            LastError = _strings[ex is ExportSourceConflictException ? "ExportSourceConflict" : "ExportDestinationChanged"];
+            OnPropertyChanged(nameof(HasError));
+            SetStatus("ExportCancelled");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { SetStatus("ExportCancelled"); }
         finally { EndFileOperation(); }
