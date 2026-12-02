@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         var restoreWidths = ColumnLayoutBehavior.CaptureWidths(ResultsGrid);
         var dialog = new OptionsWindow(_options) { Owner = this };
         dialog.ShowDialog();
+        if (dialog.RestoredDefaults) _placement.RestoreDefaults();
         if (!dialog.ChangesSaved) restoreWidths();
     }
 

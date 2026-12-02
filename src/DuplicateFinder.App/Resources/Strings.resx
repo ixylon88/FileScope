@@ -381,4 +381,10 @@
   <data name="FileScopeTransferTimeout" xml:space="preserve">
     <value>FileScope did not accept the selection in time. Use the FileScope version supplied with this version of DuplicateFinder.</value>
   </data>
+  <data name="SetFileScopePath" xml:space="preserve">
+    <value>Set FileScope path…</value>
+  </data>
+  <data name="FileScopePathUnset" xml:space="preserve">
+    <value>No FileScope path selected.</value>
+  </data>
 </root>

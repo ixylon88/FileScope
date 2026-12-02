@@ -73,6 +73,19 @@ public partial class ReportDialog : Window
         return dialog;
     }
 
+    public static bool ConfirmFactoryReset(Window owner)
+    {
+        var dialog = new ReportDialog("FactoryDefaults", "ResetSettings", new WindowSize(480, 180, 300, 140))
+        {
+            Owner = owner,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize
+        };
+        dialog.SummaryText.SetBinding(TextBlock.TextProperty, LocExtension.CreateBinding("ConfirmFactoryReset"));
+        dialog.CloseButton.IsDefault = true;
+        return dialog.ShowDialog() == true;
+    }
+
     private void Localize(Func<LocalizationService, string> summary, Action<LocalizationService> showBody)
     {
         var strings = LocalizationService.Instance;

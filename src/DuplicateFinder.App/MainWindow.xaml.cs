@@ -11,7 +11,6 @@ using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
-using Microsoft.Win32;
 
 namespace DuplicateFinder.App;
 
@@ -127,23 +126,10 @@ public partial class MainWindow : Window
 
     private async Task OpenInFileScopeAsync(string[] paths)
     {
-        const string name = "FileScope.App.exe";
-        var executable = _preferences.FileScopePath;
-        if (executable == null || !Path.IsPathFullyQualified(executable) || !File.Exists(executable)
-            || !string.Equals(Path.GetFileName(executable), name, StringComparison.OrdinalIgnoreCase))
-        {
-            executable = Path.Combine(AppContext.BaseDirectory, name);
-        }
-
-        var chooseExecutable = !File.Exists(executable);
-        if (chooseExecutable)
-        {
-            var picker = new OpenFileDialog { Title = Strings["ChooseFileScope"], Filter = $"{name}|{name}", FileName = name };
-            if (picker.ShowDialog(this) != true) return;
-            executable = picker.FileName;
-            if (!string.Equals(Path.GetFileName(executable), name, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException(Strings["ChooseFileScope"]);
-        }
+        var original = _preferences;
+        var resolved = FileScopeExecutable.Resolve(original.FileScopePath);
+        var executable = resolved ?? FileScopeExecutable.Choose(this, original.FileScopePath);
+        if (executable == null) return;
 
         try
         {
@@ -158,7 +144,8 @@ public partial class MainWindow : Window
         }
         catch (TimeoutException ex) { throw new InvalidOperationException(Strings["FileScopeTransferTimeout"], ex); }
 
-        if (chooseExecutable)
+        // An options save or reset while FileScope was starting takes precedence.
+        if (resolved == null && ReferenceEquals(_preferences, original))
         {
             var next = _preferences with { FileScopePath = executable };
             if (TrySave(next)) _preferences = next;
@@ -242,6 +229,7 @@ public partial class MainWindow : Window
             || _preferences.SizeRange != next.SizeRange;
         _preferences = next;
         ApplyAppearance(next);
+        if (dialog.RestoredDefaults) _placement.RestoreDefaults();
         if (rescan) { _issues = []; _model.Replace([]); }
         UpdateButtons();
         Summary();

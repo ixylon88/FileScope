@@ -23,6 +23,9 @@ public partial class OptionsWindow : Window
     private readonly ObservableCollection<RootEditor> _roots;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
+    private readonly Func<Window, string?, string?> _pickFileScope;
+    private string? _fileScopePath;
+    private bool _resetRequested;
     private WindowPreferences? _openingPlacement;
     private CultureInfo _inputCulture = Strings.Culture;
     private string? _errorKey;
@@ -31,16 +34,24 @@ public partial class OptionsWindow : Window
     internal event Action<Preferences>? PreviewChanged;
     internal event Action<Preferences>? Saving;
     internal WindowPreferences? ChangedPlacement { get; private set; }
+    internal bool RestoredDefaults { get; private set; }
     public Preferences Result { get; private set; }
 
     public RelayCommand AddFoldersCommand => field ??= new(AddFolders);
     public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders, () => RootsGrid?.SelectedItems.Count > 0);
     public RelayCommand SaveCommand => field ??= new(() => DialogResult = true);
     public RelayCommand CloseCommand => field ??= new(Close);
+    public RelayCommand ChooseFileScopeCommand => field ??= new(ChooseFileScope);
+    public RelayCommand ResetSettingsCommand => field ??= new(ResetSettings);
 
-    public OptionsWindow(Preferences preferences)
+    public OptionsWindow(Preferences preferences) : this(preferences, FileScopeExecutable.Choose) { }
+
+    internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope)
     {
+        _pickFileScope = pickFileScope;
+        _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
+        ShowFileScopePath();
         Result = preferences;
         _placement = new WindowPlacement(this, preferences.OptionsWindow ?? new WindowPreferences(Width: 730, Height: 800, Maximized: false));
         Loaded += (_, _) => _openingPlacement = _placement.Capture();
@@ -107,6 +118,7 @@ public partial class OptionsWindow : Window
 
         foreach (var theme in DisplayOptions.ThemeSelector.Items.Cast<FilterOption<AppTheme>>()) theme.RefreshLanguage();
         foreach (var format in DisplayOptions.HashFormatSelector.Items.Cast<FilterOption<HashFormat>>()) format.RefreshLanguage();
+        ShowFileScopePath();
         UpdateErrorText();
     }
 
@@ -115,6 +127,25 @@ public partial class OptionsWindow : Window
         if (FileSizeInput.TryParse(field.Text, unit, _inputCulture, out var bytes))
             field.Text = FileSizeInput.Format(bytes, unit, Strings.Culture);
     }
+
+    private void ChooseFileScope()
+    {
+        try
+        {
+            if (_pickFileScope(this, _fileScopePath) is not { } path) return;
+            _fileScopePath = path;
+            ShowFileScopePath();
+            if (_errorKey == "ChooseFileScope")
+            {
+                _errorKey = null;
+                DialogFooter.ErrorText = "";
+            }
+        }
+        catch (InvalidDataException) { ShowError("ChooseFileScope"); }
+    }
+
+    private void ShowFileScopePath() =>
+        FileScopePathText.Text = FileScopeExecutable.Resolve(_fileScopePath) ?? _fileScopePath ?? Strings["FileScopePathUnset"];
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -148,6 +179,12 @@ public partial class OptionsWindow : Window
 
     private bool TrySave(WindowPreferences placement)
     {
+        if (_resetRequested)
+        {
+            RestoredDefaults = TrySavePreferences(new Preferences { Language = Strings.DefaultLanguage });
+            return RestoredDefaults;
+        }
+
         RootsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
         RootsGrid.CommitEdit(DataGridEditingUnit.Row, true);
         var roots = new List<SearchRoot>();
@@ -179,9 +216,10 @@ public partial class OptionsWindow : Window
             return false;
         }
 
-        var next = DisplayChoices() with
+        return TrySavePreferences(DisplayChoices() with
         {
             OptionsWindow = placement,
+            FileScopePath = _fileScopePath,
             Roots = roots.ToArray(),
             Hashes = HashOptions.Children.OfType<CheckBox>().Where(h => h.IsChecked == true).Select(h => (ChecksumAlgorithm)h.Tag).ToArray(),
             SizeRange = new FileSizeRange(min, max),
@@ -190,8 +228,11 @@ public partial class OptionsWindow : Window
             Embedded = Embedded.IsChecked == true,
             Catalogs = Catalogs.IsChecked == true,
             Online = Online.IsChecked == true
-        };
+        });
+    }
 
+    private bool TrySavePreferences(Preferences next)
+    {
         try { Saving?.Invoke(next); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -201,6 +242,14 @@ public partial class OptionsWindow : Window
 
         Result = next;
         return true;
+    }
+
+    private void ResetSettings()
+    {
+        if (!ReportDialog.ConfirmFactoryReset(this)) return;
+        _resetRequested = true;
+        try { DialogResult = true; }
+        finally { _resetRequested = false; }
     }
 
     private void ShowInputError(string messageKey, UIElement field)

@@ -6,24 +6,36 @@ namespace FileScope.Shared.Presentation;
 public sealed class WindowPlacement
 {
     private readonly Window _window;
+    private readonly WindowPreferences _defaults;
+    private readonly bool _centerOnWorkArea;
     private WindowState _lastVisibleState;
 
     public WindowPlacement(Window window, WindowPreferences? saved, bool centerOnWorkArea = false)
     {
         _window = window;
-        FitToWorkArea(window, saved?.Width, saved?.Height);
-
-        if (centerOnWorkArea)
-        {
-            var work = SystemParameters.WorkArea;
-            window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Left = work.Left + (work.Width - window.Width) / 2;
-            window.Top = work.Top + (work.Height - window.Height) / 2;
-        }
-
-        if (saved?.Maximized == true) window.WindowState = WindowState.Maximized;
+        _defaults = new(window.Width, window.Height, window.WindowState == WindowState.Maximized);
+        _centerOnWorkArea = centerOnWorkArea;
+        if (centerOnWorkArea) window.WindowStartupLocation = WindowStartupLocation.Manual;
+        Apply(saved ?? _defaults);
         _lastVisibleState = window.WindowState;
         window.StateChanged += OnStateChanged;
+    }
+
+    public void RestoreDefaults() => Apply(_defaults);
+
+    private void Apply(WindowPreferences placement)
+    {
+        _window.WindowState = WindowState.Normal;
+        FitToWorkArea(_window, placement.Width, placement.Height);
+
+        if (_centerOnWorkArea)
+        {
+            var work = SystemParameters.WorkArea;
+            _window.Left = work.Left + (work.Width - _window.Width) / 2;
+            _window.Top = work.Top + (work.Height - _window.Height) / 2;
+        }
+
+        if (placement.Maximized) _window.WindowState = WindowState.Maximized;
     }
 
     /// <summary>Uses the factory size as the fallback and saves the user's changes after the dialog closes.</summary>

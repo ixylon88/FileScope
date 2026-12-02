@@ -669,6 +669,7 @@ public sealed partial class UiTests
                     && MenuFor(menu, vm.ShowInExplorerCommand).IsEnabled && HasNativeTheme(app, theme),
                     "native context menu templates and row commands remain usable after a theme switch / " + theme);
                 CheckHighlight(MenuFor(menu, vm.ShowFilePropertiesCommand), MenuFor(menu, vm.ShowInExplorerCommand));
+                CheckAppearance(menu, theme);
                 menu.IsOpen = false;
             }
 

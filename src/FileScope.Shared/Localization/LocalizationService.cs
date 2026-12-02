@@ -20,6 +20,7 @@ public sealed class LocalizationService : ObservableObject
         new LanguageOption("zh-Hans", "简体中文")
     ]);
     public CultureInfo Culture { get; private set; }
+    public string DefaultLanguage { get; }
     public string this[string key] => _application?.GetString(key, Culture) ?? SharedText(key, Culture) ?? $"[{key}]";
 
     internal static string? SharedText(string key, CultureInfo culture) => Shared.GetString(key, culture);
@@ -27,7 +28,8 @@ public sealed class LocalizationService : ObservableObject
     private LocalizationService()
     {
         var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        Culture = CultureInfo.GetCultureInfo(language == "de" ? "de" : language == "zh" ? "zh-Hans" : "en");
+        DefaultLanguage = language == "de" ? "de" : language == "zh" ? "zh-Hans" : "en";
+        Culture = CultureInfo.GetCultureInfo(DefaultLanguage);
         ApplyCulture();
     }
 

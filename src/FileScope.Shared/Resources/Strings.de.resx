@@ -476,4 +476,16 @@
   <data name="Error_PathNotFound" xml:space="preserve">
     <value>Pfad nicht gefunden</value>
   </data>
+  <data name="FactoryDefaults" xml:space="preserve">
+    <value>Werkseinstellungen</value>
+  </data>
+  <data name="RestoreFactorySettings" xml:space="preserve">
+    <value>Werkseinstellungen wiederherstellen…</value>
+  </data>
+  <data name="ResetSettings" xml:space="preserve">
+    <value>Zurücksetzen</value>
+  </data>
+  <data name="ConfirmFactoryReset" xml:space="preserve">
+    <value>Alle gespeicherten Einstellungen dieser App auf die Werte des ersten Starts zurücksetzen?</value>
+  </data>
 </root>

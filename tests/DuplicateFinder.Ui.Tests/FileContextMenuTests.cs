@@ -123,7 +123,8 @@ public sealed partial class WindowTests
         model.Replace([checkedFile, clickedFile]);
         var shell = new RecordingFileShell();
         var sent = new List<string[]>();
-        var window = ShowResults(model, new ThemeService(app), shell: shell,
+        var themes = new ThemeService(app);
+        var window = ShowResults(model, themes, shell: shell,
             openInFileScope: paths => { sent.Add(paths); return Task.CompletedTask; });
         var grid = ExpandResults(window);
         var menu = DataGridRow.GetRowContainingElement(CellFor(model.Rows[1])).ContextMenu;
@@ -148,6 +149,15 @@ public sealed partial class WindowTests
             Assert.AreSame(recycleButton.Command, recycle.Command);
             Assert.IsFalse(recycle.IsEnabled);
             Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled);
+            Assert.IsInstanceOfType<Separator>(menu.Items[menu.Items.IndexOf(recycle) + 1]);
+            Assert.AreEqual(menu.Items.IndexOf(recycle) + 2, menu.Items.IndexOf(properties));
+            foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+            {
+                menu.IsOpen = false;
+                themes.Apply(theme);
+                OpenOn(model.Rows[1]);
+                CheckAppearance(menu, theme);
+            }
             CheckHighlight(analyze, properties);
             InvokeMenuItem(properties);
             DrainLayout();
