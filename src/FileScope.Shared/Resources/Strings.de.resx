@@ -424,7 +424,7 @@
     <value>Die Einstellungen konnten nicht gespeichert werden.</value>
   </data>
   <data name="OptionsPreviewHint" xml:space="preserve">
-    <value>Speichern übernimmt die Änderungen. Abbrechen stellt die Einstellungen vom Öffnen des Dialogs wieder her.</value>
+    <value>Einstellungen werden als Vorschau direkt übernommen. Speichern übernimmt die Änderungen. Abbrechen stellt die Einstellungen vom Öffnen des Dialogs wieder her.</value>
   </data>
   <data name="Options" xml:space="preserve">
     <value>Optionen…</value>
@@ -478,6 +478,9 @@
   </data>
   <data name="FactoryDefaults" xml:space="preserve">
     <value>Werkseinstellungen</value>
+  </data>
+  <data name="FactoryDefaultsHint" xml:space="preserve">
+    <value>Alle Nutzereinstellungen auf den Werkszustand zurücksetzen.</value>
   </data>
   <data name="RestoreFactorySettings" xml:space="preserve">
     <value>Werkseinstellungen wiederherstellen…</value>

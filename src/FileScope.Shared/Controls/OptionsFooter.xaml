@@ -13,7 +13,8 @@
   </StackPanel>
 
   <StackPanel VerticalAlignment="Bottom">
-    <TextBlock x:Name="PreviewHint" Text="{Binding Strings[OptionsPreviewHint]}" d:Text="Save or cancel your changes."
+    <TextBlock x:Name="PreviewHint" Text="{Binding Strings[OptionsPreviewHint]}"
+               d:Text="Changes are previewed immediately. Save keeps these changes. Cancel restores the settings from when this dialog opened."
                Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
     <TextBlock x:Name="ErrorMessage" Visibility="Collapsed" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                d:Visibility="Visible" d:Text="The settings could not be saved."

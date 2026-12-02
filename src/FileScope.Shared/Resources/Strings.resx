@@ -424,7 +424,7 @@
     <value>The settings could not be saved.</value>
   </data>
   <data name="OptionsPreviewHint" xml:space="preserve">
-    <value>Save keeps these changes. Cancel restores the settings from when this dialog opened.</value>
+    <value>Changes are previewed immediately. Save keeps these changes. Cancel restores the settings from when this dialog opened.</value>
   </data>
   <data name="Options" xml:space="preserve">
     <value>Options…</value>
@@ -478,6 +478,9 @@
   </data>
   <data name="FactoryDefaults" xml:space="preserve">
     <value>Factory defaults</value>
+  </data>
+  <data name="FactoryDefaultsHint" xml:space="preserve">
+    <value>Reset all user settings to their factory defaults.</value>
   </data>
   <data name="RestoreFactorySettings" xml:space="preserve">
     <value>Restore factory defaults…</value>
