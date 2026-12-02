@@ -17,6 +17,8 @@ Für ARM64 beim Start `-Runtime win-arm64` angeben. Verify verwendet ohne `-Runt
 
 Unter **Optionen → Suchordner → Ordner hinzufügen** die Suchordner wählen. Neue Suchordner beginnen gleichrangig bei 0. Ein Doppelklick auf eine Priorität macht sie editierbar. Beispielsweise kann das Archiv die Priorität 10 und der Downloadordner die Priorität 1 erhalten. **Speichern** übernimmt die Einstellungen. **Ordner durchsuchen** oder **F5** startet den Suchlauf. **Strg+F** fokussiert den Tabellenfilter. Die Filterung erfasst unter anderem Pfade, Prüfsummen und Herausgeber.
 
+DuplicateFinder speichert die Ordner mit ihren Prioritäten in `%LOCALAPPDATA%\DuplicateFinder\search-roots.json`. Beim Update übernimmt die App die vorhandene Liste aus `settings.json`. Ungültige Einträge werden einzeln übersprungen. Getrennte Netzlaufwerke und externe Datenträger bleiben eingetragen.
+
 ## Ergebnisse und Bedienung
 
 Unter **Optionen → Suchordner → Dateigröße beim Einlesen** lassen sich eine Mindest- und eine Höchstgröße für den Hauptdatenstrom setzen. Anfangs sind beide Felder leer und alle Größen zugelassen. Jede Grenze lässt sich einzeln setzen und zählt mit. **Von 200 kB bis 1,5 MB** erfasst beispielsweise 200.000 bis 1.500.000 Byte. **Bis 0 B** findet ausschließlich leere Hauptdatenströme. Pro Feld stehen B, kB, MB und GB zur Wahl (1 kB = 1.000 Byte).
@@ -114,7 +116,7 @@ Ein Katalogtreffer gilt als vertrauenswürdig, wenn der Mitgliedshash der Datei 
 
 ## Architektur
 
-`FileScope.Core` liefert die Prüfsummenstrategien, den Ordnerscanner und die Windows-Signaturprüfung. `DuplicateFinder.Core` bildet die Duplikatgruppen, ermittelt die Aufbewahrungspriorität je Datenstromvariante und prüft die Dateien vor dem Verschieben erneut. `DuplicateFinder.App` enthält die WPF-Ansichten und hält ihre Einstellungen separat unter `%LOCALAPPDATA%\DuplicateFinder\settings.json`. `FileScope.Shared` stellt beiden Anwendungen die Signaturfilter, Codes, Katalogtexte und den Hashformatierer sowie unter Windows die Fluent-Stile, Farbpaletten, Statusfelder und die Dialoge für Programminformationen und Tastenkürzel bereit. Beide Apps verwenden auch dasselbe Dateikontextmenü und denselben Windows-Shell-Dienst für Eigenschaften und Explorer-Auswahl. [Native Methoden des Dateikontextmenüs](../README.md#dateikontextmenü-und-explorer)
+`FileScope.Core` liefert die Prüfsummenstrategien, den Ordnerscanner und die Windows-Signaturprüfung. `DuplicateFinder.Core` bildet die Duplikatgruppen, ermittelt die Aufbewahrungspriorität je Datenstromvariante und prüft die Dateien vor dem Verschieben erneut. `DuplicateFinder.App` enthält die WPF-Ansichten. Neben der Ordnerliste liegen die allgemeinen Einstellungen in `%LOCALAPPDATA%\DuplicateFinder\settings.json`. `FileScope.Shared` stellt beiden Anwendungen die Signaturfilter, Codes, Katalogtexte und den Hashformatierer sowie unter Windows die Fluent-Stile, Farbpaletten, Statusfelder und die Dialoge für Programminformationen und Tastenkürzel bereit. Beide Apps verwenden auch dasselbe Dateikontextmenü und denselben Windows-Shell-Dienst für Eigenschaften und Explorer-Auswahl. [Native Methoden des Dateikontextmenüs](../README.md#dateikontextmenü-und-explorer)
 
 | Native Schnittstelle | Aufgabe |
 | --- | --- |
