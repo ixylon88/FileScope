@@ -1854,7 +1854,8 @@ public sealed partial class UiTests
             var idleHeight = meter.DesiredSize.Height;
             Assert.IsGreaterThan(0.0, idleHeight, "The idle progress row reserves its height.");
 
-            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), new string('b', 200) + ".bin"), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
+            var longName = "buffer-b" + new string('x', 200) + ".bin";
+            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), longName), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
             PumpUntil(() => analysis.Started.Task.IsCompleted && vm.Rows[0].State == RowStatus.Running);
             window.UpdateLayout();
             Assert.AreEqual(Visibility.Visible, meter.Visibility);
@@ -1927,9 +1928,10 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.Rows.All(row => row.State == RowStatus.Completed) && vm.Progress == 100 && vm.CurrentFile.Length == 0,
                 "batch completion flushes all results and final progress immediately");
             Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
-            Assert.IsTrue(resets == 1 && vm.RowsView.Count == 2 && ReferenceEquals(vm.RowsView.GetItemAt(0), vm.Rows[1])
-                && filters.IsEnabled && grid.CanUserSortColumns,
-                "completion applies the existing filter and sort once and restores the controls");
+            Assert.AreEqual(1, resets, "Completion refreshes the filtered view once.");
+            Assert.AreEqual(2, vm.RowsView.Count);
+            Assert.AreSame(vm.Rows[1], vm.RowsView.GetItemAt(0), "The existing file-name sort resumes.");
+            Assert.IsTrue(filters.IsEnabled && grid.CanUserSortColumns, "Completion restores the filter and sort controls.");
             var status = vm.StatusText;
             analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingCatalogs, 40000, 40000));
             DrainDispatcher();
