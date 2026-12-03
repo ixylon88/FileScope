@@ -16,6 +16,76 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    [DataRow(WindowState.Normal)]
+    [DataRow(WindowState.Maximized)]
+    public Task RepeatedOverviewClicksRestoreTheSameWindowDuringAScan(WindowState previousState) => WpfTestHost.RunAsync((app, _) =>
+    {
+        var scan = new FinishingScanner();
+        var window = ShowResults(new(), new ThemeService(app), new Preferences { Roots = [new(@"C:\scan", 1)] }, scanner: scan);
+        var button = (Button)window.FindName("CandidateOverviewButton");
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scan.Started.Task.IsCompleted);
+        try
+        {
+            ((IScanCandidateProgress)scan.Progress!).CandidatesReady([new(4, ["a", "b"])]);
+            WpfTestHost.PumpUntil(() => window.OwnedWindows.Count == 1);
+            var report = window.OwnedWindows.OfType<CandidateOverviewWindow>().Single();
+            var model = report.DataContext;
+            var handle = new System.Windows.Interop.WindowInteropHelper(report).Handle;
+            report.WindowState = previousState;
+            InvokeButton(report.ExpandAll);
+            report.WindowState = WindowState.Minimized;
+            for (var click = 0; click < 8; click++) button.Command.Execute(null);
+            InvokeButton(button);
+            WpfTestHost.PumpUntil(() => report.WindowState == previousState);
+            Assert.AreSame(report, window.OwnedWindows.OfType<CandidateOverviewWindow>().Single());
+            Assert.AreEqual(handle, new System.Windows.Interop.WindowInteropHelper(report).Handle);
+            Assert.AreSame(model, report.DataContext);
+            Assert.IsTrue(report.Candidates.Items.Cast<CandidateRow>().First().Group.IsExpanded);
+            Assert.IsTrue(report.ShowInTaskbar);
+            Assert.IsTrue(report.IsVisible && window.IsVisible && window.CancelCommand.CanExecute(null));
+        }
+        finally
+        {
+            scan.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+
+        Assert.AreEqual(0, window.OwnedWindows.Count);
+    });
+
+    [TestMethod]
+    public Task ClosingTheOverviewDuringRestoreLeavesTheScanAndMainWindowUsable() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var scan = new FinishingScanner();
+        var window = ShowResults(new(), new ThemeService(app), new Preferences { Roots = [new(@"C:\scan", 1)] }, scanner: scan);
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scan.Started.Task.IsCompleted);
+        try
+        {
+            window.CandidateOverviewCommand.Execute(null);
+            var report = window.OwnedWindows.OfType<CandidateOverviewWindow>().Single();
+            report.WindowState = WindowState.Minimized;
+            // WPF can run a close handler before the caller has returned from restoring the native window.
+            report.StateChanged += (_, _) =>
+            {
+                if (report.WindowState != WindowState.Minimized) report.Close();
+            };
+            window.CandidateOverviewCommand.Execute(null);
+            WpfTestHost.PumpUntil(() => window.OwnedWindows.Count == 0);
+            Assert.IsTrue(window.IsVisible && window.CancelCommand.CanExecute(null));
+
+            window.CandidateOverviewCommand.Execute(null);
+            Assert.AreNotSame(report, window.OwnedWindows.OfType<CandidateOverviewWindow>().Single());
+        }
+        finally
+        {
+            scan.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+    });
+
+    [TestMethod]
     public Task CandidateWindowShowsTheExactSizesAndReopensWithConfirmedGroupNumbers() => WpfTestHost.RunAsync((app, strings) =>
     {
         strings.SetCulture("de");
