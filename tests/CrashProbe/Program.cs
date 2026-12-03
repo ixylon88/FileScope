@@ -11,7 +11,20 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         if (args is not [var mode, var fileScope, var finder]) return 2;
-        var diagnostics = bool.Parse(mode);
+        try
+        {
+            VerifyProducts(bool.Parse(mode), fileScope, finder);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
+    }
+
+    private static void VerifyProducts(bool diagnostics, string fileScope, string finder)
+    {
         foreach (var (product, exe) in new[] { ("FileScope", fileScope), ("DuplicateFinder", finder) })
         {
             var path = Path.GetFullPath(exe);
@@ -24,14 +37,13 @@ internal static partial class Program
             CheckCrash(product, path, "dispatcher", diagnostics);
             CheckCrash(product, path, "worker", diagnostics);
         }
-        return 0;
     }
 
     private static void CheckCrash(string product, string exe, string fault, bool diagnostics)
     {
         var roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath() };
         var directories = roots.Select(root => Path.Combine(root, product, "CrashReports")).ToArray();
-        var before = directories.Where(Directory.Exists).SelectMany(path => Directory.GetFiles(path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var before = directories.Where(Directory.Exists).SelectMany(Directory.GetFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var start = new ProcessStartInfo(exe) { UseShellExecute = false };
         start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(Program).Assembly.Location;
         start.Environment[StartupHook.ModeVariable] = fault;
