@@ -1515,6 +1515,7 @@ public sealed partial class CoreTests
         public FileStream? File { get; private set; }
         public SignatureResult Inspect(FileStream file, string fullPath, RevocationMode mode, CancellationToken cancellationToken = default)
         {
+            Assert.IsFalse(file.CanWrite, "FileScope signature inspection must receive a read-only source stream.");
             File = file;
             Calls++;
             SawReadableHandle = file.CanRead && !file.SafeFileHandle.IsInvalid && file.Position == 0;
