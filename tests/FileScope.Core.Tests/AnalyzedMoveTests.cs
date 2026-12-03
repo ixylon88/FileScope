@@ -61,15 +61,23 @@ public sealed partial class CoreTests
         var original = await analyzer.AnalyzeAsync(source, new AnalysisOptions([], true));
         var versions = new Dictionary<string, WindowsFileInformation?> { [source] = original.FileVersion };
         var flushes = 0;
+        var replacementBlocked = false;
         using var journal = new FileOperationJournal(Path.Combine(_directory, "journal"), stream =>
         {
             stream.Flush();
-            if (++flushes == 2) Assert.Throws<IOException>(() => File.Move(other, source, overwrite: true));
+            if (++flushes != 2) return;
+            try { File.Move(other, source, overwrite: true); }
+            catch (Exception ex) when (ex.HResult is unchecked((int)0x80070005) or unchecked((int)0x80070020))
+            {
+                // Windows can deny replacing an open target with access denied or a sharing violation.
+                replacementBlocked = true;
+            }
         });
         var result = new FileMoveService().MoveToSubfolder([source], "unsigned", new HashSet<string>(),
             new(versions, new HashSet<string> { "unsigned" }), journal).Single();
         Assert.AreEqual(FileMoveOutcome.Moved, result.Outcome, result.Detail);
         Assert.AreEqual(3, flushes);
+        Assert.IsTrue(replacementBlocked);
         Assert.AreEqual("abc", File.ReadAllText(result.DestinationPath!));
         Assert.AreEqual("xyz", File.ReadAllText(other));
     }
