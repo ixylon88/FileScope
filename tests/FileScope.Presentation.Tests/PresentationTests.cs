@@ -369,6 +369,11 @@ public sealed partial class PresentationTests
         Assert.AreEqual("FBFF", snapshot[ChecksumAlgorithm.SHA256]);
         Assert.IsEmpty(DigestFormatter.FormatAll(null, HashFormat.Base64));
 
+        var row = new FileHashDisplay(snapshot, HashFormat.Base64Url);
+        var capturedForSearch = row;
+        Assert.IsTrue(capturedForSearch.Matches("-_8"));
+        Assert.AreSame(capturedForSearch.Formatted, row.Formatted);
+
         var custom = new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA1] = "AaFf" };
         var display = DigestFormatter.FormatAll(custom, HashFormat.HexUpper);
         Assert.AreEqual("AaFf", custom[ChecksumAlgorithm.SHA1]);
