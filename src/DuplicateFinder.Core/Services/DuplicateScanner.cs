@@ -74,7 +74,8 @@ public sealed class DuplicateScanner : IDuplicateScanner
             updateClock.Restart();
         }
 
-        var orderedRoots = OrderRoots(roots, issues, token);
+        var selectedFiles = new Dictionary<string, SearchRoot>(FileSystemPathComparer.ForScan());
+        var orderedRoots = OrderRoots(roots, selectedFiles, ReportSearch, issues, token);
         var completedDirectories = FolderScanner.TrackOverlappingRoots(orderedRoots.Select(root => root.Path).ToArray());
         // Leave an explicitly selected subtree for its own turn, preserving priority order even for hard-link aliases.
         var pendingRoots = completedDirectories == null ? null
@@ -89,16 +90,6 @@ public sealed class DuplicateScanner : IDuplicateScanner
             {
                 ReportSearch(root.Path);
                 FileAccessChecks.CheckPath(root.Path);
-                if (root.AcceptFile)
-                {
-                    var selected = new FileInfo(root.Path);
-                    if ((selected.Attributes & FileAttributes.Directory) == 0)
-                    {
-                        var folder = new SearchRoot(selected.DirectoryName!, root.Priority);
-                        IncludeFile(new(root.Path, selected.Attributes, new(default, selected.Length, selected.LastWriteTimeUtc, 0, null)), folder);
-                        continue;
-                    }
-                }
                 if (completedDirectories?.Contains(root.Path) == true) continue;
 
                 var (directoryIssues, _) = scanner.WalkDirectories(root.Path, ReadDirectory, ReportSearch, completedDirectories, token);
@@ -118,30 +109,9 @@ public sealed class DuplicateScanner : IDuplicateScanner
                             continue;
                         }
 
+                        if (selectedFiles.Count > 0) selectedFiles.Remove(entry.Path);
                         IncludeFile(entry, owner);
                     }
-                }
-
-                void IncludeFile(ListedEntry entry, SearchRoot folder)
-                {
-                    seen++;
-                    if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(entry.Path);
-                    if (entry.Stamp is not { } listed)
-                    {
-                        if (!paths.Add(entry.Path)) return;
-                        var file = new FoundFile(entry.Path, folder);
-                        RecordIntakeError(file, entry.Error ?? new IOException($"Reparse point: {entry.Path}"), sizes, issues);
-                        if (sizes == default) files.Add(file);
-                        return;
-                    }
-
-                    // A loose catalog's own size is independent of the files it describes.
-                    var inRange = sizes.Includes(listed.Length);
-                    if (catalogs != null && CatalogSearch.IsCatalogPath(entry.Path))
-                        catalogs.Remember(entry.Path, inRange && listed.Key.Id != Guid.Empty ? listed.Key : null);
-                    if (!inRange || !paths.Add(entry.Path)) return;
-                    if (listed.Key.Id != Guid.Empty && !identities.Add(listed.Key)) return;
-                    files.Add(new FoundFile(entry.Path, folder, _facts) { Stamp = listed });
                 }
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex))
@@ -151,7 +121,30 @@ public sealed class DuplicateScanner : IDuplicateScanner
             }
         }
 
+        ReadSelectedFiles(selectedFiles, IncludeFile, ReportSearch, issues, token);
         return files;
+
+        void IncludeFile(ListedEntry entry, SearchRoot folder)
+        {
+            seen++;
+            if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(entry.Path);
+            if (entry.Stamp is not { } listed)
+            {
+                if (!paths.Add(entry.Path)) return;
+                var file = new FoundFile(entry.Path, folder);
+                RecordIntakeError(file, entry.Error ?? new IOException($"Reparse point: {entry.Path}"), sizes, issues);
+                if (sizes == default) files.Add(file);
+                return;
+            }
+
+            // A loose catalog's own size is independent of the files it describes.
+            var inRange = sizes.Includes(listed.Length);
+            if (catalogs != null && CatalogSearch.IsCatalogPath(entry.Path))
+                catalogs.Remember(entry.Path, inRange && listed.Key.Id != Guid.Empty ? listed.Key : null);
+            if (!inRange || !paths.Add(entry.Path)) return;
+            if (listed.Key.Id != Guid.Empty && !identities.Add(listed.Key)) return;
+            files.Add(new FoundFile(entry.Path, folder, _facts) { Stamp = listed });
+        }
 
         void RememberIncomplete(SearchRoot root)
         {
@@ -217,21 +210,75 @@ public sealed class DuplicateScanner : IDuplicateScanner
         else issues.Add(new(file.Path, error));
     }
 
-    private static List<SearchRoot> OrderRoots(IReadOnlyList<SearchRoot> roots, List<ScanIssue> issues, CancellationToken token)
+    private static List<SearchRoot> OrderRoots(IReadOnlyList<SearchRoot> roots, Dictionary<string, SearchRoot> selectedFiles,
+        Action<string> report, List<ScanIssue> issues, CancellationToken token)
     {
         var ordered = new List<SearchRoot>(roots.Count);
+        HashSet<string>? explorerPaths = null;
         foreach (var root in roots.OrderByDescending(root => root.Priority))
         {
             token.ThrowIfCancellationRequested();
             try
             {
                 var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path));
+                if (root.AcceptFile)
+                {
+                    explorerPaths ??= new(selectedFiles.Comparer);
+                    if (!explorerPaths.Add(path)) continue;
+                    report(path);
+                    if ((FileAccessChecks.CheckPath(path) & FileAttributes.Directory) == 0)
+                    {
+                        selectedFiles.Add(path, new(Path.GetDirectoryName(path)!, root.Priority));
+                        continue;
+                    }
+                }
                 ordered.Add(root with { Path = path });
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
         }
 
         return ordered;
+    }
+
+    private void ReadSelectedFiles(Dictionary<string, SearchRoot> selectedFiles, Action<ListedEntry, SearchRoot> include,
+        Action<string> report, List<ScanIssue> issues, CancellationToken token)
+    {
+        // Directory scans already consumed overlapping selections. For loose files, share one parent listing
+        // and stop as soon as every selected name has its directory stamp. Never recurse into siblings.
+        foreach (var group in selectedFiles.GroupBy(pair => pair.Value.Path, selectedFiles.Comparer))
+        {
+            token.ThrowIfCancellationRequested();
+            var remaining = group.ToDictionary(pair => pair.Key, pair => pair.Value, selectedFiles.Comparer);
+            report(group.Key);
+            try
+            {
+                FileAccessChecks.CheckPath(group.Key);
+                foreach (var entry in _facts.ListDirectory(group.Key))
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!remaining.Remove(entry.Path, out var root)) continue;
+                    if ((entry.Attributes & FileAttributes.Directory) != 0)
+                        issues.Add(new(entry.Path, "The selected file is now a directory."));
+                    else include(entry, root);
+                    if (remaining.Count == 0) break;
+                }
+            }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex))
+            { /* A provider may allow access to a selected file without permitting a parent listing. */ }
+
+            foreach (var (path, root) in remaining)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    var attributes = FileAccessChecks.CheckPath(path);
+                    var info = new FileInfo(path);
+                    include(new(path, attributes, new(default, info.Length, info.LastWriteTimeUtc, 0, null)), root);
+                }
+                catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(path, ex)); }
+            }
+            report(group.Key);
+        }
     }
 
     // Keep discovery order and allocate comparison groups only for files that actually have a peer.

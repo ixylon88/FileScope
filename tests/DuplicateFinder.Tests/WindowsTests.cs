@@ -46,6 +46,44 @@ public sealed partial class WindowsTests
     }
 
     [TestMethod]
+    public async Task EmptyFilesAreOnlyCleanupPeersWhenTheirNtfsZoneStreamsAlsoMatch()
+    {
+        var root = Directory.CreateTempSubdirectory("DuplicateFinder-empty-NTFS-");
+        try
+        {
+            if (new DriveInfo(root.Root.FullName).DriveFormat != "NTFS") Assert.Inconclusive("Requires NTFS.");
+            var archive = Directory.CreateDirectory(Path.Combine(root.FullName, "archive")).FullName;
+            var downloads = Directory.CreateDirectory(Path.Combine(root.FullName, "downloads")).FullName;
+            var keep = WriteEmptyFile(archive, "keep", 3);
+            var copy = WriteEmptyFile(downloads, "copy", 3);
+            var otherZone = WriteEmptyFile(downloads, "different-zone", 4);
+
+            var scan = await new DuplicateScanner().ScanAsync([new(archive, 10), new(downloads, 1)],
+                new([], false, false, RevocationMode.OfflineCache) { SizeRange = new(0, 0) });
+            Assert.IsEmpty(scan.Issues);
+            Assert.HasCount(3, scan.Files);
+            var group = scan.CandidateGroups.Single();
+            Assert.AreEqual(0L, group.SizeInBytes);
+            CollectionAssert.AreEquivalent(new[] { keep, copy, otherZone }, group.Paths.ToArray());
+            var files = scan.Files.ToDictionary(file => file.Path);
+            Assert.IsTrue(files.Values.All(file => file.Group > 0 && file.Group == files[keep].Group));
+            Assert.AreEqual(files[keep].Variant, files[copy].Variant);
+            Assert.AreNotEqual(files[keep].Variant, files[otherZone].Variant);
+            var item = CleanupPlan.Create(scan.Files).Items.Single();
+            Assert.AreEqual((copy, keep), (item.File.Path, item.Keeper!.Path));
+        }
+        finally { root.Delete(true); }
+
+        static string WriteEmptyFile(string directory, string name, int zone)
+        {
+            var path = Path.Combine(directory, name);
+            File.WriteAllBytes(path, []);
+            File.WriteAllText(path + ":Zone.Identifier", $"[ZoneTransfer]\r\nZoneId={zone}\r\n");
+            return path;
+        }
+    }
+
+    [TestMethod]
     public async Task LooseCatalogIdentifiesOnlyItsMemberWithoutInstallingTheCatalog()
     {
         if (!OperatingSystem.IsWindows())

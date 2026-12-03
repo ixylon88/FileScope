@@ -48,12 +48,8 @@ public sealed class PreferencesStore(string path) : IPreferencesStore
 
     public UserPreferences Load()
     {
-        try
-        {
-            using var reader = new StreamReader(JsonSettingsFile.OpenRead(path));
-            return JsonSerializer.Deserialize<UserPreferences>(reader.ReadToEnd()) ?? new();
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return new(); }
+        var document = JsonSettingsFile.ReadObject(path, ignoreInvalidDocument: false);
+        return document == null ? new() : JsonSettingsFile.ReadSettings<UserPreferences>(document, nameof(UserPreferences.Analysis));
     }
 
     public void Save(UserPreferences preferences) => JsonSettingsFile.Save(path, preferences, SerializationOptions);

@@ -79,6 +79,44 @@ public sealed class SearchRootSettingsTests
     }
 
     [TestMethod]
+    public void InvalidSettingsKeepTheExecutableSearchFoldersAndIndependentEditsAfterRestart()
+    {
+        var roots = new[] { Root("photos", 3) };
+        var store = Store;
+        store.Save(new Preferences { Roots = roots, Language = "de", Theme = AppTheme.Dark, Online = true,
+            FileScopePath = "FileScope-test.exe", Catalogs = true });
+        var rootsBytes = File.ReadAllBytes(RootsPath);
+        var fields = JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
+        fields["PathAutoWidth"] = "invalid";
+        fields["HashFormat"] = 12345;
+        fields["SizeRange"] = new JsonObject { ["MinimumBytes"] = 20, ["MaximumBytes"] = 10 };
+        fields["FutureOption"] = new JsonObject { ["Version"] = 42 };
+        var original = fields.ToJsonString();
+        File.WriteAllText(SettingsPath, original);
+
+        var opened = store.Load();
+        Assert.IsTrue(opened.PathAutoWidth && opened.Online);
+        Assert.AreEqual(new Preferences().HashFormat, opened.HashFormat);
+        Assert.AreEqual(default, opened.SizeRange);
+        Assert.AreEqual(("de", AppTheme.Dark, "FileScope-test.exe"), (opened.Language, opened.Theme, opened.FileScopePath));
+        CollectionAssert.AreEqual(roots, opened.Roots);
+        Assert.AreEqual(original, File.ReadAllText(SettingsPath));
+
+        Store.SaveChanges(opened, opened with { Catalogs = false });
+        var placement = new WindowPreferences(1080, 720, false);
+        store.SaveChanges(opened, opened with { MainWindow = placement });
+        var restarted = Store.Load();
+        Assert.IsTrue(restarted.Online && restarted.PathAutoWidth);
+        Assert.IsFalse(restarted.Catalogs);
+        Assert.AreEqual(("de", AppTheme.Dark, "FileScope-test.exe", placement),
+            (restarted.Language, restarted.Theme, restarted.FileScopePath, restarted.MainWindow));
+        CollectionAssert.AreEqual(rootsBytes, File.ReadAllBytes(RootsPath));
+        var saved = JsonNode.Parse(File.ReadAllText(SettingsPath))!.AsObject();
+        Assert.IsFalse(saved.ContainsKey("PathAutoWidth") || saved.ContainsKey("SizeRange") || saved.ContainsKey("HashFormat"));
+        Assert.AreEqual(42, saved["FutureOption"]!["Version"]!.GetValue<int>());
+    }
+
+    [TestMethod]
     public void ConcurrentFolderEditsMergeAdditionsRemovalsAndPriorities()
     {
         var a = Root("A", 1);

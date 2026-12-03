@@ -7,6 +7,46 @@ namespace FileScope.Presentation.Tests;
 public sealed partial class PresentationTests
 {
     [TestMethod]
+    public void InvalidFieldsKeepIndependentAnalysisOptionsAndOtherInstancesEditsAfterRestart()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "settings.json");
+            const string original = """
+                {"HashFormat":"HexUpper","HashFormat":"Base64","PathAutoWidth":"invalid","ExportColumns":["Name"],"FutureOption":[1,2],
+                 "Analysis":{"MD5":false,"MD5":true,"SHA1":"invalid","SHA256":false,"FutureCheck":{"Enabled":true}}}
+                """;
+            File.WriteAllText(path, original);
+            var store = new PreferencesStore(path);
+            using var older = Open();
+            using var newer = Open();
+            Assert.IsTrue(older.PathAutoWidth);
+            Assert.IsTrue(older.AnalysisPreferences is { MD5: true, SHA1: false, SHA256: false });
+            Assert.AreEqual(HashFormat.Base64, older.SelectedHashFormat.Value);
+            Assert.AreEqual("Name", older.Columns.Single(column => column.IsExportSelected).Id);
+            Assert.AreEqual(original, File.ReadAllText(path), "Loading alone leaves the file untouched.");
+
+            newer.SaveAnalysisPreferences(newer.AnalysisPreferences with { SHA512 = true });
+            var placement = new WindowPreferences(1080, 720, false);
+            older.SaveWindowPreferences(placement);
+            using var restarted = Open();
+            Assert.AreEqual(placement, restarted.WindowPreferences);
+            Assert.AreEqual(HashFormat.Base64, restarted.SelectedHashFormat.Value);
+            Assert.IsTrue(restarted.PathAutoWidth);
+            Assert.IsTrue(restarted.AnalysisPreferences is { MD5: true, SHA1: false, SHA256: false, SHA512: true });
+            var stored = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            Assert.IsFalse(stored.ContainsKey("PathAutoWidth"));
+            Assert.IsFalse(stored["Analysis"]!.AsObject().ContainsKey("SHA1"));
+            Assert.IsTrue(stored["Analysis"]!["FutureCheck"]!["Enabled"]!.GetValue<bool>());
+            Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse("[1,2]"), stored["FutureOption"]));
+
+            OptionsViewModel Open() => new(LocalizationService.Instance, store, new RecordingThemeService());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [TestMethod]
     public void OlderFileScopeInstanceKeepsNewerOptionsAndFactoryReset()
     {
         var folder = Directory.CreateTempSubdirectory();

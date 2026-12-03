@@ -58,12 +58,13 @@ public sealed class FoundFile
     {
         if (Stamp is { Links: null } listed && listed.Key.Id != Guid.Empty && _detailFacts is { } facts)
         {
-            _detailFacts = null;
             try
             {
                 FileAccessChecks.CheckPath(Path);
                 var current = facts.ReadMetadata(Path);
+                // A failed read can be retried at the next expansion. Never adopt a different file's metadata.
                 if (listed.Matches(current)) Stamp = current;
+                _detailFacts = null;
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { }
         }

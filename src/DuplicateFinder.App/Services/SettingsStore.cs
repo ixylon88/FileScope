@@ -123,21 +123,13 @@ public sealed class SettingsStore
         try
         {
             using var input = new MemoryStream(bytes);
-            return JsonNode.Parse(input);
+            return JsonSettingsFile.ReadDocument(input);
         }
         catch (JsonException) { return null; }
     }
 
-    private static Preferences ReadPreferences(JsonObject? document)
-    {
-        try
-        {
-            var settings = document?.Deserialize<Preferences>();
-            if (settings == null || !IsUsable(settings)) return new();
-            return Enum.IsDefined(settings.HashFormat) ? settings : settings with { HashFormat = HashFormat.HexUpper };
-        }
-        catch (Exception ex) when (IsReadError(ex)) { return new(); }
-    }
+    private static Preferences ReadPreferences(JsonObject? document) =>
+        document == null ? new() : JsonSettingsFile.ReadSettings<Preferences>(document, valid: IsUsable);
 
     private void FinishMigration(JsonObject document, SearchRoot[] roots, bool alreadyStored)
     {
@@ -203,15 +195,8 @@ public sealed class SettingsStore
         return roots;
     }
 
-    private static JsonObject? EditedPreferences(string path, Preferences previous, Preferences next)
-    {
-        var document = JsonSettingsFile.ReadObject(path);
-        var general = JsonSettingsFile.MergeChanges(document, previous, next, valid: IsUsable);
-        // Repairing an unrelated invalid preference must also preserve an unfinished migration.
-        if (general != null && general != document && document?.TryGetPropertyValue(nameof(Preferences.Roots), out var legacy) == true)
-            general[nameof(Preferences.Roots)] = legacy?.DeepClone();
-        return general;
-    }
+    private static JsonObject? EditedPreferences(string path, Preferences previous, Preferences next) =>
+        JsonSettingsFile.MergeChanges(JsonSettingsFile.ReadObject(path), previous, next, valid: IsUsable);
 
     private void RecoverInterruptedSave()
     {
@@ -222,5 +207,5 @@ public sealed class SettingsStore
 
     private static bool IsUsable(Preferences settings) => settings.Hashes != null
         && LocalizationService.Instance.Languages.Any(l => l.CultureName == settings.Language) && Enum.IsDefined(settings.Theme)
-        && Enum.IsDefined(settings.MinimumSizeUnit) && Enum.IsDefined(settings.MaximumSizeUnit);
+        && Enum.IsDefined(settings.HashFormat) && Enum.IsDefined(settings.MinimumSizeUnit) && Enum.IsDefined(settings.MaximumSizeUnit);
 }
