@@ -25,9 +25,9 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
     internal CatalogLookup Inspect(FileStream file, RevocationMode mode, int completed, int total, CancellationToken token)
     {
         _index ??= new WindowsCatalogIndex(PathsToIndex(token), (path, reason) => issues.Add(new(path, reason)), token);
-        progress?.Report(new(ScanStage.Catalog, file.Name, completed, total));
-
-        var result = _index.Inspect(file, mode, token);
+        void Report(bool online) => progress?.Report(new(ScanStage.Catalog, file.Name, completed, total) { OnlineRevocation = online });
+        Report(false);
+        var result = _index.Inspect(file, mode, mode == RevocationMode.Online && progress != null ? Report : null, token);
         return _unreadablePath ? result with { IndexComplete = false } : result;
     }
 

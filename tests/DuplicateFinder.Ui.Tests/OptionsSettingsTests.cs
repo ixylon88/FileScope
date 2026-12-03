@@ -16,6 +16,13 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task ExplorerOptionsSaveCancelAndResetOnlyDuplicateFindersVerb() => WpfTestHost.RunAsync((_, _) =>
+    {
+        ExplorerMenuChecks.Check("DuplicateFinder", registration =>
+            new OptionsWindow(Store.Load(), (_, _) => null, registration));
+    });
+
+    [TestMethod]
     public Task SavingTheFolderEditorAdoptsConcurrentAdditionsAndCancelKeepsPriorities() => WpfTestHost.RunAsync((app, _) =>
     {
         var archive = new SearchRoot(_settingsFolder, 2);
@@ -144,7 +151,13 @@ public sealed partial class WindowTests
                     var tabs = (TabControl)((TabItem)dialog.FindName("SearchTab")).Parent;
                     tabs.SelectedIndex = 1;
                     dialog.UpdateLayout();
-                    Assert.IsTrue(button.IsVisible && display.IsVisible);
+                    var heading = (TextBlock)dialog.FindName("FileScopeContextHeading");
+                    var elements = ((StackPanel)heading.Parent).Children;
+                    Assert.AreEqual(LocalizationService.Instance["FileScopeContextHeading"], heading.Text);
+                    Assert.AreSame(heading.FindResource("GroupHeading"), heading.Style);
+                    Assert.IsInstanceOfType<Separator>(elements[elements.IndexOf(heading) - 1]);
+                    Assert.AreSame(button, elements[elements.IndexOf(heading) + 1]);
+                    Assert.IsTrue(heading.IsVisible && button.IsVisible && display.IsVisible);
                     button.Command.Execute(null);
                     Assert.AreEqual(original.FileScopePath, display.Text);
                     selection = executable;

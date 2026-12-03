@@ -280,7 +280,7 @@
     <value>F5</value>
   </data>
   <data name="ShortcutScanAction" xml:space="preserve">
-    <value>扫描已设置的文件夹</value>
+    <value>检查启动项或扫描已设置的搜索文件夹</value>
   </data>
   <data name="ShortcutFilterAction" xml:space="preserve">
     <value>将焦点移到表格筛选框</value>
@@ -431,5 +431,29 @@
   </data>
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>尚未选择 FileScope 路径。</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>在 DuplicateFinder 中检查</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · 含联机吊销检查…</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>启动项</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>检查启动项</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>此窗口从文件资源管理器打开。单击“检查启动项”或按 F5 可检查下列文件并递归搜索下列文件夹。</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>使用已保存的搜索文件夹</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>无法读取已保存的搜索文件夹。</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>从上下文菜单打开 FileScope</value>
   </data>
 </root>

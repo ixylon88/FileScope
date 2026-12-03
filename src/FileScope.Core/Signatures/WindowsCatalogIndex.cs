@@ -93,7 +93,10 @@ public sealed unsafe partial class WindowsCatalogIndex
         finally { _ = CryptCATClose(catalog); }
     }
 
-    public CatalogLookup Inspect(FileStream file, RevocationMode mode, CancellationToken token = default)
+    public CatalogLookup Inspect(FileStream file, RevocationMode mode, CancellationToken token = default) =>
+        Inspect(file, mode, null, token);
+
+    public CatalogLookup Inspect(FileStream file, RevocationMode mode, Action<bool>? verifyingMember, CancellationToken token)
     {
         var matches = new List<CatalogMatch>();
         var issues = new List<string>();
@@ -105,7 +108,7 @@ public sealed unsafe partial class WindowsCatalogIndex
             foreach (var algorithm in _algorithms)
             {
                 token.ThrowIfCancellationRequested();
-                try { InspectAlgorithm(file, algorithm, mode, matches, token); }
+                try { InspectAlgorithm(file, algorithm, mode, matches, verifyingMember, token); }
                 catch (Exception ex) when (ex is Win32Exception or IOException or InvalidDataException or UnauthorizedAccessException)
                 {
                     issues.Add($"{algorithm.WindowsName}: {ex.Message}");
@@ -123,7 +126,7 @@ public sealed unsafe partial class WindowsCatalogIndex
     }
 
     private void InspectAlgorithm(FileStream file, SignatureDigest algorithm, RevocationMode mode,
-        List<CatalogMatch> matches, CancellationToken token)
+        List<CatalogMatch> matches, Action<bool>? verifyingMember, CancellationToken token)
     {
         if (CryptCATAdminAcquireContext2(out var admin, 0, algorithm.WindowsName, 0, 0) == 0) throw new Win32Exception();
 
@@ -180,8 +183,13 @@ public sealed unsafe partial class WindowsCatalogIndex
                 }
 
                 WindowsFilePointer.Rewind(handle);
-                var trust = WindowsAuthenticodeInspector.VerifyMember(file, descriptor, path, tag, mode, admin, digest, size);
-                matches.Add(new(path, tag, registered, trust));
+                verifyingMember?.Invoke(true);
+                try
+                {
+                    var trust = WindowsAuthenticodeInspector.VerifyMember(file, descriptor, path, tag, mode, admin, digest, size);
+                    matches.Add(new(path, tag, registered, trust));
+                }
+                finally { verifyingMember?.Invoke(false); }
             }
         }
         finally

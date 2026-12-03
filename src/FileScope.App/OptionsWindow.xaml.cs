@@ -10,18 +10,17 @@ public partial class OptionsWindow : Window
     private readonly OptionsViewModel _options;
     private readonly WindowPlacement _placement;
     private bool _saveRequested;
-    private bool _resetRequested;
 
     public RelayCommand SaveCommand => field ??= new(SaveAndClose);
     public RelayCommand CancelCommand => field ??= new(Close);
-    public RelayCommand ResetSettingsCommand => field ??= new(ResetSettings);
     internal bool ChangesSaved { get; private set; }
     internal bool RestoredDefaults { get; private set; }
 
-    public OptionsWindow(OptionsViewModel options)
+    public OptionsWindow(OptionsViewModel options, ExplorerMenuRegistration? explorerMenu = null)
     {
         _options = options;
         InitializeComponent();
+        AppSettings.Open(explorerMenu, SaveAndClose);
         options.BeginEdit();
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
@@ -41,28 +40,20 @@ public partial class OptionsWindow : Window
         finally { _saveRequested = false; }
     }
 
-    private void ResetSettings()
-    {
-        if (!ReportDialog.ConfirmFactoryReset(this)) return;
-        _resetRequested = true;
-        try { Close(); }
-        finally { _resetRequested = false; }
-    }
-
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
         if (e.Cancel) return;
 
         var placement = _placement.Capture();
-        if (_resetRequested)
+        if (AppSettings.ResetRequested)
         {
-            RestoredDefaults = ChangesSaved = _options.TryRestoreDefaults();
+            RestoredDefaults = ChangesSaved = AppSettings.Commit(_options.TryRestoreDefaults);
             e.Cancel = !ChangesSaved;
         }
         else if (_saveRequested)
         {
-            ChangesSaved = _options.TryCommitEdit(placement, _placement.OpeningPlacement);
+            ChangesSaved = AppSettings.Commit(() => _options.TryCommitEdit(placement, _placement.OpeningPlacement));
             e.Cancel = !ChangesSaved;
         }
         else

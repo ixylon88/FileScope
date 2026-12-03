@@ -155,16 +155,26 @@ public sealed class SettingsStore
         return settings;
     });
 
-    public Preferences SaveChanges(Preferences previous, Preferences next) => JsonSettingsFile.WithWriter(_path, path =>
+    internal SearchRoot[] LoadSearchRoots() => JsonSettingsFile.WithWriter(_path, path =>
+    {
+        RecoverInterruptedSave();
+        return ReadSearchRoots(path);
+    });
+
+    public Preferences SaveChanges(Preferences previous, Preferences next) => SaveChanges(previous, next, refreshUnchangedRoots: false);
+
+    internal Preferences SaveChanges(Preferences previous, Preferences next, bool refreshUnchangedRoots) => JsonSettingsFile.WithWriter(_path, path =>
     {
         RecoverInterruptedSave();
         if (previous.Roots.SequenceEqual(next.Roots))
         {
+            // An Explorer window can return to folders edited by another instance while this dialog was open.
+            var result = refreshUnchangedRoots ? next with { Roots = ReadSearchRoots(path) } : next;
             if (EditedPreferences(path, previous, next) is { } general) JsonSettingsFile.Save(path, general);
-            return next;
+            return result;
         }
 
-        var current = ReadRootsForEdit(path);
+        var current = ReadSearchRoots(path, allowRepair: true);
         Preferences SaveFolders() => next with { Roots = _roots.SaveChanges(previous.Roots, next.Roots, current) };
         if (JsonNode.DeepEquals(JsonSerializer.SerializeToNode(previous), JsonSerializer.SerializeToNode(next))) return SaveFolders();
 
@@ -179,10 +189,10 @@ public sealed class SettingsStore
         return saved;
     });
 
-    private SearchRoot[] ReadRootsForEdit(string path)
+    private SearchRoot[] ReadSearchRoots(string path, bool allowRepair = false)
     {
         try { if (_roots.Load() is { } stored) return stored; }
-        catch (JsonException) { /* A confirmed edit can repair an unreadable list. */ }
+        catch (JsonException) when (allowRepair) { /* A confirmed edit can repair an unreadable list. */ }
 
         var document = JsonSettingsFile.ReadObject(path);
         if (document?.TryGetPropertyValue(nameof(Preferences.Roots), out var entries) != true) return [];

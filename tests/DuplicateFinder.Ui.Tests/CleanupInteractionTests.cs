@@ -62,6 +62,13 @@ public sealed partial class WindowTests
                     }
                     if (language == "de" && counted)
                         Assert.EndsWith(total == 1 ? " (1 Datei)" : " (123 Dateien)", status.Text);
+                    if (stage is ScanStage.Signature or ScanStage.Catalog)
+                    {
+                        scanner.Progress.Report(new(stage, path, 1, total) { OnlineRevocation = true });
+                        WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, strings.Format("StageOnlineRevocation", text)));
+                        Assert.AreEqual(1d, meter.Value);
+                        Assert.IsFalse(meter.IsIndeterminate);
+                    }
                 }
             }
         }
@@ -101,11 +108,77 @@ public sealed partial class WindowTests
         Assert.IsTrue(window.IssuesCommand.CanExecute(null));
     });
 
+    [TestMethod]
+    public Task RepeatingAnExplorerScanUsesTheSelectionAndPreservesSavedFolders() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var saved = new SearchRoot(@"C:\saved", 8);
+        var paths = new[] { Path.Combine(_settingsFolder, "Grüße.bin"), Path.Combine(_settingsFolder, "another folder") };
+        Store.Save(new Preferences { Roots = [saved] });
+        var scanner = new FinishingScanner();
+        var model = new ResultsViewModel();
+        var window = ShowResults(model, new ThemeService(app), Store.Load(), scanner: scanner);
+        var caption = (Button)window.FindName("ScanButton");
+        try
+        {
+            var first = window.ScanExplorerSelectionAsync(paths);
+            WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+            CollectionAssert.AreEqual(Array.ConvertAll(paths, SearchRoot.FromExplorer), scanner.Roots.ToArray());
+            scanner.Finished.SetResult(new([FileAt(paths[0], 0)], []));
+            WpfTestHost.PumpUntil(() => first.IsCompleted);
+            first.GetAwaiter().GetResult();
+            var row = model.Rows.Single();
+            Assert.AreEqual(strings["ScanStartupItems"], caption.Content);
+            InOptions(window, dialog =>
+            {
+                var items = (DataGrid)dialog.FindName("StartupItemsGrid");
+                Assert.AreEqual(strings["StartupItems"], ((TabItem)dialog.FindName("SearchTab")).Header);
+                Assert.IsTrue(items.IsVisible && items.IsReadOnly && !items.CanUserAddRows && !items.CanUserDeleteRows);
+                Assert.AreEqual(ScrollBarVisibility.Visible, items.HorizontalScrollBarVisibility);
+                CollectionAssert.AreEqual(paths, items.Items.Cast<SearchRoot>().Select(root => root.Path).ToArray());
+                Assert.IsFalse(((DataGrid)dialog.FindName("RootsGrid")).IsVisible);
+                Assert.IsFalse(dialog.AddFoldersCommand.CanExecute(null) || dialog.RemoveFoldersCommand.CanExecute(null));
+                Assert.IsTrue(((TextBox)dialog.FindName("MinimumSize")).IsVisible);
+                var autoWidth = (CheckBox)dialog.FindName("AutoPathWidth");
+                autoWidth.IsChecked = !autoWidth.IsChecked;
+                dialog.SaveCommand.Execute(null);
+            });
+            InOptions(window, dialog =>
+            {
+                var useSaved = (Button)dialog.FindName("UseSavedFoldersButton");
+                Assert.IsTrue(useSaved.IsVisible && useSaved.IsEnabled);
+                useSaved.Command.Execute(null);
+                dialog.UpdateLayout();
+                var roots = (DataGrid)dialog.FindName("RootsGrid");
+                Assert.AreEqual(strings["SearchFolders"], ((TabItem)dialog.FindName("SearchTab")).Header);
+                Assert.IsTrue(roots.IsVisible && dialog.AddFoldersCommand.CanExecute(null));
+                Assert.IsFalse(((DataGrid)dialog.FindName("StartupItemsGrid")).IsVisible);
+                var entry = roots.Items.Cast<OptionsWindow.RootEditor>().Single();
+                Assert.AreEqual((saved.Path, "8"), (entry.Path, entry.Priority));
+                entry.Priority = "99";
+                dialog.CloseCommand.Execute(null);
+            });
+            Assert.AreSame(row, model.Rows.Single());
+            Assert.AreEqual(strings["ScanStartupItems"], caption.Content);
+            scanner.NextRun();
+            window.ScanCommand.Execute(null);
+            WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+            CollectionAssert.AreEqual(paths, scanner.Roots.Select(r => r.Path).ToArray());
+        }
+        finally
+        {
+            scanner.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+            window.Close();
+        }
+        CollectionAssert.AreEqual(new[] { saved }, Store.Load().Roots);
+    });
+
     private sealed class FinishingScanner : IDuplicateScanner
     {
         internal TaskCompletionSource Started { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource<ScanResult> Finished { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal IProgress<ScanProgress>? Progress { get; private set; }
+        internal IReadOnlyList<SearchRoot> Roots { get; private set; } = [];
 
         internal void NextRun()
         {
@@ -116,6 +189,7 @@ public sealed partial class WindowTests
         public Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
             IProgress<ScanProgress>? progress = null, CancellationToken token = default)
         {
+            Roots = roots;
             Progress = progress;
             Started.TrySetResult();
             return Finished.Task;

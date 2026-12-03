@@ -491,4 +491,19 @@
   <data name="ConfirmFactoryReset" xml:space="preserve">
     <value>Reset all saved settings for this application to their first-run values?</value>
   </data>
+  <data name="ExplorerMenuTitle" xml:space="preserve">
+    <value>Context menu</value>
+  </data>
+  <data name="ExplorerMenuHint" xml:space="preserve">
+    <value>Show this command in File Explorer for selected files and folders in this Windows account. Choose Save to apply the change.</value>
+  </data>
+  <data name="ExplorerMenuError" xml:space="preserve">
+    <value>The Explorer context menu could not be updated. {0}</value>
+  </data>
+  <data name="ExplorerSelectionError" xml:space="preserve">
+    <value>Could not receive the Explorer selection. {0}</value>
+  </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
 </root>

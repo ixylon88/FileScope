@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using DuplicateFinder.App.Presentation;
@@ -19,12 +20,12 @@ public partial class OptionsWindow : Window
         public string Priority { get; set; } = priority;
     }
 
-    private readonly ObservableCollection<RootEditor> _roots;
+    private readonly ObservableCollection<RootEditor> _roots = [];
+    private readonly Func<SearchRoot[]> _loadSavedRoots;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
     private readonly Func<Window, string?, string?> _pickFileScope;
     private string? _fileScopePath;
-    private bool _resetRequested;
     private CultureInfo _inputCulture = Strings.Culture;
     private string? _errorKey;
     private string? _errorDetail;
@@ -33,29 +34,35 @@ public partial class OptionsWindow : Window
     internal event Func<Preferences, bool, Preferences>? Saving;
     internal WindowPreferences? ChangedPlacement { get; private set; }
     internal WindowPreferences? OpeningPlacement => _placement.OpeningPlacement;
+    internal bool UsesStartupItems { get; private set; }
+    internal SearchRoot[] OpeningRoots { get; private set; }
     internal bool RestoredDefaults { get; private set; }
     public Preferences Result { get; private set; }
 
-    public RelayCommand AddFoldersCommand => field ??= new(AddFolders);
-    public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders, () => RootsGrid?.SelectedItems.Count > 0);
-    public RelayCommand SaveCommand => field ??= new(() => DialogResult = true);
+    public RelayCommand AddFoldersCommand => field ??= new(AddFolders, () => !UsesStartupItems);
+    public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders, () => !UsesStartupItems && RootsGrid?.SelectedItems.Count > 0);
+    public RelayCommand UseSavedFoldersCommand => field ??= new(UseSavedFolders, () => UsesStartupItems);
+    public RelayCommand SaveCommand => field ??= new(SaveAndClose);
     public RelayCommand CloseCommand => field ??= new(Close);
     public RelayCommand ChooseFileScopeCommand => field ??= new(ChooseFileScope);
-    public RelayCommand ResetSettingsCommand => field ??= new(ResetSettings);
 
     public OptionsWindow(Preferences preferences) : this(preferences, FileScopeExecutable.Choose) { }
 
-    internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope)
+    internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
+        ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null, Func<SearchRoot[]>? loadSavedRoots = null)
     {
+        OpeningRoots = preferences.Roots;
+        _loadSavedRoots = loadSavedRoots ?? (() => preferences.Roots);
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
+        AppSettings.Open(explorerMenu, SaveAndClose);
         ShowFileScopePath();
         Result = preferences;
         _placement = new WindowPlacement(this, preferences.OptionsWindow ?? new WindowPreferences(Width: 730, Height: 800, Maximized: false));
-        _roots = new(preferences.Roots.Select(r => new RootEditor(r.Path, r.Priority.ToString(Strings.Culture))));
         RootsGrid.ItemsSource = _roots;
         RootsGrid.SelectionChanged += (_, _) => RemoveFoldersCommand.NotifyCanExecuteChanged();
+        SetStartupItems(startupItems);
 
         MinimumUnit.ItemsSource = MaximumUnit.ItemsSource = FileSizeInput.Units;
         MinimumUnit.SelectedValue = preferences.MinimumSizeUnit;
@@ -157,6 +164,40 @@ public partial class OptionsWindow : Window
             ChangedPlacement = placement;
     }
 
+    private void SetStartupItems(IReadOnlyList<SearchRoot>? items)
+    {
+        UsesStartupItems = items is { Count: > 0 };
+        StartupItemsGrid.ItemsSource = items;
+        StartupItemsPanel.Visibility = UsesStartupItems ? Visibility.Visible : Visibility.Collapsed;
+        SavedFoldersPanel.Visibility = UsesStartupItems ? Visibility.Collapsed : Visibility.Visible;
+        SearchTab.SetBinding(HeaderedContentControl.HeaderProperty, LocExtension.CreateBinding(UsesStartupItems ? "StartupItems" : "SearchFolders"));
+        if (!UsesStartupItems)
+        {
+            foreach (var root in OpeningRoots)
+                _roots.Add(new RootEditor(root.Path, root.Priority.ToString(Strings.Culture)));
+        }
+        UseSavedFoldersCommand.NotifyCanExecuteChanged();
+        AddFoldersCommand.NotifyCanExecuteChanged();
+        RemoveFoldersCommand.NotifyCanExecuteChanged();
+    }
+
+    private void UseSavedFolders()
+    {
+        try { OpeningRoots = _loadSavedRoots(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ShowError("SavedFoldersReadError", ex.Message);
+            return;
+        }
+
+        SetStartupItems(null);
+        if (_errorKey == "SavedFoldersReadError")
+        {
+            _errorKey = null;
+            DialogFooter.ErrorText = "";
+        }
+    }
+
     private void AddFolders()
     {
         var picker = new OpenFolderDialog { Multiselect = true, Title = Strings["Add"] };
@@ -177,24 +218,13 @@ public partial class OptionsWindow : Window
 
     private bool TrySave(WindowPreferences placement)
     {
-        if (_resetRequested)
+        if (AppSettings.ResetRequested)
         {
             RestoredDefaults = TrySavePreferences(new Preferences { Language = Strings.DefaultLanguage });
             return RestoredDefaults;
         }
 
-        RootsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
-        RootsGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        var roots = new List<SearchRoot>();
-        foreach (var entry in _roots)
-        {
-            if (!int.TryParse(entry.Priority, NumberStyles.Integer, Strings.Culture, out var priority))
-            {
-                ShowInputError("BadPriority", RootsGrid);
-                return false;
-            }
-            roots.Add(new(entry.Path, priority));
-        }
+        if (!TryReadFolderEdits(out var roots)) return false;
 
         var minUnit = (FileSizeUnit)MinimumUnit.SelectedValue;
         var maxUnit = (FileSizeUnit)MaximumUnit.SelectedValue;
@@ -218,7 +248,7 @@ public partial class OptionsWindow : Window
         {
             OptionsWindow = placement,
             FileScopePath = _fileScopePath,
-            Roots = roots.ToArray(),
+            Roots = roots,
             Hashes = HashOptions.Children.OfType<CheckBox>().Where(h => h.IsChecked == true).Select(h => (ChecksumAlgorithm)h.Tag).ToArray(),
             SizeRange = new FileSizeRange(min, max),
             MinimumSizeUnit = minUnit,
@@ -229,25 +259,45 @@ public partial class OptionsWindow : Window
         });
     }
 
-    private bool TrySavePreferences(Preferences next)
+    private bool TryReadFolderEdits(out SearchRoot[] roots)
     {
-        try { Result = Saving?.Invoke(next, _resetRequested) ?? next; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        roots = OpeningRoots;
+        if (UsesStartupItems) return true;
+
+        RootsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        RootsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        var edited = new List<SearchRoot>(_roots.Count);
+        foreach (var entry in _roots)
         {
-            ShowError("SettingsSaveError", ex.Message);
-            return false;
+            if (!int.TryParse(entry.Priority, NumberStyles.Integer, Strings.Culture, out var priority))
+            {
+                ShowInputError("BadPriority", RootsGrid);
+                return false;
+            }
+            edited.Add(new(entry.Path, priority));
         }
 
+        roots = edited.ToArray();
         return true;
     }
 
-    private void ResetSettings()
+    private bool TrySavePreferences(Preferences next)
     {
-        if (!ReportDialog.ConfirmFactoryReset(this)) return;
-        _resetRequested = true;
-        try { DialogResult = true; }
-        finally { _resetRequested = false; }
+        return AppSettings.Commit(SaveSettings);
+
+        bool SaveSettings()
+        {
+            try { Result = Saving?.Invoke(next, AppSettings.ResetRequested) ?? next; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                ShowError("SettingsSaveError", ex.Message);
+                return false;
+            }
+            return true;
+        }
     }
+
+    private void SaveAndClose() => DialogResult = true;
 
     private void ShowInputError(string messageKey, UIElement field)
     {

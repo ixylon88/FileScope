@@ -717,4 +717,7 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="ExportTabTitle" xml:space="preserve">
     <value>导出</value>
   </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>在 FileScope 中检查</value>
+  </data>
 </root>

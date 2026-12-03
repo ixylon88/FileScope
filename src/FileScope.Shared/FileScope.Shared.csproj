@@ -11,6 +11,8 @@
   
   <ItemGroup>
     <ProjectReference Include="../FileScope.Core/FileScope.Core.csproj" />
+    <InternalsVisibleTo Include="FileScope.Ui.Tests" />
+    <InternalsVisibleTo Include="DuplicateFinder.Ui.Tests" />
   </ItemGroup>
   
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">

@@ -29,24 +29,42 @@
     <TabControl Grid.Row="1">
       <TabItem x:Name="SearchTab" Header="{loc:Loc SearchFolders}">
         <Grid Margin="12">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /><RowDefinition Height="*" />
-            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <TextBlock Text="{loc:Loc PriorityHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
-          <DataGrid x:Name="RootsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                    HeadersVisibility="Column" SelectionMode="Extended" HorizontalScrollBarVisibility="Visible"
-                    AutomationProperties.Name="{loc:Loc SearchFolders}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="{loc:Loc Folder}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
-              <DataGridTextColumn Header="{loc:Loc Priority}" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="120" />
-            </DataGrid.Columns>
-          </DataGrid>
-          <WrapPanel Grid.Row="2" Margin="0,8,0,6">
-            <Button Content="{loc:Loc Add}" Command="{Binding AddFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
-            <Button Content="{loc:Loc Remove}" Command="{Binding RemoveFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
-          </WrapPanel>
-          <StackPanel Grid.Row="3">
+          <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+          <Grid x:Name="SavedFoldersPanel">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{loc:Loc PriorityHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid x:Name="RootsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" SelectionMode="Extended" HorizontalScrollBarVisibility="Visible"
+                      AutomationProperties.Name="{loc:Loc SearchFolders}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="{loc:Loc Folder}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
+                <DataGridTextColumn Header="{loc:Loc Priority}" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <WrapPanel Grid.Row="2" Margin="0,8,0,6">
+              <Button Content="{loc:Loc Add}" Command="{Binding AddFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+              <Button Content="{loc:Loc Remove}" Command="{Binding RemoveFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+            </WrapPanel>
+          </Grid>
+          <Grid x:Name="StartupItemsPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{loc:Loc StartupItemsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid x:Name="StartupItemsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Visible"
+                      AutomationProperties.Name="{loc:Loc StartupItems}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="{loc:Loc Path}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <Button x:Name="UseSavedFoldersButton" Grid.Row="2" Margin="0,8,0,6" HorizontalAlignment="Left"
+                    Content="{loc:Loc UseSavedFolders}" Command="{Binding UseSavedFoldersCommand, ElementName=WindowRoot}"
+                    Style="{StaticResource BandButton}" />
+          </Grid>
+          <StackPanel Grid.Row="1">
             <TextBlock Text="{loc:Loc IntakeSize}" Style="{StaticResource GroupHeading}" Margin="0,0,0,5" />
             <WrapPanel>
               <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
@@ -78,19 +96,15 @@
             <CheckBox x:Name="Catalogs" Content="{loc:Loc Column_Catalog}" Margin="0,0,0,8" />
             <CheckBox x:Name="Online" Content="{loc:Loc OnlineRevocation}" />
             <Separator Margin="0,16" />
+            <TextBlock x:Name="FileScopeContextHeading" Text="{loc:Loc FileScopeContextHeading}" Style="{StaticResource GroupHeading}" />
             <Button x:Name="ChooseFileScopeButton" Content="{loc:Loc SetFileScopePath}" HorizontalAlignment="Left"
                     Command="{Binding ChooseFileScopeCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
             <TextBlock x:Name="FileScopePathText" TextWrapping="Wrap" Margin="0,6,0,0" />
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="DefaultsTab" Header="{loc:Loc FactoryDefaults}">
-        <StackPanel Margin="12">
-          <Button x:Name="ResetSettingsButton" HorizontalAlignment="Left" Content="{loc:Loc RestoreFactorySettings}"
-                  Command="{Binding ResetSettingsCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
-          <TextBlock x:Name="ResetSettingsHint" Text="{loc:Loc FactoryDefaultsHint}" TextWrapping="Wrap"
-                     Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
-        </StackPanel>
+      <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
+        <shared:ApplicationSettingsPanel x:Name="AppSettings" />
       </TabItem>
     </TabControl>
 

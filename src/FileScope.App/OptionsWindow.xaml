@@ -80,13 +80,8 @@
           </WrapPanel>
         </Grid>
       </TabItem>
-      <TabItem x:Name="DefaultsTab" Header="{loc:Loc FactoryDefaults}">
-        <StackPanel Margin="12">
-          <Button x:Name="ResetSettingsButton" HorizontalAlignment="Left" Content="{loc:Loc RestoreFactorySettings}"
-                  Command="{Binding ResetSettingsCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
-          <TextBlock x:Name="ResetSettingsHint" Text="{loc:Loc FactoryDefaultsHint}" TextWrapping="Wrap"
-                     Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
-        </StackPanel>
+      <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
+        <shared:ApplicationSettingsPanel x:Name="AppSettings" />
       </TabItem>
     </TabControl>
 

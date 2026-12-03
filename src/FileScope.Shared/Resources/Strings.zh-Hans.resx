@@ -491,4 +491,19 @@
   <data name="ConfirmFactoryReset" xml:space="preserve">
     <value>要将此应用的所有已保存设置恢复为首次启动时的默认值吗？</value>
   </data>
+  <data name="ExplorerMenuTitle" xml:space="preserve">
+    <value>上下文菜单</value>
+  </data>
+  <data name="ExplorerMenuHint" xml:space="preserve">
+    <value>在此 Windows 用户账户的文件资源管理器中，为选中的文件和文件夹显示此命令。单击“保存”以应用更改。</value>
+  </data>
+  <data name="ExplorerMenuError" xml:space="preserve">
+    <value>无法更新文件资源管理器的上下文菜单。{0}</value>
+  </data>
+  <data name="ExplorerSelectionError" xml:space="preserve">
+    <value>无法接收文件资源管理器中的选择。{0}</value>
+  </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>设置</value>
+  </data>
 </root>
