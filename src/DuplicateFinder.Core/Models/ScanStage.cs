@@ -9,6 +9,7 @@ public static class ScanStage
     public const string Hash = nameof(Hash);
     public const string GroupHashes = nameof(GroupHashes);
     public const string Compare = nameof(Compare);
+    public const string CompareStreams = nameof(CompareStreams);
     public const string Signature = nameof(Signature);
     public const string CatalogIndex = nameof(CatalogIndex);
     public const string Catalog = nameof(Catalog);

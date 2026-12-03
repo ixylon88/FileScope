@@ -1,4 +1,3 @@
-using System.Windows;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 
@@ -29,23 +28,25 @@ public partial class MainWindow
     private void ShowCandidates(bool activate)
     {
         if (_overview is null) return;
-        if (_candidateWindow == null)
+        if (_candidateWindow is { } existing)
         {
-            var window = new CandidateOverviewWindow(_preferences.CloseCandidateOverviewAfterScan, SaveAutoClose)
-            {
-                DataContext = _overview,
-                Owner = this,
-                ShowActivated = activate
-            };
-            window.Closed += (_, _) => { _candidateWindow = null; _candidateDismissed = true; };
-            _candidateWindow = window;
-            window.Show();
+            if (activate) existing.BringForward();
+            return;
         }
-        else if (activate)
+
+        var window = new CandidateOverviewWindow(_preferences.CloseCandidateOverviewAfterScan, SaveAutoClose)
         {
-            if (_candidateWindow.WindowState == WindowState.Minimized) _candidateWindow.WindowState = WindowState.Normal;
-            _candidateWindow.Activate();
-        }
+            DataContext = _overview,
+            Owner = this,
+            ShowActivated = activate
+        };
+        window.Closed += (_, _) =>
+        {
+            _candidateWindow = null;
+            _candidateDismissed = true;
+        };
+        _candidateWindow = window;
+        window.Show();
     }
 
     private bool SaveAutoClose(bool enabled)

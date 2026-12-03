@@ -103,6 +103,11 @@ public sealed partial class DuplicateTests
         Assert.IsTrue(hashes.All(update => update.Total == 2_409 && update.SizeInBytes == checksums.Bytes[update.Path]
             && update.FilesOfSize == (update.SizeInBytes == 1_204 ? 3 : 2)));
         Assert.AreSame(progress.Groups, scan.CandidateGroups);
+        var grouping = progress.Updates.Where(update => update.Stage == ScanStage.GroupHashes).ToArray();
+        Assert.IsTrue(grouping.All(update => update.Total == 2_409));
+        Assert.AreEqual(0, grouping[0].Completed);
+        Assert.IsTrue(grouping.Any(update => update.Completed is > 0 and < 2_409));
+        Assert.AreEqual(2_409, grouping[^1].Completed);
         Assert.HasCount(1_204, scan.CandidateGroups);
         CollectionAssert.AreEquivalent(checksums.Bytes.Keys.ToArray(), scan.CandidateGroups.SelectMany(group => group.Paths).ToArray());
         Assert.IsTrue(scan.CandidateGroups.All(group => group.Paths.Count >= 2 && group.Paths.All(path => checksums.Bytes[path] == group.SizeInBytes)));

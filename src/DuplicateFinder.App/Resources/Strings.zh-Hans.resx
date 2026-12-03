@@ -229,7 +229,7 @@
     <value>{0:0.##} {1}（{2:N0} 字节）</value>
   </data>
   <data name="Stage_OpenHashCandidate" xml:space="preserve">
-    <value>打开文件以计算校验和（{0:N0} 个候选文件）</value>
+    <value>打开文件以计算校验和</value>
   </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>第 {0} 组</value>
@@ -306,14 +306,20 @@
   <data name="Summary" xml:space="preserve">
     <value>显示 {1:N0} 个文件中的 {0:N0} 个 · 已勾选 {2:N0} 个 · {3:N0} 条扫描诊断</value>
   </data>
+  <data name="StageOneFile" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
+  <data name="StageFiles" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
   <data name="Stage_Search" xml:space="preserve">
     <value>查找文件 · 已查看 {0:N0} 个文件条目</value>
   </data>
   <data name="Stage_CatalogIndex" xml:space="preserve">
-    <value>建立签名目录索引（{0:N0}/{1:N0} 个签名目录）</value>
+    <value>建立签名目录索引</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>计算校验和（{0:N0} 个候选文件）</value>
+    <value>计算校验和</value>
   </data>
   <data name="Stage_GroupHashes" xml:space="preserve">
     <value>正在按校验和分组</value>
@@ -322,13 +328,16 @@
     <value>正在显示结果</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
-    <value>检查签名（{0:N0}/{1:N0} 个文件）</value>
+    <value>检查签名</value>
   </data>
   <data name="Stage_Catalog" xml:space="preserve">
-    <value>检查文件的目录签名归属（{0:N0}/{1:N0} 个文件）</value>
+    <value>检查文件的目录签名归属</value>
   </data>
   <data name="Stage_Compare" xml:space="preserve">
     <value>逐字节比较</value>
+  </data>
+  <data name="Stage_CompareStreams" xml:space="preserve">
+    <value>逐字节比较备用数据流</value>
   </data>
   <data name="Stage_Recycle" xml:space="preserve">
     <value>重新验证并移到回收站</value>

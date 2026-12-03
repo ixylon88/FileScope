@@ -37,7 +37,7 @@ public sealed partial class WindowTests
         try
         {
             ReadOnlySpan<string> languages = ["en", "de", "zh-Hans"];
-            ReadOnlySpan<string> stages = ["Search", "Metadata", "Compare", "Signature", "CatalogIndex", "Catalog", "Recycle"];
+            ReadOnlySpan<string> stages = ["Search", "Metadata", "Compare", "CompareStreams", "Signature", "CatalogIndex", "Catalog", "Recycle"];
             foreach (var language in languages)
             {
                 strings.SetCulture(language);
@@ -45,19 +45,23 @@ public sealed partial class WindowTests
                 {
                     const string path = @"C:\scan\sample";
                     var counted = stage is "Signature" or "Catalog" or "CatalogIndex";
-                    var total = stage == "Search" ? 0 : 7;
-                    scanner.Progress!.Report(new(stage, path, 1, total));
-                    var text = counted ? strings.Format("Stage_" + stage, 1, total) :
+                    var total = stage == "Search" ? 0 : stage == "CatalogIndex" ? 1 : 123;
+                    var fraction = stage is "Compare" or "CompareStreams" ? 0.5 : 0;
+                    scanner.Progress!.Report(new(stage, path, 1, total) { FileFraction = fraction });
+                    var text = counted ? strings.Format(total == 1 ? "StageOneFile" : "StageFiles", strings["Stage_" + stage], total) :
                         stage == "Search" ? strings.Format("Stage_Search", 1) : strings["Stage_" + stage];
                     if (!counted) text += " · " + path;
                     WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, text));
                     var meter = (ProgressBar)window.FindName("Meter");
                     Assert.AreEqual(total == 0, meter.IsIndeterminate);
-                    if (counted)
+                    if (total > 0)
                     {
                         Assert.AreEqual(total, meter.Maximum);
-                        Assert.AreEqual(1d, meter.Value);
+                        Assert.AreEqual(1 + fraction, meter.Value);
+                        Assert.AreEqual((1 + fraction) / total, window.TaskbarItemInfo.ProgressValue, 1e-12);
                     }
+                    if (language == "de" && counted)
+                        Assert.EndsWith(total == 1 ? " (1 Datei)" : " (123 Dateien)", status.Text);
                 }
             }
         }
@@ -148,8 +152,10 @@ public sealed partial class WindowTests
             Check(hash with { Stage = "OpenHashCandidate", Completed = 1524, Path = @"C:\scan\next.bin" });
             Check(hash with { Completed = 2408, FileFraction = .999 });
             Check(hash with { Completed = 2408, FileFraction = 1 });
-            scanner.Progress!.Report(new("GroupHashes", "", 0, 0));
+            scanner.Progress!.Report(new("GroupHashes", "", 1204, 2409));
             WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus("GroupHashes", strings["Stage_GroupHashes"]));
+            Assert.IsFalse(meter.IsIndeterminate);
+            Assert.AreEqual(1204d, meter.Value);
         }
         finally
         {
@@ -162,7 +168,7 @@ public sealed partial class WindowTests
         void Check(ScanProgress update)
         {
             scanner.Progress!.Report(update);
-            var line = ExpectedStatus(update.Stage, strings.Format("Stage_" + update.Stage, update.Total));
+            var line = ExpectedStatus(update.Stage, strings.Format("StageFiles", strings["Stage_" + update.Stage], update.Total));
             var value = update.Completed + update.FileFraction.GetValueOrDefault();
             WpfTestHost.PumpUntil(() => status.Text == line && meter.Value == value);
             Assert.AreEqual(update.Path, tip.Content);

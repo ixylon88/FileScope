@@ -3,6 +3,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Interop;
 using DuplicateFinder.App;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -31,18 +32,21 @@ public sealed partial class WindowTests
             WpfTestHost.PumpUntil(() => window.OwnedWindows.Count == 1);
             var report = window.OwnedWindows.OfType<CandidateOverviewWindow>().Single();
             var model = report.DataContext;
-            var handle = new System.Windows.Interop.WindowInteropHelper(report).Handle;
+            var handle = new WindowInteropHelper(report).Handle;
             report.WindowState = previousState;
             InvokeButton(report.ExpandAll);
             report.WindowState = WindowState.Minimized;
+            var mainHasFocus = window.Activate();
             for (var click = 0; click < 8; click++) button.Command.Execute(null);
             InvokeButton(button);
             WpfTestHost.PumpUntil(() => report.WindowState == previousState);
+            if (mainHasFocus) WpfTestHost.PumpUntil(() => report.IsActive);
             Assert.AreSame(report, window.OwnedWindows.OfType<CandidateOverviewWindow>().Single());
-            Assert.AreEqual(handle, new System.Windows.Interop.WindowInteropHelper(report).Handle);
+            Assert.AreEqual(handle, new WindowInteropHelper(report).Handle);
             Assert.AreSame(model, report.DataContext);
             Assert.IsTrue(report.Candidates.Items.Cast<CandidateRow>().First().Group.IsExpanded);
             Assert.IsTrue(report.ShowInTaskbar);
+            Assert.IsNotNull(report.Icon);
             Assert.IsTrue(report.IsVisible && window.IsVisible && window.CancelCommand.CanExecute(null));
         }
         finally
@@ -82,6 +86,48 @@ public sealed partial class WindowTests
         {
             scan.Finished.TrySetResult(new([], []));
             WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+    });
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "The scan finishes while a restore request is pending")]
+    [DataRow(true, DisplayName = "The scan is cancelled while a restore request is pending")]
+    public Task AQueuedRestoreCannotReopenAnAutoClosedOverview(bool cancel) => WpfTestHost.RunAsync((app, _) =>
+    {
+        var scan = new FinishingScanner();
+        var window = ShowResults(new(), new ThemeService(app), new Preferences { Roots = [new(@"C:\scan", 1)] }, scanner: scan);
+        var groups = Enumerable.Range(1, 1_204).Select(size => new SizeCandidateGroup(size,
+            [$@"C:\archive\{size}.bin", $@"D:\backup\{size}.bin"])).ToArray();
+        var button = (Button)window.FindName("CandidateOverviewButton");
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scan.Started.Task.IsCompleted);
+        try
+        {
+            ((IScanCandidateProgress)scan.Progress!).CandidatesReady(groups);
+            WpfTestHost.PumpUntil(() => window.OwnedWindows.Count == 1);
+            var report = window.OwnedWindows.OfType<CandidateOverviewWindow>().Single();
+            Assert.AreEqual(2_408, report.Candidates.Items.Count);
+            report.WindowState = WindowState.Minimized;
+            if (cancel) window.CancelCommand.Execute(null);
+            scan.Finished.SetResult(new([], []) { CandidateGroups = groups });
+            // Clicks arrive before the UI dispatcher has installed or discarded the worker result.
+            for (var click = 0; click < 5; click++) button.Command.Execute(null);
+        }
+        finally
+        {
+            scan.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+
+        Assert.AreEqual(0, window.OwnedWindows.Count);
+        Assert.IsTrue(window.IsVisible && window.IsEnabled);
+        Assert.AreEqual(!cancel, button.IsEnabled);
+        if (!cancel)
+        {
+            InvokeButton(button);
+            var report = window.OwnedWindows.OfType<CandidateOverviewWindow>().Single();
+            Assert.AreEqual(WindowState.Normal, report.WindowState);
+            Assert.AreEqual(2_408, report.Candidates.Items.Count);
         }
     });
 
@@ -213,7 +259,7 @@ public sealed partial class WindowTests
             ((IScanCandidateProgress)scan.Progress!).CandidatesReady([new(2, ["a", "b"])]);
             scan.Progress!.Report(new("Hash", "a", 0, 2));
             var status = (TextBlock)window.FindName("Status");
-            WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus("Hash", strings.Format("Stage_Hash", 2)));
+            WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus("Hash", strings.Format("StageFiles", strings["Stage_Hash"], 2)));
             Assert.AreEqual(0, window.OwnedWindows.Count);
         }
         finally

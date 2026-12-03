@@ -278,7 +278,7 @@ public partial class MainWindow : Window
             _issues = [];
             _model.Replace([]);
             SetOverview(null);
-            _candidateWindow?.Close();
+            _candidateWindow?.CloseIfOpen();
         }
         UpdateButtons();
         Summary();
@@ -351,7 +351,7 @@ public partial class MainWindow : Window
             finally
             {
                 _progress.TakeCandidates();
-                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.Close();
+                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.CloseIfOpen();
             }
         });
     }
@@ -478,11 +478,11 @@ public partial class MainWindow : Window
         var stage = update.Stage switch
         {
             ScanStage.Search => Strings.Format(key, update.Completed),
-            ScanStage.Hash or ScanStage.OpenHashCandidate => Strings.Format(key, update.Total),
-            ScanStage.Signature or ScanStage.Catalog or ScanStage.CatalogIndex => Strings.Format(key, update.Completed, update.Total),
+            ScanStage.Hash or ScanStage.OpenHashCandidate or ScanStage.Signature or ScanStage.Catalog or ScanStage.CatalogIndex
+                => Strings.Format(update.Total == 1 ? "StageOneFile" : "StageFiles", Strings[key], update.Total),
             _ => Strings[key]
         };
-        var showPath = update.Stage is ScanStage.Search or ScanStage.Metadata or ScanStage.Compare or ScanStage.Recycle;
+        var showPath = update.Stage is ScanStage.Search or ScanStage.Metadata or ScanStage.Compare or ScanStage.CompareStreams or ScanStage.Recycle;
         SetStatus(update.Stage, stage, update.Path, showPath);
         Meter.IsIndeterminate = update.Total == 0;
         if (update.Total > 0)

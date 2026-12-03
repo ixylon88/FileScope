@@ -192,8 +192,15 @@
       </shared:SelectedFileDetails.Style>
     </shared:SelectedFileDetails>
     <DockPanel Grid.Row="4" Margin="0,9,0,0">
-      <shared:JobProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
-                   DockPanel.Dock="Left" Width="115" Height="8" Margin="0,0,12,0" />
+      <shared:JobProgressBar x:Name="Meter" DockPanel.Dock="Left" Width="115" Height="8" Margin="0,0,12,0">
+        <shared:JobProgressBar.Style>
+          <Style TargetType="ProgressBar" BasedOn="{StaticResource JobProgressBarStyle}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsBusy}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </shared:JobProgressBar.Style>
+      </shared:JobProgressBar>
       <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
         <TextBlock.ToolTip><ToolTip x:Name="StatusTip" /></TextBlock.ToolTip>
       </TextBlock>

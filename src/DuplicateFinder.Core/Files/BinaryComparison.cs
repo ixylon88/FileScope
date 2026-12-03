@@ -7,7 +7,7 @@ namespace DuplicateFinder.Core.Files;
 internal static class BinaryComparison
 {
     internal static bool CompareFiles(FoundFile reference, FoundFile candidate, IFileFacts facts,
-        bool namedStreams, CancellationToken token)
+        bool namedStreams, CancellationToken token, IProgress<int>? comparedBytes)
     {
         // In the second pass the main bytes already match. Different stream names or lengths rule out this variant.
         var streams = reference.Manifest;
@@ -16,13 +16,13 @@ internal static class BinaryComparison
 
         using var left = Open(reference, facts);
         using var right = Open(candidate, facts);
-        if (!namedStreams) return Equal(new(reference, left), new(candidate, right), token);
+        if (!namedStreams) return Equal(new(reference, left), new(candidate, right), token, comparedBytes);
 
         foreach (var stream in streams!)
         {
             using var first = Open(reference, facts, stream.Suffix);
             using var second = Open(candidate, facts, stream.Suffix);
-            if (!Equal(new(reference, first), new(candidate, second), token)) return false;
+            if (!Equal(new(reference, first), new(candidate, second), token, comparedBytes)) return false;
         }
 
         return true;
@@ -37,7 +37,7 @@ internal static class BinaryComparison
         catch (Exception ex) when (FileAccessChecks.Expected(ex)) { throw new ComparisonReadException(file, ex); }
     }
 
-    internal static bool Equal(Input left, Input right, CancellationToken token)
+    internal static bool Equal(Input left, Input right, CancellationToken token, IProgress<int>? comparedBytes = null)
     {
         if (left.Length != right.Length) return false;
         const int block = 128 * 1024;
@@ -51,6 +51,7 @@ internal static class BinaryComparison
                 var a = left.ReadBlock(first.AsSpan(0, block));
                 var b = right.ReadBlock(second.AsSpan(0, block));
                 if (a != b || !first.AsSpan(0, a).SequenceEqual(second.AsSpan(0, b))) return false;
+                if (a > 0) comparedBytes?.Report(a);
                 if (a < block) return true;
             }
         }

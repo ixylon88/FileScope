@@ -51,9 +51,8 @@ public sealed class DuplicateScanner : IDuplicateScanner
         if (groups.Length > 0)
         {
             await HashCandidatesAsync(groups, options.Hashes, progress, token).ConfigureAwait(false);
-            progress?.Report(new(ScanStage.GroupHashes, "", 0, 0));
-            var matches = FilesWithPeers(candidates, ContentKey, token);
-            if (matches.Length > 0) Classify(matches, options, catalogs, progress, token);
+            var hashGroups = GroupHashes(candidates, progress, token);
+            if (hashGroups.Length > 0) Classify(hashGroups, options, catalogs, progress, token);
         }
 
         token.ThrowIfCancellationRequested();
@@ -134,7 +133,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
     private List<FoundFile> VerifySizePeers(List<FoundFile> files, FileSizeRange sizes, List<ScanIssue> issues,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        var peers = FilesWithPeers(files, file => file.Size, token);
+        var peers = FilesWithSizePeers(files, token);
         if (peers.Length == 0) return [];
 
         var verified = new List<FoundFile>(peers.Length);
@@ -211,24 +210,23 @@ public sealed class DuplicateScanner : IDuplicateScanner
     }
 
     // Keep discovery order and allocate comparison groups only for files that actually have a peer.
-    private static FoundFile[] FilesWithPeers<TKey>(List<FoundFile> files, Func<FoundFile, TKey?> keyOf,
-        CancellationToken token) where TKey : struct
+    private static FoundFile[] FilesWithSizePeers(List<FoundFile> files, CancellationToken token)
     {
         if (files.Count < 2) return [];
 
-        var seen = new HashSet<TKey>();
-        HashSet<TKey>? repeated = null;
+        var seen = new HashSet<long>();
+        HashSet<long>? repeated = null;
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
-            if (keyOf(file) is { } key && !seen.Add(key))
+            if (file.Size is { } key && !seen.Add(key))
             {
                 (repeated ??= []).Add(key);
             }
         }
 
         if (repeated is null) return [];
-        return files.Where(file => keyOf(file) is { } key && repeated.Contains(key)).ToArray();
+        return files.Where(file => file.Size is { } key && repeated.Contains(key)).ToArray();
     }
 
     private async Task HashCandidatesAsync(IGrouping<long, FoundFile>[] groups, IReadOnlyList<ChecksumAlgorithm> selected,
@@ -319,22 +317,45 @@ public sealed class DuplicateScanner : IDuplicateScanner
         file.Diagnostic is null && file.Size is long size && file.Hashes.TryGetValue(ChecksumAlgorithm.SHA256, out var hash)
             ? (size, hash) : null;
 
-    private void Classify(FoundFile[] matches, SearchOptions options, ScanCatalogs? catalogs,
+    private static List<FoundFile>[] GroupHashes(List<FoundFile> files, IProgress<ScanProgress>? progress, CancellationToken token)
+    {
+        var firstByHash = new Dictionary<(long Size, string Hash), int>();
+        List<FoundFile>?[]? groupsByFirst = null;
+        for (var index = 0; index < files.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (index % 256 == 0) progress?.Report(new(ScanStage.GroupHashes, "", index, files.Count));
+            var file = files[index];
+            if (ContentKey(file) is not { } key || firstByHash.TryAdd(key, index)) continue;
+
+            // Allocate members only for repeated hashes and retain the discovery order of their first files.
+            groupsByFirst ??= new List<FoundFile>?[files.Count];
+            var first = firstByHash[key];
+            (groupsByFirst[first] ??= [files[first]]).Add(file);
+        }
+
+        var groups = groupsByFirst?.OfType<List<FoundFile>>().ToArray() ?? [];
+        progress?.Report(new(ScanStage.GroupHashes, "", files.Count, files.Count));
+        return groups;
+    }
+
+    private void Classify(List<FoundFile>[] buckets, SearchOptions options, ScanCatalogs? catalogs,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
         var confirmed = new List<List<FoundFile>>();
-        foreach (var bucket in matches.GroupBy(ContentKey))
+        // The first file in each bucket is the reference. Each remaining file needs a classification.
+        var mainProgress = progress == null ? null : new ComparisonProgress(progress, ScanStage.Compare, buckets.Sum(bucket => bucket.Count - 1));
+        foreach (var bucket in buckets)
         {
             token.ThrowIfCancellationRequested();
             // A hash collision can yield several bytewise classes in the same bucket.
-            var classes = Partition(bucket, namedStreams: false, progress, token);
+            var classes = Partition(bucket, namedStreams: false, mainProgress, token);
             confirmed.AddRange(classes.Where(group => group.Count > 1));
         }
 
         var total = confirmed.Sum(group => group.Count);
         var completed = 0;
         var nextGroup = 0;
-        var nextVariant = 0;
         foreach (var group in confirmed)
         {
             var id = ++nextGroup;
@@ -346,8 +367,14 @@ public sealed class DuplicateScanner : IDuplicateScanner
                 InspectConfirmedFile(file, completed, total, options, catalogs, progress, token);
                 completed++;
             }
+        }
 
-            var variants = Partition(group.Where(f => f.Manifest != null), namedStreams: true, progress, token);
+        var streamProgress = progress == null ? null : new ComparisonProgress(progress, ScanStage.CompareStreams,
+            confirmed.Sum(group => Math.Max(0, group.Count(file => file.Manifest != null) - 1)));
+        var nextVariant = 0;
+        foreach (var group in confirmed)
+        {
+            var variants = Partition(group.Where(f => f.Manifest != null), namedStreams: true, streamProgress, token);
             foreach (var peers in variants)
             {
                 var variant = ++nextVariant;
@@ -403,14 +430,21 @@ public sealed class DuplicateScanner : IDuplicateScanner
     }
 
     private List<List<FoundFile>> Partition(IEnumerable<FoundFile> candidates, bool namedStreams,
-        IProgress<ScanProgress>? progress, CancellationToken token)
+        ComparisonProgress? progress, CancellationToken token)
     {
         var classes = new List<List<FoundFile>>();
         foreach (var file in candidates)
         {
             token.ThrowIfCancellationRequested();
-            progress?.Report(new(ScanStage.Compare, file.Path, 0, 0));
+            if (classes.Count == 0)
+            {
+                classes.Add([file]);
+                continue;
+            }
+
+            progress?.BeginFile(file, namedStreams, classes.Count);
             AddToClass(file);
+            progress?.FinishFile();
         }
 
         return classes;
@@ -423,7 +457,8 @@ public sealed class DuplicateScanner : IDuplicateScanner
                 var peers = classes[index];
                 try
                 {
-                    if (BinaryComparison.CompareFiles(peers[0], candidate, _facts, namedStreams, token))
+                    progress?.BeginAttempt(classes.Count - index);
+                    if (BinaryComparison.CompareFiles(peers[0], candidate, _facts, namedStreams, token, progress))
                     {
                         peers.Add(candidate);
                         return;
