@@ -148,8 +148,8 @@ public sealed partial class WindowTests
         model.ResetFiltersCommand.Execute(null);
         DrainLayout();
 
-        Assert.AreEqual("Alles aufklappen", expand.Content);
-        Assert.AreEqual("Alles zuklappen", collapse.Content);
+        Assert.AreEqual("Alle aufklappen", expand.Content);
+        Assert.AreEqual("Alle zuklappen", collapse.Content);
         var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
         Assert.HasCount(3, groups);
         foreach (var group in groups)
