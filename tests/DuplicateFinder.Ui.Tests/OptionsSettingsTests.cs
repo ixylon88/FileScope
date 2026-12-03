@@ -141,7 +141,7 @@ public sealed partial class WindowTests
             string? selection = null;
             var opened = Store.Load();
             var dialog = new OptionsWindow(opened, (_, _) => selection);
-            dialog.Saving += (next, _) => Store.SaveChanges(opened, next);
+            dialog.PrepareSave += (next, _) => () => Store.SaveChanges(opened, next);
             var inspect = dialog.Dispatcher.InvokeAsync(() =>
             {
                 try
@@ -164,7 +164,8 @@ public sealed partial class WindowTests
                     button.Command.Execute(null);
                     Assert.AreEqual(executable, display.Text);
                     Assert.AreEqual(original.FileScopePath, Store.Load().FileScopePath);
-                    (save ? dialog.SaveCommand : dialog.CloseCommand).Execute(null);
+                    if (save) dialog.SaveCommand.Execute(null);
+                    else dialog.CloseCommand.Execute(null);
                 }
                 finally { if (dialog.IsVisible) dialog.Close(); }
             }, DispatcherPriority.ApplicationIdle);

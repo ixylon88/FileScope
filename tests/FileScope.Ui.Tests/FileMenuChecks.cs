@@ -112,7 +112,7 @@ internal static class FileMenuChecks
         public List<(string Action, string Path)> Requests { get; } = [];
         public bool Succeed { get; set; } = true;
         public TaskCompletionSource<bool>? ExplorerCompletion { get; set; }
-        public bool TryShowProperties(string fullPath) { Requests.Add(("properties", fullPath)); return Succeed; }
+        public Task<bool> TryShowPropertiesAsync(string fullPath) { Requests.Add(("properties", fullPath)); return Task.FromResult(Succeed); }
         public Task<bool> TryShowInExplorerAsync(string fullPath)
         {
             Requests.Add(("explorer", fullPath));

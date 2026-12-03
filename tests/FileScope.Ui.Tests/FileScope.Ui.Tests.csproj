@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/FileScope.App/FileScope.App.csproj" />
+    <ProjectReference Include="../ExplorerSelectionHost/ExplorerSelectionHost.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="FileScope.Shared.Abstractions" />

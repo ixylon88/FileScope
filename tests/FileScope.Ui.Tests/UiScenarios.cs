@@ -523,7 +523,9 @@ public sealed partial class UiTests
                 modalOpened = ReferenceEquals(dialog.Owner, window) && ComponentDispatcher.IsThreadModal && !dialog.ShowInTaskbar;
                 ((Button)dialog.FindName("CloseButton")).Command.Execute(null);
             }));
-            new FileMoveReportService().Show(reportResults);
+            var showReport = new FileMoveReportService().ShowAsync(reportResults);
+            PumpUntil(() => showReport.IsCompleted);
+            showReport.GetAwaiter().GetResult();
             Assert.IsTrue(modalOpened && !app.Windows.OfType<ReportDialog>().Any(candidate => candidate.IsVisible),
                 "the real move report service opens an owned modal window and its Close button returns");
             reportWindow = FileMoveReportService.CreateDialog(reportResults);
@@ -707,7 +709,9 @@ public sealed partial class UiTests
             // Exercise only the guards of the real service: no Explorer or property sheet is opened.
             File.Delete(secondPath);
             var native = new FileShellService();
-            Assert.IsTrue(!native.TryShowProperties(secondPath), "real Properties service rejects a file deleted since analysis");
+            var propertiesRequest = native.TryShowPropertiesAsync(secondPath);
+            PumpUntil(() => propertiesRequest.IsCompleted);
+            Assert.IsFalse(propertiesRequest.GetAwaiter().GetResult(), "real Properties service rejects a file deleted since analysis");
             var missing = native.TryShowInExplorerAsync(secondPath);
             PumpUntil(() => missing.IsCompleted);
             Assert.IsTrue(!missing.GetAwaiter().GetResult(), "real Explorer service rejects a file deleted since analysis");
@@ -1326,6 +1330,7 @@ public sealed partial class UiTests
             confirmation.OnConfirm = () => Assert.IsTrue(scanner.Roots.Count == 0 && analysis.Calls == 1
                 && vm.Rows.Single() == existingRow, "folder confirmation precedes all scan, row and analysis work");
             vm.DropFilesCommand.Execute(new[] { firstRoot, direct });
+            PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(confirmation.Calls == 1 && !vm.IsBusy && scanner.Roots.Count == 0
                 && vm.Rows.Single() == existingRow && analysis.Calls == 1,
                 "declining a mixed drop leaves existing rows untouched and adds neither files nor folders");
@@ -1389,6 +1394,7 @@ public sealed partial class UiTests
             {
                 localized.Options.SelectedLanguage = language;
                 localized.DropFilesCommand.Execute(previewRoots);
+                PumpUntil(() => !localized.IsBusy);
                 Assert.IsTrue(localizedConfirmation.Title == strings["DropFoldersTitle"]
                     && !localizedConfirmation.Title.StartsWith('[')
                     && localizedConfirmation.Message.Contains(previewRoots[0], StringComparison.Ordinal)
@@ -2391,7 +2397,7 @@ public sealed partial class UiTests
 
                 options.PathAutoWidth = !options.PathAutoWidth;
                 store.FailSave = true;
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 DrainDispatcher();
                 window.UpdateLayout();
 
@@ -2400,7 +2406,7 @@ public sealed partial class UiTests
                 footer.CheckLayout(strings);
 
                 store.FailSave = false;
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 Assert.IsFalse(window.IsVisible || options.HasSettingsError);
                 Assert.AreEqual(options.PathAutoWidth, store.Saved.PathAutoWidth);
             }
@@ -2860,10 +2866,11 @@ public sealed partial class UiTests
     {
         public IReadOnlyList<FileMoveResult>? Results { get; private set; }
         public int ThreadId { get; private set; }
-        public void Show(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
+        public Task ShowAsync(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
         {
             Results = results;
             ThreadId = Environment.CurrentManagedThreadId;
+            return Task.CompletedTask;
         }
     }
 

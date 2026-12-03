@@ -47,7 +47,7 @@ public sealed partial class PresentationTests
     }
 
     [TestMethod]
-    public void OlderFileScopeInstanceKeepsNewerOptionsAndFactoryReset()
+    public async Task OlderFileScopeInstanceKeepsNewerOptionsAndFactoryReset()
     {
         var folder = Directory.CreateTempSubdirectory();
         var path = Path.Combine(folder.FullName, "settings.json");
@@ -63,14 +63,14 @@ public sealed partial class PresentationTests
             first.BeginEdit();
             first.SelectedTheme = first.Themes.Single(item => item.Value == AppTheme.Dark);
             first.SelectedHashFormat = first.HashFormats.Single(item => item.Value == HashFormat.Base64);
-            Assert.IsTrue(first.TryCommitEdit(dialog));
+            Assert.IsTrue(await first.TryCommitEditAsync(dialog));
             older.SaveWindowPreferences(main);
             var saved = store.Load();
             Assert.AreEqual(("Dark", "Base64", main, dialog), (saved.Theme, saved.HashFormat, saved.Window, saved.OptionsWindow));
 
             older.BeginEdit();
             older.PathAutoWidth = false;
-            Assert.IsTrue(older.TryCommitEdit(dialog));
+            Assert.IsTrue(await older.TryCommitEditAsync(dialog));
             first.SaveAnalysisPreferences(first.AnalysisPreferences with { MD5 = true });
             older.SaveAnalysisPreferences(older.AnalysisPreferences with { SHA384 = true });
             saved = store.Load();
@@ -80,7 +80,7 @@ public sealed partial class PresentationTests
 
             using var beforeReset = Open();
             first.BeginEdit();
-            Assert.IsTrue(first.TryRestoreDefaults());
+            Assert.IsTrue(await first.TryRestoreDefaultsAsync());
             beforeReset.SaveWindowPreferences(main with { Width = 1200 });
             Assert.AreEqual(new UserPreferences { Window = main with { Width = 1200 } }, store.Load());
             Assert.DoesNotContain("FutureOption", File.ReadAllText(path));
@@ -91,7 +91,7 @@ public sealed partial class PresentationTests
     }
 
     [TestMethod]
-    public void UnchangedFileScopeWindowsKeepSizesSavedByAnotherInstance()
+    public async Task UnchangedFileScopeWindowsKeepSizesSavedByAnotherInstance()
     {
         var folder = Directory.CreateTempSubdirectory();
         var path = Path.Combine(folder.FullName, "settings.json");
@@ -107,7 +107,7 @@ public sealed partial class PresentationTests
             older.CancelEdit(opened, opened);
             older.BeginEdit();
             older.PathAutoWidth = false;
-            Assert.IsTrue(older.TryCommitEdit(opened, opened));
+            Assert.IsTrue(await older.TryCommitEditAsync(opened, opened));
             older.SaveWindowPreferences(opened, opened);
             Assert.AreEqual(new UserPreferences { Window = resized, OptionsWindow = resized, PathAutoWidth = false }, store.Load());
         }

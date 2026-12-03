@@ -170,6 +170,21 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         }
     }
 
+    internal readonly record struct ExportState(string Path, FileAnalysisResult? Result, RowStatus State,
+        AnalysisStage Stage, RevocationMode Revocation, HashFormat Format, EmbeddedSignature? Signer)
+    {
+        // Only this detached row is formatted on the export worker.
+        internal FileRowViewModel ForDisplay(LocalizationService language)
+        {
+            var row = new FileRowViewModel(Path, language, Format) { State = State, Stage = Stage, _runningRevocationMode = Revocation };
+            row.ApplyResult(Result);
+            if (Signer is { } signer) row.SelectedSignature = row.Signatures.FirstOrDefault(s => s.Value == signer);
+            return row;
+        }
+    }
+
+    internal ExportState CaptureExportState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes.Format, SelectedSignature?.Value);
+
     public void Reset()
     {
         State = RowStatus.Queued;

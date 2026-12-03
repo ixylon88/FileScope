@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -27,7 +28,7 @@ internal static class ExplorerMenuChecks
                 footer.Cancel.Command.Execute(null);
             });
             Assert.IsFalse(registration.Enabled);
-            Edit((toggle, footer) => { toggle.IsChecked = true; footer.Save.Command.Execute(null); });
+            Edit((toggle, footer) => { toggle.IsChecked = true; footer.SaveAndWait(); });
 
             using (var verb = Registry.CurrentUser.OpenSubKey(verbPath))
             using (var target = Registry.CurrentUser.OpenSubKey(verbPath + @"\DropTarget"))
@@ -48,17 +49,61 @@ internal static class ExplorerMenuChecks
                 footer.Cancel.Command.Execute(null);
             });
             Assert.IsTrue(registration.Enabled);
-            Edit((toggle, footer) => { toggle.IsChecked = false; footer.Save.Command.Execute(null); });
+            Edit((toggle, footer) => { toggle.IsChecked = false; footer.SaveAndWait(); });
             Assert.IsFalse(registration.Enabled);
-            Edit((toggle, footer) => { toggle.IsChecked = true; footer.Save.Command.Execute(null); });
+            Edit((toggle, footer) => { toggle.IsChecked = true; footer.SaveAndWait(); });
             Edit((_, footer) => footer.RequestReset(confirm: true));
             using var removedVerb = Registry.CurrentUser.OpenSubKey(verbPath);
             using var removedServer = Registry.CurrentUser.OpenSubKey(serverPath);
             Assert.IsNull(removedVerb);
             Assert.IsNull(removedServer);
             Assert.AreEqual("Other item", unrelated.GetValue("MUIVerb"));
+
+            var oldPath = Path.GetTempFileName();
+            try
+            {
+                var old = new ExplorerMenuRegistration(app, id, oldPath, classes);
+                Assert.IsTrue(old.Commit(true, "Earlier copy", () => true));
+                Edit((toggle, footer) =>
+                {
+                    Assert.AreEqual(true, toggle.IsChecked);
+                    Assert.AreEqual(oldPath, PathDisplay(toggle).Text);
+                    footer.SaveAndWait();
+                });
+                Edit((toggle, footer) =>
+                {
+                    Assert.AreEqual(oldPath, PathDisplay(toggle).Text);
+                    ChooseCurrent(toggle);
+                    Assert.AreEqual(executable, PathDisplay(toggle).Text);
+                    footer.Cancel.Command.Execute(null);
+                });
+                Assert.IsFalse(registration.Commit(true, "New copy", () => false));
+                Assert.AreEqual(oldPath, registration.Inspect().Path);
+                File.Delete(oldPath);
+                Edit((toggle, footer) =>
+                {
+                    Assert.IsNull(toggle.IsChecked, "A missing executable cannot be shown as active.");
+                    Assert.AreEqual(oldPath, PathDisplay(toggle).Text);
+                    ChooseCurrent(toggle);
+                    footer.SaveAndWait();
+                });
+                using var repaired = Registry.CurrentUser.OpenSubKey(serverPath + @"\LocalServer32");
+                Assert.AreEqual(executable, repaired!.GetValue("ServerExecutable"));
+                Assert.AreEqual($"\"{executable}\" {ExplorerSelection.Argument}", repaired.GetValue(""));
+            }
+            finally { File.Delete(oldPath); }
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(classes, throwOnMissingSubKey: false); }
+
+        static ApplicationSettingsPanel Panel(CheckBox toggle) =>
+            (ApplicationSettingsPanel)((TabItem)Window.GetWindow(toggle)!.FindName("SettingsTab")).Content;
+        static TextBox PathDisplay(CheckBox toggle) => (TextBox)Panel(toggle).FindName("RegisteredPath");
+        static void ChooseCurrent(CheckBox toggle)
+        {
+            var button = (Button)Panel(toggle).FindName("UseThisCopy");
+            Assert.IsTrue(button.IsVisible);
+            button.Command.Execute(null);
+        }
 
         void Edit(Action<CheckBox, OptionsFooterChecks> action)
         {
@@ -72,7 +117,8 @@ internal static class ExplorerMenuChecks
                     dialog.UpdateLayout();
                     var options = (ApplicationSettingsPanel)tab.Content;
                     var toggle = (CheckBox)options.FindName("EnableEntry");
-                    Assert.IsTrue(toggle.IsEnabled && toggle.IsVisible);
+                    WpfTestHost.PumpUntil(() => toggle.IsEnabled);
+                    Assert.IsTrue(toggle.IsVisible);
                     Assert.AreEqual(LocalizationService.Instance["ExplorerVerb"], toggle.Content);
                     action(toggle, new OptionsFooterChecks(dialog));
                 }

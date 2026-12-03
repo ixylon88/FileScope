@@ -494,6 +494,15 @@
   <data name="ExplorerMenuTitle" xml:space="preserve">
     <value>Context menu</value>
   </data>
+  <data name="ExplorerRegisteredProgram" xml:space="preserve">
+    <value>Registered program</value>
+  </data>
+  <data name="ExplorerRegistrationUnavailable" xml:space="preserve">
+    <value>The registered command is incomplete or its program cannot be found.</value>
+  </data>
+  <data name="ExplorerUseThisCopy" xml:space="preserve">
+    <value>Use this copy for Explorer</value>
+  </data>
   <data name="ExplorerMenuHint" xml:space="preserve">
     <value>Show this command in File Explorer for selected files and folders in this Windows account. Choose Save to apply the change.</value>
   </data>

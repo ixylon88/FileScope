@@ -105,9 +105,9 @@ public static class OperationJournalReports
             }).ToArray(), confirmationKey: "JournalAcknowledge", dismissKey: "JournalLater");
     }
 
-    public static void AfterReport(FileOperationJournal journal, Window? owner)
+    public static async Task AfterReportAsync(FileOperationJournal journal, Window? owner)
     {
-        try { journal.Acknowledge(); }
+        try { await Task.Run(journal.Acknowledge).ConfigureAwait(true); }
         catch (Exception ex) when (IsFileError(ex)) { ShowError(owner, journal.FileName, ex); }
     }
 

@@ -50,6 +50,21 @@ public readonly partial record struct WindowsFileIdentity(ulong Volume, Guid Id)
         catch (Win32Exception) { return null; }
     }
 
+    internal static bool? TryReadDirectoryCaseSensitivity(string directory)
+    {
+        try
+        {
+            using var handle = OpenForAttributes(directory, followLinks: true);
+            return GetCaseSensitiveInfo(handle, 23, out var flags, sizeof(uint)) ? (flags & 1u) != 0 : null;
+        }
+        catch (Win32Exception) { return null; }
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCaseSensitiveInfo(SafeFileHandle handle, int kind, out uint flags, uint size);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct LegacyInfo
     {

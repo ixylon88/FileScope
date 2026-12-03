@@ -73,6 +73,25 @@ public sealed partial class CoreTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void FileNamesFollowTheContainingDirectoryEvenWhenHardLinksShareAnId(bool sensitive)
+    {
+        var root = Path.GetFullPath("case-test");
+        var parent = Path.Combine(root, "Names");
+        var directories = new List<string>();
+        var comparer = new FileSystemPathComparer(_ => throw new InvalidOperationException("Directory rules suffice."), directory =>
+        {
+            directories.Add(directory);
+            return directory == root || sensitive;
+        });
+        Assert.AreEqual(!sensitive, comparer.Equals(Path.Combine(parent, "Sample"), Path.Combine(parent, "sample")));
+        Assert.AreEqual(!sensitive, comparer.Equals(Path.Combine(parent, "Other"), Path.Combine(parent, "OTHER")));
+        Assert.IsFalse(comparer.Equals(Path.Combine(parent, "same"), Path.Combine(root, "names", "same")));
+        CollectionAssert.AreEqual(new[] { parent, root }, directories);
+    }
+
+    [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false)]
     [DataRow(true)]

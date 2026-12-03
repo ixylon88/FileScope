@@ -945,6 +945,30 @@ public sealed partial class PresentationTests
     }
 
     [TestMethod]
+    public async Task DeferredExportRetainsRowsColumnsAndLanguageAndHonorsCancellation()
+    {
+        var strings = LocalizationService.Instance;
+        strings.SetCulture("en");
+        var columns = ColumnOption.CreateDefaults(strings);
+        var row = new FileRowViewModel("Archiv.bin", strings, HashFormat.Base64);
+        row.Complete(new FileAnalysisResult(row.FullPath, 15, null,
+            new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA256] = "00FF" }, SignatureResult.NotChecked));
+        var expected = ResultExportProjection.Capture([row], columns);
+        var format = ResultExportProjection.Prepare([row], columns);
+        try
+        {
+            row.Reset();
+            strings.SetCulture("de");
+            foreach (var column in columns) column.IsExportSelected = false;
+            var result = await Task.Run(() => format(CancellationToken.None));
+            CollectionAssert.AreEqual(expected.Columns.ToArray(), result.Columns.ToArray());
+            CollectionAssert.AreEqual(expected.Rows[0].ToArray(), result.Rows[0].ToArray());
+            Assert.ThrowsExactly<OperationCanceledException>(() => format(new CancellationToken(true)));
+        }
+        finally { strings.SetCulture("en"); }
+    }
+
+    [TestMethod]
     public void ThemePreferences()
     {
         var strings = LocalizationService.Instance;
@@ -1102,7 +1126,7 @@ public sealed partial class PresentationTests
     }
 
     [TestMethod]
-    public void FailedOptionsSaveCanBeRetriedOrDiscarded()
+    public async Task FailedOptionsSaveCanBeRetriedOrDiscarded()
     {
         var strings = LocalizationService.Instance;
         var store = new ThemePreferencesStore(new UserPreferences { Language = "en", Theme = "Light" });
@@ -1114,12 +1138,12 @@ public sealed partial class PresentationTests
         options.SelectedTheme = options.Themes.Single(value => value.Value == AppTheme.Dark);
         options.ClearExportColumnsCommand.Execute(null);
         store.FailWrites = true;
-        Assert.IsFalse(options.TryCommitEdit(placement));
+        Assert.IsFalse(await options.TryCommitEditAsync(placement));
         Assert.IsTrue(options.HasSettingsError);
         Assert.AreEqual((AppTheme.Dark, "Light", 0), (themes.CurrentTheme, store.Saved.Theme, store.SaveCount));
 
         store.FailWrites = false;
-        Assert.IsTrue(options.TryCommitEdit(placement));
+        Assert.IsTrue(await options.TryCommitEditAsync(placement));
         Assert.IsFalse(options.HasSettingsError);
         Assert.AreEqual(("Dark", 1, placement), (store.Saved.Theme, store.SaveCount, store.Saved.OptionsWindow));
         Assert.IsNotNull(store.Saved.ExportColumns);
@@ -1129,7 +1153,7 @@ public sealed partial class PresentationTests
         options.SelectedTheme = options.Themes.Single(value => value.Value == AppTheme.Light);
         options.SelectAllExportColumnsCommand.Execute(null);
         store.FailWrites = true;
-        Assert.IsFalse(options.TryCommitEdit(placement));
+        Assert.IsFalse(await options.TryCommitEditAsync(placement));
         options.CancelEdit(placement);
         Assert.AreEqual(AppTheme.Dark, themes.CurrentTheme);
         Assert.IsFalse(options.HasExportColumns);
@@ -1137,7 +1161,7 @@ public sealed partial class PresentationTests
     }
 
     [TestMethod]
-    public void FactoryResetReplacesOldSettingsWithFirstRunValuesOnDisk()
+    public async Task FactoryResetReplacesOldSettingsWithFirstRunValuesOnDisk()
     {
         var strings = LocalizationService.Instance;
         var directory = Directory.CreateTempSubdirectory("FileScope-defaults-");
@@ -1148,7 +1172,7 @@ public sealed partial class PresentationTests
             File.WriteAllText(path, """{"Theme":"Dark","Language":"de","HashFormat":"Base64","ExportColumns":[],"Obsolete":"old"}""");
             using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
             options.BeginEdit();
-            Assert.IsTrue(options.TryRestoreDefaults());
+            Assert.IsTrue(await options.TryRestoreDefaultsAsync());
             Assert.AreEqual(new UserPreferences(), store.Load());
             Assert.DoesNotContain("Obsolete", File.ReadAllText(path));
 

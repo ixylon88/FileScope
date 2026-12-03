@@ -168,21 +168,22 @@ public partial class MainWindow : Window
     private async Task OpenInFileScopeAsync(string[] paths)
     {
         var original = _preferences;
-        var resolved = FileScopeExecutable.Resolve(original.FileScopePath);
+        var resolved = await Task.Run(() => FileScopeExecutable.Resolve(original.FileScopePath));
+        if (!IsLoaded) return;
         _ = RefreshFileScopeMenuIconAsync();
         var executable = resolved ?? FileScopeExecutable.Choose(this, original.FileScopePath);
         if (executable == null) return;
 
         try
         {
-            await FileSelectionTransfer.SendAsync(paths, id =>
+            await Task.Run(() => FileSelectionTransfer.SendAsync(paths, id =>
             {
                 using var process = Process.Start(new ProcessStartInfo(executable)
                 {
                     UseShellExecute = false,
                     ArgumentList = { FileSelectionTransfer.Argument, id.ToString("N") }
                 });
-            });
+            }));
         }
         catch (TimeoutException ex) { throw new InvalidOperationException(Strings["FileScopeTransferTimeout"], ex); }
 
@@ -256,15 +257,16 @@ public partial class MainWindow : Window
         var original = _preferences;
         var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection, _store.LoadSearchRoots) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
-        dialog.Saving += (next, reset) =>
+        dialog.PrepareSave += (next, reset) =>
         {
-            if (reset)
+            var opened = original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow, Roots = dialog.OpeningRoots };
+            var refreshRoots = _explorerSelection != null && !dialog.UsesStartupItems;
+            return () =>
             {
+                if (!reset) return _store.SaveChanges(opened, next, refreshUnchangedRoots: refreshRoots);
                 _store.Save(next);
                 return next;
-            }
-            var opened = original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow, Roots = dialog.OpeningRoots };
-            return _store.SaveChanges(opened, next, refreshUnchangedRoots: _explorerSelection != null && !dialog.UsesStartupItems);
+            };
         };
 
         if (dialog.ShowDialog() != true)
@@ -439,7 +441,7 @@ public partial class MainWindow : Window
         if (result == null) return;
         var moved = result.Count(item => item.Moved);
         ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, items.Count), ReportLines));
-        OperationJournalReports.AfterReport(journal, this);
+        await OperationJournalReports.AfterReportAsync(journal, this);
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
         {

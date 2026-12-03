@@ -7,7 +7,7 @@ public interface IFileShellService
     /// <param name="fullPath">Fully qualified file-system path, without command-line quoting.</param>
     /// <returns>Whether the Shell command was invoked successfully; false for an unavailable file or a rejected request.</returns>
     /// <remarks>The Windows implementation must be called on the application's UI thread.</remarks>
-    bool TryShowProperties(string fullPath);
+    Task<bool> TryShowPropertiesAsync(string fullPath);
 
     /// <summary>Asks Explorer to open the parent folder and select one existing file.</summary>
     /// <param name="fullPath">Fully qualified file-system path, without command-line quoting.</param>

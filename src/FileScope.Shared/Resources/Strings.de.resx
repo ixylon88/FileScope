@@ -494,6 +494,15 @@
   <data name="ExplorerMenuTitle" xml:space="preserve">
     <value>Kontextmenü</value>
   </data>
+  <data name="ExplorerRegisteredProgram" xml:space="preserve">
+    <value>Registriertes Programm</value>
+  </data>
+  <data name="ExplorerRegistrationUnavailable" xml:space="preserve">
+    <value>Der registrierte Aufruf ist unvollständig oder das Programm wurde nicht gefunden.</value>
+  </data>
+  <data name="ExplorerUseThisCopy" xml:space="preserve">
+    <value>Diese Programmkopie für den Explorer verwenden</value>
+  </data>
   <data name="ExplorerMenuHint" xml:space="preserve">
     <value>Diesen Befehl im Windows-Explorer für ausgewählte Dateien und Ordner dieses Benutzerkontos anzeigen. Die Änderung wird mit „Speichern“ übernommen.</value>
   </data>

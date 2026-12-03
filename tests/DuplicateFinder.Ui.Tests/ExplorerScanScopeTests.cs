@@ -39,10 +39,12 @@ public sealed partial class WindowTests
             using (File.Open(rootsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
                 dialog.UseSavedFoldersCommand.Execute(null);
+                WpfTestHost.PumpUntil(() => dialog.SaveCommand.CanExecute(null));
                 Assert.StartsWith(strings["SavedFoldersReadError"], footer.Error.Text);
                 Assert.IsTrue(dialog.UseSavedFoldersCommand.CanExecute(null));
             }
             dialog.UseSavedFoldersCommand.Execute(null);
+            WpfTestHost.PumpUntil(() => dialog.SaveCommand.CanExecute(null));
             Assert.IsEmpty(footer.Error.Text);
             var roots = (DataGrid)dialog.FindName("RootsGrid");
             var entry = roots.Items.Cast<OptionsWindow.RootEditor>().Single();
@@ -50,11 +52,11 @@ public sealed partial class WindowTests
             Store.SaveChanges(shown, latest);
             using (File.Open(rootsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             {
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 Assert.IsTrue(dialog.IsVisible);
                 Assert.StartsWith(strings["SettingsSaveError"], footer.Error.Text);
             }
-            footer.Save.Command.Execute(null);
+            footer.SaveAndWait();
         });
 
         Assert.IsFalse(scanner.Started.Task.IsCompleted, "Switching the scope waits for the next scan command.");
@@ -97,6 +99,7 @@ public sealed partial class WindowTests
             else
             {
                 dialog.UseSavedFoldersCommand.Execute(null);
+                WpfTestHost.PumpUntil(() => dialog.SaveCommand.CanExecute(null));
                 Assert.IsEmpty(((DataGrid)dialog.FindName("RootsGrid")).Items);
                 dialog.SaveCommand.Execute(null);
             }

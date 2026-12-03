@@ -831,16 +831,16 @@ public sealed partial class WindowTests
                 ((ComboBox)dialog.FindName("MaximumUnit")).SelectedValue = FileSizeUnit.Megabytes;
                 minimum.Text = "200";
                 maximum.Text = "x";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 invalidNumber = footer.Error.Text;
 
                 maximum.Text = "0,1";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 reversedRange = footer.Error.Text;
                 afterInvalidRange = dialog.Result;
 
                 maximum.Text = "1,5";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
             }
             finally { if (dialog.IsVisible) dialog.Close(); }
         };
@@ -882,7 +882,7 @@ public sealed partial class WindowTests
                 using (File.OpenRead(Path.Combine(_settingsFolder, "settings.json")))
                 {
                     header.ThemeSelector.SelectedValue = AppTheme.Dark;
-                    footer.Save.Command.Execute(null);
+                    footer.SaveAndWait();
 
                     Assert.IsTrue(dialog.IsVisible && footer.Error.IsVisible);
                     Assert.AreEqual(AppTheme.Dark, theme.CurrentTheme);
@@ -902,7 +902,7 @@ public sealed partial class WindowTests
                     if (!retry) footer.Cancel.Command.Execute(null);
                 }
 
-                if (retry) footer.Save.Command.Execute(null);
+                if (retry) footer.SaveAndWait();
             });
 
             var expected = retry ? AppTheme.Dark : AppTheme.Light;

@@ -11,7 +11,7 @@ public sealed partial class ExplorerMenuRegistration
 
     private readonly string _verb;
     private readonly string _server;
-    private readonly string _executable;
+    internal string Executable { get; }
     private readonly bool _notifyShell;
     public Guid ClassId { get; }
 
@@ -31,11 +31,20 @@ public sealed partial class ExplorerMenuRegistration
         ClassId = id;
         _verb = $@"{classes}\AllFilesystemObjects\shell\{app}.Inspect";
         _server = $@"{classes}\CLSID\{id:B}";
-        _executable = executable;
+        Executable = executable;
         _notifyShell = notifyShell;
     }
 
-    private sealed record Entry(string Label, string Executable);
+    internal sealed record Status(string? Path, bool? Enabled, bool IsCurrent);
+    private sealed record Entry(string Label, string Executable, bool Complete = true);
+
+    internal Status Inspect()
+    {
+        var entry = Read(out var hasKeys);
+        var active = entry is { Complete: true } && File.Exists(entry.Executable);
+        return new(entry?.Executable, active ? true : hasKeys ? null : false,
+            active && string.Equals(entry!.Executable, Executable, StringComparison.Ordinal));
+    }
 
     private Entry? Read(out bool hasKeys)
     {
@@ -44,12 +53,16 @@ public sealed partial class ExplorerMenuRegistration
         using var server = clsid?.OpenSubKey("LocalServer32");
         using var target = verb?.OpenSubKey("DropTarget");
         hasKeys = verb is not null || clsid is not null;
-        return Guid.TryParse(target?.GetValue("Clsid") as string, out var id) && id == ClassId
-            && verb?.GetValue("MUIVerb") is string label && server?.GetValue("ServerExecutable") is string executable
-            ? new(label, executable) : null;
+        if (server?.GetValue("ServerExecutable") is not string executable) return null;
+        var label = verb?.GetValue("MUIVerb") as string;
+        var complete = label != null && Guid.TryParse(target?.GetValue("Clsid") as string, out var id) && id == ClassId
+            && Equals(server.GetValue(null), Command(executable));
+        return new(label ?? "", executable, complete);
     }
 
-    internal bool Enabled => Read(out _) is not null;
+    internal bool Enabled => Inspect().Enabled == true;
+
+    private static string Command(string executable) => $"\"{executable}\" {ExplorerSelection.Argument}";
 
     // A null choice only refreshes the label of an existing registration after a language change.
     internal bool Commit(bool? enabled, string label, Func<bool> saveOptions)
@@ -63,12 +76,12 @@ public sealed partial class ExplorerMenuRegistration
             var before = Read(out var hasKeys);
             var after = enabled switch
             {
-                true => new Entry(label, _executable),
+                true => new Entry(label, Executable),
                 false => null,
                 null => before is null ? null : before with { Label = label }
             };
             if (before == after && (before is not null || !hasKeys)) return saveOptions();
-            if (enabled == true && !File.Exists(_executable)) throw new FileNotFoundException(null, _executable);
+            if (enabled == true && !File.Exists(Executable)) throw new FileNotFoundException(null, Executable);
 
             try
             {
@@ -97,7 +110,7 @@ public sealed partial class ExplorerMenuRegistration
         {
             // Publish the menu item only after Explorer can activate its handler.
             using var server = Registry.CurrentUser.CreateSubKey(_server + @"\LocalServer32");
-            server.SetValue(null, $"\"{entry.Executable}\" {ExplorerSelection.Argument}");
+            server.SetValue(null, Command(entry.Executable));
             server.SetValue("ServerExecutable", entry.Executable);
             using var verb = Registry.CurrentUser.CreateSubKey(_verb);
             verb.SetValue("MUIVerb", entry.Label);

@@ -18,7 +18,7 @@ public partial class App : Application
         base.OnStartup(e);
 
         var settings = new SettingsStore();
-        var preferences = settings.Load();
+        var preferences = await Task.Run(settings.Load);
         var journalDirectory = FileOperationJournal.DirectoryFor("DuplicateFinder");
         var strings = LocalizationService.Instance;
         var theme = new ThemeService(this);

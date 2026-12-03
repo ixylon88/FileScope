@@ -33,6 +33,15 @@ public sealed class LocalizationService : ObservableObject
         ApplyCulture();
     }
 
+    private LocalizationService(LocalizationService source)
+    {
+        DefaultLanguage = source.DefaultLanguage;
+        Culture = source.Culture;
+        _application = source._application;
+    }
+
+    public LocalizationService Snapshot() => new(this);
+
     // The composition root selects its own texts; tests can supply their fixture assembly.
     public void UseApplicationResources(Assembly assembly, string? baseName = null)
     {
