@@ -30,22 +30,27 @@ public sealed partial class DuplicateTests
     public async Task OnlineStatusBelongsOnlyToTheRunningTrustCheck(RevocationMode mode)
     {
         const string member = "DuplicateFinder catalog membership regression fixture.";
-        Put("1", "a.txt", member);
-        Put("2", "b.txt", member);
+        var first = Put("1", "a.txt", member);
+        var second = Put("2", "b.txt", member);
         var unmatched = Put("3", "other.bin", "unrelated data");
         Put("4", "other-copy.bin", "unrelated data");
         WindowsTests.WriteLooseCatalog(Path.Combine(_dir, "2", "local.cat"));
         var progress = new Stages();
-        await ScanAsync(options: Options with { Embedded = true, Catalogs = true, Revocation = mode }, progress: progress);
+        var scan = await ScanAsync(options: Options with { Embedded = true, Catalogs = true, Revocation = mode }, progress: progress);
         foreach (var stage in new[] { ScanStage.Signature, ScanStage.Catalog })
         {
             if (stage == ScanStage.Catalog && !OperatingSystem.IsWindows()) continue;
             var updates = progress.Updates.Where(p => p.Stage == stage).ToArray();
             Assert.IsNotEmpty(updates);
-            var checks = stage == ScanStage.Signature ? 4 : 2;
-            Assert.AreEqual(mode == RevocationMode.Online ? checks : 0, updates.Count(p => p.OnlineRevocation));
+            var checkedPaths = stage == ScanStage.Signature ? scan.Files.Select(f => f.Path).ToArray()
+                : scan.Files.SelectMany(f => f.Catalogs!.Matches.Select(_ => f.Path)).ToArray();
             if (stage == ScanStage.Catalog)
+            {
+                CollectionAssert.AreEquivalent(new[] { first, second }, checkedPaths.Distinct().ToArray());
                 Assert.IsFalse(updates.Any(p => p.Path == unmatched && p.OnlineRevocation));
+            }
+            var reported = updates.Where(p => p.OnlineRevocation).Select(p => p.Path).ToArray();
+            CollectionAssert.AreEquivalent(mode == RevocationMode.Online ? checkedPaths : [], reported);
             Assert.IsFalse(updates[^1].OnlineRevocation);
         }
         Assert.IsFalse(progress.Updates.Any(p => p.OnlineRevocation && p.Stage is not (ScanStage.Signature or ScanStage.Catalog)));
