@@ -1,71 +1,88 @@
-using System.Windows.Data;
+using System.Windows.Threading;
 using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 
 internal sealed class CandidateOverviewViewModel : ObservableObject
 {
-    private readonly List<FileGroupHeader> _groups = [];
-    private List<CandidateRow> _rows = [];
     private int? _confirmedGroups;
 
-    public bool IsReady { get; private set; }
-    public ListCollectionView? View { get; private set => SetProperty(ref field, value); }
-    public RelayCommand ExpandAllGroupsCommand => field ??= new(() => Expand(true), () => _groups.Count > 0);
-    public RelayCommand CollapseAllGroupsCommand => field ??= new(() => Expand(false), () => _groups.Count > 0);
+    public CandidateListView? View { get; private set => SetProperty(ref field, value); }
+    public RelayCommand ExpandAllGroupsCommand => field ??= new(() => Expand(true), () => HasGroups);
+    public RelayCommand CollapseAllGroupsCommand => field ??= new(() => Expand(false), () => HasGroups);
+    internal bool HasGroups => View?.Groups.Count > 0;
 
     public string Summary
     {
         get
         {
             var strings = LocalizationService.Instance;
-            if (!IsReady) return strings["CandidateWaiting"];
+            if (View == null) return strings["CandidateWaiting"];
             return _confirmedGroups is int count
-                ? strings.Format("CandidateFinishedSummary", _rows.Count, _groups.Count, count)
-                : strings.Format("CandidateSummary", _rows.Count, _groups.Count);
+                ? strings.Format("CandidateFinishedSummary", View.Rows.Count, View.Groups.Count, count)
+                : strings.Format("CandidateSummary", View.Rows.Count, View.Groups.Count);
         }
     }
 
-    internal void Prepare(IReadOnlyList<SizeCandidateGroup> groups)
+    internal async Task PrepareAsync(IReadOnlyList<SizeCandidateGroup> groups, CancellationToken token)
     {
-        if (IsReady) return;
-
-        _rows = new(groups.Sum(group => group.Paths.Count));
-        foreach (var group in groups.OrderByDescending(group => group.Paths.Count).ThenBy(group => group.SizeInBytes))
-        {
-            var header = new FileGroupHeader(group.SizeInBytes);
-            _groups.Add(header);
-            foreach (var path in group.Paths) _rows.Add(new(path, header));
-        }
-
-        IsReady = true;
-        var view = new ListCollectionView(_rows) { IsDataInGroupOrder = true };
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CandidateRow.Group)));
+        var view = await CandidateListView.CreateAsync(groups, token).ConfigureAwait(true);
+        token.ThrowIfCancellationRequested();
         View = view;
         OnPropertyChanged(nameof(Summary));
         ExpandAllGroupsCommand.NotifyCanExecuteChanged();
         CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
-    internal void Complete(IReadOnlyList<FoundFile> files)
+    internal async Task CompleteAsync(IReadOnlyList<FoundFile> files, CancellationToken token)
     {
-        var confirmed = files.Where(file => file.Group > 0).ToDictionary(file => file.Path, file => file.Group, StringComparer.Ordinal);
-        foreach (var row in _rows)
-            if (confirmed.TryGetValue(row.Path, out var number)) row.ConfirmedGroup = number;
+        var rows = View!.Rows;
+        var (matches, groupCount) = await Task.Run(() =>
+        {
+            var confirmed = new Dictionary<string, int>(StringComparer.Ordinal);
+            var groups = new HashSet<int>();
+            foreach (var file in files)
+            {
+                token.ThrowIfCancellationRequested();
+                if (file.Group <= 0) continue;
+                confirmed.Add(file.Path, file.Group);
+                groups.Add(file.Group);
+            }
+            var updates = new List<(CandidateRow Row, int Number)>(confirmed.Count);
+            if (confirmed.Count > 0)
+            {
+                foreach (var row in rows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (confirmed.TryGetValue(row.Path, out var number)) updates.Add((row, number));
+                }
+            }
+            return (updates, groups.Count);
+        }, token).ConfigureAwait(true);
 
-        _confirmedGroups = confirmed.Values.Distinct().Count();
+        for (var i = 0; i < matches.Count; i++)
+        {
+            if (i > 0 && i % 256 == 0) await Dispatcher.Yield(DispatcherPriority.Background);
+            token.ThrowIfCancellationRequested();
+            var (row, number) = matches[i];
+            row.ConfirmedGroup = number;
+        }
+        token.ThrowIfCancellationRequested();
+        _confirmedGroups = groupCount;
         OnPropertyChanged(nameof(Summary));
     }
 
     internal void Relocalize()
     {
-        foreach (var group in _groups) group.Relocalize();
+        if (View != null)
+            foreach (var header in View.Headers) header.Relocalize();
         OnPropertyChanged(nameof(Summary));
     }
 
     private void Expand(bool expanded)
     {
-        foreach (var group in _groups) group.IsExpanded = expanded;
+        if (View == null) return;
+        foreach (var header in View.Headers) header.IsExpanded = expanded;
     }
 }
 

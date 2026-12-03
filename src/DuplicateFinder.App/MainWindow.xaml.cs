@@ -390,14 +390,10 @@ public partial class MainWindow : Window
             SetOverview(current);
             try
             {
-                var scan = await Task.Run(() => _scanner.ScanAsync(GetScanRoots(), _preferences.Search, _progress, token), token);
-                token.ThrowIfCancellationRequested();
-                PublishCandidates(_progress.TakeCandidates() ?? scan.CandidateGroups);
-                _progress.Take();
-                DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
+                var scan = await ScanWithOverviewAsync(current, token);
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+                await current.CompleteAsync(scan.Files, token);
                 token.ThrowIfCancellationRequested();
-                current.Complete(scan.Files);
                 _model.Replace(scan.Files);
                 _issues = scan.Issues;
             }
@@ -408,7 +404,6 @@ public partial class MainWindow : Window
             }
             finally
             {
-                _progress.TakeCandidates();
                 if (_candidateWindow?.AutoClose.IsChecked == true || _overview == null) _candidateWindow?.CloseIfOpen();
             }
         });
@@ -526,7 +521,6 @@ public partial class MainWindow : Window
 
     private void Tick(object? sender, EventArgs e)
     {
-        if (_progress.TakeCandidates() is { } groups && _job?.IsCancellationRequested == false) PublishCandidates(groups);
         if (_progress.Take() is { } update) DisplayProgress(update);
     }
 
@@ -599,12 +593,9 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed class LatestProgress : IScanCandidateProgress
+    private sealed class LatestProgress : IProgress<ScanProgress>
     {
-        private IReadOnlyList<SizeCandidateGroup>? _candidates;
         private ScanProgress? _latest;
-        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups) => Interlocked.Exchange(ref _candidates, groups);
-        public IReadOnlyList<SizeCandidateGroup>? TakeCandidates() => Interlocked.Exchange(ref _candidates, null);
         public void Report(ScanProgress value) => Interlocked.Exchange(ref _latest, value);
         public ScanProgress? Take() => Interlocked.Exchange(ref _latest, null);
     }

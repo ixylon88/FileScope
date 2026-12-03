@@ -18,11 +18,54 @@ public partial class MainWindow
         CandidateOverviewCommand.NotifyCanExecuteChanged();
     }
 
-    private void PublishCandidates(IReadOnlyList<SizeCandidateGroup> groups)
+    private async Task<ScanResult> ScanWithOverviewAsync(CandidateOverviewViewModel overview, CancellationToken token)
     {
-        if (_overview is not { IsReady: false }) return;
-        _overview.Prepare(groups);
-        if (groups.Count > 0 && !_candidateDismissed) ShowCandidates(activate: false);
+        var roots = GetScanRoots();
+        var options = _preferences.Search;
+        var progress = new CandidateProgress(_progress);
+        using var work = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var scan = ScanAsync();
+        var overviewReady = PrepareOverviewAsync();
+        await Task.WhenAll(scan, overviewReady);
+        return await scan;
+
+        async Task<ScanResult> ScanAsync()
+        {
+            try
+            {
+                var result = await Task.Run(() => _scanner.ScanAsync(roots, options, progress, work.Token), work.Token);
+                work.Token.ThrowIfCancellationRequested();
+                // Some scanners deliver candidates only with the final result.
+                progress.CandidatesReady(result.CandidateGroups);
+                _progress.Take();
+                DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
+                return result;
+            }
+            catch { work.Cancel(); throw; }
+        }
+
+        async Task PrepareOverviewAsync()
+        {
+            try
+            {
+                var groups = await progress.Candidates.WaitAsync(work.Token);
+                await overview.PrepareAsync(groups, work.Token);
+                work.Token.ThrowIfCancellationRequested();
+                if (overview.HasGroups && !_candidateDismissed) ShowCandidates(activate: false);
+            }
+            catch { work.Cancel(); throw; }
+        }
+    }
+
+    // Retain the first size selection for this run even if it finishes before the next progress tick.
+    private sealed class CandidateProgress(IProgress<ScanProgress> status) : IScanCandidateProgress
+    {
+        private readonly TaskCompletionSource<IReadOnlyList<SizeCandidateGroup>> _candidates =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task<IReadOnlyList<SizeCandidateGroup>> Candidates => _candidates.Task;
+        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups) => _candidates.TrySetResult(groups);
+        public void Report(ScanProgress update) => status.Report(update);
     }
 
     private void ShowCandidates(bool activate)
