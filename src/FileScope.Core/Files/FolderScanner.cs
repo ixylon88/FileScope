@@ -11,11 +11,33 @@ public sealed record FolderScanResult(
 public interface IFolderScanner
 {
     FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default);
+    FolderScanResult Scan(string folderPath, ISet<string>? completedDirectories, CancellationToken cancellationToken) =>
+        Scan(folderPath, cancellationToken);
 }
 
 public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderScanner
 {
     public FolderScanner() : this(null) { }
+
+    /// <summary>Track completed subtrees only when multiple normalized roots can reach the same directory.</summary>
+    public static HashSet<string>? TrackOverlappingRoots(IReadOnlyCollection<string> roots)
+    {
+        if (roots.Count < 2) return null;
+        var selected = roots.ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        if (selected.Count == roots.Count && !roots.Any(HasSelectedAncestor)) return null;
+        return new(OperatingSystem.IsWindows()
+            ? new DirectoryPathComparer(path => WindowsFileIdentity.TryReadPath(path, followLinks: false)) : StringComparer.Ordinal);
+
+        bool HasSelectedAncestor(string path)
+        {
+            for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+                if (selected.Contains(parent)) return true;
+            return false;
+        }
+    }
+
+    public FolderScanResult Scan(string folderPath, ISet<string>? completedDirectories, CancellationToken cancellationToken) =>
+        Scan(folderPath, includeFile: null, enteringDirectory: null, completedDirectories, cancellationToken);
 
     // An explicitly selected root may itself be a directory link. Within that root,
     // directory reparse points are never traversed. File links remain individual paths:

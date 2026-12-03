@@ -1,8 +1,8 @@
 # DuplicateFinder
 
-DuplicateFinder findet binär identische Dateien in mehreren frei wählbaren Suchordnern. Jeder Suchordner erhält eine **Aufbewahrungspriorität**. Eine höhere Zahl bedeutet, dass seine Dateien bevorzugt erhalten bleiben. Fällt ein Pfad in mehrere Suchordner, zählt er einmal mit der höchsten zutreffenden Priorität.
+DuplicateFinder findet binär identische Dateien in mehreren frei wählbaren Suchordnern. Jeder Suchordner erhält eine **Aufbewahrungspriorität**. Eine höhere Zahl bedeutet, dass seine Dateien bevorzugt erhalten bleiben. Liegt eine Datei unter mehreren eingetragenen Suchordnern, gilt die Priorität des tiefsten eingetragenen Ordners. Die Reihenfolge in der Liste spielt dabei keine Rolle.
 
-Werden etwa `Archiv` und `Archiv\Fotos` ausgewählt, durchsucht DuplicateFinder den gemeinsamen Teilbaum pro Suchlauf einmal. War ein Unterordner vorübergehend unlesbar, kann der zweite Suchordner ihn erneut erfassen. Bereits vollständig durchsuchte Nachbarordner werden dabei übersprungen.
+Hat `Archiv` die Priorität 10 und `Archiv\Fotos` die Priorität 3, erhalten auch die Dateien in `Archiv\Fotos\2025` die 3. Ist dort eine Kopie mit einer Datei direkt in `Archiv` identisch, schützt die automatische Bereinigung die Archivkopie. Bei vertauschten Prioritäten schützt sie die Kopie in `Fotos`. DuplicateFinder durchsucht den gemeinsamen Teilbaum einmal. War ein Unterordner vorübergehend unlesbar, kann der zweite Suchordner ihn erneut erfassen. Bereits vollständig durchsuchte Nachbarordner werden dabei übersprungen.
 
 ## Starten
 
@@ -18,6 +18,8 @@ Für ARM64 beim Start `-Runtime win-arm64` angeben. Verify verwendet ohne `-Runt
 Unter **Optionen → Suchordner → Ordner hinzufügen** die Suchordner wählen. Neue Suchordner beginnen gleichrangig bei 0. Ein Doppelklick auf eine Priorität macht sie editierbar. Beispielsweise kann das Archiv die Priorität 10 und der Downloadordner die Priorität 1 erhalten. **Speichern** übernimmt die Einstellungen. **Ordner durchsuchen** oder **F5** startet den Suchlauf. **Strg+F** fokussiert den Tabellenfilter. Die Filterung erfasst unter anderem Pfade, Prüfsummen und Herausgeber.
 
 DuplicateFinder speichert die Ordner mit ihren Prioritäten in `%LOCALAPPDATA%\DuplicateFinder\search-roots.json`. Beim Update übernimmt die App die vorhandene Liste aus `settings.json`. Ungültige Einträge werden einzeln übersprungen. Getrennte Netzlaufwerke und externe Datenträger bleiben eingetragen.
+
+Nach einem unterbrochenen gemeinsamen Speichervorgang stellt DuplicateFinder die vorherigen Einstellungen und Suchordner aus `settings.json.undo` wieder her. Ist die Wiederherstellungsdatei selbst beschädigt, lädt die App die lesbaren Einstellungen und Suchordner. Sie bewahrt die beschädigte Datei als `settings.json.undo.damaged-….bak` auf und zeigt den Pfad im Hauptfenster an.
 
 Unter **Optionen → Einstellungen → Kontextmenü** lässt sich **In DuplicateFinder prüfen** für das aktuelle Windows-Konto ein- und ausschalten. Der Explorer-Befehl öffnet die ausgewählten Dateien und Ordner gemeinsam in einem neuen Fenster. DuplicateFinder durchsucht ausgewählte Ordner rekursiv. Bei einzeln gewählten Dateien berücksichtigt es genau diese Dateien. Alle Startobjekte haben dieselbe Priorität. Unter Windows 11 steht der Befehl unter **Weitere Optionen anzeigen**.
 
@@ -63,7 +65,7 @@ Ein Klick auf einen Gruppenkopf klappt die Gruppe auf oder zu. Der Pfeil zeigt b
 
 In der Mitte des Menüs öffnen oder schließen **Alle aufklappen** und **Alle zuklappen** die Duplikatgruppen im aktuellen Filter, auch außerhalb des sichtbaren Tabellenbereichs. Die Gruppe **Dateien ohne bestätigtes Duplikat** lässt sich einzeln über ihren Gruppenkopf öffnen und schließen. Beim Auf- und Zuklappen bleiben die Dateimarkierungen erhalten. Mit **Ergebnisse → Duplikatgruppen** lassen sich die Einzeldateien vollständig ausblenden. Eine neue Suche beginnt mit geschlossenen Gruppen.
 
-In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
+In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Erst beim Aufklappen prüft DuplicateFinder im Hintergrund, ob eine einzeln gefundene Datei mit bekannter Datei-ID weitere Hardlinks hat. Das Ergebnis gilt für diesen Suchlauf. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
 
 Mit **↑** und **↓** bewegt sich der Fokus der Reihe nach durch die Gruppenköpfe und die Dateizeilen aufgeklappter Gruppen. **↑** führt von der ersten Zeile zum eigenen Gruppenkopf, **↓** von der letzten zum nächsten Gruppenkopf. Die **Leertaste** klappt die fokussierte Gruppe auf oder zu.
 
@@ -97,7 +99,7 @@ Bei jedem Klick auf **Bereinigen** fragt ein Dialog nach dem Umfang. Neben jeder
 | **Nur angezeigte Dateien** | Alle Treffer des aktuellen Tabellenfilters, einschließlich der Zeilen außerhalb des Bildschirms und in zugeklappten Gruppen. |
 | **Alle gescannten Dateien** | Alle Dateien dieses Suchlaufs, einschließlich der vom Tabellenfilter ausgeblendeten Zeilen. |
 
-Für beide Optionen gelten dieselben Aufbewahrungsregeln. Maßgeblich ist immer die vollständige, geprüfte Duplikatgruppe. Alle Kopien mit der höchsten in dieser Gruppe vorhandenen Priorität bleiben erhalten, auch bei Gleichstand oder wenn der Filter sie ausblendet. Damit sind auch alle Suchordner der global höchsten Priorität geschützt. Bereinigen beginnt bei der niedrigsten Priorität und erfordert keine angekreuzten Zeilen.
+Für beide Optionen gelten dieselben Aufbewahrungsregeln. Maßgeblich ist immer die vollständige, geprüfte Duplikatgruppe. Alle Kopien mit der höchsten in dieser Gruppe vorhandenen Priorität bleiben erhalten, auch bei Gleichstand oder wenn der Filter sie ausblendet. Bereinigen beginnt bei der niedrigsten Priorität und erfordert keine angekreuzten Zeilen.
 
 Beispielsweise enthält eine Gruppe vier identische Dateien. Zwei liegen im Archiv (Priorität 30), eine in „Backup“ (20) und eine in „Downloads“ (10). Bei einem Pfadfilter auf „Downloads“ umfasst **Nur angezeigte Dateien** die eine Download-Kopie. **Alle gescannten Dateien** umfasst die Kopien in „Downloads“ und „Backup“. Beide Archivkopien bleiben in beiden Fällen erhalten.
 

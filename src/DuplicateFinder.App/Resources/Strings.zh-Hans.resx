@@ -166,7 +166,7 @@
     <value>搜索文件夹</value>
   </data>
   <data name="PriorityHint" xml:space="preserve">
-    <value>为每个搜索文件夹设置保留优先级。数值越高，越优先保留。双击数值即可编辑。</value>
+    <value>为每个搜索文件夹设置保留优先级。数值越高，越优先保留。双击数值即可编辑。搜索文件夹嵌套时，文件使用包含它的最深一级已选文件夹的优先级。</value>
   </data>
   <data name="BadPriority" xml:space="preserve">
     <value>请为每个优先级输入一个整数。</value>
@@ -455,5 +455,8 @@
   </data>
   <data name="FileScopeContextHeading" xml:space="preserve">
     <value>从上下文菜单打开 FileScope</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>恢复文件已损坏。DuplicateFinder 正在使用可读取的设置和搜索文件夹。恢复文件位于 {0}。</value>
   </data>
 </root>

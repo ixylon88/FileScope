@@ -53,6 +53,7 @@ public sealed class FoundFile
     public long? Size => Stamp?.Length;
     public DateTime? ModifiedUtc => Stamp?.ModifiedUtc;
     public bool IsHardLink => Stamp?.Links > 1;
+    public bool NeedsHardLinkCheck => _detailFacts != null && Stamp is { Links: null } listed && listed.Key.Id != Guid.Empty;
     public bool CheckHardLinkForDetails()
     {
         if (Stamp is { Links: null } listed && listed.Key.Id != Guid.Empty && _detailFacts is { } facts)

@@ -1702,14 +1702,19 @@ public sealed partial class UiTests
 
             var direct = Path.Combine(root, "direct.dll");
             var beforeDrop = analysis.Calls;
-            vm.DropFilesCommand.Execute(new[] { root, direct, excluded });
-            PumpUntil(() => !vm.IsBusy);
-            Assert.IsTrue(!vm.HasError && confirmation.Calls == 1 && scanner.Roots.Count == 2
-                && vm.Rows.Select(row => row.FullPath).ToHashSet().SetEquals([child, direct])
-                && analysis.Calls == beforeDrop + 1,
-                "mixed folder/file drops use one intake filter and still deduplicate admitted paths");
-            Assert.IsTrue(vm.StatusText.Contains(strings.Format("IntakeExcludedSummary", 2), StringComparison.Ordinal),
-                "mixed drops report excluded direct files and discovered files together");
+            var notes = Path.Combine(nested, "notes.txt");
+            foreach (var folders in new[] { new[] { root, nested }, new[] { nested, root } })
+            {
+                scanner.Directories.Clear();
+                vm.DropFilesCommand.Execute(new[] { folders[0], folders[1], direct, excluded, notes, Path.Combine(nested, ".", "notes.txt") });
+                PumpUntil(() => !vm.IsBusy);
+                CollectionAssert.AreEquivalent(new[] { root, nested }, scanner.Directories);
+                Assert.IsTrue(!vm.HasError && vm.Rows.Select(row => row.FullPath).ToHashSet().SetEquals([child, direct])
+                    && analysis.Calls == beforeDrop + 1,
+                    "each directory is listed once, independent of the selection order");
+                Assert.Contains(strings.Format("IntakeExcludedSummary", 2), vm.StatusText,
+                    "a file excluded both directly and through a folder counts once");
+            }
 
             vm.IntakePattern = @"\.exe$";
             var existing = vm.Rows.ToArray();
@@ -2882,10 +2887,14 @@ public sealed partial class UiTests
     private sealed class RecordingFolderScanner : IFolderScanner
     {
         public List<string> Roots { get; } = [];
-        public FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default)
+        public List<string> Directories { get; } = [];
+        public FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default) =>
+            Scan(folderPath, null, cancellationToken);
+
+        public FolderScanResult Scan(string folderPath, ISet<string>? completedDirectories, CancellationToken cancellationToken)
         {
             Roots.Add(folderPath);
-            return new FolderScanner().Scan(folderPath, cancellationToken);
+            return new FolderScanner().Scan(folderPath, null, Directories.Add, completedDirectories, cancellationToken);
         }
     }
 

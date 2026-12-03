@@ -1,11 +1,9 @@
-using DuplicateFinder.Core.Models;
-
-namespace DuplicateFinder.Core.Files;
+namespace FileScope.Core.Files;
 
 /// <summary>Compares directory spellings during one Windows scan, including case-sensitive NTFS directories.</summary>
-internal sealed class DirectoryPathComparer(Func<string, FileKey?> readKey) : IEqualityComparer<string>
+internal sealed class DirectoryPathComparer(Func<string, WindowsFileIdentity?> readKey) : IEqualityComparer<string>
 {
-    private Dictionary<string, FileKey?>? _keys;
+    private Dictionary<string, WindowsFileIdentity?>? _keys;
 
     public bool Equals(string? first, string? second)
     {
@@ -18,7 +16,7 @@ internal sealed class DirectoryPathComparer(Func<string, FileKey?> readKey) : IE
 
     public int GetHashCode(string path) => StringComparer.OrdinalIgnoreCase.GetHashCode(path);
 
-    private FileKey? Key(string path)
+    private WindowsFileIdentity? Key(string path)
     {
         _keys ??= new(StringComparer.Ordinal);
         if (_keys.TryGetValue(path, out var key)) return key;

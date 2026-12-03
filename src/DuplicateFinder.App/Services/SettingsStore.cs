@@ -78,6 +78,8 @@ public sealed class SettingsStore
         _transaction = new SettingsFileTransaction(_path, rootsPath);
     }
 
+    internal string? DamagedBackupPath => _transaction.DamagedBackupPath;
+
     public Preferences Load()
     {
         try { return JsonSettingsFile.WithWriter(_path, LoadLocked); }
@@ -86,7 +88,7 @@ public sealed class SettingsStore
 
     private Preferences LoadLocked(string path)
     {
-        if (_transaction.Pending() is { } backup)
+        if (_transaction.Pending(reading: true) is { } backup)
         {
             try { _transaction.Restore(backup); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -109,7 +111,7 @@ public sealed class SettingsStore
         {
             var stored = _roots.Load();
             roots = stored ?? roots;
-            if (legacy) FinishMigration(document!, roots, stored != null);
+            if (legacy && !_transaction.HasUnarchivedDamage) FinishMigration(document!, roots, stored != null);
         }
         catch (Exception ex) when (IsReadError(ex)) { /* Keep the last readable list and retry migration on a later access. */ }
         return settings with { Roots = roots };

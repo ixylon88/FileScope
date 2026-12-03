@@ -49,6 +49,30 @@ public sealed partial class CoreTests
     }
 
     [TestMethod]
+    public void CaseOnlyDirectoryMatchesRequireTheSameKnownIdentity()
+    {
+        var first = new WindowsFileIdentity(1, Guid.NewGuid());
+        var other = new WindowsFileIdentity(1, Guid.NewGuid());
+        var reads = new List<string>();
+        var comparer = new DirectoryPathComparer(path =>
+        {
+            reads.Add(path);
+            return path switch { "Photos" or "PHOTOS" => first, "photos" => other, _ => null };
+        });
+
+        Assert.IsTrue(comparer.Equals("Photos", "Photos"));
+        Assert.IsFalse(comparer.Equals("Photos", "Photos-old"));
+        Assert.IsEmpty(reads);
+
+        Assert.IsTrue(comparer.Equals("Photos", "PHOTOS"));
+        Assert.IsFalse(comparer.Equals("Photos", "photos"));
+        Assert.IsFalse(comparer.Equals("Photos", "pHoToS"));
+        Assert.IsTrue(comparer.Equals("PHOTOS", "Photos"));
+        Assert.HasCount(4, reads);
+        CollectionAssert.AllItemsAreUnique(reads);
+    }
+
+    [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false)]
     [DataRow(true)]

@@ -166,7 +166,7 @@
     <value>Search folder</value>
   </data>
   <data name="PriorityHint" xml:space="preserve">
-    <value>Set a retention priority for each search folder. A higher number keeps its copies first. Double-click a priority to edit it.</value>
+    <value>Set a retention priority for each search folder. A higher number keeps its copies first. Double-click a priority to edit it. For nested search folders, the deepest selected folder sets the priority.</value>
   </data>
   <data name="BadPriority" xml:space="preserve">
     <value>Enter an integer for each priority.</value>
@@ -455,5 +455,8 @@
   </data>
   <data name="FileScopeContextHeading" xml:space="preserve">
     <value>Open FileScope from the context menu</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>The recovery file is damaged. DuplicateFinder is using the readable settings and search folders. The recovery file is at {0}.</value>
   </data>
 </root>

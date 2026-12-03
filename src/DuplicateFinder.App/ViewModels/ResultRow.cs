@@ -3,11 +3,12 @@ using FileScope.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 
-public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat.HexUpper) : ObservableObject
+public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat.HexUpper) : ObservableObject, IDeferredFileDetails
 {
     private static LocalizationService Strings => LocalizationService.Instance;
     private FileHashDisplay _hashes = new(file.Hashes, hashFormat);
     private LocalizedTextCache _details;
+    private Task<bool>? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
     public bool Marked { get; set => SetProperty(ref field, value); }
@@ -68,6 +69,22 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     public string Details => _details[Strings.Culture] ??= BuildDetails();
 
+    public async Task LoadDetailsAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (_hardLinkCheck == null && !File.NeedsHardLinkCheck) return;
+        // A second expansion can reuse an OS read already in flight for this row.
+        _hardLinkCheck ??= Task.Run(File.CheckHardLinkForDetails);
+        var hardLink = await _hardLinkCheck.WaitAsync(token).ConfigureAwait(true);
+        token.ThrowIfCancellationRequested();
+        _hardLinkCheck = null;
+        if (hardLink)
+        {
+            _details.Clear();
+            OnPropertyChanged(nameof(Details));
+        }
+    }
+
     private string BuildDetails()
     {
         var lines = new List<string> { File.Path, $"{Strings["Folder"]} · {File.Root.Path} ({File.Root.Priority})" };
@@ -75,7 +92,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         lines.Add($"{Streams} · {Strings["Variant"]} {File.Variant}");
         lines.Add($"{Strings["SignatureFilterLabel"]} · {Signature}");
 
-        if (File.CheckHardLinkForDetails()) lines.Add(Strings["HardLink"]);
+        if (File.IsHardLink) lines.Add(Strings["HardLink"]);
         if (FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings, File.Path) is { } scanError) lines.Add(scanError);
         if (RecycleFailure is { } failure && FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings, File.Path) is { } recycleError)
             lines.Add(recycleError);
