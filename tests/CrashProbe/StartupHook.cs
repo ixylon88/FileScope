@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows.Threading;
 
@@ -20,5 +21,9 @@ internal static class StartupHook
         }));
     }
 
-    private static void ThrowProbe() => throw new InvalidOperationException(Marker, new IOException("inner exception marker"));
+    private static void ThrowProbe()
+    {
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+        throw new InvalidOperationException(Marker, new IOException("inner exception marker"));
+    }
 }

@@ -52,20 +52,27 @@ internal static partial class Program
         try
         {
             var timer = Stopwatch.StartNew();
-            nint dialog;
+            nint dialog = 0;
             nint button;
-            string message;
+            var message = "";
             while (true)
             {
-                Check(!child.HasExited && timer.Elapsed < TimeSpan.FromSeconds(45), $"{product}/{fault}: no ready fatal dialog");
+                if (child.HasExited || timer.Elapsed > TimeSpan.FromSeconds(30))
+                {
+                    var buttons = dialog == 0 ? "" : ReadChildren(dialog, "Button");
+                    throw new InvalidOperationException($"{product}/{fault}: no ready fatal dialog. Text: {message}. Buttons: {buttons}.");
+                }
                 dialog = FindDialog(product, child.Id);
-                button = dialog == 0 ? 0 : GetDlgItem(dialog, diagnostics ? 7 : 1); // IDNO / IDOK
-                message = button == 0 || IsWindowVisible(button) == 0 ? "" : ReadMessage(dialog);
-                if (message.Length != 0) break;
+                if (dialog != 0)
+                {
+                    message = ReadChildren(dialog, "Static");
+                    button = diagnostics ? GetDlgItem(dialog, 7) : FindWindowExW(dialog, 0, "Button", null);
+                    if (button != 0 && message.Length != 0 && IsWindowVisible(button) != 0) break;
+                }
                 Thread.Sleep(50);
             }
 
-            Check(message.Contains(product, StringComparison.Ordinal), $"{product}/{fault}: missing product in error dialog: {message}");
+            Check(message.Contains(product + " encountered an error and must close.", StringComparison.Ordinal), $"{product}/{fault}: unexpected dialog: {message}");
             Check(message.Contains(StartupHook.Marker, StringComparison.Ordinal) == diagnostics, $"{product}/{fault}: unexpected exception detail: {message}");
             var pattern = $"*-{child.Id}-*";
             generated.AddRange(directories.Where(Directory.Exists).SelectMany(dir => Directory.GetFiles(dir, pattern)).Where(path => !before.Contains(path)));
@@ -87,11 +94,12 @@ internal static partial class Program
             }
 
             // Acknowledge only this child's native dialog. Decline opening an interactive editor on CI.
-            Check(PostMessageW(button, 0x00F5, 0, 0) != 0, "Could not click the fatal dialog button"); // BM_CLICK
+            var posted = diagnostics ? PostMessageW(button, 0x00F5, 0, 0) : PostMessageW(dialog, 0x0010, 0, 0); // BM_CLICK / WM_CLOSE
+            Check(posted != 0, "Could not dismiss the fatal dialog");
             if (!child.WaitForExit(15000))
             {
                 var open = FindDialog(product, child.Id);
-                throw new TimeoutException($"{product}/{fault}: still running after the click. Dialog: {(open == 0 ? "(closed)" : ReadMessage(open))}");
+                throw new TimeoutException($"{product}/{fault}: still running after the click. Dialog: {(open == 0 ? "(closed)" : ReadChildren(open, "Static"))}");
             }
             Check(child.ExitCode == 1, $"{product}/{fault}: exit code {child.ExitCode}, expected 1");
             Console.WriteLine($"{product} {fault}: fatal dialog, artifacts and exit verified (diagnostics={diagnostics}).");
@@ -114,12 +122,12 @@ internal static partial class Program
         return 0;
     }
 
-    private static unsafe string ReadMessage(nint dialog)
+    private static unsafe string ReadChildren(nint dialog, string className)
     {
         var values = new List<string>();
         var buffer = new char[8192];
         nint child = 0;
-        while ((child = FindWindowExW(dialog, child, "Static", null)) != 0)
+        while ((child = FindWindowExW(dialog, child, className, null)) != 0)
         {
             fixed (char* chars = buffer)
             {
