@@ -57,6 +57,8 @@ public sealed partial class UiTests
 
         var blocked = new BlockingAnalysis();
         using var busyVm = CreateMainViewModel(blocked, new EmptyPicker(), strings, CreateOptions(strings));
+        busyVm.InspectCatalogs = true;
+        busyVm.OnlineRevocation = false;
         busyVm.DropFilesCommand.Execute(new[] { first });
         PumpUntil(() => blocked.Started.Task.IsCompleted);
         Assert.IsTrue(busyVm.IsBusy && !busyVm.DropFilesCommand.CanExecute(new[] { second }),
@@ -65,19 +67,22 @@ public sealed partial class UiTests
         busyVm.ClearCommand.Execute(null);
         Assert.IsTrue(busyVm.IsBusy && busyVm.Rows.Count == 1 && !blocked.Token.IsCancellationRequested,
             "disabled clear neither removes rows nor cancels analysis");
+        blocked.Progress!.Report(new(AnalysisStage.CheckingCatalogs, 1, 1));
+        PumpUntil(() => busyVm.ShowWaitIndicator);
+        Assert.Contains(strings["CheckingCatalogs"], busyVm.StatusText);
         busyVm.CancelCommand.Execute(null);
         Assert.IsTrue(blocked.Token.IsCancellationRequested, "cancel requests cancellation");
-        Assert.IsTrue(busyVm.IsBusy && !busyVm.ClearCommand.CanExecute(null),
+        Assert.IsTrue(busyVm.IsBusy && busyVm.ShowWaitIndicator && !busyVm.ClearCommand.CanExecute(null),
             "clear stays disabled while cancellation waits for a non-interruptible strategy");
         blocked.Release.TrySetResult();
         PumpUntil(() => !busyVm.IsBusy);
-        Assert.IsTrue(busyVm.Rows.Count == 1 && busyVm.Rows[0].State == RowStatus.Cancelled
+        Assert.IsTrue(!busyVm.ShowWaitIndicator && busyVm.Rows.Count == 1 && busyVm.Rows[0].State == RowStatus.Cancelled
             && busyVm.ClearCommand.CanExecute(null), "cancelled analysis keeps rows and enables clear");
         busyVm.ClearCommand.Execute(null);
         Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.ShowEmptyState, "clear empties the grid after cancellation finishes");
-        blocked.Progress?.Report(new AnalysisProgress(AnalysisStage.Reading, 1, 1));
+        blocked.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingSignature, 1, 1));
         DrainDispatcher();
-        Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.Progress == 0 && busyVm.CurrentFile.Length == 0,
+        Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.Progress == 0 && busyVm.CurrentFile.Length == 0 && !busyVm.ShowWaitIndicator,
             "late progress cannot restore cleared state");
     }
 
@@ -473,7 +478,7 @@ public sealed partial class UiTests
             var hash = first.SHA256;
             InvokeMenuItem(moveItem);
             PumpUntil(() => entered.IsSet);
-            Assert.IsTrue(vm.IsBusy && vm.IsProgressIndeterminate && !vm.CanMoveSelected
+            Assert.IsTrue(vm.IsBusy && vm.ShowWaitIndicator && !vm.CanMoveSelected
                 && !vm.ClearCommand.CanExecute(null) && vm.StatusText.StartsWith(strings["MovingFiles"], StringComparison.Ordinal),
                 "moving runs as a cancellable background job and disables conflicting commands");
             menu.IsOpen = false;
@@ -1405,29 +1410,45 @@ public sealed partial class UiTests
         var analysis = new ImmediateAnalysis();
         using (var vm = CreateMainViewModel(analysis, picker, strings, CreateOptions(strings), scanner))
         {
-            vm.BrowseCommand.Execute(null);
-            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1);
-            var existingRow = vm.Rows[0];
-            vm.AddFolderCommand.Execute(null);
-            PumpUntil(() => scanner.Started.Task.IsCompleted);
-            Assert.IsTrue(vm.IsBusy && vm.IsProgressIndeterminate && vm.CancelCommand.CanExecute(null)
-                && !vm.ExportCommand.CanExecute(null) && !vm.BrowseCommand.CanExecute(null)
-                && !vm.ClearCommand.CanExecute(null),
-                "folder scanning is cancellable and disables clear and concurrent file operations");
-            vm.ClearCommand.Execute(null);
-            Assert.IsTrue(vm.IsBusy && vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
-                && vm.CancelCommand.CanExecute(null), "disabled clear leaves the scan and existing rows unchanged");
-            vm.CancelCommand.Execute(null);
-            Assert.IsTrue(vm.IsBusy && !vm.ClearCommand.CanExecute(null), "clear waits for scan cancellation to finish");
-            scanner.Release.TrySetResult();
-            PumpUntil(() => !vm.IsBusy);
-            Assert.IsTrue(vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
-                && existingRow.State == RowStatus.Completed && analysis.Calls == 1
-                && !vm.IsProgressIndeterminate && !vm.HasError && vm.ClearCommand.CanExecute(null),
-                "cancelled scan adds no results, keeps the existing row and enables clear");
-            vm.ClearCommand.Execute(null);
-            Assert.IsTrue(vm.Rows.Count == 0 && vm.ShowEmptyState && !vm.ClearCommand.CanExecute(null),
-                "clear after scan cancellation removes existing rows");
+            var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                window.Show();
+                var total = (ProgressBar)window.FindName("OperationProgress");
+                var wait = (ProgressBar)window.FindName("OperationWaitIndicator");
+                vm.BrowseCommand.Execute(null);
+                PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1);
+                var existingRow = vm.Rows[0];
+                vm.AddFolderCommand.Execute(null);
+                PumpUntil(() => scanner.Started.Task.IsCompleted);
+                Assert.AreEqual(Visibility.Hidden, total.Visibility);
+                Assert.AreEqual(Visibility.Visible, wait.Visibility);
+                Assert.IsTrue(wait.IsIndeterminate);
+                Assert.AreEqual(TaskbarItemProgressState.Indeterminate, window.TaskbarItemInfo.ProgressState);
+                Assert.IsTrue(vm.IsBusy && vm.ShowWaitIndicator && vm.CancelCommand.CanExecute(null)
+                    && !vm.ExportCommand.CanExecute(null) && !vm.BrowseCommand.CanExecute(null)
+                    && !vm.ClearCommand.CanExecute(null),
+                    "folder scanning is cancellable and disables clear and concurrent file operations");
+                vm.ClearCommand.Execute(null);
+                Assert.IsTrue(vm.IsBusy && vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
+                    && vm.CancelCommand.CanExecute(null), "disabled clear leaves the scan and existing rows unchanged");
+                vm.CancelCommand.Execute(null);
+                Assert.IsTrue(vm.IsBusy && !vm.ClearCommand.CanExecute(null), "clear waits for scan cancellation to finish");
+                scanner.Release.TrySetResult();
+                PumpUntil(() => !vm.IsBusy);
+                Assert.AreEqual(Visibility.Hidden, total.Visibility);
+                Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+                Assert.IsFalse(wait.IsIndeterminate);
+                Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
+                Assert.IsTrue(vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
+                    && existingRow.State == RowStatus.Completed && analysis.Calls == 1
+                    && !vm.ShowWaitIndicator && !vm.HasError && vm.ClearCommand.CanExecute(null),
+                    "cancelled scan adds no results, keeps the existing row and enables clear");
+                vm.ClearCommand.Execute(null);
+                Assert.IsTrue(vm.Rows.Count == 0 && vm.ShowEmptyState && !vm.ClearCommand.CanExecute(null),
+                    "clear after scan cancellation removes existing rows");
+            }
+            finally { scanner.Release.TrySetResult(); window.Close(); }
         }
         var exporter = new BlockingExporter();
         var exportPicker = new TestPicker { Files = [source], Destination = Path.Combine(Path.GetTempPath(), "FileScope-operation.csv") };
@@ -1799,13 +1820,15 @@ public sealed partial class UiTests
     private static void CheckBufferedProgress(LocalizationService strings)
     {
         strings.SetCulture("en");
-        var analysis = new ControlledProgressAnalysis();
+        var releaseSecondFile = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var analysis = new ControlledProgressAnalysis(releaseSecondFile.Task);
         using var vm = CreateMainViewModel(analysis, new EmptyPicker(), strings, CreateOptions(strings));
         vm.OnlineRevocation = true;
+        vm.InspectCatalogs = true;
         vm.SignatureFilterOption = vm.SignatureFilters.Single(option =>
             option.Value.Group is { IsCatalog: false, Status: SignatureStatus.NoEmbeddedSignature });
         vm.RowsView.SortDescriptions.Add(new SortDescription(nameof(FileRowViewModel.FileName), ListSortDirection.Ascending));
-        var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+        var window = new MainWindow(vm) { Width = 1080, ShowActivated = false, ShowInTaskbar = false };
         var wrongThread = false;
         var notifications = 0;
         var ownerThread = Environment.CurrentManagedThreadId;
@@ -1820,16 +1843,24 @@ public sealed partial class UiTests
             var grid = (DataGrid)window.FindName("ResultsGrid");
             var filters = (Grid)window.FindName("FiltersPanel");
             var meter = (ProgressBar)window.FindName("OperationProgress");
+            var wait = (ProgressBar)window.FindName("OperationWaitIndicator");
+            var statusText = (TextBlock)window.FindName("OperationStatusText");
+            var currentFile = (TextBlock)window.FindName("OperationFileText");
             window.UpdateLayout();
             Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.AreEqual(0d, wait.DesiredSize.Width);
             Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
             var idleHeight = meter.DesiredSize.Height;
             Assert.IsGreaterThan(0.0, idleHeight, "The idle progress row reserves its height.");
 
-            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), "buffer-b.bin"), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
+            var longName = "buffer-b" + new string('x', 200) + ".bin";
+            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), longName), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
             PumpUntil(() => analysis.Started.Task.IsCompleted && vm.Rows[0].State == RowStatus.Running);
             window.UpdateLayout();
             Assert.AreEqual(Visibility.Visible, meter.Visibility);
+            Assert.IsFalse(meter.IsIndeterminate);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
             Assert.AreEqual(idleHeight, meter.DesiredSize.Height);
             Assert.IsTrue(!filters.IsEnabled && !grid.CanUserSortColumns && !vm.ResetFiltersCommand.CanExecute(null),
                 "filter controls and sorting pause during analysis");
@@ -1845,6 +1876,7 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.SearchText.Length == 0 && vm.StateFilter.Value == null, "programmatic filter changes cannot force mid-batch refreshes");
             for (var i = 1; i <= 20000; i++) analysis.Progress!.Report(new AnalysisProgress(AnalysisStage.Reading, i, 40000));
             PumpUntil(() => vm.Progress > 0 && vm.Rows[0].Stage == AnalysisStage.Reading);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
             Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
             Assert.AreEqual(vm.Progress / 100, window.TaskbarItemInfo.ProgressValue, 0.00001);
             Assert.IsTrue(notifications < 100 && !wrongThread && analysis.WorkerThread != ownerThread,
@@ -1857,31 +1889,62 @@ public sealed partial class UiTests
             analysis.Progress.Report(new AnalysisProgress(AnalysisStage.ReadingPeHeader, 40000, 40000));
             PumpUntil(() => vm.Rows[0].Stage == AnalysisStage.ReadingPeHeader);
             Assert.IsTrue(vm.StatusText.Contains(strings["ReadingPeHeader"], StringComparison.Ordinal), "EXE headers have their own visible phase");
-            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingSignature, 40000, 40000));
-            PumpUntil(() => vm.IsCheckingSignature);
-            Assert.AreEqual(TaskbarItemProgressState.Indeterminate, window.TaskbarItemInfo.ProgressState);
-            Assert.IsTrue(vm.IsProgressIndeterminate && vm.StatusText.Contains(strings["CheckingSignatureOnline"], StringComparison.Ordinal)
-                && vm.Rows[0].StateText == strings["CheckingSignatureOnline"],
-                "native signature checking explicitly includes online revocation without inventing network percentage progress");
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            var beforeTrust = meter.Value;
+            Assert.AreEqual(47.5d, beforeTrust, "The first of two files has reached the existing 95 % inspection milestone.");
+            foreach (var stage in new[] { AnalysisStage.CheckingSignature, AnalysisStage.CheckingCatalogs })
+            {
+                analysis.Progress.Report(new AnalysisProgress(stage, 40000, 40000));
+                PumpUntil(() => vm.Rows[0].Stage == stage);
+                window.UpdateLayout();
+                Assert.AreEqual(Visibility.Visible, wait.Visibility);
+                Assert.IsTrue(wait.IsIndeterminate);
+                Assert.AreEqual(115d, wait.ActualWidth);
+                Assert.AreEqual(8d, wait.ActualHeight);
+                var endOfText = statusText.TranslatePoint(new Point(statusText.ActualWidth, 0), window).X;
+                var left = wait.TranslatePoint(new Point(), window).X;
+                Assert.AreEqual(8d, left - endOfText, 1d, "The activity indicator immediately follows the status text.");
+                Assert.IsTrue(currentFile.TranslatePoint(new Point(), window).X >= left + wait.ActualWidth);
+                Assert.IsGreaterThan(0d, currentFile.ActualWidth);
+                Assert.AreEqual(Visibility.Visible, meter.Visibility);
+                Assert.IsFalse(meter.IsIndeterminate);
+                Assert.AreEqual(beforeTrust, meter.Value);
+                Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+                Assert.AreEqual(beforeTrust / 100, window.TaskbarItemInfo.ProgressValue, 0.00001);
+                var expected = strings[stage == AnalysisStage.CheckingSignature ? "CheckingSignatureOnline" : "CheckingCatalogsOnline"];
+                Assert.Contains(expected, vm.StatusText);
+                Assert.AreEqual(expected, vm.Rows[0].StateText);
+            }
             analysis.Release.SetResult();
+            PumpUntil(() => vm.Rows[1].State == RowStatus.Running);
+            Assert.AreEqual(AnalysisStage.OpeningFile, vm.Rows[1].Stage);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.IsFalse(wait.IsIndeterminate);
+            Assert.AreEqual(50d, meter.Value);
+            Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+            Assert.AreEqual(0.5d, window.TaskbarItemInfo.ProgressValue);
+            releaseSecondFile.SetResult();
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(vm.Rows.All(row => row.State == RowStatus.Completed) && vm.Progress == 100 && vm.CurrentFile.Length == 0,
                 "batch completion flushes all results and final progress immediately");
             Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
-            Assert.IsTrue(resets == 1 && vm.RowsView.Count == 2 && ReferenceEquals(vm.RowsView.GetItemAt(0), vm.Rows[1])
-                && filters.IsEnabled && grid.CanUserSortColumns,
-                "completion applies the existing filter and sort once and restores the controls");
+            Assert.AreEqual(1, resets, "Completion refreshes the filtered view once.");
+            Assert.AreEqual(2, vm.RowsView.Count);
+            Assert.AreSame(vm.Rows[1], vm.RowsView.GetItemAt(0), "The existing file-name sort resumes.");
+            Assert.IsTrue(filters.IsEnabled && grid.CanUserSortColumns, "Completion restores the filter and sort controls.");
             var status = vm.StatusText;
-            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.Reading, 1, 40000));
+            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingCatalogs, 40000, 40000));
             DrainDispatcher();
             Assert.AreEqual(Visibility.Hidden, meter.Visibility);
-            Assert.IsTrue(vm.Progress == 100 && vm.StatusText == status && !vm.IsProgressIndeterminate,
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.IsFalse(wait.IsIndeterminate);
+            Assert.IsTrue(vm.Progress == 100 && vm.StatusText == status && !vm.ShowWaitIndicator,
                 "late reports cannot revive a finished batch or its indeterminate indicator");
         }
-        finally { analysis.Release.TrySetResult(); window.Close(); }
+        finally { analysis.Release.TrySetResult(); releaseSecondFile.TrySetResult(); window.Close(); }
     }
 
-    private sealed class ControlledProgressAnalysis : IFileAnalysisService
+    private sealed class ControlledProgressAnalysis(Task? releaseSecondFile = null) : IFileAnalysisService
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1896,6 +1959,10 @@ public sealed partial class UiTests
                 WorkerThread = Environment.CurrentManagedThreadId;
                 Started.SetResult();
                 await Release.Task.WaitAsync(cancellationToken);
+            }
+            else if (releaseSecondFile is not null)
+            {
+                await releaseSecondFile.WaitAsync(cancellationToken);
             }
             return Result(path, options);
         }
