@@ -147,6 +147,7 @@ public sealed partial class WindowTests
                 var useSaved = (Button)dialog.FindName("UseSavedFoldersButton");
                 Assert.IsTrue(useSaved.IsVisible && useSaved.IsEnabled);
                 useSaved.Command.Execute(null);
+                WpfTestHost.PumpUntil(() => !dialog.UsesStartupItems);
                 dialog.UpdateLayout();
                 var roots = (DataGrid)dialog.FindName("RootsGrid");
                 Assert.AreEqual(strings["SearchFolders"], ((TabItem)dialog.FindName("SearchTab")).Header);
@@ -169,6 +170,7 @@ public sealed partial class WindowTests
             scanner.Finished.TrySetResult(new([], []));
             WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
             window.Close();
+            WpfTestHost.PumpUntil(() => !window.IsVisible);
         }
         CollectionAssert.AreEqual(new[] { saved }, Store.Load().Roots);
     });
