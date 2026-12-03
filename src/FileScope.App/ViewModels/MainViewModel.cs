@@ -46,6 +46,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private CurrentAnalysis? _displayedAnalysis;
     private AnalysisOptions? _runningOptions;
     private bool _applyingAnalysisPreferences;
+    private bool _refreshingRowPresentation;
     private bool _diagnosticDisplayDirty;
     // One place to tune display cadence. The worker never waits for this timer.
     public static TimeSpan StatusUpdateInterval { get; } = TimeSpan.FromMilliseconds(100);
@@ -342,8 +343,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
     private void OnHashFormatChanged(object? sender, EventArgs args)
     {
-        foreach (var row in Rows) row.SetHashFormat(Options.SelectedHashFormat.Value);
+        var format = Options.SelectedHashFormat.Value;
+        RefreshRowPresentation(row => row.SetHashFormat(format));
         RefreshView();
+    }
+
+    private void RefreshRowPresentation(Action<FileRowViewModel> refresh)
+    {
+        // The following view refresh publishes the move command and its localized label once for the selection.
+        _refreshingRowPresentation = true;
+        try { foreach (var row in Rows) refresh(row); }
+        finally { _refreshingRowPresentation = false; }
     }
 
     private bool IsChecksumSelected(ChecksumAlgorithm algorithm) =>
@@ -952,7 +962,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (sender is not FileRowViewModel row || (args.PropertyName is not (null or "" or nameof(FileRowViewModel.Diagnostic)))) return;
-        if (IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
+        if (!_refreshingRowPresentation && IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
         // Diagnostic or all-property notifications cover result, reset and signature changes.
         // Track all loaded rows, independent of filters, without rescanning a large table.
         var changed = string.IsNullOrWhiteSpace(row.Diagnostic)
@@ -1054,7 +1064,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(FileActionError));
         OnPropertyChanged(nameof(IntakeFilterError));
-        foreach (var row in Rows) row.RefreshLanguage();
+        RefreshRowPresentation(row => row.RefreshLanguage());
         foreach (var option in StateFilters) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
         OnPropertyChanged(nameof(UiLanguage));

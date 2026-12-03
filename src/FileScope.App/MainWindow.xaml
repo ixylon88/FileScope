@@ -9,7 +9,7 @@
         xmlns:infra="clr-namespace:FileScope.App.Infrastructure"
         Title="{loc:Loc WindowTitle}" Width="1700" Height="1024" MinWidth="1080" MinHeight="680" mc:Ignorable="d" 
         WindowStartupLocation="Manual" Language="{Binding UiLanguage}" Style="{StaticResource AppWindowStyle}"
-        behaviors:FileDropBehavior.Command="{Binding DropFilesCommand}">
+        behaviors:FileDropBehavior.Command="{Binding DropFilesCommand}" behaviors:FileDropBehavior.CanAcceptFiles="{Binding CanAddFiles}">
   <Window.Resources>
     <infra:BindingProxy x:Key="ViewModelProxy" Data="{Binding}" />
     <infra:StatusToneConverter x:Key="StatusToneConverter" />

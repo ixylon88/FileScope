@@ -393,8 +393,7 @@ public partial class MainWindow : Window
                 var scan = await ScanWithOverviewAsync(current, token);
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
                 await current.CompleteAsync(scan.Files, token);
-                token.ThrowIfCancellationRequested();
-                _model.Replace(scan.Files);
+                await _model.ReplaceAsync(scan.Files, token);
                 _issues = scan.Issues;
             }
             catch

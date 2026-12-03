@@ -11,7 +11,13 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
-    public bool Marked { get; set => SetProperty(ref field, value); }
+    internal int DisplayIndex { get; set; }
+    internal Action<bool>? MarkChanged { get; set; }
+    public bool Marked
+    {
+        get;
+        set { if (SetProperty(ref field, value)) MarkChanged?.Invoke(value); }
+    }
     internal RecycleResult? RecycleFailure
     {
         get;

@@ -1,5 +1,4 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using DuplicateFinder.Core.Models;
 
@@ -9,9 +8,8 @@ public enum ResultKind { AllFiles, Duplicates, Singles, Diagnostics }
 
 public sealed class ResultsViewModel : ObservableObject
 {
-    private ObservableCollection<ResultRow> _rows = [];
-    private readonly Dictionary<int, ResultGroup> _groups = [];
-    private ListCollectionView _view;
+    private ResultTable _table = new([], [], CultureInfo.CurrentCulture, CancellationToken.None);
+    private ResultListView _view;
     private string _searchText = "";
     private string _query = "";
     private ResultKind _kind;
@@ -25,7 +23,7 @@ public sealed class ResultsViewModel : ObservableObject
         var strings = LocalizationService.Instance;
         ResultKinds = Enum.GetValues<ResultKind>().Select(kind => new FilterOption<ResultKind>(kind, kind.ToString(), strings)).ToArray();
         SignatureFilters = SignatureFilter.Options(strings);
-        _view = BuildView();
+        _view = new(_table.Ordered, new());
     }
 
     public IReadOnlyList<FilterOption<ResultKind>> ResultKinds { get; }
@@ -40,9 +38,9 @@ public sealed class ResultsViewModel : ObservableObject
     public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(false), HasDuplicateGroupsInView);
 
     public int VisibleCount => View.Count;
-    public ListCollectionView View { get => _view; private set => SetProperty(ref _view, value); }
-    public IReadOnlyList<ResultRow> Rows => _rows;
-    public int MarkedCount { get; private set; }
+    public ListCollectionView View => _view;
+    public IReadOnlyList<ResultRow> Rows => _table.Rows;
+    public int MarkedCount => _table.Marks.Count;
 
     public bool IsBusy
     {
@@ -60,9 +58,27 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void Replace(IEnumerable<FoundFile> files)
     {
-        var rows = new ObservableCollection<ResultRow>(files.Select(f => new ResultRow(f, _hashFormat)));
-        _groups.Clear();
-        Install(rows);
+        var table = ResultTable.FromFiles(files, _hashFormat, View.Culture, CancellationToken.None);
+        Install(table, ResultListView.Prepare(table.Ordered, CurrentFilter.Matches, CancellationToken.None));
+    }
+
+    internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token)
+    {
+        var format = _hashFormat;
+        var culture = View.Culture;
+        var table = await Task.Run(() => ResultTable.FromFiles(files, format, culture, token), token).ConfigureAwait(true);
+        ResultFilter filter;
+        ResultListView.Display display;
+        do
+        {
+            filter = CurrentFilter;
+            display = await Task.Run(() => ResultListView.Prepare(table.Ordered, filter.Matches, token), token).ConfigureAwait(true);
+            token.ThrowIfCancellationRequested();
+        }
+        while (filter != CurrentFilter);
+
+        // The existing table, its marks and its selection survive cancellation until this single handover.
+        Install(table, display);
     }
 
     private IEnumerable<ResultGroup> DuplicateGroupsInView()
@@ -86,7 +102,7 @@ public sealed class ResultsViewModel : ObservableObject
         if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
         if (_hashFormat == format) return;
         _hashFormat = format;
-        foreach (var row in _rows) row.SetHashFormat(format);
+        foreach (var row in Rows) row.SetHashFormat(format);
         if (_query.Length != 0) RefreshView();
     }
 
@@ -94,8 +110,8 @@ public sealed class ResultsViewModel : ObservableObject
     {
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
-        foreach (var group in _groups.Values) group.Relocalize();
-        foreach (var row in _rows) row.Relocalize();
+        foreach (var group in _table.Groups.Values) group.Relocalize();
+        foreach (var row in Rows) row.Relocalize();
 
         RefreshView();
     }
@@ -107,24 +123,27 @@ public sealed class ResultsViewModel : ObservableObject
         var moved = result.Where(r => r.Moved).Select(r => r.File).ToHashSet();
         var failed = result.Where(r => !r.Moved && r.Reason != null).ToDictionary(r => r.File);
         if (failed.Count > 0) ApplyRecycleErrors(failed, updateView: moved.Count == 0);
-        if (moved.Count > 0) Install(new(_rows.Where(row => !moved.Contains(row.File))));
+        if (moved.Count > 0)
+        {
+            var table = new ResultTable(Rows.Where(row => !moved.Contains(row.File)).ToArray(), _table.Groups, View.Culture, CancellationToken.None);
+            Install(table, ResultListView.Prepare(table.Ordered, CurrentFilter.Matches, CancellationToken.None));
+        }
     }
 
     private void ApplyRecycleErrors(Dictionary<FoundFile, RecycleResult> failures, bool updateView)
     {
         var filterUsesDiagnostics = updateView && (_kind == ResultKind.Diagnostics || _query.Length > 0);
         var visibilityChanged = false;
-        for (var index = 0; index < _rows.Count; index++)
+        var filter = CurrentFilter;
+        foreach (var row in Rows)
         {
-            var row = _rows[index];
             if (!failures.TryGetValue(row.File, out var error) || error == row.RecycleFailure) continue;
 
-            var wasVisible = filterUsesDiagnostics && Matches(row);
+            var wasVisible = filterUsesDiagnostics && filter.Matches(row);
             row.RecycleFailure = error;
-            if (filterUsesDiagnostics && wasVisible != Matches(row))
+            if (filterUsesDiagnostics && wasVisible != filter.Matches(row))
             {
-                // A source Replace lets WPF add or remove only this row from the filtered group.
-                _rows[index] = row;
+                _view.SetVisible(row, !wasVisible);
                 visibilityChanged = true;
             }
         }
@@ -132,34 +151,20 @@ public sealed class ResultsViewModel : ObservableObject
         if (visibilityChanged) NotifyVisibleCountChanged();
     }
 
-    private void Install(ObservableCollection<ResultRow> rows)
+    private void Install(ResultTable table, ResultListView.Display display)
     {
-        foreach (var row in _rows) row.PropertyChanged -= MarkChanged;
-        _rows = rows;
-        var counts = rows.Where(r => r.File.Group > 0).CountBy(r => r.File.Group).ToDictionary();
-        foreach (var row in rows)
-        {
-            var number = counts.GetValueOrDefault(row.File.Group) > 1 ? row.File.Group : 0;
-            if (!_groups.TryGetValue(number, out var group))
-            {
-                group = new(number, row.File.Size);
-                _groups.Add(number, group);
-            }
-
-            row.Group = group;
-            row.PropertyChanged += MarkChanged;
-        }
-
-        MarkedCount = rows.Count(r => r.Marked);
+        var view = new ResultListView(table.Ordered, display);
+        _table.Marks.Changed -= MarkChanged;
+        _table = table;
+        _table.Marks.Changed += MarkChanged;
+        _view = view;
+        OnPropertyChanged(nameof(View));
         NotifyMarkedCountChanged();
-        View = BuildView();
         NotifyVisibleCountChanged();
     }
 
-    private void MarkChanged(object? sender, PropertyChangedEventArgs e)
+    private void MarkChanged()
     {
-        if (e.PropertyName != nameof(ResultRow.Marked) || sender is not ResultRow row) return;
-        MarkedCount += row.Marked ? 1 : -1;
         if (!_clearingMarks) NotifyMarkedCountChanged();
     }
 
@@ -169,7 +174,7 @@ public sealed class ResultsViewModel : ObservableObject
         _clearingMarks = true;
         try
         {
-            foreach (var row in _rows) row.Marked = false;
+            foreach (var row in Rows) row.Marked = false;
         }
         finally
         {
@@ -182,20 +187,6 @@ public sealed class ResultsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(MarkedCount));
         ClearMarksCommand.NotifyCanExecuteChanged();
-    }
-
-    private ListCollectionView BuildView()
-    {
-        var view = new ListCollectionView(_rows);
-        using (view.DeferRefresh())
-        {
-            view.Filter = value => Matches((ResultRow)value);
-            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ResultRow.Group)));
-            view.SortDescriptions.Add(new(nameof(ResultRow.CurrentGroup), ListSortDirection.Descending));
-            view.SortDescriptions.Add(new("File.Root.Priority", ListSortDirection.Descending));
-            view.SortDescriptions.Add(new("File.Path", ListSortDirection.Ascending));
-        }
-        return view;
     }
 
     public void Filter(string text, ResultKind kind, SignatureFilter signature)
@@ -213,7 +204,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void RefreshView()
     {
-        View.Refresh();
+        _view.Refilter(CurrentFilter.Matches);
         NotifyVisibleCountChanged();
     }
 
@@ -224,29 +215,36 @@ public sealed class ResultsViewModel : ObservableObject
         CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
-    private bool MatchesKind(ResultRow row) => _kind switch
-    {
-        ResultKind.AllFiles => true,
-        ResultKind.Duplicates => row.CurrentGroup != 0,
-        ResultKind.Singles => row.CurrentGroup == 0,
-        ResultKind.Diagnostics => row.Diagnostic != null || row.File.Streams == StreamComparison.Unknown,
-        _ => false
-    };
+    private ResultFilter CurrentFilter => new(_query, _kind, _signature);
 
-    private bool Matches(ResultRow row) => MatchesKind(row)
-        && _signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult)
-        && (_query.Length == 0 || row.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase)
-            || row.Signature.Contains(_query, StringComparison.CurrentCultureIgnoreCase)
-            || row.MatchesHash(_query)
-            || row.File.Embedded.Certificate?.Publisher.Contains(_query, StringComparison.OrdinalIgnoreCase) == true
-            || row.Diagnostic?.Contains(_query, StringComparison.OrdinalIgnoreCase) == true
-            || row.File.Catalogs?.Matches.Any(m => m.Path.Contains(_query, StringComparison.OrdinalIgnoreCase)
-                || m.Trust.Certificate?.Publisher.Contains(_query, StringComparison.OrdinalIgnoreCase) == true) == true);
+    private readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature)
+    {
+        internal bool Matches(ResultRow row)
+        {
+            var kindMatches = Kind switch
+            {
+                ResultKind.AllFiles => true,
+                ResultKind.Duplicates => row.CurrentGroup != 0,
+                ResultKind.Singles => row.CurrentGroup == 0,
+                ResultKind.Diagnostics => row.Diagnostic != null || row.File.Streams == StreamComparison.Unknown,
+                _ => false
+            };
+            var query = Query;
+            return kindMatches && Signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult)
+                && (query.Length == 0 || row.File.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || row.Signature.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                    || row.MatchesHash(query)
+                    || row.File.Embedded.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+                    || row.Diagnostic?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+                    || row.File.Catalogs?.Matches.Any(m => m.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || m.Trust.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true) == true);
+        }
+    }
 
     public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans()
     {
-        var all = CleanupPlan.Create(_rows.Select(row => row.File));
-        if (all.Items.Count == 0 || View.Count == _rows.Count) return (all, all);
+        var all = CleanupPlan.Create(Rows.Select(row => row.File));
+        if (all.Items.Count == 0 || View.Count == Rows.Count) return (all, all);
 
         // The collection view includes rows in collapsed groups. Filter only the removals
         // so each candidate keeps its reference copy from the complete scan.
@@ -255,12 +253,12 @@ public sealed class ResultsViewModel : ObservableObject
         return (filtered, all);
     }
 
-    public IReadOnlyList<CleanupItem> Manual() => _rows.Where(r => r.Marked).Select(r => new CleanupItem(r.File, null)).ToArray();
+    public IReadOnlyList<CleanupItem> Manual() => Rows.Where(r => r.Marked).Select(r => new CleanupItem(r.File, null)).ToArray();
 
     public int LastCopiesSelected()
     {
-        var singles = _rows.Count(r => r.File.Variant == 0 && r.Marked);
-        var variants = _rows.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
+        var singles = Rows.Count(r => r.File.Variant == 0 && r.Marked);
+        var variants = Rows.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
         return singles + variants.Count(group => group.All(r => r.Marked));
     }
 }
