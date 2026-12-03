@@ -305,9 +305,9 @@ Die Spalte **Diagnose** steht standardmäßig direkt hinter **Analyse**. Sie ist
 
 #### Durchlaufstatistik
 
-Die laufende Statusanzeige wird höchstens alle 100 ms aus einem Puffer aktualisiert. Sie nennt die aktuelle Datei und die Phase: Datei öffnen, gemeinsame Prüfsummenberechnung, Dateieigenschaften, EXE-Header, eingebettete Signatur oder Katalogprüfung. Bei aktivierter Online-Sperrprüfung nennt die Signaturphase diese ausdrücklich. Windows liefert innerhalb dieses nativen Aufrufs keinen zuverlässigen Prozentwert oder getrennte OCSP-/CRL-Fortschrittsmeldungen; der Balken ist dann unbestimmt. Sehr kurze Phasen dürfen zwischen zwei Anzeigezeitpunkten liegen und werden nicht nachträglich abgespielt.
+Die laufende Statusanzeige wird höchstens alle 100 ms aktualisiert. Sie nennt die aktuelle Datei und den Prüfschritt. Bei der eingebetteten Signatur und der Katalogsignatur zeigt ein kleiner, durchlaufender Balken direkt hinter dem Statustext die Wartezeit auf die Windows-Prüfung an. Das gilt für die Cacheprüfung und für die Online-Sperrprüfung. Der große Balken und das Taskleistensymbol zeigen währenddessen weiter den berechneten Gesamtfortschritt des Analysestapels. Sehr kurze Schritte können zwischen zwei Anzeigezeitpunkten liegen.
 
-Ist die gerade geprüfte Datei ausgewählt, zeigt auch ihr aufgeklappter Detailbereich den aktuellen Prüfschritt. Am Taskleistensymbol ist der Fortschritt auch bei minimiertem Fenster sichtbar. Phasen ohne bekannte Gesamtmenge erhalten einen unbestimmten Balken. Nach Abschluss oder Abbruch verschwindet er.
+Ist die gerade geprüfte Datei ausgewählt, zeigt ihr aufgeklappter Detailbereich ebenfalls den aktuellen Prüfschritt. Auch bei der Ordnersuche, beim Vorbereiten der Dateiliste, beim Export und beim Verschieben ist die kleine Warteanzeige sichtbar. Bei diesen Vorgängen läuft die Anzeige im Taskleistensymbol ebenfalls durch. Nach Abschluss oder Abbruch verschwinden die Anzeigen.
 
 Filter und Sortierung pausieren während eines Jobs; die bestehende Auswahl bleibt erhalten und wird am Ende erneut angewendet. Abschluss und Abbruch übernehmen alle bis dahin fertigen Ergebnisse sofort, ohne auf den nächsten Anzeigetakt zu warten. Alle gewählten Hashes bleiben Teil desselben Lesedurchlaufs; pro Datenblock werden sie nacheinander berechnet, weshalb die Anzeige sie als eine Phase zusammenfasst.
 

@@ -194,14 +194,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsCheckingSignature
     {
         get;
-        private set { if (SetProperty(ref field, value)) OnPropertyChanged(nameof(IsProgressIndeterminate)); }
+        private set { if (SetProperty(ref field, value)) OnPropertyChanged(nameof(ShowWaitIndicator)); }
     }
-    private bool IsFileOperation
+    public bool IsFileOperation
     {
         get;
-        set { if (SetProperty(ref field, value)) OnPropertyChanged(nameof(IsProgressIndeterminate)); }
+        private set { if (SetProperty(ref field, value)) OnPropertyChanged(nameof(ShowWaitIndicator)); }
     }
-    public bool IsProgressIndeterminate => IsCheckingSignature || IsFileOperation;
+    public bool ShowWaitIndicator => IsCheckingSignature || IsFileOperation;
     public double Progress { get; private set => SetProperty(ref field, value); }
     public string CurrentFile { get; private set => SetProperty(ref field, value); } = "";
     public string LastError { get; private set => SetProperty(ref field, value); } = "";
