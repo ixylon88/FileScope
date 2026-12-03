@@ -68,6 +68,18 @@ jobs:
         if: ${{ !inputs.reports_only }}
         run: dotnet build tests/CrashProbe -c Release
 
+      - name: Exercise final-release behavior without creating a tag
+        if: ${{ !inputs.source_sha }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'final-crash-check'
+          foreach ($product in 'FileScope', 'DuplicateFinder') {
+            dotnet publish "src/$product.App/$product.App.csproj" -c Release -r ${{ matrix.runtime }} --no-self-contained `
+              -p:FileScopeCrashDiagnostics=false --artifacts-path "$root/build" -o "$root/$product"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          dotnet run --project tests/CrashProbe -c Release --no-build -- false `
+            "$root/FileScope/FileScope.App.exe" "$root/DuplicateFinder/DuplicateFinder.App.exe"
+
       # The same script builds and runs both applications and their test projects locally and in CI.
       # Resource consistency is part of the presentation test project.
       # Each job executes WPF and native Windows checks on its own architecture.
@@ -170,17 +182,5 @@ jobs:
         if: ${{ !inputs.reports_only }}
         run: |
           dotnet run --project tests/CrashProbe -c Release --no-build -- $env:FileScopeCrashDiagnostics `
-            "artifacts/publish/FileScope/${{ matrix.runtime }}/FileScope.App.exe" `
-            "artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained/DuplicateFinder.App.exe"
-
-      - name: Exercise final-release behavior without creating a tag
-        if: ${{ !inputs.source_sha }}
-        run: |
-          $root = Join-Path $env:RUNNER_TEMP 'final-crash-check'
-          foreach ($product in 'FileScope', 'DuplicateFinder') {
-            dotnet publish "src/$product.App/$product.App.csproj" -c Release -r ${{ matrix.runtime }} --no-self-contained `
-              -p:FileScopeCrashDiagnostics=false --artifacts-path "$root/build" -o "$root/$product"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          dotnet run --project tests/CrashProbe -c Release --no-build -- false `
-            "$root/FileScope/FileScope.App.exe" "$root/DuplicateFinder/DuplicateFinder.App.exe"
+            "$PWD/artifacts/publish/FileScope/${{ matrix.runtime }}/FileScope.App.exe" `
+            "$PWD/artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained/DuplicateFinder.App.exe"

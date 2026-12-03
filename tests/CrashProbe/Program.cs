@@ -53,13 +53,18 @@ internal static partial class Program
         {
             var timer = Stopwatch.StartNew();
             nint dialog;
-            while ((dialog = FindDialog(product, child.Id)) == 0)
+            nint button;
+            string message;
+            while (true)
             {
-                Check(!child.HasExited && timer.Elapsed < TimeSpan.FromSeconds(45), $"{product}/{fault}: no fatal dialog");
+                Check(!child.HasExited && timer.Elapsed < TimeSpan.FromSeconds(45), $"{product}/{fault}: no ready fatal dialog");
+                dialog = FindDialog(product, child.Id);
+                button = dialog == 0 ? 0 : GetDlgItem(dialog, diagnostics ? 7 : 1); // IDNO / IDOK
+                message = button == 0 || IsWindowVisible(button) == 0 ? "" : ReadMessage(dialog);
+                if (message.Length != 0) break;
                 Thread.Sleep(50);
             }
 
-            var message = ReadMessage(dialog);
             Check(message.Contains(product, StringComparison.Ordinal), $"{product}/{fault}: missing product in error dialog: {message}");
             Check(message.Contains(StartupHook.Marker, StringComparison.Ordinal) == diagnostics, $"{product}/{fault}: unexpected exception detail: {message}");
             var pattern = $"*-{child.Id}-*";
@@ -82,8 +87,13 @@ internal static partial class Program
             }
 
             // Acknowledge only this child's native dialog. Decline opening an interactive editor on CI.
-            Check(PostMessageW(dialog, 0x0111, diagnostics ? 7u : 1u, 0) != 0, "Could not dismiss the fatal dialog");
-            Check(child.WaitForExit(10000) && child.ExitCode == 1, $"{product}/{fault}: expected a prompt exit with code 1");
+            Check(PostMessageW(button, 0x00F5, 0, 0) != 0, "Could not click the fatal dialog button"); // BM_CLICK
+            if (!child.WaitForExit(15000))
+            {
+                var open = FindDialog(product, child.Id);
+                throw new TimeoutException($"{product}/{fault}: still running after the click. Dialog: {(open == 0 ? "(closed)" : ReadMessage(open))}");
+            }
+            Check(child.ExitCode == 1, $"{product}/{fault}: exit code {child.ExitCode}, expected 1");
             Console.WriteLine($"{product} {fault}: fatal dialog, artifacts and exit verified (diagnostics={diagnostics}).");
         }
         finally
@@ -133,6 +143,12 @@ internal static partial class Program
     [LibraryImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial uint GetWindowThreadProcessId(nint window, out uint pid);
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint GetDlgItem(nint dialog, int id);
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int IsWindowVisible(nint window);
     [LibraryImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial int PostMessageW(nint window, uint message, nuint wParam, nint lParam);
