@@ -1,5 +1,6 @@
 using FileScope.Core.Files;
 using System.Windows;
+using System.Runtime.InteropServices;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Files;
@@ -9,7 +10,9 @@ namespace DuplicateFinder.App;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+#pragma warning disable VSTHRD100 // WPF owns the startup event.
+    protected override async void OnStartup(StartupEventArgs e)
+#pragma warning restore VSTHRD100
     {
         LocalizationService.Instance.UseApplicationResources(typeof(App).Assembly);
         base.OnStartup(e);
@@ -20,12 +23,29 @@ public partial class App : Application
         var strings = LocalizationService.Instance;
         var theme = new ThemeService(this);
         strings.SetCulture(preferences.Language);
-        Dispatcher.VerifyAccess();
         theme.Apply(preferences.Theme);
 
-        MainWindow = new MainWindow(new ResultsViewModel(), new DuplicateScanner(),
-            new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService(), journalDirectory);
-        OperationJournalReports.OnFirstRender(MainWindow, journalDirectory);
-        MainWindow.Show();
+        var window = new MainWindow(new ResultsViewModel(), new DuplicateScanner(),
+            new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService(), journalDirectory,
+            explorerMenu: ExplorerMenuRegistration.DuplicateFinder);
+        MainWindow = window;
+        OperationJournalReports.OnFirstRender(window, journalDirectory);
+        if (!ExplorerSelection.IsRequested(e.Args))
+        {
+            window.Show();
+            return;
+        }
+
+        try
+        {
+            var paths = await ExplorerSelection.ReceiveAsync(ExplorerMenuRegistration.DuplicateFinder.ClassId);
+            window.Show();
+            await window.ScanExplorerSelectionAsync(paths);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or TimeoutException or COMException or UnauthorizedAccessException)
+        {
+            if (!window.IsVisible) window.Show();
+            MessageBox.Show(window, strings.Format("ExplorerSelectionError", ex.Message), "DuplicateFinder", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 }

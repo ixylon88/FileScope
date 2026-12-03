@@ -45,11 +45,13 @@ public partial class OptionsWindow : Window
 
     public OptionsWindow(Preferences preferences) : this(preferences, FileScopeExecutable.Choose) { }
 
-    internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope)
+    internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
+        ExplorerMenuRegistration? explorerMenu = null)
     {
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
+        ExplorerOptions.Open(explorerMenu);
         ShowFileScopePath();
         Result = preferences;
         _placement = new WindowPlacement(this, preferences.OptionsWindow ?? new WindowPreferences(Width: 730, Height: 800, Maximized: false));
@@ -231,14 +233,18 @@ public partial class OptionsWindow : Window
 
     private bool TrySavePreferences(Preferences next)
     {
-        try { Result = Saving?.Invoke(next, _resetRequested) ?? next; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            ShowError("SettingsSaveError", ex.Message);
-            return false;
-        }
+        return ExplorerOptions.Commit(_resetRequested, SaveSettings);
 
-        return true;
+        bool SaveSettings()
+        {
+            try { Result = Saving?.Invoke(next, _resetRequested) ?? next; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ShowError("SettingsSaveError", ex.Message);
+                return false;
+            }
+            return true;
+        }
     }
 
     private void ResetSettings()

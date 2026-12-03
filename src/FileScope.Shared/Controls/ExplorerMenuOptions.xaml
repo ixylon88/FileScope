@@ -1,0 +1,9 @@
+<StackPanel x:Class="FileScope.Shared.Controls.ExplorerMenuOptions"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:loc="clr-namespace:FileScope.Shared.Localization" Margin="12">
+  <CheckBox x:Name="EnableEntry" Content="{loc:Loc ExplorerVerb}" />
+  <TextBlock Text="{loc:Loc ExplorerMenuHint}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
+  <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
+             Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Polite" />
+</StackPanel>

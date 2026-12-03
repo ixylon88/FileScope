@@ -19,6 +19,8 @@ Unter **Optionen → Suchordner → Ordner hinzufügen** die Suchordner wählen.
 
 DuplicateFinder speichert die Ordner mit ihren Prioritäten in `%LOCALAPPDATA%\DuplicateFinder\search-roots.json`. Beim Update übernimmt die App die vorhandene Liste aus `settings.json`. Ungültige Einträge werden einzeln übersprungen. Getrennte Netzlaufwerke und externe Datenträger bleiben eingetragen.
 
+Unter **Optionen → Kontextmenü** lässt sich **In DuplicateFinder prüfen** für das aktuelle Windows-Konto ein- und ausschalten. Nach dem Speichern öffnet der Explorer-Befehl die ausgewählten Dateien und Ordner gemeinsam in einem neuen Fenster. DuplicateFinder durchsucht ausgewählte Ordner rekursiv. Bei einzeln gewählten Dateien berücksichtigt es genau diese Dateien. Alle ausgewählten Pfade haben dieselbe Priorität. **F5** wiederholt die Auswahl in diesem Fenster. Die gespeicherte Suchordnerliste gilt weiterhin für normale Programmstarts. Unter Windows 11 findet sich der Befehl unter **Weitere Optionen anzeigen**.
+
 ## Ergebnisse und Bedienung
 
 Unter **Optionen → Suchordner → Dateigröße beim Einlesen** lassen sich eine Mindest- und eine Höchstgröße für den Hauptdatenstrom setzen. Anfangs sind beide Felder leer und alle Größen zugelassen. Jede Grenze lässt sich einzeln setzen und zählt mit. **Von 200 kB bis 1,5 MB** erfasst beispielsweise 200.000 bis 1.500.000 Byte. **Bis 0 B** findet ausschließlich leere Hauptdatenströme. Pro Feld stehen B, kB, MB und GB zur Wahl (1 kB = 1.000 Byte).
@@ -104,6 +106,8 @@ Beide Aktionen verschieben ausschließlich in den Windows-Papierkorb. Eine abgew
 Bei einer von Windows gemeldeten Dateisperre gibt es keine eigene Wartefrist und keine automatische Wiederholung der Papierkorbübergabe. Eine für die Bereinigung gesperrte oder nicht mehr überprüfbare Datei wird mit ihrem Pfad gemeldet. Andere Dateien im Stapel können weiterverarbeitet werden. Jede bestätigte Verschiebung gilt für genau eine Datei. Windows muss dafür den zugehörigen Papierkorbeintrag zurückgeben. Kann der Speicherort keinen Papierkorb bereitstellen, fordert die App keine endgültige Löschung an. **F1 → Dateien verschieben** erklärt das Verhalten auch direkt in der Anwendung. [Windows-Papierkorboperation](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itransfersource-recycleitem) · [Dateisperren und Volumegrenzen](../README.md#dateisperren-und-volumegrenzen)
 
 ## NTFS-Zusatzdatenströme und Authenticode
+
+Bei aktivierter Online-Sperrprüfung ergänzt die Statusleiste während der eingebetteten Signaturprüfung und der Katalogprüfung den Hinweis **mit Online-Sperrprüfung**. Die Datei-Anzahl und der Fortschritt bleiben sichtbar. Windows kann die Anfrage auch aus dem Cache beantworten. Beim Aufbau des lokalen Katalogindexes zeigt DuplicateFinder den normalen Indizierungsstatus.
 
 Im aufgeklappten Detailfeld zeigt eine einzelne ausgewählte Datei auch die gespeicherten Herkunftsangaben. Das funktioniert ebenso bei Einzeldateien. Dieser Lesezugriff erfolgt erst bei der Auswahl und ist unabhängig vom byteweisen Duplikatvergleich. [Reihenfolge und Bedeutung der Herkunftsfelder](../README.md#dateiherkunft-aus-zoneidentifier)
 

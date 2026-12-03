@@ -86,6 +86,16 @@ public sealed class DuplicateScanner : IDuplicateScanner
             {
                 ReportSearch(root.Path);
                 FileAccessChecks.CheckPath(root.Path);
+                if (root.AcceptFile)
+                {
+                    var selected = new FileInfo(root.Path);
+                    if ((selected.Attributes & FileAttributes.Directory) == 0)
+                    {
+                        var folder = new SearchRoot(selected.DirectoryName!, root.Priority);
+                        IncludeFile(new(root.Path, selected.Attributes, new(default, selected.Length, selected.LastWriteTimeUtc, 0, null)), folder);
+                        continue;
+                    }
+                }
                 if (completedDirectories?.Contains(root.Path) == true) continue;
 
                 var (directoryIssues, _) = scanner.WalkDirectories(root.Path, ReadDirectory, ReportSearch, completedDirectories, token);
@@ -103,25 +113,30 @@ public sealed class DuplicateScanner : IDuplicateScanner
                             continue;
                         }
 
-                        seen++;
-                        if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(entry.Path);
-                        if (entry.Stamp is not { } listed)
-                        {
-                            if (!paths.Add(entry.Path)) continue;
-                            var file = new FoundFile(entry.Path, root);
-                            RecordIntakeError(file, entry.Error ?? new IOException($"Reparse point: {entry.Path}"), sizes, issues);
-                            if (sizes == default) files.Add(file);
-                            continue;
-                        }
-
-                        // A loose catalog's own size is independent of the files it describes.
-                        var inRange = sizes.Includes(listed.Length);
-                        if (catalogs != null && CatalogSearch.IsCatalogPath(entry.Path))
-                            catalogs.Remember(entry.Path, inRange && listed.Key.Id != Guid.Empty ? listed.Key : null);
-                        if (!inRange || !paths.Add(entry.Path)) continue;
-                        if (listed.Key.Id != Guid.Empty && !identities.Add(listed.Key)) continue;
-                        files.Add(new FoundFile(entry.Path, root, _facts) { Stamp = listed });
+                        IncludeFile(entry, root);
                     }
+                }
+
+                void IncludeFile(ListedEntry entry, SearchRoot folder)
+                {
+                    seen++;
+                    if (progress != null && updateClock.ElapsedMilliseconds >= 150) ReportSearch(entry.Path);
+                    if (entry.Stamp is not { } listed)
+                    {
+                        if (!paths.Add(entry.Path)) return;
+                        var file = new FoundFile(entry.Path, folder);
+                        RecordIntakeError(file, entry.Error ?? new IOException($"Reparse point: {entry.Path}"), sizes, issues);
+                        if (sizes == default) files.Add(file);
+                        return;
+                    }
+
+                    // A loose catalog's own size is independent of the files it describes.
+                    var inRange = sizes.Includes(listed.Length);
+                    if (catalogs != null && CatalogSearch.IsCatalogPath(entry.Path))
+                        catalogs.Remember(entry.Path, inRange && listed.Key.Id != Guid.Empty ? listed.Key : null);
+                    if (!inRange || !paths.Add(entry.Path)) return;
+                    if (listed.Key.Id != Guid.Empty && !identities.Add(listed.Key)) return;
+                    files.Add(new FoundFile(entry.Path, folder, _facts) { Stamp = listed });
                 }
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
@@ -412,6 +427,8 @@ public sealed class DuplicateScanner : IDuplicateScanner
         {
             if (options.Embedded)
             {
+                if (options.Revocation == RevocationMode.Online)
+                    progress?.Report(new(ScanStage.Signature, file.Path, completed, total) { OnlineRevocation = true });
                 try { file.Embedded = _signatures.Inspect(input, file.Path, options.Revocation, token); }
                 catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
                 Report(ScanStage.Signature, completed + 1);

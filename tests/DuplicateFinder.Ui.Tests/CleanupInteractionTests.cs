@@ -62,6 +62,13 @@ public sealed partial class WindowTests
                     }
                     if (language == "de" && counted)
                         Assert.EndsWith(total == 1 ? " (1 Datei)" : " (123 Dateien)", status.Text);
+                    if (stage is ScanStage.Signature or ScanStage.Catalog)
+                    {
+                        scanner.Progress.Report(new(stage, path, 1, total) { OnlineRevocation = true });
+                        WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, strings.Format("StageOnlineRevocation", text)));
+                        Assert.AreEqual(1d, meter.Value);
+                        Assert.IsFalse(meter.IsIndeterminate);
+                    }
                 }
             }
         }
@@ -101,11 +108,42 @@ public sealed partial class WindowTests
         Assert.IsTrue(window.IssuesCommand.CanExecute(null));
     });
 
+    [TestMethod]
+    public Task RepeatingAnExplorerScanUsesTheSelectionAndPreservesSavedFolders() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var saved = new SearchRoot(@"C:\saved", 8);
+        var paths = new[] { Path.Combine(_settingsFolder, "one.bin"), Path.Combine(_settingsFolder, "another folder") };
+        Store.Save(new Preferences { Roots = [saved] });
+        var scanner = new FinishingScanner();
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load(), scanner: scanner);
+        try
+        {
+            var first = window.ScanExplorerSelectionAsync(paths);
+            WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+            CollectionAssert.AreEqual(Array.ConvertAll(paths, SearchRoot.FromExplorer), scanner.Roots.ToArray());
+            scanner.Finished.SetResult(new([], []));
+            WpfTestHost.PumpUntil(() => first.IsCompleted);
+            first.GetAwaiter().GetResult();
+            scanner.NextRun();
+            window.ScanCommand.Execute(null);
+            WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+            CollectionAssert.AreEqual(paths, scanner.Roots.Select(r => r.Path).ToArray());
+        }
+        finally
+        {
+            scanner.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+            window.Close();
+        }
+        CollectionAssert.AreEqual(new[] { saved }, Store.Load().Roots);
+    });
+
     private sealed class FinishingScanner : IDuplicateScanner
     {
         internal TaskCompletionSource Started { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource<ScanResult> Finished { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal IProgress<ScanProgress>? Progress { get; private set; }
+        internal IReadOnlyList<SearchRoot> Roots { get; private set; } = [];
 
         internal void NextRun()
         {
@@ -116,6 +154,7 @@ public sealed partial class WindowTests
         public Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
             IProgress<ScanProgress>? progress = null, CancellationToken token = default)
         {
+            Roots = roots;
             Progress = progress;
             Started.TrySetResult();
             return Finished.Task;

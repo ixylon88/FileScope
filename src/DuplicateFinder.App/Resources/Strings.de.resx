@@ -432,4 +432,10 @@
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>Noch kein FileScope-Pfad ausgewählt.</value>
   </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>In DuplicateFinder prüfen</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · mit Online-Sperrprüfung …</value>
+  </data>
 </root>

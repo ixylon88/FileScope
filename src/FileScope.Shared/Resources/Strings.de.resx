@@ -491,4 +491,16 @@
   <data name="ConfirmFactoryReset" xml:space="preserve">
     <value>Alle gespeicherten Einstellungen dieser App auf die Werte des ersten Starts zurücksetzen?</value>
   </data>
+  <data name="ExplorerMenuTitle" xml:space="preserve">
+    <value>Kontextmenü</value>
+  </data>
+  <data name="ExplorerMenuHint" xml:space="preserve">
+    <value>Diesen Befehl im Windows-Explorer für ausgewählte Dateien und Ordner dieses Benutzerkontos anzeigen. Die Änderung wird mit „Speichern“ übernommen.</value>
+  </data>
+  <data name="ExplorerMenuError" xml:space="preserve">
+    <value>Das Explorer-Kontextmenü konnte nicht aktualisiert werden. {0}</value>
+  </data>
+  <data name="ExplorerSelectionError" xml:space="preserve">
+    <value>Die Explorer-Auswahl konnte nicht übernommen werden. {0}</value>
+  </data>
 </root>

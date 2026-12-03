@@ -1,0 +1,115 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace FileScope.Shared.Services;
+
+/// <summary>Owns one per-user Explorer verb and its out-of-process selection handler.</summary>
+public sealed partial class ExplorerMenuRegistration
+{
+    public static ExplorerMenuRegistration FileScope { get; } = ForApp("FileScope", new("17C52448-8842-4413-AAD1-6E17231CA1F4"));
+    public static ExplorerMenuRegistration DuplicateFinder { get; } = ForApp("DuplicateFinder", new("394794BF-74CA-43B1-9310-2E19316A66CC"));
+
+    private readonly string _verb;
+    private readonly string _server;
+    private readonly string _executable;
+    private readonly bool _notifyShell;
+    public Guid ClassId { get; }
+
+    private static ExplorerMenuRegistration ForApp(string app, Guid id)
+    {
+        var executable = Path.Combine(AppContext.BaseDirectory, app + ".App.exe");
+        if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == app + ".App" && Environment.ProcessPath is { } running
+            && !string.Equals(Path.GetFileName(running), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            executable = running;
+        }
+        return new(app, id, executable, @"Software\Classes", notifyShell: true);
+    }
+
+    internal ExplorerMenuRegistration(string app, Guid id, string executable, string classes, bool notifyShell = false)
+    {
+        ClassId = id;
+        _verb = $@"{classes}\AllFilesystemObjects\shell\{app}.Inspect";
+        _server = $@"{classes}\CLSID\{id:B}";
+        _executable = executable;
+        _notifyShell = notifyShell;
+    }
+
+    private sealed record Entry(string Label, string Executable);
+
+    private Entry? Read(out bool hasKeys)
+    {
+        using var verb = Registry.CurrentUser.OpenSubKey(_verb);
+        using var clsid = Registry.CurrentUser.OpenSubKey(_server);
+        using var server = clsid?.OpenSubKey("LocalServer32");
+        using var target = verb?.OpenSubKey("DropTarget");
+        hasKeys = verb is not null || clsid is not null;
+        return Guid.TryParse(target?.GetValue("Clsid") as string, out var id) && id == ClassId
+            && verb?.GetValue("MUIVerb") is string label && server?.GetValue("ServerExecutable") is string executable
+            ? new(label, executable) : null;
+    }
+
+    internal bool Enabled => Read(out _) is not null;
+
+    // A null choice only refreshes the label of an existing registration after a language change.
+    internal bool Commit(bool? enabled, string label, Func<bool> saveOptions)
+    {
+        using var mutex = new Mutex(false, $@"Local\FileScope.ExplorerMenu.{ClassId:N}");
+        try { if (!mutex.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException("Explorer menu is busy."); }
+        catch (AbandonedMutexException) { /* The owner exited. Read the actual registration below. */ }
+
+        try
+        {
+            var before = Read(out var hasKeys);
+            var after = enabled switch
+            {
+                true => new Entry(label, _executable),
+                false => null,
+                null => before is null ? null : before with { Label = label }
+            };
+            if (before == after && (before is not null || !hasKeys)) return saveOptions();
+            if (enabled == true && !File.Exists(_executable)) throw new FileNotFoundException(null, _executable);
+
+            try
+            {
+                Write(after);
+                if (saveOptions()) return true;
+            }
+            catch
+            {
+                Write(before);
+                throw;
+            }
+            Write(before);
+            return false;
+        }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    private void Write(Entry? entry)
+    {
+        if (entry is null)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(_verb, throwOnMissingSubKey: false);
+            Registry.CurrentUser.DeleteSubKeyTree(_server, throwOnMissingSubKey: false);
+        }
+        else
+        {
+            // Publish the menu item only after Explorer can activate its handler.
+            using var server = Registry.CurrentUser.CreateSubKey(_server + @"\LocalServer32");
+            server.SetValue(null, $"\"{entry.Executable}\" {ExplorerSelection.Argument}");
+            server.SetValue("ServerExecutable", entry.Executable);
+            using var verb = Registry.CurrentUser.CreateSubKey(_verb);
+            verb.SetValue("MUIVerb", entry.Label);
+            verb.SetValue("Icon", $"\"{entry.Executable}\",0");
+            verb.SetValue("MultiSelectModel", "Player");
+            using var target = verb.CreateSubKey("DropTarget");
+            target.SetValue("Clsid", ClassId.ToString("B"));
+        }
+        if (_notifyShell) SHChangeNotify(0x08000000, 0, 0, 0); // SHCNE_ASSOCCHANGED
+    }
+
+    [LibraryImport("shell32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial void SHChangeNotify(int eventId, uint flags, nint item1, nint item2);
+}

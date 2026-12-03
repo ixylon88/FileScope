@@ -7,7 +7,12 @@ using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Core.Models;
 
-public sealed record SearchRoot(string Path, int Priority);
+public sealed record SearchRoot(string Path, int Priority)
+{
+    // Saved search roots are directories. An Explorer selection can also name an individual file.
+    internal bool AcceptFile { get; private init; }
+    public static SearchRoot FromExplorer(string path) => new(path, 0) { AcceptFile = true };
+}
 public sealed record ScanIssue(string Path, string Reason)
 {
     public MissingPath? NotFound { get; init; }
@@ -16,6 +21,7 @@ public sealed record ScanIssue(string Path, string Reason)
 }
 public sealed record ScanProgress(string Stage, string Path, int Completed, int Total)
 {
+    public bool OnlineRevocation { get; init; }
     public double? FileFraction { get; init; }
     public int FilesOfSize { get; init; }
     public long SizeInBytes { get; init; }

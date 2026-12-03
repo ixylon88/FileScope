@@ -717,4 +717,7 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="ExportTabTitle" xml:space="preserve">
     <value>Export</value>
   </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>Check in FileScope</value>
+  </data>
 </root>

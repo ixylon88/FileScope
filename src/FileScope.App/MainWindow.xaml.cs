@@ -10,13 +10,15 @@ public partial class MainWindow : Window
 {
     private readonly OptionsViewModel _options;
     private readonly WindowPlacement _placement;
+    private readonly ExplorerMenuRegistration? _explorerMenu;
 
     public RelayCommand OptionsCommand => field ??= new(OpenOptions);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
 
-    public MainWindow(MainViewModel viewModel)
+    public MainWindow(MainViewModel viewModel, ExplorerMenuRegistration? explorerMenu = null)
     {
         _options = viewModel.Options;
+        _explorerMenu = explorerMenu;
 
         InitializeComponent();
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
@@ -54,7 +56,7 @@ public partial class MainWindow : Window
     private void OpenOptions()
     {
         var restoreWidths = ColumnLayoutBehavior.CaptureWidths(ResultsGrid);
-        var dialog = new OptionsWindow(_options) { Owner = this };
+        var dialog = new OptionsWindow(_options, _explorerMenu) { Owner = this };
         dialog.ShowDialog();
         if (dialog.RestoredDefaults) _placement.RestoreDefaults();
         if (!dialog.ChangesSaved) restoreWidths();

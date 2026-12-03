@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup;
     private readonly string _journalDirectory;
     private readonly SettingsStore _store;
+    private readonly ExplorerMenuRegistration? _explorerMenu;
     private readonly IThemeService _theme;
     private readonly WindowPlacement _placement;
     private readonly FileShellCommands<ResultRow> _fileActions;
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
     private FileScopeExecutable.MenuIcon? _fileScopeIcon;
     private int _fileScopeIconRequest;
     private Preferences _preferences;
+    private SearchRoot[]? _explorerSelection;
     private IReadOnlyList<ScanIssue> _issues = [];
     private CancellationTokenSource? _job;
     private readonly LatestProgress _progress = new();
@@ -59,12 +61,13 @@ public partial class MainWindow : Window
     public RelayCommand IssuesCommand => field ??= new(ShowIssues, () => _job is null && _issues.Count > 0);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
 
-    private bool CanScan => _job is null && _preferences.Roots.Length > 0;
+    private SearchRoot[] GetScanRoots() => _explorerSelection ?? _preferences.Roots;
+    private bool CanScan => _job is null && GetScanRoots().Length > 0;
     private bool CanClean => _job is null && _model.Rows.Count > 0;
 
     public MainWindow(ResultsViewModel model, IDuplicateScanner scanner, CleanupService cleanup,
         Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory,
-        Func<string[], Task>? openInFileScope = null)
+        Func<string[], Task>? openInFileScope = null, ExplorerMenuRegistration? explorerMenu = null)
     {
         _model = model;
         _scanner = scanner;
@@ -72,6 +75,7 @@ public partial class MainWindow : Window
         _journalDirectory = journalDirectory;
         _preferences = preferences;
         _store = store;
+        _explorerMenu = explorerMenu;
         _theme = theme;
         _openInFileScope = openInFileScope ?? OpenInFileScopeAsync;
 
@@ -249,7 +253,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.VerifyAccess();
         var original = _preferences;
-        var dialog = new OptionsWindow(original) { Owner = this };
+        var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
         dialog.Saving += (next, reset) =>
         {
@@ -322,6 +326,13 @@ public partial class MainWindow : Window
         PathColumnWidth.Apply(PathColumn, automatic);
     }
 
+    internal Task ScanExplorerSelectionAsync(string[] paths)
+    {
+        if (_job is not null || paths.Length == 0) return Task.CompletedTask;
+        _explorerSelection = Array.ConvertAll(paths, SearchRoot.FromExplorer);
+        return StartScanAsync(null);
+    }
+
     private Task StartScanAsync(object? parameter)
     {
         return RunJobAsync(async token =>
@@ -332,7 +343,7 @@ public partial class MainWindow : Window
             SetOverview(current);
             try
             {
-                var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
+                var scan = await Task.Run(() => _scanner.ScanAsync(GetScanRoots(), _preferences.Search, _progress, token), token);
                 token.ThrowIfCancellationRequested();
                 PublishCandidates(_progress.TakeCandidates() ?? scan.CandidateGroups);
                 _progress.Take();
@@ -459,7 +470,7 @@ public partial class MainWindow : Window
 
     private void Summary(bool cancelled = false)
     {
-        var empty = _preferences.Roots.Length == 0;
+        var empty = GetScanRoots().Length == 0;
         var text = empty ? Strings["StartHint"] :
             Strings.Format("Summary", _model.VisibleCount, _model.Rows.Count, _model.MarkedCount, _issues.Count);
         if (cancelled) SetStatus(ScanStage.Cancelled, Strings["Row_Cancelled"] + " · " + text);
@@ -482,6 +493,7 @@ public partial class MainWindow : Window
                 => Strings.Format(update.Total == 1 ? "StageOneFile" : "StageFiles", Strings[key], update.Total),
             _ => Strings[key]
         };
+        if (update.OnlineRevocation) stage = Strings.Format("StageOnlineRevocation", stage);
         var showPath = update.Stage is ScanStage.Search or ScanStage.Metadata or ScanStage.Compare or ScanStage.CompareStreams or ScanStage.Recycle;
         SetStatus(update.Stage, stage, update.Path, showPath);
         Meter.IsIndeterminate = update.Total == 0;

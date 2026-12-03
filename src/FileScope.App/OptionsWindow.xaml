@@ -88,6 +88,9 @@
                      Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
         </StackPanel>
       </TabItem>
+      <TabItem x:Name="ExplorerTab" Header="{loc:Loc ExplorerMenuTitle}">
+        <shared:ExplorerMenuOptions x:Name="ExplorerOptions" />
+      </TabItem>
     </TabControl>
 
     <shared:OptionsFooterHost x:Name="DialogFooter" Grid.Row="2" ErrorText="{Binding SettingsError}"

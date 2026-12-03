@@ -432,4 +432,10 @@
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>No FileScope path selected.</value>
   </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>Check in DuplicateFinder</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · including online revocation check…</value>
+  </data>
 </root>

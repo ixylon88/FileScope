@@ -432,4 +432,10 @@
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>尚未选择 FileScope 路径。</value>
   </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>在 DuplicateFinder 中检查</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · 含联机吊销检查…</value>
+  </data>
 </root>

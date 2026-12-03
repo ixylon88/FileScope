@@ -16,6 +16,13 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task ExplorerOptionsSaveCancelAndResetOnlyDuplicateFindersVerb() => WpfTestHost.RunAsync((_, _) =>
+    {
+        ExplorerMenuChecks.Check("DuplicateFinder", registration =>
+            new OptionsWindow(Store.Load(), (_, _) => null, registration));
+    });
+
+    [TestMethod]
     public Task SavingTheFolderEditorAdoptsConcurrentAdditionsAndCancelKeepsPriorities() => WpfTestHost.RunAsync((app, _) =>
     {
         var archive = new SearchRoot(_settingsFolder, 2);

@@ -18,10 +18,11 @@ public partial class OptionsWindow : Window
     internal bool ChangesSaved { get; private set; }
     internal bool RestoredDefaults { get; private set; }
 
-    public OptionsWindow(OptionsViewModel options)
+    public OptionsWindow(OptionsViewModel options, ExplorerMenuRegistration? explorerMenu = null)
     {
         _options = options;
         InitializeComponent();
+        ExplorerOptions.Open(explorerMenu);
         options.BeginEdit();
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
@@ -57,12 +58,12 @@ public partial class OptionsWindow : Window
         var placement = _placement.Capture();
         if (_resetRequested)
         {
-            RestoredDefaults = ChangesSaved = _options.TryRestoreDefaults();
+            RestoredDefaults = ChangesSaved = ExplorerOptions.Commit(true, _options.TryRestoreDefaults);
             e.Cancel = !ChangesSaved;
         }
         else if (_saveRequested)
         {
-            ChangesSaved = _options.TryCommitEdit(placement, _placement.OpeningPlacement);
+            ChangesSaved = ExplorerOptions.Commit(false, () => _options.TryCommitEdit(placement, _placement.OpeningPlacement));
             e.Cancel = !ChangesSaved;
         }
         else
