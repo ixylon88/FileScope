@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Security;
+using System.Text.Json.Serialization;
 
 namespace FileScope.Core.Files;
 
+[JsonConverter(typeof(JsonStringEnumConverter<FileMoveOutcome>))]
 public enum FileMoveOutcome
 {
     Moved, TargetExists, AlreadyInFolder, SourceMissing, SourceLink, TargetLink, TargetListed, Cancelled, Failed,
@@ -79,7 +81,7 @@ public sealed class FileMoveService : IFileMoveService
                     result = result with { Unconfirmed = true };
                 results.Add(result);
                 if (result.Outcome != FileMoveOutcome.Cancelled)
-                    journal?.Finish(index, result.Outcome == FileMoveOutcome.Moved, result.Detail);
+                    journal?.Finish(index, result);
             }
             catch (IOException) when (journal?.WriteError != null)
             {

@@ -43,4 +43,5 @@ public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason, b
 {
     public MissingPath? NotFound { get; init; }
     public IReadOnlyList<string> MissingCopies { get; init; } = [];
+    public IReadOnlyList<string> ChangedCopies { get; init; } = [];
 }

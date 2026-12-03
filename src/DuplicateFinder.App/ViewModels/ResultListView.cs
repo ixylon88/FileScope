@@ -28,7 +28,7 @@ internal sealed class ResultListView : ListCollectionView
 
     public override ReadOnlyObservableCollection<object> Groups => _groupView;
 
-    internal static Display Prepare(IEnumerable<ResultRow> ordered, Predicate<ResultRow> matches, CancellationToken token)
+    internal static Display Prepare(ResultRow.SearchEntry[] ordered, Predicate<ResultRow.SearchEntry> matches, CancellationToken token)
     {
         var display = new Display();
         RowGroup? group = null;
@@ -38,18 +38,17 @@ internal sealed class ResultListView : ListCollectionView
             if (!matches(row)) continue;
             if (group is null || group.Name != row.Group)
             {
-                group = new(row.Group!);
+                group = new(row.Group);
                 display.Groups.Add(group);
             }
-            group.InsertRow(group.ItemCount, row);
-            display.Rows.Add(row);
+            group.InsertRow(group.ItemCount, row.Row);
+            display.Rows.Add(row.Row);
         }
         return display;
     }
 
-    internal void Refilter(Predicate<ResultRow> matches)
+    internal void Apply(Display display)
     {
-        var display = Prepare(_ordered, matches, CancellationToken.None);
         _groups = display.Groups;
         _groupView = new(_groups);
         _visible.ResetTo(display.Rows);
@@ -98,10 +97,11 @@ internal sealed class ResultListView : ListCollectionView
 
     internal sealed class VisibleRows : ObservableCollection<ResultRow>
     {
-        internal void ResetTo(IEnumerable<ResultRow> rows)
+        internal void ResetTo(VisibleRows rows)
         {
-            Items.Clear();
-            foreach (var row in rows) Items.Add(row);
+            var items = (List<ResultRow>)Items;
+            items.Clear();
+            items.AddRange(rows);
             OnPropertyChanged(new(nameof(Count)));
             OnPropertyChanged(new("Item[]"));
             OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));

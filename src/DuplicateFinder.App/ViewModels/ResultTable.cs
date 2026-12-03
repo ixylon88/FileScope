@@ -8,10 +8,14 @@ internal sealed class ResultTable
 {
     internal List<ResultRow> Rows { get; }
     internal SortedSet<ResultRow> Ordered { get; }
+    private ResultRow.SearchEntry[]? _searchRows;
+    internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= Ordered.Select(row => row.ForSearch()).ToArray();
+    internal void InvalidateSearchRows() => _searchRows = null;
     internal Dictionary<int, ResultGroup> Groups { get; } = [];
     internal MarkedRows Marks { get; } = new();
     internal Dictionary<FoundFile, ResultRow> ByFile { get; } = [];
-    internal HashSet<string> MissingPaths { get; } = new(StringComparer.Ordinal);
+    internal HashSet<string> UnavailableCopies { get; } = new(StringComparer.Ordinal);
+    internal HashSet<string> UnconfirmedTransfers { get; } = new(StringComparer.Ordinal);
     private readonly Dictionary<int, HashSet<ResultRow>> _members = [];
 
     internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture, CancellationToken token)
@@ -32,7 +36,7 @@ internal sealed class ResultTable
         {
             token.ThrowIfCancellationRequested();
             ByFile.Add(row.File, row);
-            if (row.File.NotFound?.Path is { } missing) MissingPaths.Add(missing);
+            if (row.File.NotFound?.Path is { } missing) UnavailableCopies.Add(missing);
             if (row.File.Group == 0) continue;
             if (!_members.TryGetValue(row.File.Group, out var members)) _members.Add(row.File.Group, members = []);
             members.Add(row);

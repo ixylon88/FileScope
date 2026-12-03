@@ -7,6 +7,20 @@ namespace DuplicateFinder.Tests;
 public sealed partial class DuplicateTests
 {
     [TestMethod]
+    public async Task AReplacedPreferredKeeperIsReportedEvenWhenTheAlternateSucceeds()
+    {
+        var (item, _) = await PlanWithTiedKeepers();
+        var preferred = item.Keeper!.Path;
+        File.WriteAllText(preferred, "edit");
+        _facts.Keys[preferred] = new(1, Guid.NewGuid());
+
+        var result = new CleanupService(new Bin(), _facts).Execute([item]).Single();
+        Assert.IsTrue(result.Moved, result.Reason);
+        CollectionAssert.AreEqual(new[] { preferred }, result.ChangedCopies.ToArray());
+        Assert.IsEmpty(result.MissingCopies);
+    }
+
+    [TestMethod]
     public async Task AMovedKeeperCanBeReplacedByATiedCopyOutsideTheCleanupFilter()
     {
         var (item, other) = await PlanWithTiedKeepers();

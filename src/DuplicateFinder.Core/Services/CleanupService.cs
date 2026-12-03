@@ -50,6 +50,7 @@ public sealed class CleanupService
     private RecycleResult RecycleOne(CleanupItem item, FileOperationJournal? journal, int index, CancellationToken token)
     {
         List<string>? missingCopies = null;
+        List<string>? changedCopies = null;
         RecycleResult result;
         try
         {
@@ -63,11 +64,17 @@ public sealed class CleanupService
             // The missing path may be a keeper or a named stream, rather than the candidate.
             result = new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true) { NotFound = MissingPath.From(ex) };
         }
+        if (changedCopies != null) result = result with { ChangedCopies = changedCopies.AsReadOnly() };
         return missingCopies == null ? result : result with { MissingCopies = missingCopies.AsReadOnly() };
 
         FileStream OpenCopy(FoundFile file, bool movable)
         {
             try { return FileAccessChecks.OpenVerified(file, _facts, movable); }
+            catch (ChangedScanFileException)
+            {
+                (changedCopies ??= []).Add(file.Path);
+                throw;
+            }
             catch (Exception ex) when (MissingPath.From(ex) != null)
             {
                 // This open verifies a base file. Preserve the evidence even if an alternate keeper succeeds.

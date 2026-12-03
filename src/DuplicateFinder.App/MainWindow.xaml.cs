@@ -65,7 +65,7 @@ public partial class MainWindow : Window
 
     private SearchRoot[] GetScanRoots() => _explorerSelection ?? _preferences.Roots;
     private bool CanScan => _job is null && GetScanRoots().Length > 0;
-    private bool CanClean => _job is null && _model.Rows.Count > 0;
+    private bool CanClean => _job is null && !_model.IsFiltering && _model.Rows.Count > 0;
 
     public MainWindow(ResultsViewModel model, IDuplicateScanner scanner, CleanupService cleanup,
         Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory,
@@ -105,6 +105,7 @@ public partial class MainWindow : Window
         _model.SetHashFormat(_preferences.HashFormat);
         SetPathWidth(_preferences.PathAutoWidth);
         _model.PropertyChanged += ModelChanged;
+        _model.FilterFailed += ShowError;
 
         UpdateButtons();
         Summary();
@@ -112,6 +113,7 @@ public partial class MainWindow : Window
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ResultsViewModel.IsFiltering)) CleanCommand.NotifyCanExecuteChanged();
         if (e.PropertyName == nameof(ResultsViewModel.MarkedCount)) UpdateButtons();
         if (_job is null && e.PropertyName is nameof(ResultsViewModel.MarkedCount) or nameof(ResultsViewModel.VisibleCount))
             Summary();
@@ -606,6 +608,8 @@ public partial class MainWindow : Window
     {
         _timer.Stop();
         _model.PropertyChanged -= ModelChanged;
+        _model.FilterFailed -= ShowError;
+        _model.CancelPendingSearch();
 
         base.OnClosed(e);
     }

@@ -32,18 +32,17 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         }
     }
 
-    public string? Diagnostic
-    {
-        get
-        {
-            var error = RecycleFailure is { } failure
-                ? FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings)
-                : FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings);
-            var catalog = CatalogPresentation.IncompleteDiagnostic(File.Catalogs, Strings);
-            if (catalog is null) return error;
+    public string? Diagnostic => FormatDiagnostic(RecycleFailure, Strings);
 
-            return error is null ? catalog : $"{error} — {catalog}";
-        }
+    internal string? FormatDiagnostic(RecycleResult? failure, LocalizationService strings)
+    {
+        var error = failure != null
+            ? FileDiagnosticText.Format(failure.NotFound, failure.Reason, strings)
+            : FileDiagnosticText.Format(File.NotFound, File.Diagnostic, strings);
+        var catalog = CatalogPresentation.IncompleteDiagnostic(File.Catalogs, strings);
+        if (catalog is null) return error;
+
+        return error is null ? catalog : $"{error} — {catalog}";
     }
 
     public ResultGroup? Group
@@ -65,8 +64,9 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     public int CurrentGroup => Group?.Number ?? 0;
     public string Streams => Strings["Streams_" + (CurrentGroup == 0 ? StreamComparison.Unmatched : File.Streams)];
     public StatusTone SignatureTone => SignatureGroup.ToneFor(File.Embedded.Status);
-    public string Signature => SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(Strings)
-        ?? Strings["Signature_CheckFailed"];
+    public string Signature => FormatSignature(Strings);
+    internal string FormatSignature(LocalizationService strings) =>
+        SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(strings) ?? strings["Signature_CheckFailed"];
     public string Sha256 => _hashes.Formatted.GetValueOrDefault(ChecksumAlgorithm.SHA256, "");
     public string ModifiedText => Strings.FormatModificationTime(File.ModifiedUtc);
     public CatalogPresentation CatalogResult { get; } = CatalogPresentation.From(file.Catalogs);
@@ -131,7 +131,9 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         OnPropertyChanged(nameof(Details));
     }
 
-    internal bool MatchesHash(string text) => _hashes.Matches(text);
+    // A running filter can outlive a recycle result or a change of hash format.
+    internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes);
+    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes);
 
     internal void Relocalize()
     {

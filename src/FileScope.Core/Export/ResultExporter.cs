@@ -1,5 +1,3 @@
-using FileScope.Core.Files;
-
 namespace FileScope.Core.Export;
 
 public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies) : IResultExporter
@@ -24,8 +22,9 @@ public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies
         }
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
-        var allowReplacement = options.AllowOverwrite && File.Exists(destination);
-        var originalId = allowReplacement && OperatingSystem.IsWindows() ? WindowsFileIdentity.TryReadPath(destination) : null;
+        var original = options.AllowOverwrite
+            ? options.ApprovedVersion ?? await ExportDestinationVersion.CaptureAsync(destination, cancellationToken).ConfigureAwait(false)
+            : null;
         var sources = options.SourcePaths.ToArray();
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".filescope-export-{Guid.NewGuid():N}.tmp");
         var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
@@ -37,9 +36,9 @@ public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies
                 await strategy.WriteAsync(stream, table, options, cancellationToken).ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            var replacing = allowReplacement && File.Exists(destination);
+            var replacing = original != null;
             ExportSourceGuard.Check(destination, sources, replacing, cancellationToken);
-            if (replacing && originalId.HasValue && originalId != WindowsFileIdentity.TryReadPath(destination))
+            if (replacing && original != await ExportDestinationVersion.CaptureAsync(destination, cancellationToken).ConfigureAwait(false))
                 throw new ExportDestinationChangedException(destination);
             cancellationToken.ThrowIfCancellationRequested();
             try { File.Move(temporary, destination, overwrite: replacing); }

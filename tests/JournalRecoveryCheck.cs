@@ -69,6 +69,14 @@ internal static class JournalRecoveryCheck
                 new(sources[1], JournalState.Unconfirmed, failure),
                 new(sources[2], JournalState.Moved)
             ];
+            if (destinationFolder != null)
+            {
+                expected = expected.Select(entry => entry with
+                {
+                    Outcome = entry.State == JournalState.Moved ? FileMoveOutcome.Moved : FileMoveOutcome.Failed,
+                    DestinationPath = Path.Combine(input, destinationFolder, Path.GetFileName(entry.Source))
+                }).ToArray();
+            }
             CollectionAssert.AreEqual(expected, reader.ReadReport().Entries.ToArray());
         }
         finally { await TestDirectory.DeleteAsync(root); }

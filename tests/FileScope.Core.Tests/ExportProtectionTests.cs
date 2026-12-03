@@ -106,6 +106,31 @@ public sealed partial class CoreTests
         Assert.IsEmpty(Directory.GetFiles(_directory, ".filescope-export-*.tmp"));
     }
 
+    [TestMethod]
+    [DataRow(false, DisplayName = "In-place edit while writing the temporary report")]
+    [DataRow(true, DisplayName = "In-place edit after approval while preparing the table")]
+    public async Task AnApprovedReportEditedInPlaceKeepsTheOtherWritersBytes(bool beforeSerialization)
+    {
+        var path = Path.Combine(_directory, "report.json");
+        File.WriteAllText(path, "first");
+        var timestamp = File.GetLastWriteTimeUtc(path);
+        var options = new ResultExportOptions(ResultExportFormat.Json)
+        {
+            ApprovedVersion = await ExportDestinationVersion.CaptureAsync(path)
+        };
+        void Edit()
+        {
+            File.WriteAllText(path, "other");
+            File.SetLastWriteTimeUtc(path, timestamp);
+        }
+        if (beforeSerialization) Edit();
+        var exporter = new ResultExporter([new BeforeCommit(() => { if (!beforeSerialization) Edit(); })]);
+
+        await Assert.ThrowsExactlyAsync<ExportDestinationChangedException>(() => exporter.ExportAsync(path, ExportTable, options));
+        Assert.AreEqual("other", File.ReadAllText(path));
+        Assert.IsEmpty(Directory.GetFiles(_directory, ".filescope-export-*.tmp"));
+    }
+
     private sealed class BeforeCommit(Action action) : IResultExportStrategy
     {
         public ResultExportFormat Format => ResultExportFormat.Json;

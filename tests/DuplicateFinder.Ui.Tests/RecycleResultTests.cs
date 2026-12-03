@@ -5,6 +5,8 @@ using System.Windows.Data;
 using System.Windows.Threading;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
+using DuplicateFinder.Core.Files;
+using FileScope.Core.Files;
 using DuplicateFinder.Core.Services;
 using FileScope.Ui.Tests;
 
@@ -12,6 +14,58 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    [DataRow(false, DisplayName = "The other copy was replaced with different bytes of the same length")]
+    [DataRow(true, DisplayName = "The other copy was moved but the shell confirmation was lost")]
+    public Task LastCopyWarningSurvivesAChangedFileOrAnUnconfirmedTransfer(bool lostConfirmation) => WpfTestHost.RunAsync((_, _) =>
+    {
+        Directory.CreateDirectory(_settingsFolder);
+        var a = FileAt(Path.Combine(_settingsFolder, "a.bin"), 1);
+        var b = FileAt(Path.Combine(_settingsFolder, "b.bin"), 1);
+        var facts = new WindowsFileFacts();
+        foreach (var file in new[] { a, b })
+        {
+            File.WriteAllText(file.Path, "same");
+            file.Stamp = facts.ReadMetadata(file.Path);
+        }
+        var model = new ResultsViewModel();
+        model.Replace([a, b]);
+        model.Rows[1].Marked = true;
+        var bin = new RecordingRecycleBin();
+        if (lostConfirmation)
+        {
+            bin.AfterRecycle = () => { File.Move(b.Path, b.Path + ".bin"); throw new IOException("No confirmation"); };
+        }
+        else
+        {
+            var replacement = b.Path + ".new";
+            File.WriteAllText(replacement, "edit");
+            File.Move(replacement, b.Path, overwrite: true);
+        }
+
+        using var journal = new FileOperationJournal(Path.Combine(_settingsFolder, "journal"));
+        var failed = new CleanupService(bin).Execute(model.Manual(), journal, null, CancellationToken.None).Single();
+        Assert.IsFalse(failed.Moved);
+        Assert.AreEqual(lostConfirmation, failed.Unconfirmed);
+        if (!lostConfirmation) Assert.Contains(b.Path, failed.ChangedCopies);
+        model.RemoveMoved([failed]);
+        model.RemoveMoved([new(b, false, "Later attempt was refused")]);
+        model.Rows[1].Marked = false;
+        model.Rows[0].Marked = true;
+        model.Filter("a.bin", ResultKind.AllFiles, SignatureFilter.All);
+        Assert.AreEqual(1, model.LastCopiesSelected());
+        Assert.HasCount(1, model.Manual());
+        Assert.AreEqual("same", File.ReadAllText(a.Path));
+
+        if (lostConfirmation)
+        {
+            model.Rows[1].Marked = true;
+            model.Rows[0].Marked = false;
+            model.RemoveMoved([new(a, false, "missing") { NotFound = new(a.Path, false) }]);
+            Assert.AreEqual(1, model.LastCopiesSelected(), "The unconfirmed copy might itself still be selectable.");
+        }
+    });
+
     [TestMethod]
     public Task LastCopyWarningUsesConfirmedMissingPathsAcrossFiltersAndRetries() => WpfTestHost.RunAsync((_, _) =>
     {

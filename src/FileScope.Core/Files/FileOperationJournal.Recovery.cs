@@ -97,7 +97,7 @@ public sealed partial class FileOperationJournal
             {
                 throw new InvalidDataException("Journal entries are out of order.");
             }
-            entries[change.Index] = entry with { State = change.State, Detail = change.Detail };
+            entries[change.Index] = new(entry.Source, change.State, change.Detail, change.Outcome, change.DestinationPath);
         }
 
         return new JournalReport(plan.StartedAt, plan.DestinationFolder, entries);

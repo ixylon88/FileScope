@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Specialized;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
@@ -12,6 +13,52 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    [DataRow(false, DisplayName = "A later edit supersedes a running text filter")]
+    [DataRow(true, DisplayName = "A running text filter cannot restore a recycled row")]
+    public Task TypingFiltersOnceInTheBackgroundAndOnlyPublishesTheLatestResults(bool removeMatch) => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var hashes = new PausedResultHashes(dispatcher, entered, release);
+        var first = FileAt("keep-first.bin", 1);
+        first.Hashes = hashes;
+        model.Replace([first, FileAt("show-second.bin", 1)]);
+        model.Rows[1].Marked = true;
+        var window = ShowResults(model, new ThemeService(app));
+        var editor = (TextBox)window.FindName("FilterBox");
+        var updates = new List<string>();
+        ((INotifyCollectionChanged)model.View).CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset) updates.Add(model.SearchText);
+        };
+
+        try
+        {
+            editor.Text = "s";
+            editor.Text = "sh";
+            editor.Text = "show";
+            Assert.IsTrue(model.IsFiltering);
+            Assert.IsFalse(window.CleanCommand.CanExecute(null));
+            Assert.IsEmpty(updates);
+            WpfTestHost.PumpUntil(() => entered.IsSet);
+            Assert.IsFalse(hashes.ReadOnDispatcher);
+            if (removeMatch) model.RemoveMoved([new(model.Rows[1].File, true, null)]);
+            else editor.Text = "show-second";
+            Assert.AreEqual(removeMatch ? 1 : 2, model.VisibleCount);
+        }
+        finally { release.Set(); }
+
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
+        Assert.AreEqual(removeMatch ? "show" : "show-second", updates.Single());
+        Assert.AreEqual(removeMatch ? 0 : 1, model.VisibleCount);
+        if (!removeMatch) Assert.AreSame(model.Rows[1], model.View.GetItemAt(0));
+        Assert.AreEqual(removeMatch ? 0 : 1, model.MarkedCount);
+        Assert.IsTrue(window.CleanCommand.CanExecute(null));
+    });
+
     [TestMethod]
     [DataRow(false, DisplayName = "Publish a large table with the latest filter")]
     [DataRow(true, DisplayName = "Cancel before publishing and preserve the previous table")]

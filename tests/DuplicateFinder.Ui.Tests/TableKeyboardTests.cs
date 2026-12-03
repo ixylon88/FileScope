@@ -23,6 +23,7 @@ public sealed partial class WindowTests
         model.Replace(Enumerable.Range(1, 3).SelectMany(group => names
             .Select(name => new FoundFile($@"C:\{group}\{name}", new("root", 1)) { Group = group, Variant = group })));
         model.SearchText = "show";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         var window = ShowResults(model, new ThemeService(app));
         var grid = (DataGrid)window.FindName("Files");
         window.UpdateLayout();
@@ -147,6 +148,7 @@ public sealed partial class WindowTests
             FileAt(@"C:\download\match-c.bin", 1), single, FileAt(@"C:\other.bin", 0)]);
         var window = ShowResults(model, new ThemeService(app));
         ((TextBox)window.FindName("FilterBox")).Text = "match";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         var grid = ExpandResults(window);
         var files = model.View.Cast<ResultRow>().ToArray();
         Assert.HasCount(4, files);

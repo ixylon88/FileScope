@@ -6,7 +6,8 @@ namespace FileScope.Core.Files;
 [JsonConverter(typeof(JsonStringEnumConverter<JournalState>))]
 public enum JournalState { Pending, Unconfirmed, Moved, Skipped }
 
-public sealed record JournalEntry(string Source, JournalState State, string? Detail = null);
+public sealed record JournalEntry(string Source, JournalState State, string? Detail = null,
+    FileMoveOutcome? Outcome = null, string? DestinationPath = null);
 public sealed record JournalSummary(string FileName, DateTimeOffset StartedAt, int FileCount, string FirstSource);
 public sealed record JournalReport(DateTimeOffset StartedAt, string? DestinationFolder, IReadOnlyList<JournalEntry> Entries);
 
@@ -14,7 +15,9 @@ public sealed record JournalReport(DateTimeOffset StartedAt, string? Destination
 public sealed partial class FileOperationJournal : IDisposable
 {
     private sealed record Plan(int Version, DateTimeOffset StartedAt, IReadOnlyList<string> Sources, string? DestinationFolder);
-    private sealed record Change(int Index, JournalState State, string? Detail);
+    private sealed record Change(int Index, JournalState State, string? Detail,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FileMoveOutcome? Outcome = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DestinationPath = null);
 
     private readonly Action<FileStream> _flush;
     private FileStream? _stream;
@@ -76,10 +79,15 @@ public sealed partial class FileOperationJournal : IDisposable
 
     public bool IsUnconfirmed(int index) => index == _activeIndex;
 
-    public void Finish(int index, bool moved, string? detail = null)
+    public void Finish(int index, bool moved, string? detail = null) => Finish(index, moved, detail, null, null);
+
+    internal void Finish(int index, FileMoveResult result) =>
+        Finish(index, result.Outcome == FileMoveOutcome.Moved, result.Detail, result.Outcome, result.DestinationPath);
+
+    private void Finish(int index, bool moved, string? detail, FileMoveOutcome? outcome, string? destination)
     {
         var state = moved ? JournalState.Moved : IsUnconfirmed(index) ? JournalState.Unconfirmed : JournalState.Skipped;
-        Append(new Change(index, state, detail));
+        Append(new Change(index, state, detail, outcome, destination));
         _activeIndex = -1;
     }
 

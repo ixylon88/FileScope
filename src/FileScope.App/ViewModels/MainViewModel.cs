@@ -572,18 +572,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CurrentFile = path;
         try
         {
-            var destinationExisted = Task.Run(() => File.Exists(path), token);
+            var approvedVersion = Task.Run(() => ExportDestinationVersion.CaptureAsync(path, token), token);
             // Capture appearance and selected columns together before yielding control.
             var prepareTable = ResultExportProjection.Prepare(Rows, Options.Columns);
             var delimiter = Options.SelectedCsvDelimiter.Value;
             var sourcePaths = _paths.ToArray();
             _processed = await Task.Run(async () =>
             {
-                var allowOverwrite = await destinationExisted.ConfigureAwait(false);
+                var version = await approvedVersion.ConfigureAwait(false);
                 var table = prepareTable(token);
                 var options = new ResultExportOptions(format, delimiter)
                 {
-                    AllowOverwrite = allowOverwrite,
+                    AllowOverwrite = version != null,
+                    ApprovedVersion = version,
                     SourcePaths = sourcePaths
                 };
                 await _exporter.ExportAsync(path, table, options, token).ConfigureAwait(false);

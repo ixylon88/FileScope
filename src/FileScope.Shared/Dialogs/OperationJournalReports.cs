@@ -98,10 +98,19 @@ public static class OperationJournalReports
                 counts.GetValueOrDefault(JournalState.Skipped)),
             strings => report.Entries.Select(entry =>
             {
-                var destination = report.DestinationFolder == null ? "" :
-                    " → " + Path.Combine(Path.GetDirectoryName(entry.Source) ?? "", report.DestinationFolder, Path.GetFileName(entry.Source));
+                var destination = entry.DestinationPath;
+                // Older receipts and interrupted handoffs only identify the planned folder.
+                // For a skipped file that plan says nothing about its actual destination.
+                if (destination == null && entry.Outcome == null && report.DestinationFolder != null
+                    && entry.State is JournalState.Moved or JournalState.Unconfirmed)
+                {
+                    destination = Path.Combine(Path.GetDirectoryName(entry.Source) ?? "", report.DestinationFolder, Path.GetFileName(entry.Source));
+                }
+                var label = entry.Outcome.HasValue && entry.State != JournalState.Unconfirmed
+                    ? strings["MoveOutcome_" + entry.Outcome] : strings["Journal" + entry.State];
                 var detail = string.IsNullOrEmpty(entry.Detail) ? "" : " · " + entry.Detail;
-                return $"{strings["Journal" + entry.State]} · {entry.Source}{destination}{detail}";
+                var target = destination == null ? "" : " → " + destination;
+                return $"{label} · {entry.Source}{target}{detail}";
             }).ToArray(), confirmationKey: "JournalAcknowledge", dismissKey: "JournalLater");
     }
 

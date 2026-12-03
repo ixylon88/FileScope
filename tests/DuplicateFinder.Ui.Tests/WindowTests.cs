@@ -111,6 +111,7 @@ public sealed partial class WindowTests
         Assert.IsFalse(clear.IsEnabled);
 
         model.SearchText = "shown";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         var selected = model.Rows[0];
         selected.Group!.IsExpanded = true;
         grid.SelectedItem = selected;
@@ -141,6 +142,7 @@ public sealed partial class WindowTests
         // Hidden marks can still be cleared when the filter hides every result.
         model.Rows[1].Marked = true;
         model.SearchText = "no matching file";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.AreEqual(0, model.VisibleCount);
         Assert.IsTrue(clear.IsEnabled);
         InvokeButton(clear);
@@ -625,6 +627,7 @@ public sealed partial class WindowTests
         bool Matches(string query)
         {
             model.SearchText = query;
+            WpfTestHost.PumpUntil(() => !model.IsFiltering);
             return model.VisibleCount == 1;
         }
     });
