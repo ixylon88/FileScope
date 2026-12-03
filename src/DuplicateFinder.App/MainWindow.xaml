@@ -234,7 +234,9 @@
     <DockPanel Grid.Row="4" Margin="0,9,0,0">
       <shared:JobProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
                    DockPanel.Dock="Right" Width="115" Height="8" Margin="12,0,0,0" />
-      <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+      <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+        <TextBlock.ToolTip><ToolTip x:Name="StatusTip" Opened="StatusTipOpened" /></TextBlock.ToolTip>
+      </TextBlock>
     </DockPanel>
     <TextBlock x:Name="FileActionErrorText" Grid.Row="5" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                Visibility="Collapsed" TextWrapping="Wrap" Margin="0,6,0,0" />

@@ -35,7 +35,7 @@ public sealed class CleanupService
             var index = results.Count;
             try
             {
-                progress?.Report(new("Recycle", item.File.Path, index, 0));
+                progress?.Report(new(ScanStage.Recycle, item.File.Path, index, 0));
                 var result = RecycleOne(item, journal, index, token);
                 results.Add(result);
                 journal?.Finish(index, result.Moved, result.Reason);

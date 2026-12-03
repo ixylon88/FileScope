@@ -283,7 +283,22 @@
     <value>Katalogindex aufbauen</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>Prüfsummen berechnen · Größenkandidat {0:N0} von {1:N0} · {2:P0}</value>
+    <value>Prüfsummen {0:P0} · {1:N0}/{2:N0} Kandidaten geprüft</value>
+  </data>
+  <data name="HashSize" xml:space="preserve">
+    <value>{0:N0} Dateien à {1:N0} Byte</value>
+  </data>
+  <data name="HashOpening" xml:space="preserve">
+    <value>Datei öffnen</value>
+  </data>
+  <data name="HashCurrentFile" xml:space="preserve">
+    <value>{0:P0} der aktuellen Datei gelesen</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>Prüfsummen gruppieren</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>Ergebnisse anzeigen</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
     <value>Eingebettete Signaturen prüfen</value>

@@ -131,7 +131,7 @@ public sealed partial class WindowTests
         Assert.IsEmpty(model.Manual());
         Assert.IsFalse(check.IsChecked);
         Assert.IsFalse(clear.IsEnabled || recycle.IsEnabled);
-        Assert.AreEqual(strings.Format("Summary", 2, 3, 0, 0), ((TextBlock)window.FindName("Status")).Text);
+        Assert.AreEqual(ExpectedStatus("Summary", strings.Format("Summary", 2, 3, 0, 0)), ((TextBlock)window.FindName("Status")).Text);
         Assert.AreSame(selected, grid.SelectedItem);
         Assert.AreEqual(selected.File.Path, new SelectedFileDetailsChecks(window).Path.Text);
         Assert.AreEqual("shown", model.SearchText);

@@ -45,6 +45,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         if (candidates.Count > 0)
         {
             await HashCandidatesAsync(candidates, options.Hashes, progress, token).ConfigureAwait(false);
+            progress?.Report(new(ScanStage.GroupHashes, "", 0, 0));
             var matches = FilesWithPeers(candidates, ContentKey, token);
             if (matches.Length > 0) Classify(matches, InspectSignatures, progress, token);
         }
@@ -59,7 +60,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
             {
                 if (options.Embedded)
                 {
-                    progress?.Report(new("Signature", file.Path, 0, 0));
+                    progress?.Report(new(ScanStage.Signature, file.Path, 0, 0));
                     file.Embedded = _signatures.Inspect(input, file.Path, options.Revocation, token);
                 }
 
@@ -86,7 +87,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
 
         void ReportSearch(string path)
         {
-            progress?.Report(new("Search", path, seen, 0));
+            progress?.Report(new(ScanStage.Search, path, seen, 0));
             updateClock.Restart();
         }
 
@@ -157,7 +158,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         {
             token.ThrowIfCancellationRequested();
             var file = peers[index];
-            progress?.Report(new("Metadata", file.Path, index, peers.Length));
+            progress?.Report(new(ScanStage.Metadata, file.Path, index, peers.Length));
             try
             {
                 FileAccessChecks.CheckPath(file.Path);
@@ -251,16 +252,17 @@ public sealed class DuplicateScanner : IDuplicateScanner
         var groups = candidates.GroupBy(file => file.Stamp!.Length).Where(group => group.Count() > 1).ToArray();
         var total = groups.Sum(group => group.Count());
         var algorithms = SearchOptions.ComparisonHashes(selected);
-        var nextIndex = 0;
+        var completed = 0;
 
         foreach (var group in groups)
         {
             using var files = group.GetEnumerator();
-            if (OpenNext(files) is not { } peer) continue;
+            var filesOfSize = group.Count();
+            if (OpenNext(files, filesOfSize) is not { } peer) continue;
             var firstPair = true;
             try
             {
-                while (OpenNext(files) is { } next)
+                while (OpenNext(files, filesOfSize) is { } next)
                 {
                     // Keep a verified peer open during each read. The newest file takes over
                     // for the next candidate so the earlier handle can close.
@@ -278,41 +280,54 @@ public sealed class DuplicateScanner : IDuplicateScanner
                 }
             }
             finally { peer.Input.Dispose(); }
+            if (firstPair) completed++; // The only remaining file had no readable peer.
         }
 
-        (FoundFile File, FileStream Input, int Index)? OpenNext(IEnumerator<FoundFile> files)
+        (FoundFile File, FileStream Input, int FilesOfSize)? OpenNext(IEnumerator<FoundFile> files, int filesOfSize)
         {
             while (files.MoveNext())
             {
                 token.ThrowIfCancellationRequested();
                 var file = files.Current;
-                var index = nextIndex++;
-                try { return (file, FileAccessChecks.OpenVerified(file, _facts), index); }
-                catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+                progress?.Report(Status(ScanStage.OpenHashCandidate, file, filesOfSize));
+                try { return (file, FileAccessChecks.OpenVerified(file, _facts), filesOfSize); }
+                catch (Exception ex) when (FileAccessChecks.Expected(ex))
+                {
+                    file.RecordError(ex);
+                    completed++;
+                }
             }
             return null;
         }
 
-        async Task HashAsync((FoundFile File, FileStream Input, int Index) entry)
+        ScanProgress Status(string stage, FoundFile file, int filesOfSize) =>
+            new(stage, file.Path, completed, total) { FilesOfSize = filesOfSize, SizeInBytes = file.Stamp!.Length };
+
+        async Task HashAsync((FoundFile File, FileStream Input, int FilesOfSize) entry)
         {
             token.ThrowIfCancellationRequested();
             var file = entry.File;
-            var bytes = progress == null ? null : new HashProgress(progress, file, entry.Index, total);
-            bytes?.Report(0);
+            var bytes = progress == null ? null : new HashProgress(progress, Status(ScanStage.Hash, file, entry.FilesOfSize));
+            bytes?.ReportFraction(0);
             try
             {
                 file.Hashes = await _checksums.ComputeAsync(entry.Input, algorithms, bytes, token).ConfigureAwait(false);
+                bytes?.ReportFraction(1);
             }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+            completed++;
         }
     }
 
-    private sealed class HashProgress(IProgress<ScanProgress> target, FoundFile file, int index, int total) : IProgress<long>
+    private sealed class HashProgress(IProgress<ScanProgress> target, ScanProgress file) : IProgress<long>
     {
+        public void ReportFraction(double fraction) => target.Report(file with { FileFraction = fraction });
+
         public void Report(long bytes)
         {
-            var size = file.Stamp!.Length;
-            target.Report(new("Hash", file.Path, index, total) { FileFraction = size == 0 ? 1 : Math.Clamp((double)bytes / size, 0, 1) });
+            // Completion is reported after the checksum service returns, including for empty files.
+            if (bytes > 0 && bytes < file.SizeInBytes)
+                ReportFraction(Math.Min((double)bytes / file.SizeInBytes, Math.BitDecrement(1d)));
         }
     }
 
@@ -372,7 +387,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
         foreach (var file in candidates)
         {
             token.ThrowIfCancellationRequested();
-            progress?.Report(new("Compare", file.Path, 0, 0));
+            progress?.Report(new(ScanStage.Compare, file.Path, 0, 0));
             AddToClass(file);
         }
 

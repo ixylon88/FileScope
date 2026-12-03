@@ -13,6 +13,50 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    private static string ExpectedStatus(string code, string text)
+    {
+#if DEBUG
+        return $"[ScanStage.{code}] {text}";
+#else
+        return text;
+#endif
+    }
+
+    [TestMethod]
+    public Task StatusCodesIdentifyTheSameStagesInEveryLanguage() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var scanner = new FinishingScanner();
+        var empty = ShowResults(new ResultsViewModel(), new ThemeService(app), new Preferences());
+        Assert.AreEqual(ExpectedStatus("StartHint", strings["StartHint"]), ((TextBlock)empty.FindName("Status")).Text);
+        empty.Close();
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app),
+            new Preferences { Roots = [new SearchRoot(@"C:\scan", 1)] }, scanner: scanner);
+        var status = (TextBlock)window.FindName("Status");
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+        try
+        {
+            ReadOnlySpan<string> languages = ["en", "de", "zh-Hans"];
+            ReadOnlySpan<string> stages = ["Search", "Metadata", "Compare", "Signature", "CatalogIndex", "Catalog", "Recycle"];
+            foreach (var language in languages)
+            {
+                strings.SetCulture(language);
+                foreach (var stage in stages)
+                {
+                    const string path = @"C:\scan\sample";
+                    scanner.Progress!.Report(new(stage, path, 1, 0));
+                    var text = stage == "Search" ? strings.Format("Stage_Search", 1) : strings["Stage_" + stage];
+                    WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, text) + " · " + path);
+                }
+            }
+        }
+        finally
+        {
+            scanner.Finished.TrySetResult(new([], []));
+            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        }
+    });
+
     [TestMethod]
     public Task CancellingBeforeScanResultsReachTheGridPreservesRowsMarksAndIssues() => WpfTestHost.RunAsync((app, strings) =>
     {
@@ -34,7 +78,7 @@ public sealed partial class WindowTests
         Assert.AreSame(row, model.Rows.Single());
         Assert.IsTrue(row.Marked);
         Assert.IsFalse(window.IssuesCommand.CanExecute(null));
-        Assert.StartsWith(strings["Row_Cancelled"], ((TextBlock)window.FindName("Status")).Text);
+        Assert.StartsWith(ExpectedStatus("Cancelled", strings["Row_Cancelled"]), ((TextBlock)window.FindName("Status")).Text);
 
         window.ScanCommand.Execute(null);
         WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
@@ -58,34 +102,65 @@ public sealed partial class WindowTests
     }
 
     [TestMethod]
-    public Task HashStatusShowsTheSizeCandidateCountAndProgressWithinTheSameFile() => WpfTestHost.RunAsync((app, strings) =>
+    public Task HashStatusSeparatesOverallProgressFromTheFileAndChangesBeforeResultsAreDisplayed() => WpfTestHost.RunAsync((app, strings) =>
     {
         var scanner = new FinishingScanner();
         var preferences = new Preferences { Roots = [new SearchRoot(@"C:\scan", 1)] };
-        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), preferences, scanner: scanner);
+        var model = new ResultsViewModel();
+        var window = ShowResults(model, new ThemeService(app), preferences, scanner: scanner);
         var status = (TextBlock)window.FindName("Status");
+        var tip = (ToolTip)status.ToolTip;
         var meter = (ProgressBar)window.FindName("Meter");
         const string path = @"C:\scan\large.bin";
+        var hash = new ScanProgress("Hash", path, 1523, 2409) { FilesOfSize = 2, SizeInBytes = 4096 };
+        string? statusAtReplace = null;
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ResultsViewModel.View)) statusAtReplace = status.Text;
+        };
         window.ScanCommand.Execute(null);
         WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
         try
         {
-            ReadOnlySpan<double> fractions = [0.25, 0.75];
-            foreach (var fraction in fractions)
-            {
-                scanner.Progress!.Report(new("Hash", path, 1, 7) { FileFraction = fraction });
-                var expected = strings.Format("Stage_Hash", 2, 7, fraction) + " · " + path;
-                WpfTestHost.PumpUntil(() => status.Text == expected);
-                Assert.AreEqual(7d, meter.Maximum);
-                Assert.AreEqual(1 + fraction, meter.Value);
-            }
+            Check(hash with { FileFraction = .25 }, .63, 1523, strings.Format("HashCurrentFile", .25));
+            Check(hash with { FileFraction = .75 }, .63, 1523, strings.Format("HashCurrentFile", .75));
+            // A small file can start and finish between two dispatcher ticks.
+            scanner.Progress!.Report(hash with { FileFraction = 0 });
+            Check(hash with { FileFraction = 1 }, .63, 1524);
+            Check(hash with { Stage = "OpenHashCandidate", Completed = 1524, Path = @"C:\scan\next.bin" }, .63, 1524);
+            Check(hash with { Completed = 2408, FileFraction = .999 }, .99, 2408, strings.Format("HashCurrentFile", .99));
+            Check(hash with { Completed = 2408, FileFraction = 1 }, 1, 2409);
+            scanner.Progress!.Report(new("GroupHashes", "", 0, 0));
+            WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus("GroupHashes", strings["Stage_GroupHashes"]));
         }
         finally
         {
+            tip.IsOpen = false;
             scanner.Finished.TrySetResult(new([], []));
             WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
         }
-        Assert.AreEqual(strings.Format("Summary", 0, 0, 0, 0), status.Text);
+        Assert.AreEqual(ExpectedStatus("DisplayResults", strings["Stage_DisplayResults"]), statusAtReplace);
+        Assert.AreEqual(ExpectedStatus("Summary", strings.Format("Summary", 0, 0, 0, 0)), status.Text);
+
+        void Check(ScanProgress update, double overall, int done, string? detail = null)
+        {
+            scanner.Progress!.Report(update);
+            var summary = strings.Format("Stage_Hash", overall, done, 2409);
+            if (update.Stage == "OpenHashCandidate") summary += " · " + strings["HashOpening"];
+            var extended = summary + " · " + strings.Format("HashSize", 2, 4096);
+            if (detail != null) extended += " · " + detail;
+#if DEBUG
+            var line = ExpectedStatus(update.Stage, extended);
+#else
+            var line = summary;
+#endif
+            var value = update.Completed + update.FileFraction.GetValueOrDefault();
+            WpfTestHost.PumpUntil(() => status.Text == line + " · " + update.Path && meter.Value == value);
+            tip.PlacementTarget = status;
+            tip.IsOpen = true;
+            WpfTestHost.PumpUntil(() => Equals(tip.Content, ExpectedStatus(update.Stage, extended) + " · " + update.Path));
+            Assert.AreEqual(2409d, meter.Maximum);
+        }
     });
 
     [TestMethod]

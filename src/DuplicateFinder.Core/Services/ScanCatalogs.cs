@@ -25,7 +25,7 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
     internal CatalogLookup Inspect(FileStream file, RevocationMode mode, CancellationToken token)
     {
         _index ??= new WindowsCatalogIndex(PathsToIndex(token), (path, reason) => issues.Add(new(path, reason)), token);
-        progress?.Report(new("Catalog", file.Name, 0, 0));
+        progress?.Report(new(ScanStage.Catalog, file.Name, 0, 0));
 
         var result = _index.Inspect(file, mode, token);
         return _unreadablePath ? result with { IndexComplete = false } : result;
@@ -40,7 +40,7 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
         foreach (var (path, knownKey) in _paths)
         {
             token.ThrowIfCancellationRequested();
-            progress?.Report(new("CatalogIndex", path, index++, _paths.Count));
+            progress?.Report(new(ScanStage.CatalogIndex, path, index++, _paths.Count));
 
             FileKey key;
             try

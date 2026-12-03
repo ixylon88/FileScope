@@ -283,7 +283,22 @@
     <value>Indexing catalogs</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>Calculating checksums · Size candidate {0:N0} of {1:N0} · {2:P0}</value>
+    <value>Checksums {0:P0} · {1:N0}/{2:N0} candidates processed</value>
+  </data>
+  <data name="HashSize" xml:space="preserve">
+    <value>{0:N0} files of {1:N0} bytes each</value>
+  </data>
+  <data name="HashOpening" xml:space="preserve">
+    <value>Opening file</value>
+  </data>
+  <data name="HashCurrentFile" xml:space="preserve">
+    <value>{0:P0} of current file read</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>Grouping checksums</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>Displaying results</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
     <value>Checking embedded signatures</value>

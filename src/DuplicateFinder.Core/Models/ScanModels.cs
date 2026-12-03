@@ -17,6 +17,8 @@ public sealed record ScanIssue(string Path, string Reason)
 public sealed record ScanProgress(string Stage, string Path, int Completed, int Total)
 {
     public double? FileFraction { get; init; }
+    public int FilesOfSize { get; init; }
+    public long SizeInBytes { get; init; }
 }
 public enum StreamComparison { Unmatched, Identical, Different, Unknown }
 public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool Embedded, bool Catalogs, RevocationMode Revocation)
