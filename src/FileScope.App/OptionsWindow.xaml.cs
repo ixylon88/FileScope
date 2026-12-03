@@ -9,9 +9,9 @@ public partial class OptionsWindow : Window
 {
     private readonly OptionsViewModel _options;
     private readonly WindowPlacement _placement;
-    private bool _saveRequested;
+    private bool _saving;
 
-    public RelayCommand SaveCommand => field ??= new(SaveAndClose);
+    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ex => MessageBox.Show(this, ex.Message, Title));
     public RelayCommand CancelCommand => field ??= new(Close);
     internal bool ChangesSaved { get; private set; }
     internal bool RestoredDefaults { get; private set; }
@@ -20,7 +20,7 @@ public partial class OptionsWindow : Window
     {
         _options = options;
         InitializeComponent();
-        AppSettings.Open(explorerMenu, SaveAndClose);
+        AppSettings.Open(explorerMenu, () => SaveCommand.Execute(null));
         options.BeginEdit();
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
@@ -33,33 +33,26 @@ public partial class OptionsWindow : Window
         };
     }
 
-    private void SaveAndClose()
+    private async Task SaveAndCloseAsync()
     {
-        _saveRequested = true;
-        try { Close(); }
-        finally { _saveRequested = false; }
+        var reset = AppSettings.ResetRequested;
+        _saving = true;
+        IsEnabled = false;
+        try
+        {
+            ChangesSaved = reset ? await _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
+                : await _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
+            RestoredDefaults = reset && ChangesSaved;
+        }
+        finally { _saving = false; IsEnabled = true; }
+        if (ChangesSaved) Close();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel) return;
-
-        var placement = _placement.Capture();
-        if (AppSettings.ResetRequested)
-        {
-            RestoredDefaults = ChangesSaved = AppSettings.Commit(_options.TryRestoreDefaults);
-            e.Cancel = !ChangesSaved;
-        }
-        else if (_saveRequested)
-        {
-            ChangesSaved = AppSettings.Commit(() => _options.TryCommitEdit(placement, _placement.OpeningPlacement));
-            e.Cancel = !ChangesSaved;
-        }
-        else
-        {
-            _options.CancelEdit(placement, _placement.OpeningPlacement);
-        }
+        if (_saving) e.Cancel = true;
+        if (!e.Cancel && !ChangesSaved) _options.CancelEdit(_placement.Capture(), _placement.OpeningPlacement);
     }
 
     private void OnColumnOrderChanged(object? sender, EventArgs args) => RevealSelection();

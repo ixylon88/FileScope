@@ -59,6 +59,7 @@ public sealed partial class WindowTests
             strings.SetCulture(language.CultureName);
             model.Relocalize();
             model.SearchText = strings["Incomplete"];
+            WpfTestHost.PumpUntil(() => !model.IsFiltering);
             CollectionAssert.AreEquivalent(new[] { incomplete, member }, model.View.Cast<ResultRow>().Select(row => row.File).ToArray());
             Assert.AreEqual(strings["Incomplete"], model.Rows[0].Diagnostic);
             Assert.Contains("scan warning", model.Rows[1].Diagnostic!);
@@ -66,6 +67,7 @@ public sealed partial class WindowTests
             Assert.IsNull(model.Rows[3].Diagnostic);
 
             model.SearchText = "";
+            WpfTestHost.PumpUntil(() => !model.IsFiltering);
             Assert.AreEqual(2, model.VisibleCount);
         }
     });

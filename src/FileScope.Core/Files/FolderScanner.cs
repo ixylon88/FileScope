@@ -10,6 +10,7 @@ public sealed record FolderScanResult(
 
 public interface IFolderScanner
 {
+    bool IsDirectory(string path) => Directory.Exists(path);
     FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default);
     FolderScanResult Scan(string folderPath, ISet<string>? completedDirectories, CancellationToken cancellationToken) =>
         Scan(folderPath, cancellationToken);

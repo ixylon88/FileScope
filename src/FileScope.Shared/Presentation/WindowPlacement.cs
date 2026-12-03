@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 
 namespace FileScope.Shared.Presentation;
@@ -9,6 +10,9 @@ public sealed class WindowPlacement
     private readonly WindowPreferences _defaults;
     private readonly bool _centerOnWorkArea;
     private WindowState _lastVisibleState;
+    private bool _savingOnClose;
+    private bool _readyToClose;
+    private bool _closed;
     public WindowPreferences? OpeningPlacement { get; private set; }
 
     public WindowPlacement(Window window, WindowPreferences? saved, bool centerOnWorkArea = false)
@@ -20,6 +24,7 @@ public sealed class WindowPlacement
         Apply(saved ?? _defaults);
         _lastVisibleState = window.WindowState;
         window.StateChanged += OnStateChanged;
+        window.Closed += (_, _) => _closed = true;
         window.Loaded += (_, _) => OpeningPlacement ??= Capture();
     }
 
@@ -76,6 +81,31 @@ public sealed class WindowPlacement
     private void OnStateChanged(object? sender, EventArgs e)
     {
         if (_window.WindowState != WindowState.Minimized) _lastVisibleState = _window.WindowState;
+    }
+
+    public void SaveBeforeClosing(CancelEventArgs args, Func<Task> save)
+    {
+        if (args.Cancel || _readyToClose) return;
+        if (_savingOnClose) { args.Cancel = true; return; }
+        var pending = save();
+        if (pending.IsCompletedSuccessfully) return;
+        args.Cancel = true;
+        _savingOnClose = true;
+        _window.IsEnabled = false;
+        _ = FinishClosingAsync(pending);
+    }
+
+    private async Task FinishClosingAsync(Task pending)
+    {
+        // A second Close is allowed only after WPF has left the first Closing event.
+        await System.Windows.Threading.Dispatcher.Yield();
+        await pending.ConfigureAwait(true);
+        _savingOnClose = false;
+        if (_closed || _window.Dispatcher.HasShutdownStarted) return;
+        _window.IsEnabled = true;
+        _readyToClose = true;
+        try { _window.Close(); }
+        finally { _readyToClose = false; }
     }
 
     public WindowPreferences Capture()

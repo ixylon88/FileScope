@@ -14,6 +14,12 @@ internal sealed class OptionsFooterChecks(Window window)
     public Button Save => (Button)_footer.FindName("SaveButton");
     public TextBlock Error => (TextBlock)_footer.FindName("ErrorMessage");
 
+    public void SaveAndWait()
+    {
+        Save.Command.Execute(null);
+        WpfTestHost.PumpUntil(() => window.IsEnabled);
+    }
+
     public void RequestReset(bool confirm)
     {
         var tab = (TabItem)window.FindName("SettingsTab");
@@ -50,6 +56,7 @@ internal sealed class OptionsFooterChecks(Window window)
         try { button.Command.Execute(null); }
         finally { inspect.Abort(); }
         inspect.Task.GetAwaiter().GetResult();
+        WpfTestHost.PumpUntil(() => window.IsEnabled);
     }
 
     public void CheckLayout(LocalizationService strings)

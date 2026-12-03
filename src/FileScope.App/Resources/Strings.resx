@@ -246,6 +246,9 @@
   <data name="Row_Failed" xml:space="preserve">
     <value>Error</value>
   </data>
+  <data name="Error_SourceChanged" xml:space="preserve">
+    <value>The file has changed since analysis. Analyse it again.</value>
+  </data>
   <data name="Error_InvalidPath" xml:space="preserve">
     <value>Invalid file path</value>
   </data>
@@ -469,7 +472,7 @@
     <value>Choose a different filename: an analyzed source file cannot be overwritten by an export.</value>
   </data>
   <data name="ExportDestinationChanged" xml:space="preserve">
-    <value>Another file now occupies the export destination. Choose a filename again.</value>
+    <value>The export destination has changed. Choose a filename again.</value>
   </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>Exporting results…</value>
@@ -614,6 +617,12 @@ Continue? Choosing “No” cancels the entire drop.</value>
   </data>
   <data name="MoveOutcome_SourceMissing" xml:space="preserve">
     <value>Failed: source was not found</value>
+  </data>
+  <data name="MoveOutcome_SourceChanged" xml:space="preserve">
+    <value>Skipped because the file has changed since analysis. Analyse it again.</value>
+  </data>
+  <data name="MoveOutcome_SourceUnverified" xml:space="preserve">
+    <value>Skipped because the analysed file version could not be verified.</value>
   </data>
   <data name="MoveOutcome_SourceLink" xml:space="preserve">
     <value>Skipped: source is a symbolic link or another reparse point</value>

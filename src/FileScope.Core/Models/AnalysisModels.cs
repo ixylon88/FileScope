@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using FileScope.Core.Files;
 using FileScope.Core.Signatures;
 
 namespace FileScope.Core.Models;
@@ -6,7 +7,7 @@ namespace FileScope.Core.Models;
 public enum ChecksumAlgorithm { MD5, SHA1, SHA256, SHA384, SHA512 }
 public enum RevocationMode { OfflineCache, Online }
 public enum AnalysisStage { Reading, CheckingSignature, ReadingMetadata, OpeningFile, ReadingPeHeader, CheckingCatalogs }
-public enum AnalysisError { None, InvalidPath, DirectoryNotSupported, NotFound, AccessDenied, ReadFailure, AnalysisFailure }
+public enum AnalysisError { None, InvalidPath, DirectoryNotSupported, NotFound, AccessDenied, ReadFailure, AnalysisFailure, SourceChanged }
 public enum SignatureStatus
 {
     NotChecked, Valid, NoEmbeddedSignature, InvalidSignature, Untrusted,
@@ -81,6 +82,7 @@ public sealed record FileAnalysisResult(
     string? Diagnostic = null)
 {
     public FilePropertiesResult? Properties { get; init; }
+    public WindowsFileInformation? FileVersion { get; init; }
     public PeHeaderResult? PeHeader { get; init; }
     public CatalogLookup? Catalogs { get; init; }
     public bool Succeeded => Error == AnalysisError.None;

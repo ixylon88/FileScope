@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup;
     private readonly string _journalDirectory;
     private readonly SettingsStore _store;
+    private readonly SettingsWriter _writes = new();
+    internal Task PendingSettingsWrites => _writes.Pending;
     private readonly ExplorerMenuRegistration? _explorerMenu;
     private readonly IThemeService _theme;
     private readonly WindowPlacement _placement;
@@ -56,14 +58,14 @@ public partial class MainWindow : Window
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
 
-    public RelayCommand OptionsCommand => field ??= new(OpenOptions, () => _job is null);
+    public AsyncRelayCommand OptionsCommand => field ??= new(_ => OpenOptionsAsync(), ShowError, _ => _job is null);
     public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null);
     public RelayCommand IssuesCommand => field ??= new(ShowIssues, () => _job is null && _issues.Count > 0);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
 
     private SearchRoot[] GetScanRoots() => _explorerSelection ?? _preferences.Roots;
     private bool CanScan => _job is null && GetScanRoots().Length > 0;
-    private bool CanClean => _job is null && _model.Rows.Count > 0;
+    private bool CanClean => _job is null && !_model.IsFiltering && _model.Rows.Count > 0;
 
     public MainWindow(ResultsViewModel model, IDuplicateScanner scanner, CleanupService cleanup,
         Preferences preferences, SettingsStore store, IThemeService theme, IFileShellService fileShell, string journalDirectory,
@@ -103,6 +105,7 @@ public partial class MainWindow : Window
         _model.SetHashFormat(_preferences.HashFormat);
         SetPathWidth(_preferences.PathAutoWidth);
         _model.PropertyChanged += ModelChanged;
+        _model.FilterFailed += ShowError;
 
         UpdateButtons();
         Summary();
@@ -110,6 +113,7 @@ public partial class MainWindow : Window
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ResultsViewModel.IsFiltering)) CleanCommand.NotifyCanExecuteChanged();
         if (e.PropertyName == nameof(ResultsViewModel.MarkedCount)) UpdateButtons();
         if (_job is null && e.PropertyName is nameof(ResultsViewModel.MarkedCount) or nameof(ResultsViewModel.VisibleCount))
             Summary();
@@ -168,29 +172,36 @@ public partial class MainWindow : Window
     private async Task OpenInFileScopeAsync(string[] paths)
     {
         var original = _preferences;
-        var resolved = FileScopeExecutable.Resolve(original.FileScopePath);
+        var resolved = await Task.Run(() => FileScopeExecutable.Resolve(original.FileScopePath));
+        if (!IsLoaded) return;
         _ = RefreshFileScopeMenuIconAsync();
         var executable = resolved ?? FileScopeExecutable.Choose(this, original.FileScopePath);
         if (executable == null) return;
 
         try
         {
-            await FileSelectionTransfer.SendAsync(paths, id =>
+            await Task.Run(() => FileSelectionTransfer.SendAsync(paths, id =>
             {
                 using var process = Process.Start(new ProcessStartInfo(executable)
                 {
                     UseShellExecute = false,
                     ArgumentList = { FileSelectionTransfer.Argument, id.ToString("N") }
                 });
-            });
+            }));
         }
         catch (TimeoutException ex) { throw new InvalidOperationException(Strings["FileScopeTransferTimeout"], ex); }
 
         // An options save or reset while FileScope was starting takes precedence.
-        if (resolved == null && ReferenceEquals(_preferences, original))
+        if (resolved == null && IsLoaded)
         {
-            var next = _preferences with { FileScopePath = executable };
-            if (TrySave(next)) SetSavedPreferences(next);
+            await _writes.EnqueueAsync(async () =>
+            {
+                if (_preferences.FileScopePath != original.FileScopePath || !IsLoaded) return true;
+                var next = _preferences with { FileScopePath = executable };
+                if (!await TrySaveAsync(_preferences, next)) return false;
+                SetSavedPreferences(next);
+                return true;
+            });
         }
     }
 
@@ -241,37 +252,45 @@ public partial class MainWindow : Window
     private void OpenAbout()
     {
         var dialog = WindowPlacement.RememberDialogSize(AboutWindow.Create(height: 750),
-            _preferences.AboutWindow, value => SavePlacement(_preferences with { AboutWindow = value }));
+            _preferences.AboutWindow, value => SavePlacement(current => current with { AboutWindow = value }));
 
         ShowOwnedDialog(dialog);
     }
 
     private ShortcutsDialog CreateShortcutsDialog() =>
         WindowPlacement.RememberDialogSize(ShortcutsWindow.Create(height: 810),
-            _preferences.ShortcutsWindow, value => SavePlacement(_preferences with { ShortcutsWindow = value }));
+            _preferences.ShortcutsWindow, value => SavePlacement(current => current with { ShortcutsWindow = value }));
+
+    private async Task OpenOptionsAsync()
+    {
+        await _writes.Pending.ConfigureAwait(false);
+        await Dispatcher.InvokeAsync(OpenOptions);
+    }
 
     private void OpenOptions()
     {
         Dispatcher.VerifyAccess();
+        if (!IsLoaded || !IsEnabled || _job != null) return;
         var original = _preferences;
         var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection, _store.LoadSearchRoots) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
-        dialog.Saving += (next, reset) =>
+        dialog.PrepareSave += (next, reset) =>
         {
-            if (reset)
+            var opened = original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow, Roots = dialog.OpeningRoots };
+            var refreshRoots = _explorerSelection != null && !dialog.UsesStartupItems;
+            return () =>
             {
+                if (!reset) return _store.SaveChanges(opened, next, refreshUnchangedRoots: refreshRoots);
                 _store.Save(next);
                 return next;
-            }
-            var opened = original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow, Roots = dialog.OpeningRoots };
-            return _store.SaveChanges(opened, next, refreshUnchangedRoots: _explorerSelection != null && !dialog.UsesStartupItems);
+            };
         };
 
         if (dialog.ShowDialog() != true)
         {
             ApplyAppearance(_preferences);
             if (dialog.ChangedPlacement is { } placement)
-                SavePlacement(_preferences with { OptionsWindow = placement });
+                SavePlacement(current => current with { OptionsWindow = placement });
             return;
         }
 
@@ -296,15 +315,22 @@ public partial class MainWindow : Window
         Summary();
     }
 
-    private void SavePlacement(Preferences next)
+    private void SavePlacement(Func<Preferences, Preferences> change) => _ = _writes.EnqueueAsync(async () =>
     {
-        if (TrySave(next)) _preferences = next;
-    }
+        var next = change(_preferences);
+        if (!await TrySaveAsync(_preferences, next)) return false;
+        _preferences = next;
+        return true;
+    });
 
-    private bool TrySave(Preferences preferences, Preferences? previous = null)
+    private async Task<bool> TrySaveAsync(Preferences previous, Preferences next)
     {
-        try { _store.SaveChanges(previous ?? _preferences, preferences); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        try
+        {
+            await Task.Run(() => _store.SaveChanges(previous, next));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Text.Json.JsonException)
         {
             MessageBox.Show(this, ex.Message, Strings["Options"]);
             return false;
@@ -366,15 +392,10 @@ public partial class MainWindow : Window
             SetOverview(current);
             try
             {
-                var scan = await Task.Run(() => _scanner.ScanAsync(GetScanRoots(), _preferences.Search, _progress, token), token);
-                token.ThrowIfCancellationRequested();
-                PublishCandidates(_progress.TakeCandidates() ?? scan.CandidateGroups);
-                _progress.Take();
-                DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
+                var scan = await ScanWithOverviewAsync(current, token);
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
-                token.ThrowIfCancellationRequested();
-                current.Complete(scan.Files);
-                _model.Replace(scan.Files);
+                await current.CompleteAsync(scan.Files, token);
+                await _model.ReplaceAsync(scan.Files, token);
                 _issues = scan.Issues;
             }
             catch
@@ -384,8 +405,7 @@ public partial class MainWindow : Window
             }
             finally
             {
-                _progress.TakeCandidates();
-                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.CloseIfOpen();
+                if (_candidateWindow?.AutoClose.IsChecked == true || _overview == null) _candidateWindow?.CloseIfOpen();
             }
         });
     }
@@ -433,13 +453,13 @@ public partial class MainWindow : Window
             thread.Start();
 
             result = await completion.Task;
-            _model.RemoveMoved(result);
+            await ApplyRecycleResultsAsync(result);
         });
 
         if (result == null) return;
         var moved = result.Count(item => item.Moved);
         ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, items.Count), ReportLines));
-        OperationJournalReports.AfterReport(journal, this);
+        await OperationJournalReports.AfterReportAsync(journal, this);
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
         {
@@ -451,6 +471,24 @@ public partial class MainWindow : Window
             }).ToList();
             if (result.Count < items.Count) lines.Add(strings.Format("Unprocessed", items.Count - result.Count));
             return lines;
+        }
+    }
+
+    internal async Task ApplyRecycleResultsAsync(IReadOnlyList<RecycleResult> result)
+    {
+        // Keep large sets of WPF collection notifications from occupying a whole dispatcher turn.
+        const int batchSize = 64;
+        if (result.Count <= batchSize)
+        {
+            _model.RemoveMoved(result);
+            return;
+        }
+        var applied = 0;
+        foreach (var batch in result.Chunk(batchSize))
+        {
+            _model.RemoveMoved(batch);
+            applied += batch.Length;
+            if (applied < result.Count) await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
         }
     }
 
@@ -502,7 +540,6 @@ public partial class MainWindow : Window
 
     private void Tick(object? sender, EventArgs e)
     {
-        if (_progress.TakeCandidates() is { } groups && _job?.IsCancellationRequested == false) PublishCandidates(groups);
         if (_progress.Take() is { } update) DisplayProgress(update);
     }
 
@@ -558,27 +595,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!e.Cancel)
+        _placement.SaveBeforeClosing(e, () =>
         {
-            var opened = _placement.OpeningPlacement ?? _preferences.MainWindow;
-            TrySave(_preferences with { MainWindow = _placement.Capture() }, _preferences with { MainWindow = opened });
-        }
+            var placement = _placement.Capture();
+            var opened = _placement.OpeningPlacement;
+            return _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
+                _preferences with { MainWindow = placement }));
+        });
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
         _model.PropertyChanged -= ModelChanged;
+        _model.FilterFailed -= ShowError;
+        _model.CancelPendingSearch();
 
         base.OnClosed(e);
     }
 
-    private sealed class LatestProgress : IScanCandidateProgress
+    private sealed class LatestProgress : IProgress<ScanProgress>
     {
-        private IReadOnlyList<SizeCandidateGroup>? _candidates;
         private ScanProgress? _latest;
-        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups) => Interlocked.Exchange(ref _candidates, groups);
-        public IReadOnlyList<SizeCandidateGroup>? TakeCandidates() => Interlocked.Exchange(ref _candidates, null);
         public void Report(ScanProgress value) => Interlocked.Exchange(ref _latest, value);
         public ScanProgress? Take() => Interlocked.Exchange(ref _latest, null);
     }

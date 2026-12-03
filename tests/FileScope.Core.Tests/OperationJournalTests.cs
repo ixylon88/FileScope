@@ -58,7 +58,8 @@ public sealed class OperationJournalTests
 
             using var reader = FileOperationJournal.OpenPending(FileOperationJournal.PendingFiles(root).Single());
             Assert.IsNotNull(reader);
-            JournalEntry[] expected = [new(first, JournalState.Moved), new(second, JournalState.Moved)];
+            JournalEntry[] expected = [new(first, JournalState.Moved, Outcome: FileMoveOutcome.Moved, DestinationPath: Path.Combine(folder, "first")),
+                new(second, JournalState.Moved, Outcome: FileMoveOutcome.Moved, DestinationPath: Path.Combine(folder, "second"))];
             CollectionAssert.AreEqual(expected, reader.ReadReport().Entries.ToArray());
         }
         finally { await TestDirectory.DeleteAsync(root); }

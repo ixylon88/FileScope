@@ -16,6 +16,15 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task ClosingDuplicateFinderRemainsResponsiveWhileAnotherInstanceWritesSettings() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app));
+        SettingsWriteChecks.CloseWhileLocked(window, Path.Combine(_settingsFolder, "settings.json"),
+            () => window.WindowState = WindowState.Maximized);
+        Assert.IsTrue(Store.Load().MainWindow?.Maximized);
+    });
+
+    [TestMethod]
     public Task ExplorerOptionsSaveCancelAndResetOnlyDuplicateFindersVerb() => WpfTestHost.RunAsync((_, _) =>
     {
         ExplorerMenuChecks.Check("DuplicateFinder", registration =>
@@ -47,6 +56,7 @@ public sealed partial class WindowTests
             dialog.CloseCommand.Execute(null);
         });
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
         CollectionAssert.AreEqual(new[] { archive with { Priority = 8 }, drive }, Store.Load().Roots);
     });
 
@@ -77,11 +87,13 @@ public sealed partial class WindowTests
 
         var beforeReset = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
         older.Close();
+        WpfTestHost.PumpUntil(() => !older.IsVisible);
         Assert.AreEqual(HashFormat.Base64, Store.Load().HashFormat);
         InOptions(editing, dialog => new OptionsFooterChecks(dialog).RequestReset(confirm: true));
         beforeReset.Width = 975;
         DrainLayout();
         beforeReset.Close();
+        WpfTestHost.PumpUntil(() => !beforeReset.IsVisible);
         saved = Store.Load();
         Assert.IsNotNull(saved.MainWindow);
         Assert.AreEqual(975, saved.MainWindow.Width, 1);
@@ -89,6 +101,7 @@ public sealed partial class WindowTests
             JsonSerializer.Serialize(saved with { MainWindow = null }));
         Assert.IsEmpty(saved.Roots);
         editing.Close();
+        WpfTestHost.PumpUntil(() => !editing.IsVisible);
         Assert.AreEqual(saved.MainWindow, Store.Load().MainWindow, "Closing the window that performed the reset keeps the newer dimensions.");
     });
 
@@ -113,6 +126,7 @@ public sealed partial class WindowTests
             Assert.AreEqual(viewer.ScrollableWidth, viewer.HorizontalOffset, 1);
         });
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
     });
 
     [TestMethod]
@@ -131,6 +145,7 @@ public sealed partial class WindowTests
         var older = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load());
         ChooseAndClose(save: true);
         older.Close();
+        WpfTestHost.PumpUntil(() => !older.IsVisible);
         Assert.AreEqual(executable, FileScopeExecutable.Resolve(Store.Load().FileScopePath));
         var reopened = new OptionsWindow(Store.Load());
         Assert.AreEqual(executable, ((TextBlock)reopened.FindName("FileScopePathText")).Text);
@@ -141,7 +156,7 @@ public sealed partial class WindowTests
             string? selection = null;
             var opened = Store.Load();
             var dialog = new OptionsWindow(opened, (_, _) => selection);
-            dialog.Saving += (next, _) => Store.SaveChanges(opened, next);
+            dialog.PrepareSave += (next, _) => () => Store.SaveChanges(opened, next);
             var inspect = dialog.Dispatcher.InvokeAsync(() =>
             {
                 try
@@ -164,7 +179,8 @@ public sealed partial class WindowTests
                     button.Command.Execute(null);
                     Assert.AreEqual(executable, display.Text);
                     Assert.AreEqual(original.FileScopePath, Store.Load().FileScopePath);
-                    (save ? dialog.SaveCommand : dialog.CloseCommand).Execute(null);
+                    if (save) dialog.SaveCommand.Execute(null);
+                    else dialog.CloseCommand.Execute(null);
                 }
                 finally { if (dialog.IsVisible) dialog.Close(); }
             }, DispatcherPriority.ApplicationIdle);
@@ -217,6 +233,7 @@ public sealed partial class WindowTests
         Assert.AreEqual(defaults.Theme, theme.CurrentTheme);
         Assert.IsFalse(window.ScanCommand.CanExecute(null));
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
         Assert.AreEqual(JsonSerializer.Serialize(defaults), JsonSerializer.Serialize(Store.Load()),
             "Closing the unchanged main window keeps the factory window settings.");
     });

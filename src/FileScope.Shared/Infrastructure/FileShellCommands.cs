@@ -16,14 +16,14 @@ public sealed class FileShellCommands<TRow>(IFileShellService shell, Func<TRow?>
 
     private bool HasSelection(object? parameter) => selectedRow() is not null;
 
-    private Task ShowPropertiesAsync(object? parameter)
+    private async Task ShowPropertiesAsync(object? parameter)
     {
         if (selectedRow() is { } row)
         {
             var path = pathOf(row);
-            SetError(shell.TryShowProperties(path) ? null : ("FilePropertiesError", path));
+            var success = await shell.TryShowPropertiesAsync(path).ConfigureAwait(true);
+            if (stillListed(row)) SetError(success ? null : ("FilePropertiesError", path));
         }
-        return Task.CompletedTask;
     }
 
     private async Task ShowInExplorerAsync(object? parameter)

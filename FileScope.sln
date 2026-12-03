@@ -32,6 +32,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DuplicateFinder.Tests", "te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DuplicateFinder.Ui.Tests", "tests\DuplicateFinder.Ui.Tests\DuplicateFinder.Ui.Tests.csproj", "{0713A9E8-9F7C-49D5-B251-658CA8F3D49F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExplorerSelectionHost", "tests\ExplorerSelectionHost\ExplorerSelectionHost.csproj", "{8555A08E-0B3C-4790-89DB-9E9B861838BA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -204,6 +206,22 @@ Global
 		{0713A9E8-9F7C-49D5-B251-658CA8F3D49F}.Release|x64.Build.0 = Release|x64
 		{0713A9E8-9F7C-49D5-B251-658CA8F3D49F}.Release|x86.ActiveCfg = Release|x86
 		{0713A9E8-9F7C-49D5-B251-658CA8F3D49F}.Release|x86.Build.0 = Release|x86
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|Arm64.ActiveCfg = Debug|Arm64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|Arm64.Build.0 = Debug|Arm64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|x64.ActiveCfg = Debug|x64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|x64.Build.0 = Debug|x64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|x86.ActiveCfg = Debug|x86
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Debug|x86.Build.0 = Debug|x86
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|Arm64.ActiveCfg = Release|Arm64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|Arm64.Build.0 = Release|Arm64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|x64.ActiveCfg = Release|x64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|x64.Build.0 = Release|x64
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|x86.ActiveCfg = Release|x86
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -214,6 +232,7 @@ Global
 		{CCADD94F-B44A-48E3-8F0C-10FB969C7A34} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{06D2CB18-9DA7-401F-9C02-E339545A13BF} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{0713A9E8-9F7C-49D5-B251-658CA8F3D49F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{8555A08E-0B3C-4790-89DB-9E9B861838BA} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AED77E39-7C8C-46CB-BA87-2CB4782A4EBB}

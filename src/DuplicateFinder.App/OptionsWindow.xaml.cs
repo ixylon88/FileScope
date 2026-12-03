@@ -26,12 +26,14 @@ public partial class OptionsWindow : Window
     private readonly WindowPlacement _placement;
     private readonly Func<Window, string?, string?> _pickFileScope;
     private string? _fileScopePath;
+    private string? _detectedPath;
+    private bool _readingRoots, _saving;
     private CultureInfo _inputCulture = Strings.Culture;
     private string? _errorKey;
     private string? _errorDetail;
 
     internal event Action<Preferences>? PreviewChanged;
-    internal event Func<Preferences, bool, Preferences>? Saving;
+    internal event Func<Preferences, bool, Func<Preferences>>? PrepareSave;
     internal WindowPreferences? ChangedPlacement { get; private set; }
     internal WindowPreferences? OpeningPlacement => _placement.OpeningPlacement;
     internal bool UsesStartupItems { get; private set; }
@@ -41,8 +43,8 @@ public partial class OptionsWindow : Window
 
     public RelayCommand AddFoldersCommand => field ??= new(AddFolders, () => !UsesStartupItems);
     public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders, () => !UsesStartupItems && RootsGrid?.SelectedItems.Count > 0);
-    public RelayCommand UseSavedFoldersCommand => field ??= new(UseSavedFolders, () => UsesStartupItems);
-    public RelayCommand SaveCommand => field ??= new(SaveAndClose);
+    public AsyncRelayCommand UseSavedFoldersCommand => field ??= new(_ => UseSavedFoldersAsync(), ShowUnexpectedError, _ => UsesStartupItems);
+    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ShowUnexpectedError, _ => !_readingRoots);
     public RelayCommand CloseCommand => field ??= new(Close);
     public RelayCommand ChooseFileScopeCommand => field ??= new(ChooseFileScope);
 
@@ -56,7 +58,8 @@ public partial class OptionsWindow : Window
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
-        AppSettings.Open(explorerMenu, SaveAndClose);
+        AppSettings.Open(explorerMenu, () => SaveCommand.Execute(null));
+        if (_fileScopePath == null) _ = DetectFileScopeAsync();
         ShowFileScopePath();
         Result = preferences;
         _placement = new WindowPlacement(this, preferences.OptionsWindow ?? new WindowPreferences(Width: 730, Height: 800, Maximized: false));
@@ -149,18 +152,24 @@ public partial class OptionsWindow : Window
         catch (InvalidDataException) { ShowError("ChooseFileScope"); }
     }
 
+    private async Task DetectFileScopeAsync()
+    {
+        _detectedPath = await Task.Run(() => FileScopeExecutable.Resolve(null)).ConfigureAwait(true);
+        ShowFileScopePath();
+    }
+
     private void ShowFileScopePath() =>
-        FileScopePathText.Text = FileScopeExecutable.Resolve(_fileScopePath) ?? _fileScopePath ?? Strings["FileScopePathUnset"];
+        FileScopePathText.Text = _fileScopePath ?? _detectedPath ?? Strings["FileScopePathUnset"];
+
+    private void ShowUnexpectedError(Exception ex) => MessageBox.Show(this, ex.Message, Title);
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel) return;
-
+        if (_saving) e.Cancel = true;
+        if (e.Cancel || DialogResult == true) return;
         var placement = _placement.Capture();
-        if (DialogResult == true)
-            e.Cancel = !TrySave(placement);
-        else if (placement != _placement.OpeningPlacement)
+        if (placement != _placement.OpeningPlacement)
             ChangedPlacement = placement;
     }
 
@@ -181,15 +190,19 @@ public partial class OptionsWindow : Window
         RemoveFoldersCommand.NotifyCanExecuteChanged();
     }
 
-    private void UseSavedFolders()
+    private async Task UseSavedFoldersAsync()
     {
-        try { OpeningRoots = _loadSavedRoots(); }
+        _readingRoots = true;
+        SaveCommand.NotifyCanExecuteChanged();
+        try { OpeningRoots = await Task.Run(_loadSavedRoots).ConfigureAwait(true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             ShowError("SavedFoldersReadError", ex.Message);
             return;
         }
 
+        finally { _readingRoots = false; SaveCommand.NotifyCanExecuteChanged(); }
+        if (!IsVisible) return;
         SetStartupItems(null);
         if (_errorKey == "SavedFoldersReadError")
         {
@@ -216,11 +229,11 @@ public partial class OptionsWindow : Window
         foreach (var root in RootsGrid.SelectedItems.Cast<RootEditor>().ToArray()) _roots.Remove(root);
     }
 
-    private bool TrySave(WindowPreferences placement)
+    private async Task<bool> TrySaveAsync(WindowPreferences placement, bool reset)
     {
-        if (AppSettings.ResetRequested)
+        if (reset)
         {
-            RestoredDefaults = TrySavePreferences(new Preferences { Language = Strings.DefaultLanguage });
+            RestoredDefaults = await TrySavePreferencesAsync(new Preferences { Language = Strings.DefaultLanguage }, true);
             return RestoredDefaults;
         }
 
@@ -244,7 +257,7 @@ public partial class OptionsWindow : Window
             return false;
         }
 
-        return TrySavePreferences(DisplayChoices() with
+        return await TrySavePreferencesAsync(DisplayChoices() with
         {
             OptionsWindow = placement,
             FileScopePath = _fileScopePath,
@@ -256,7 +269,7 @@ public partial class OptionsWindow : Window
             Embedded = Embedded.IsChecked == true,
             Catalogs = Catalogs.IsChecked == true,
             Online = Online.IsChecked == true
-        });
+        }, false);
     }
 
     private bool TryReadFolderEdits(out SearchRoot[] roots)
@@ -281,23 +294,32 @@ public partial class OptionsWindow : Window
         return true;
     }
 
-    private bool TrySavePreferences(Preferences next)
+    private async Task<bool> TrySavePreferencesAsync(Preferences next, bool reset)
     {
-        return AppSettings.Commit(SaveSettings);
-
-        bool SaveSettings()
+        var write = PrepareSave?.Invoke(next, reset);
+        var saved = next;
+        try
         {
-            try { Result = Saving?.Invoke(next, AppSettings.ResetRequested) ?? next; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-            {
-                ShowError("SettingsSaveError", ex.Message);
-                return false;
-            }
+            if (!await AppSettings.CommitAsync(() => saved = write?.Invoke() ?? next, reset)) return false;
+            Result = saved;
             return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            ShowError("SettingsSaveError", ex.Message);
+            return false;
         }
     }
 
-    private void SaveAndClose() => DialogResult = true;
+    private async Task SaveAndCloseAsync()
+    {
+        _saving = true;
+        IsEnabled = false;
+        bool saved;
+        try { saved = await TrySaveAsync(_placement.Capture(), AppSettings.ResetRequested); }
+        finally { _saving = false; IsEnabled = true; }
+        if (saved) DialogResult = true;
+    }
 
     private void ShowInputError(string messageKey, UIElement field)
     {

@@ -128,6 +128,7 @@ public sealed unsafe partial class WindowsCatalogIndex
     private void InspectAlgorithm(FileStream file, SignatureDigest algorithm, RevocationMode mode,
         List<CatalogMatch> matches, Action<bool>? verifyingMember, CancellationToken token)
     {
+        var pathComparer = Files.FileSystemPathComparer.ForScan();
         if (CryptCATAdminAcquireContext2(out var admin, 0, algorithm.WindowsName, 0, 0) == 0) throw new Win32Exception();
 
         try
@@ -174,7 +175,7 @@ public sealed unsafe partial class WindowsCatalogIndex
             void Verify(string path, string tag, bool registered)
             {
                 token.ThrowIfCancellationRequested();
-                var index = matches.FindIndex(m => string.Equals(m.Path, path, StringComparison.OrdinalIgnoreCase)
+                var index = matches.FindIndex(m => pathComparer.Equals(m.Path, path)
                     && string.Equals(m.Member, tag, StringComparison.OrdinalIgnoreCase));
                 if (index >= 0)
                 {

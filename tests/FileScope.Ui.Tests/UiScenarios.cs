@@ -523,7 +523,9 @@ public sealed partial class UiTests
                 modalOpened = ReferenceEquals(dialog.Owner, window) && ComponentDispatcher.IsThreadModal && !dialog.ShowInTaskbar;
                 ((Button)dialog.FindName("CloseButton")).Command.Execute(null);
             }));
-            new FileMoveReportService().Show(reportResults);
+            var showReport = new FileMoveReportService().ShowAsync(reportResults);
+            PumpUntil(() => showReport.IsCompleted);
+            showReport.GetAwaiter().GetResult();
             Assert.IsTrue(modalOpened && !app.Windows.OfType<ReportDialog>().Any(candidate => candidate.IsVisible),
                 "the real move report service opens an owned modal window and its Close button returns");
             reportWindow = FileMoveReportService.CreateDialog(reportResults);
@@ -707,7 +709,9 @@ public sealed partial class UiTests
             // Exercise only the guards of the real service: no Explorer or property sheet is opened.
             File.Delete(secondPath);
             var native = new FileShellService();
-            Assert.IsTrue(!native.TryShowProperties(secondPath), "real Properties service rejects a file deleted since analysis");
+            var propertiesRequest = native.TryShowPropertiesAsync(secondPath);
+            PumpUntil(() => propertiesRequest.IsCompleted);
+            Assert.IsFalse(propertiesRequest.GetAwaiter().GetResult(), "real Properties service rejects a file deleted since analysis");
             var missing = native.TryShowInExplorerAsync(secondPath);
             PumpUntil(() => missing.IsCompleted);
             Assert.IsTrue(!missing.GetAwaiter().GetResult(), "real Explorer service rejects a file deleted since analysis");
@@ -1053,8 +1057,7 @@ public sealed partial class UiTests
                     && themes.CurrentTheme == AppTheme.Dark && HasNativeTheme(app, AppTheme.Dark),
                     "the displayed theme label and accessible name follow the language / " + language.CultureName);
             }
-            var save = new OptionsFooterChecks(settings).Save;
-            save.Command.Execute(null);
+            new OptionsFooterChecks(settings).SaveAndWait();
             Assert.IsFalse(settings.IsVisible);
             Assert.AreEqual("Dark", store.Saved.Theme);
             using var reopened = new OptionsViewModel(strings, store, new ThemeService(app));
@@ -1110,6 +1113,7 @@ public sealed partial class UiTests
             vm.InspectPeHeader = false;
             foreach (var option in vm.ChecksumOptions) option.IsSelected = false;
             vm.OnlineRevocation = false;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
             Assert.IsTrue(store.Saved.Analysis == new AnalysisPreferences { SHA256 = false, InspectCertificates = false },
                 "unchecking options persists immediately before closing the window");
         }
@@ -1127,6 +1131,7 @@ public sealed partial class UiTests
         reopened.OnlineRevocation = true;
         reopened.InspectFileProperties = true;
         reopened.InspectPeHeader = true;
+        PumpUntil(() => reopened.Options.PendingWrites.IsCompleted);
         Assert.IsTrue(store.Saved.Analysis is { MD5: true, SHA1: true, SHA256: true, SHA384: true, SHA512: true,
             InspectCertificates: true, OnlineRevocation: true, InspectFileProperties: true, InspectPeHeader: true } && reopened.CanChooseOnlineRevocation,
             "each checksum, signature and metadata checkbox can be enabled and saved");
@@ -1168,6 +1173,7 @@ public sealed partial class UiTests
                 properties.IsChecked = inspectProperties;
                 pe.IsChecked = inspectPe;
                 DrainDispatcher();
+                PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
                 Assert.IsTrue(vm.InspectFileProperties == inspectProperties && vm.InspectPeHeader == inspectPe
                     && store.Saved.Analysis?.InspectFileProperties == inspectProperties && store.Saved.Analysis.InspectPeHeader == inspectPe,
                     "actual metadata checkbox bindings update and save independent choices");
@@ -1326,6 +1332,7 @@ public sealed partial class UiTests
             confirmation.OnConfirm = () => Assert.IsTrue(scanner.Roots.Count == 0 && analysis.Calls == 1
                 && vm.Rows.Single() == existingRow, "folder confirmation precedes all scan, row and analysis work");
             vm.DropFilesCommand.Execute(new[] { firstRoot, direct });
+            PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(confirmation.Calls == 1 && !vm.IsBusy && scanner.Roots.Count == 0
                 && vm.Rows.Single() == existingRow && analysis.Calls == 1,
                 "declining a mixed drop leaves existing rows untouched and adds neither files nor folders");
@@ -1389,6 +1396,7 @@ public sealed partial class UiTests
             {
                 localized.Options.SelectedLanguage = language;
                 localized.DropFilesCommand.Execute(previewRoots);
+                PumpUntil(() => !localized.IsBusy);
                 Assert.IsTrue(localizedConfirmation.Title == strings["DropFoldersTitle"]
                     && !localizedConfirmation.Title.StartsWith('[')
                     && localizedConfirmation.Message.Contains(previewRoots[0], StringComparison.Ordinal)
@@ -1472,15 +1480,21 @@ public sealed partial class UiTests
         }
         var intakeAnalysis = new ImmediateAnalysis();
         using var intake = CreateMainViewModel(intakeAnalysis, new EmptyPicker(), strings, CreateOptions(strings));
+        FileRowViewModel[] preparedRows = [];
+        DispatcherOperation? cancel = null;
+        intake.Rows.CollectionChanged += (_, _) => cancel ??= Dispatcher.CurrentDispatcher.InvokeAsync(() =>
+        {
+            Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
+            preparedRows = intake.Rows.ToArray();
+            Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
+                "chunked intake enables cancel and disables clear");
+            intake.ClearCommand.Execute(null);
+            CollectionAssert.AreEqual(preparedRows, intake.Rows.ToArray());
+            intake.CancelCommand.Execute(null);
+        }, DispatcherPriority.Input);
         intake.DropFilesCommand.Execute(Enumerable.Range(0, 300).Select(index => source + index).ToArray());
-        Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
-        var preparedRows = intake.Rows.ToArray();
-        Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
-            "chunked intake enables cancel and disables clear");
-        intake.ClearCommand.Execute(null);
-        Assert.IsTrue(intake.IsBusy && intake.Rows.SequenceEqual(preparedRows) && intake.CancelCommand.CanExecute(null),
-            "disabled clear leaves chunked intake and prepared rows unchanged");
-        intake.CancelCommand.Execute(null);
+        PumpUntil(() => cancel?.Task.IsCompleted == true);
+        cancel!.Task.GetAwaiter().GetResult();
         PumpUntil(() => !intake.IsBusy);
         Assert.IsTrue(intake.Rows.SequenceEqual(preparedRows) && intake.Rows.All(row => row.State == RowStatus.Cancelled)
             && intakeAnalysis.Calls == 0 && !intake.HasError && intake.ClearCommand.CanExecute(null),
@@ -1602,6 +1616,7 @@ public sealed partial class UiTests
             Assert.IsFalse(vm.InspectCatalogs);
             vm.InspectCertificates = false;
             check.IsChecked = true;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
             Assert.IsTrue(vm.CanChooseOnlineRevocation && store.Saved.Analysis!.InspectCatalogs);
 
             vm.IntakePattern = @"\.bin$";
@@ -2246,6 +2261,7 @@ public sealed partial class UiTests
                 window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => !window.IsVisible);
                 closed = true;
                 Assert.IsTrue(store.Saved.Window is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2,
@@ -2291,6 +2307,7 @@ public sealed partial class UiTests
                 if (minimize) window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => options.PendingWrites.IsCompleted);
                 closed = true;
                 Assert.IsTrue(store.Saved.OptionsWindow is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2
@@ -2391,7 +2408,7 @@ public sealed partial class UiTests
 
                 options.PathAutoWidth = !options.PathAutoWidth;
                 store.FailSave = true;
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 DrainDispatcher();
                 window.UpdateLayout();
 
@@ -2400,7 +2417,7 @@ public sealed partial class UiTests
                 footer.CheckLayout(strings);
 
                 store.FailSave = false;
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 Assert.IsFalse(window.IsVisible || options.HasSettingsError);
                 Assert.AreEqual(options.PathAutoWidth, store.Saved.PathAutoWidth);
             }
@@ -2845,7 +2862,7 @@ public sealed partial class UiTests
         public int ThreadId { get; private set; }
         public Func<IReadOnlyList<string>, string, CancellationToken, IReadOnlyList<FileMoveResult>>? OnMove { get; set; }
         public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-            IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default)
+            IReadOnlySet<string> listedPaths, FileMoveVerification? verification, FileOperationJournal? journal, CancellationToken cancellationToken = default)
         {
             Sources = sources.ToArray();
             Folder = folderName;
@@ -2860,10 +2877,11 @@ public sealed partial class UiTests
     {
         public IReadOnlyList<FileMoveResult>? Results { get; private set; }
         public int ThreadId { get; private set; }
-        public void Show(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
+        public Task ShowAsync(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
         {
             Results = results;
             ThreadId = Environment.CurrentManagedThreadId;
+            return Task.CompletedTask;
         }
     }
 

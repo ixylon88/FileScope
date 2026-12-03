@@ -111,6 +111,7 @@ public sealed partial class WindowTests
         Assert.IsFalse(clear.IsEnabled);
 
         model.SearchText = "shown";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         var selected = model.Rows[0];
         selected.Group!.IsExpanded = true;
         grid.SelectedItem = selected;
@@ -141,6 +142,7 @@ public sealed partial class WindowTests
         // Hidden marks can still be cleared when the filter hides every result.
         model.Rows[1].Marked = true;
         model.SearchText = "no matching file";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.AreEqual(0, model.VisibleCount);
         Assert.IsTrue(clear.IsEnabled);
         InvokeButton(clear);
@@ -625,6 +627,7 @@ public sealed partial class WindowTests
         bool Matches(string query)
         {
             model.SearchText = query;
+            WpfTestHost.PumpUntil(() => !model.IsFiltering);
             return model.VisibleCount == 1;
         }
     });
@@ -831,16 +834,16 @@ public sealed partial class WindowTests
                 ((ComboBox)dialog.FindName("MaximumUnit")).SelectedValue = FileSizeUnit.Megabytes;
                 minimum.Text = "200";
                 maximum.Text = "x";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 invalidNumber = footer.Error.Text;
 
                 maximum.Text = "0,1";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
                 reversedRange = footer.Error.Text;
                 afterInvalidRange = dialog.Result;
 
                 maximum.Text = "1,5";
-                footer.Save.Command.Execute(null);
+                footer.SaveAndWait();
             }
             finally { if (dialog.IsVisible) dialog.Close(); }
         };
@@ -882,7 +885,7 @@ public sealed partial class WindowTests
                 using (File.OpenRead(Path.Combine(_settingsFolder, "settings.json")))
                 {
                     header.ThemeSelector.SelectedValue = AppTheme.Dark;
-                    footer.Save.Command.Execute(null);
+                    footer.SaveAndWait();
 
                     Assert.IsTrue(dialog.IsVisible && footer.Error.IsVisible);
                     Assert.AreEqual(AppTheme.Dark, theme.CurrentTheme);
@@ -902,7 +905,7 @@ public sealed partial class WindowTests
                     if (!retry) footer.Cancel.Command.Execute(null);
                 }
 
-                if (retry) footer.Save.Command.Execute(null);
+                if (retry) footer.SaveAndWait();
             });
 
             var expected = retry ? AppTheme.Dark : AppTheme.Light;
@@ -1026,6 +1029,7 @@ public sealed partial class WindowTests
         window.WindowState = WindowState.Minimized;
         DrainLayout();
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
 
         var saved = Store.Load();
         Assert.IsNotNull(saved.MainWindow);
@@ -1096,6 +1100,7 @@ public sealed partial class WindowTests
         }, DispatcherPriority.ApplicationIdle);
 
         owner.OptionsCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => owner.OptionsCommand.CanExecute(null));
         if (!handled) operation.Abort();
         Assert.IsTrue(handled, "The options command must open an owned modal window.");
         if (error != null) ExceptionDispatchInfo.Capture(error).Throw();

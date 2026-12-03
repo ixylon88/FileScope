@@ -1,15 +1,23 @@
+using System.ComponentModel;
 using System.Security;
+using System.Text.Json.Serialization;
 
 namespace FileScope.Core.Files;
 
+[JsonConverter(typeof(JsonStringEnumConverter<FileMoveOutcome>))]
 public enum FileMoveOutcome
 {
-    Moved, TargetExists, AlreadyInFolder, SourceMissing, SourceLink, TargetLink, TargetListed, Cancelled, Failed
+    Moved, TargetExists, AlreadyInFolder, SourceMissing, SourceLink, TargetLink, TargetListed, Cancelled, Failed,
+    SourceChanged, SourceUnverified
 }
+
+public sealed record FileMoveVerification(IReadOnlyDictionary<string, WindowsFileInformation?> AnalyzedVersions,
+    IReadOnlySet<string> StatusFolderNames);
 
 public sealed record FileMoveResult(string SourcePath, string? DestinationPath, FileMoveOutcome Outcome, string? Detail = null)
 {
     public bool Unconfirmed { get; init; }
+    public WindowsFileInformation? DestinationVersion { get; init; }
 }
 
 public interface IFileMoveService
@@ -19,7 +27,11 @@ public interface IFileMoveService
         MoveToSubfolder(sources, folderName, listedPaths, null, cancellationToken);
 
     IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default);
+        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default) =>
+        MoveToSubfolder(sources, folderName, listedPaths, null, journal, cancellationToken);
+
+    IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
+        IReadOnlySet<string> listedPaths, FileMoveVerification? verification, FileOperationJournal? journal, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Moves each file into its own parent's subfolder, never replacing an existing path.</summary>
@@ -35,7 +47,11 @@ public sealed class FileMoveService : IFileMoveService
         MoveToSubfolder(sources, folderName, listedPaths, null, cancellationToken);
 
     public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default)
+        IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default) =>
+        MoveToSubfolder(sources, folderName, listedPaths, null, journal, cancellationToken);
+
+    public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
+        IReadOnlySet<string> listedPaths, FileMoveVerification? verification, FileOperationJournal? journal, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(listedPaths);
@@ -60,12 +76,12 @@ public sealed class FileMoveService : IFileMoveService
 
             try
             {
-                var result = MoveOne(source, folderName, listedPaths, journal, index, cancellationToken);
+                var result = MoveOne(source, folderName, listedPaths, verification, journal, index, cancellationToken);
                 if (result.Outcome != FileMoveOutcome.Moved && journal?.IsUnconfirmed(index) == true)
                     result = result with { Unconfirmed = true };
                 results.Add(result);
                 if (result.Outcome != FileMoveOutcome.Cancelled)
-                    journal?.Finish(index, result.Outcome == FileMoveOutcome.Moved, result.Detail);
+                    journal?.Finish(index, result);
             }
             catch (IOException) when (journal?.WriteError != null)
             {
@@ -94,7 +110,7 @@ public sealed class FileMoveService : IFileMoveService
     }
 
     private FileMoveResult MoveOne(string source, string folderName, IReadOnlySet<string> listedPaths,
-        FileOperationJournal? journal, int index, CancellationToken cancellationToken)
+        FileMoveVerification? verification, FileOperationJournal? journal, int index, CancellationToken cancellationToken)
     {
         string? destination = null;
         try
@@ -108,9 +124,22 @@ public sealed class FileMoveService : IFileMoveService
             // Ordinary hardlink paths are regular files and can be renamed safely.
             if ((attributes & FileAttributes.ReparsePoint) != 0) return Result(FileMoveOutcome.SourceLink);
             if ((attributes & FileAttributes.Directory) != 0) return Result(FileMoveOutcome.Failed, "The source is a directory.");
-            if (string.Equals(Path.GetFileName(parent), folderName, StringComparison.OrdinalIgnoreCase))
+            var parentName = Path.GetFileName(parent);
+            if (string.Equals(parentName, folderName, StringComparison.OrdinalIgnoreCase) || verification?.StatusFolderNames.Contains(parentName) == true)
+            {
                 return new FileMoveResult(source, source, FileMoveOutcome.AlreadyInFolder);
+            }
             if (listedPaths.Contains(destination)) return Result(FileMoveOutcome.TargetListed);
+            using var handle = verification != null && OperatingSystem.IsWindows() ? WindowsFileIdentity.OpenForRename(source) : null;
+            if (verification != null)
+            {
+                if (handle == null || !verification.AnalyzedVersions.TryGetValue(source, out var expected) || expected == null
+                    || WindowsFileInformation.TryRead(handle) is not { } current)
+                {
+                    return Result(FileMoveOutcome.SourceUnverified);
+                }
+                if (expected != current) return Result(FileMoveOutcome.SourceChanged);
+            }
             Directory.CreateDirectory(directory);
             if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) return Result(FileMoveOutcome.TargetLink);
             if (Path.Exists(destination)) return Result(FileMoveOutcome.TargetExists);
@@ -118,13 +147,21 @@ public sealed class FileMoveService : IFileMoveService
             // after the preceding existence check. No copy/delete fallback is added here.
             if (cancellationToken.IsCancellationRequested) return Result(FileMoveOutcome.Cancelled);
             journal?.Starting(index, cancellationToken.ThrowIfCancellationRequested);
+            if (handle != null)
+            {
+                WindowsFileRename.Move(handle, destination);
+                // The rename can update ChangeTime. Keep the new version for a subsequent move of this row.
+                return Result(FileMoveOutcome.Moved) with { DestinationVersion = WindowsFileInformation.TryRead(handle) };
+            }
             _move(source, destination);
             return Result(FileMoveOutcome.Moved);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return Result(FileMoveOutcome.Cancelled); }
         catch (FileNotFoundException ex) { return Result(FileMoveOutcome.SourceMissing, ex.Message); }
         catch (DirectoryNotFoundException ex) { return Result(FileMoveOutcome.SourceMissing, ex.Message); }
-        catch (Exception ex) when (journal?.WriteError == null && ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3) { return Result(FileMoveOutcome.SourceMissing, ex.Message); }
+        catch (Win32Exception ex) when (ex.NativeErrorCode is 80 or 183) { return Result(FileMoveOutcome.TargetExists); }
+        catch (Exception ex) when (journal?.WriteError == null && ex is IOException or Win32Exception or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException)
         {
             return Result(FileMoveOutcome.Failed, ex.Message);
         }

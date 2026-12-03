@@ -7,6 +7,38 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
+    public Task ChangingRowPresentationRefreshesTheEntireSelectionOnce() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        var options = CreateOptions(strings);
+        using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+        var paths = Enumerable.Range(0, 256).Select(i => Path.Combine(Path.GetTempPath(), $"display-{i}.bin")).ToArray();
+        vm.BrowseCommand.Execute(paths);
+        PumpUntil(() => !vm.IsBusy);
+        Assert.HasCount(paths.Length, vm.Rows);
+        vm.SetSelectedRows(vm.Rows);
+        Assert.IsTrue(vm.CanMoveSelected);
+
+        var updates = 0;
+        vm.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(vm.CanMoveSelected)) updates++; };
+        var oldLabel = vm.MoveSelectedMenu;
+        var nextLanguage = strings.Culture.Name == "de" ? "en" : "de";
+        options.SelectedLanguage = options.Languages.Single(language => language.CultureName == nextLanguage);
+        Assert.AreEqual(1, updates);
+        Assert.AreNotEqual(oldLabel, vm.MoveSelectedMenu);
+
+        updates = 0;
+        var before = vm.Rows[0].SHA256;
+        options.SelectedHashFormat = options.HashFormats.Single(option => option.Value == HashFormat.Base64);
+        Assert.AreEqual(1, updates);
+        Assert.AreNotEqual(before, vm.Rows[0].SHA256);
+        Assert.IsTrue(vm.CanMoveSelected);
+
+        vm.Rows[0].Reset();
+        Assert.IsFalse(vm.CanMoveSelected, "A change to an actual analysis result still updates the selected action.");
+        Assert.IsGreaterThan(1, updates);
+    });
+
+    [TestMethod]
     public Task LargeMoveSelectionUsesOnlyCurrentRowsAndPreservesSelectionOrder() => WpfTestHost.RunAsync((_, strings) =>
     {
         var mover = new RecordingFileMover { OnMove = (_, _, _) => [] };

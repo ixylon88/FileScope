@@ -26,7 +26,7 @@ public partial class App : Application
             new FilePropertiesInspector(), new PeHeaderInspector());
         var journalDirectory = FileOperationJournal.DirectoryFor("FileScope");
         var strings = LocalizationService.Instance;
-        var options = new OptionsViewModel(strings, new PreferencesStore(PreferencesStore.DefaultPath), new ThemeService(this));
+        var options = await OptionsViewModel.LoadAsync(strings, new PreferencesStore(PreferencesStore.DefaultPath), new ThemeService(this));
         var viewModel = new MainViewModel(analysis, new FilePickerService(), strings, options,
             new FolderScanner(), new ResultExporter([new CsvExportStrategy(), new JsonExportStrategy()]),
             new ConfirmationService(), new FileShellService(), new FileMoveService(), new FileMoveReportService(), journalDirectory);

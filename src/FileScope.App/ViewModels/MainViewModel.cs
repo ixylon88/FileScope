@@ -29,8 +29,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private HashSet<FileRowViewModel>? _listedRows;
     private readonly FileShellCommands<FileRowViewModel> _fileActions;
     private readonly LocalizationService _strings;
-    private readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _catalogPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _catalogPaths = new(StringComparer.Ordinal);
     private readonly HashSet<FileRowViewModel> _multipleSignatures = [];
     private readonly HashSet<FileRowViewModel> _diagnosticRows = [];
     private CancellationTokenSource? _cancellation;
@@ -46,6 +46,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private CurrentAnalysis? _displayedAnalysis;
     private AnalysisOptions? _runningOptions;
     private bool _applyingAnalysisPreferences;
+    private bool _refreshingRowPresentation;
     private bool _diagnosticDisplayDirty;
     // One place to tune display cadence. The worker never waits for this timer.
     public static TimeSpan StatusUpdateInterval { get; } = TimeSpan.FromMilliseconds(100);
@@ -222,24 +223,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (SetProperty(ref field, value)) OnPropertyChanged(nameof(StatusText));
         }
     }
+    private string _statusKey = "Ready";
     public string StatusText
     {
         get
         {
-            var status = _strings.Format(field, _processed, _batchTotal, _skipped);
-            if (field is "Processing" or "Cancelling" && _displayedAnalysis is { } current && _runningOptions is { } options)
+            var status = _strings.Format(_statusKey, _processed, _batchTotal, _skipped);
+            if (_statusKey is "Processing" or "Cancelling" && _displayedAnalysis is { } current && _runningOptions is { } options)
                 status += " · " + AnalysisStageText.Format(current.Progress.Stage, options.RevocationMode, _strings);
-            if (LastRunSummary is { } summary && field is "CompletedSummary" or "CancelledSummary")
+            if (LastRunSummary is { } summary && _statusKey is "CompletedSummary" or "CancelledSummary")
                 status += " · " + summary.Format(_strings);
-            if (_intakeExcluded > 0 && field is "CompletedSummary" or "CancelledSummary" or "IntakeNoMatches"
+            if (_intakeExcluded > 0 && _statusKey is "CompletedSummary" or "CancelledSummary" or "IntakeNoMatches"
                 or "DuplicatesSkipped" or "IntakeCancelled")
             {
                 status += " · " + _strings.Format("IntakeExcludedSummary", _intakeExcluded);
             }
             return ShowDiagnosticColumn ? $"{status} · {_strings.Format("DiagnosticSummary", DiagnosticRowCount)}" : status;
         }
-        private set;
-    } = "Ready";
+    }
     public string Statistics => _strings.Format("Statistics", RowsView.Count, Rows.Count);
     public XmlLanguage UiLanguage => XmlLanguage.GetLanguage(_strings.Culture.IetfLanguageTag);
     public FileRowViewModel? SelectedRow { get; set => SetProperty(ref field, value); }
@@ -342,8 +343,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
     private void OnHashFormatChanged(object? sender, EventArgs args)
     {
-        foreach (var row in Rows) row.SetHashFormat(Options.SelectedHashFormat.Value);
+        var format = Options.SelectedHashFormat.Value;
+        RefreshRowPresentation(row => row.SetHashFormat(format));
         RefreshView();
+    }
+
+    private void RefreshRowPresentation(Action<FileRowViewModel> refresh)
+    {
+        // The following view refresh publishes the move command and its localized label once for the selection.
+        _refreshingRowPresentation = true;
+        try { foreach (var row in Rows) refresh(row); }
+        finally { _refreshingRowPresentation = false; }
     }
 
     private bool IsChecksumSelected(ChecksumAlgorithm algorithm) =>
@@ -416,65 +426,61 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return paths.Length == 0 ? Task.CompletedTask : AddFilesAsync(paths);
     }
 
-    private Task DropFilesAsync(object? parameter) => AddDroppedPathsAsync((string[])parameter!);
+    private Task DropFilesAsync(object? parameter) => DiscoverAsync((string[])parameter!, classifySelection: true);
 
     private Task AddFolderAsync()
     {
         if (!CanAddFiles) return Task.CompletedTask;
         var folder = _picker.PickFolder(_strings["AddFolderTitle"]);
-        if (folder is null) return Task.CompletedTask;
-        return AddFoldersAsync([folder], []);
+        return folder == null ? Task.CompletedTask : DiscoverAsync([folder], classifySelection: false);
     }
 
-    private async Task AddDroppedPathsAsync(string[] paths)
+    private async Task DiscoverAsync(string[] paths, bool classifySelection)
     {
         if (!CanAddFiles) return;
-        var files = new List<string>();
-        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in paths)
-        {
-            if (Directory.Exists(path)) folders.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
-            else files.Add(path); // Missing/invalid files still receive the usual per-row diagnostic.
-        }
-        if (folders.Count == 0)
-        {
-            await AddFilesAsync(files);
-            return;
-        }
-
-        // Confirm the whole drop once, before scanning or adding any rows.
-        // Bound the preview so a large Explorer selection still fits in a MessageBox.
-        const int previewCount = 5;
-        var preview = string.Join(Environment.NewLine, folders.Take(previewCount));
-        if (folders.Count > previewCount)
-            preview += Environment.NewLine + _strings.Format("DropFoldersMore", folders.Count - previewCount);
-        if (!_confirmation.Confirm(_strings.Format("DropFoldersMessage", folders.Count, preview), _strings["DropFoldersTitle"]))
-            return;
-
-        await AddFoldersAsync(folders.ToArray(), files);
-    }
-
-    private async Task AddFoldersAsync(string[] folders, IReadOnlyList<string> directFiles)
-    {
-        if (!CanAddFiles) return;
-
-        // Keep one immutable filter across discovery and intake, including mixed drops.
         var filter = _intakeFilter;
-        var token = BeginFileOperation("ScanningFolder");
-        CurrentFile = folders[0];
-        FolderScanResult? result = null;
+        var previousStatus = _statusKey;
+        var previousError = LastError;
+        var previousProgress = Progress;
+        var token = BeginFileOperation(classifySelection ? "PreparingFiles" : "ScanningFolder");
+        FolderScanResult result;
+        var searchedFolders = false;
         try
         {
-            result = await Task.Run(() => ScanFolders(folders, directFiles, token), token);
+            var (folders, files) = classifySelection
+                ? await Task.Run(() => ClassifySelection(paths, token), token)
+                : (paths, Array.Empty<string>());
             token.ThrowIfCancellationRequested();
+
+            if (folders.Length == 0)
+            {
+                result = new(files, [], 0);
+            }
+            else
+            {
+                if (classifySelection && !ConfirmFolders(folders))
+                {
+                    SetStatus(previousStatus);
+                    LastError = previousError;
+                    OnPropertyChanged(nameof(HasError));
+                    Progress = previousProgress;
+                    return;
+                }
+                token.ThrowIfCancellationRequested();
+                searchedFolders = true;
+                CurrentFile = folders[0];
+                SetStatus("ScanningFolder");
+                result = await Task.Run(() => ScanFolders(folders, files, token), token);
+                token.ThrowIfCancellationRequested();
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            result = null;
-            SetStatus("FolderScanCancelled");
+            SetStatus(searchedFolders ? "FolderScanCancelled" : "IntakeCancelled");
+            return;
         }
         finally { EndFileOperation(); }
-        if (result is null || _disposed) return;
+        if (_disposed) return;
         var warning = result.Issues.Count == 0 && result.SkippedDirectoryLinks == 0 ? ""
             : _strings.Format("FolderScanWarning", result.Issues.Count, result.SkippedDirectoryLinks);
         if (result.Issues.Count > 0)
@@ -483,17 +489,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             warning += $"\n{issue.Path}: {FileDiagnosticText.Format(issue.NotFound, issue.Message, _strings, issue.Path)}";
         }
         await AddFilesAsync(result.Files, warning, filter);
-        if (result.Files.Count == 0 && result.Issues.Count == 0) SetStatus("FolderEmpty");
+        if (searchedFolders && result.Files.Count == 0 && result.Issues.Count == 0) SetStatus("FolderEmpty");
     }
 
-    private FolderScanResult ScanFolders(string[] folders, IReadOnlyList<string> directFiles,
+    private (string[] Folders, string[] Files) ClassifySelection(string[] paths, CancellationToken token)
+    {
+        var files = new List<string>();
+        var folders = new HashSet<string>(FileSystemPathComparer.ForScan());
+        foreach (var path in paths)
+        {
+            token.ThrowIfCancellationRequested();
+            if (_folderScanner.IsDirectory(path)) folders.Add(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+            else files.Add(path); // Missing files receive the usual row-level diagnostic.
+        }
+        return (folders.ToArray(), files.ToArray());
+    }
+
+    private bool ConfirmFolders(string[] folders)
+    {
+        const int previewCount = 5;
+        var preview = string.Join(Environment.NewLine, folders.Take(previewCount));
+        if (folders.Length > previewCount)
+            preview += Environment.NewLine + _strings.Format("DropFoldersMore", folders.Length - previewCount);
+        return _confirmation.Confirm(_strings.Format("DropFoldersMessage", folders.Length, preview), _strings["DropFoldersTitle"]);
+    }
+
+    private FolderScanResult ScanFolders(string[] folders, string[] directFiles,
         CancellationToken token)
     {
         var files = new List<string>();
         var completedDirectories = FolderScanner.TrackOverlappingRoots(folders);
         // A direct selection can also be returned by a folder, and an incomplete subtree may be retried.
-        var seen = directFiles.Count != 0 || completedDirectories != null
-            ? new HashSet<string>(_paths.Comparer) : null;
+        var seen = directFiles.Length != 0 || completedDirectories != null
+            ? new HashSet<string>(FileSystemPathComparer.ForScan()) : null;
         foreach (var path in directFiles)
         {
             if (!string.IsNullOrWhiteSpace(path) && seen!.Add(NormalizeFilePath(path))) files.Add(path);
@@ -527,7 +555,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (!IsIdle || !HasRows || !Options.HasExportColumns) return;
         var path = _picker.PickExportDestination(_strings["ExportTitle"], _strings["CsvFiles"], _strings["JsonFiles"]);
         if (path is null) return;
-        var allowOverwrite = File.Exists(path);
         // A manually typed filename must never replace an analyzed source file.
         if (_paths.Contains(Path.GetFullPath(path)))
         {
@@ -545,15 +572,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CurrentFile = path;
         try
         {
-            // Rows, not RowsView: filters/selection never omit loaded files.
-            var table = ResultExportProjection.Capture(Rows, Options.Columns);
-            var options = new ResultExportOptions(format, Options.SelectedCsvDelimiter.Value)
+            var approvedVersion = Task.Run(() => ExportDestinationVersion.CaptureAsync(path, token), token);
+            // Capture appearance and selected columns together before yielding control.
+            var prepareTable = ResultExportProjection.Prepare(Rows, Options.Columns);
+            var delimiter = Options.SelectedCsvDelimiter.Value;
+            var sourcePaths = _paths.ToArray();
+            _processed = await Task.Run(async () =>
             {
-                AllowOverwrite = allowOverwrite,
-                SourcePaths = allowOverwrite ? _paths.ToArray() : []
-            };
-            await Task.Run(() => _exporter.ExportAsync(path, table, options, token), token);
-            _processed = table.Rows.Count;
+                var version = await approvedVersion.ConfigureAwait(false);
+                var table = prepareTable(token);
+                var options = new ResultExportOptions(format, delimiter)
+                {
+                    AllowOverwrite = version != null,
+                    ApprovedVersion = version,
+                    SourcePaths = sourcePaths
+                };
+                await _exporter.ExportAsync(path, table, options, token).ConfigureAwait(false);
+                return table.Rows.Count;
+            }, token);
             SetStatus("ResultsExported");
         }
         catch (IOException ex) when (ex is ExportSourceConflictException or ExportDestinationChangedException)
@@ -571,24 +607,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (GetMoveStatus() is not { } status) return;
 
         // Capture selection, language and paths once; no view models leave the UI thread.
-        var selected = _selectedRows.ToDictionary(row => row.FullPath, StringComparer.OrdinalIgnoreCase);
+        var selected = _selectedRows.ToDictionary(row => row.FullPath, StringComparer.Ordinal);
         var paths = selected.Keys.ToArray();
         var folder = SignatureMoveSelection.FolderName(status, _strings);
-        var listedPaths = new HashSet<string>(_paths, StringComparer.OrdinalIgnoreCase);
+        var verification = new FileMoveVerification(selected.ToDictionary(pair => pair.Key, pair => pair.Value.Result!.FileVersion,
+            StringComparer.Ordinal), SignatureMoveSelection.FolderNames(status, _strings));
+        var listedPaths = _paths.ToArray();
         var token = BeginFileOperation("MovingFiles");
         using var journal = new FileOperationJournal(_journalDirectory);
         IReadOnlyList<FileMoveResult> results;
         try
         {
             // The service records cancellation per file, preserving completed moves.
-            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths, journal, token));
+            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths.ToHashSet(FileSystemPathComparer.ForScan()), verification, journal, token));
             foreach (var result in results)
             {
-                if (result.Outcome != FileMoveOutcome.Moved || result.DestinationPath is null) continue;
                 var row = selected[result.SourcePath];
+                if (result.Outcome == FileMoveOutcome.SourceChanged)
+                {
+                    row.Complete(FileAnalysisResult.Failure(row.FullPath, AnalysisError.SourceChanged, null));
+                }
+                if (result.Outcome != FileMoveOutcome.Moved || result.DestinationPath is null) continue;
                 _paths.Remove(row.FullPath);
                 if (_catalogPaths.Remove(row.FullPath)) _catalogPaths.Add(result.DestinationPath);
-                row.Relocate(result.DestinationPath);
+                row.Relocate(result.DestinationPath, result.DestinationVersion);
                 _paths.Add(row.FullPath);
             }
             SetStatus("MovesFinished");
@@ -596,7 +638,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         finally { EndFileOperation(); }
         if (_disposed) return;
         RefreshView();
-        _moveReports.Show(results, journal);
+        await _moveReports.ShowAsync(results, journal);
     }
 
     private CancellationToken BeginFileOperation(string status)
@@ -637,23 +679,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasError));
         var added = new List<FileRowViewModel>();
         var catalogs = new List<string>();
-        paths = CollectCatalogs(paths, catalogs);
+        var existing = _paths.ToArray();
         _skipped = 0;
         _intakeExcluded = 0;
         var cancelled = false;
         var visited = 0;
         try
         {
-            if (filter.IsActive)
+            // Case-only aliases may require a directory or file handle. Finish all such lookups before publishing rows.
+            var prepared = await Task.Run(() =>
             {
-                // Evaluate before publishing any rows. A timeout/cancellation cannot
-                // leave a partly accepted batch, and expensive patterns do not block WPF.
-                (paths, _intakeExcluded) = await Task.Run(() => filter.Apply(paths, token), token);
-            }
+                var (matches, excluded) = filter.Apply(CollectCatalogs(paths, catalogs), token);
+                var seen = new HashSet<string>(existing, FileSystemPathComparer.ForScan());
+                var accepted = new List<string>(matches.Count);
+                foreach (var path in matches)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var normalized = NormalizeFilePath(path);
+                    if (seen.Add(normalized)) accepted.Add(normalized);
+                }
+                return (accepted, excluded, skipped: matches.Count - accepted.Count);
+            }, token);
+            _intakeExcluded = prepared.excluded;
+            _skipped = prepared.skipped;
 
             // Keep the view readable during synchronous collection notifications.
             // Yield in chunks so a large folder can render and accept Cancel.
-            foreach (var path in paths)
+            foreach (var normalized in prepared.accepted)
             {
                 token.ThrowIfCancellationRequested();
                 if (++visited % 128 == 0)
@@ -662,9 +714,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     token.ThrowIfCancellationRequested();
                 }
-                if (string.IsNullOrWhiteSpace(path)) continue;
-                var normalized = NormalizeFilePath(path);
-                if (!_paths.Add(normalized)) { _skipped++; continue; }
+                _paths.Add(normalized);
                 var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
                 row.PropertyChanged += OnRowPropertyChanged;
                 row.SignaturesChanged += OnSignaturesChanged;
@@ -919,7 +969,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (sender is not FileRowViewModel row || (args.PropertyName is not (null or "" or nameof(FileRowViewModel.Diagnostic)))) return;
-        if (IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
+        if (!_refreshingRowPresentation && IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
         // Diagnostic or all-property notifications cover result, reset and signature changes.
         // Track all loaded rows, independent of filters, without rescanning a large table.
         var changed = string.IsNullOrWhiteSpace(row.Diagnostic)
@@ -998,7 +1048,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowNoMatches));
         NotifyCommands();
     }
-    private void SetStatus(string key) { StatusText = key; OnPropertyChanged(nameof(StatusText)); }
+    private void SetStatus(string key) { _statusKey = key; OnPropertyChanged(nameof(StatusText)); }
     private void NotifyCommands()
     {
         BrowseCommand.NotifyCanExecuteChanged();
@@ -1021,7 +1071,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(FileActionError));
         OnPropertyChanged(nameof(IntakeFilterError));
-        foreach (var row in Rows) row.RefreshLanguage();
+        RefreshRowPresentation(row => row.RefreshLanguage());
         foreach (var option in StateFilters) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
         OnPropertyChanged(nameof(UiLanguage));

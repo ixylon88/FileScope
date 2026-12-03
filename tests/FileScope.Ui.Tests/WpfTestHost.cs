@@ -93,6 +93,7 @@ internal static class WpfTestHost
             {
                 // Also close windows whose scenario failed before its own cleanup.
                 foreach (var window in app.Windows.Cast<Window>().ToArray()) window.Close();
+                PumpUntil(() => !app.Windows.Cast<Window>().Any(window => window.IsVisible));
                 app.MainWindow = null;
                 strings.SetCulture("en");
                 ResetResources(app);

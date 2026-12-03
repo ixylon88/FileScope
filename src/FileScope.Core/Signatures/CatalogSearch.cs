@@ -5,7 +5,7 @@ namespace FileScope.Core.Signatures;
 /// <summary>Shares one snapshot of supplied catalogs across all files in an analysis batch.</summary>
 public sealed class CatalogSearch(IEnumerable<string> paths)
 {
-    private readonly string[] _paths = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    private readonly string[] _paths = paths.ToArray();
     private readonly Lock _gate = new();
     private WindowsCatalogIndex? _index;
     private IReadOnlyList<string> _indexIssues = [];
@@ -25,7 +25,7 @@ public sealed class CatalogSearch(IEnumerable<string> paths)
             if (_index is null)
             {
                 var issues = new List<string>();
-                _index = new WindowsCatalogIndex(_paths, (path, error) => issues.Add($"{path}: {error}"), token);
+                _index = new WindowsCatalogIndex(_paths.Distinct(Files.FileSystemPathComparer.ForScan()).ToArray(), (path, error) => issues.Add($"{path}: {error}"), token);
                 _indexIssues = issues.AsReadOnly();
             }
 

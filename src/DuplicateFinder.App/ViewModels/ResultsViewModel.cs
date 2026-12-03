@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows.Data;
 using DuplicateFinder.Core.Models;
 
@@ -9,14 +7,18 @@ public enum ResultKind { AllFiles, Duplicates, Singles, Diagnostics }
 
 public sealed class ResultsViewModel : ObservableObject
 {
-    private ObservableCollection<ResultRow> _rows = [];
-    private readonly Dictionary<int, ResultGroup> _groups = [];
-    private ListCollectionView _view;
+    private ResultTable _table = new([], null, CancellationToken.None);
+    private ResultListView _view;
     private string _searchText = "";
     private string _query = "";
     private ResultKind _kind;
     private SignatureFilter _signature;
     private bool _clearingMarks;
+    private CancellationTokenSource? _search;
+    private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All);
+
+    internal bool IsFiltering => _search != null;
+    internal event Action<Exception>? FilterFailed;
 
     private HashFormat _hashFormat;
 
@@ -25,13 +27,23 @@ public sealed class ResultsViewModel : ObservableObject
         var strings = LocalizationService.Instance;
         ResultKinds = Enum.GetValues<ResultKind>().Select(kind => new FilterOption<ResultKind>(kind, kind.ToString(), strings)).ToArray();
         SignatureFilters = SignatureFilter.Options(strings);
-        _view = BuildView();
+        _view = new(_table.Ordered, new());
     }
 
     public IReadOnlyList<FilterOption<ResultKind>> ResultKinds { get; }
     public IReadOnlyList<FilterOption<SignatureFilter>> SignatureFilters { get; }
 
-    public string SearchText { get => _searchText; set => Filter(value, _kind, _signature); }
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (!SetProperty(ref _searchText, value)) return;
+            _query = value.Trim();
+            if (CurrentFilter == _displayFilter) CancelPendingSearch();
+            else QueueTextSearch();
+        }
+    }
     public ResultKind SelectedKind { get => _kind; set => Filter(_searchText, value, _signature); }
     public SignatureFilter SelectedSignature { get => _signature; set => Filter(_searchText, _kind, value); }
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
@@ -40,9 +52,9 @@ public sealed class ResultsViewModel : ObservableObject
     public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(false), HasDuplicateGroupsInView);
 
     public int VisibleCount => View.Count;
-    public ListCollectionView View { get => _view; private set => SetProperty(ref _view, value); }
-    public IReadOnlyList<ResultRow> Rows => _rows;
-    public int MarkedCount { get; private set; }
+    public ListCollectionView View => _view;
+    public IReadOnlyList<ResultRow> Rows => _table.Rows;
+    public int MarkedCount => _table.Marks.Count;
 
     public bool IsBusy
     {
@@ -60,9 +72,28 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void Replace(IEnumerable<FoundFile> files)
     {
-        var rows = new ObservableCollection<ResultRow>(files.Select(f => new ResultRow(f, _hashFormat)));
-        _groups.Clear();
-        Install(rows);
+        var table = ResultTable.FromFiles(files, _hashFormat, View.Culture, CancellationToken.None);
+        Install(table, CurrentFilter.Prepare(table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
+    }
+
+    internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token)
+    {
+        var format = _hashFormat;
+        var culture = View.Culture;
+        var table = await Task.Run(() => ResultTable.FromFiles(files, format, culture, token), token).ConfigureAwait(true);
+        ResultFilter filter;
+        ResultListView.Display display;
+        do
+        {
+            filter = CurrentFilter;
+            var strings = LocalizationService.Instance.Snapshot();
+            display = await Task.Run(() => filter.Prepare(table.GetSearchRows(), strings, token), token).ConfigureAwait(true);
+            token.ThrowIfCancellationRequested();
+        }
+        while (filter != CurrentFilter);
+
+        // The existing table, its marks and its selection survive cancellation until this single handover.
+        Install(table, display);
     }
 
     private IEnumerable<ResultGroup> DuplicateGroupsInView()
@@ -86,16 +117,17 @@ public sealed class ResultsViewModel : ObservableObject
         if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
         if (_hashFormat == format) return;
         _hashFormat = format;
-        foreach (var row in _rows) row.SetHashFormat(format);
-        if (_query.Length != 0) RefreshView();
+        foreach (var row in Rows) row.SetHashFormat(format);
+        _table.InvalidateSearchRows();
+        if (_query.Length != 0 || IsFiltering) RefreshView();
     }
 
     public void Relocalize()
     {
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
-        foreach (var group in _groups.Values) group.Relocalize();
-        foreach (var row in _rows) row.Relocalize();
+        foreach (var group in _table.Groups.Values) group.Relocalize();
+        foreach (var row in Rows) row.Relocalize();
 
         RefreshView();
     }
@@ -104,62 +136,62 @@ public sealed class ResultsViewModel : ObservableObject
     {
         if (result.Count == 0) return;
 
-        var moved = result.Where(r => r.Moved).Select(r => r.File).ToHashSet();
-        var failed = result.Where(r => !r.Moved && r.Reason != null).ToDictionary(r => r.File);
-        if (failed.Count > 0) ApplyRecycleErrors(failed, updateView: moved.Count == 0);
-        if (moved.Count > 0) Install(new(_rows.Where(row => !moved.Contains(row.File))));
-    }
-
-    private void ApplyRecycleErrors(Dictionary<FoundFile, RecycleResult> failures, bool updateView)
-    {
-        var filterUsesDiagnostics = updateView && (_kind == ResultKind.Diagnostics || _query.Length > 0);
+        var moved = new HashSet<ResultRow>();
+        var filter = _displayFilter;
+        var filterUsesDiagnostics = filter.Kind == ResultKind.Diagnostics || filter.Query.Length > 0;
         var visibilityChanged = false;
-        for (var index = 0; index < _rows.Count; index++)
+        bool Matches(ResultRow row) => filter.Matches(row.ForSearch(), LocalizationService.Instance);
+        foreach (var outcome in result)
         {
-            var row = _rows[index];
-            if (!failures.TryGetValue(row.File, out var error) || error == row.RecycleFailure) continue;
+            if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
+            _table.UnavailableCopies.UnionWith(outcome.MissingCopies);
+            _table.UnavailableCopies.UnionWith(outcome.ChangedCopies);
+            if (outcome.Unconfirmed) _table.UnconfirmedTransfers.Add(row.File.Path);
+            if (outcome.Moved)
+            {
+                moved.Add(row);
+                continue;
+            }
+            if (outcome.Reason == null || outcome == row.RecycleFailure) continue;
 
+            if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
             var wasVisible = filterUsesDiagnostics && Matches(row);
-            row.RecycleFailure = error;
+            row.RecycleFailure = outcome;
             if (filterUsesDiagnostics && wasVisible != Matches(row))
             {
-                // A source Replace lets WPF add or remove only this row from the filtered group.
-                _rows[index] = row;
+                _view.SetVisible(row, !wasVisible);
                 visibilityChanged = true;
             }
         }
 
-        if (visibilityChanged) NotifyVisibleCountChanged();
+        if (moved.Count > 0)
+        {
+            _clearingMarks = true;
+            try { _table.Remove(moved, row => _view.SetVisible(row, false), row => _view.SetVisible(row, Matches(row))); }
+            finally { _clearingMarks = false; }
+            NotifyMarkedCountChanged();
+        }
+        if (moved.Count > 0 || visibilityChanged) NotifyVisibleCountChanged();
+        _table.InvalidateSearchRows();
+        if (IsFiltering) QueueTextSearch();
     }
 
-    private void Install(ObservableCollection<ResultRow> rows)
+    private void Install(ResultTable table, ResultListView.Display display)
     {
-        foreach (var row in _rows) row.PropertyChanged -= MarkChanged;
-        _rows = rows;
-        var counts = rows.Where(r => r.File.Group > 0).CountBy(r => r.File.Group).ToDictionary();
-        foreach (var row in rows)
-        {
-            var number = counts.GetValueOrDefault(row.File.Group) > 1 ? row.File.Group : 0;
-            if (!_groups.TryGetValue(number, out var group))
-            {
-                group = new(number, row.File.Size);
-                _groups.Add(number, group);
-            }
-
-            row.Group = group;
-            row.PropertyChanged += MarkChanged;
-        }
-
-        MarkedCount = rows.Count(r => r.Marked);
+        CancelPendingSearch();
+        _displayFilter = CurrentFilter;
+        var view = new ResultListView(table.Ordered, display);
+        _table.Marks.Changed -= MarkChanged;
+        _table = table;
+        _table.Marks.Changed += MarkChanged;
+        _view = view;
+        OnPropertyChanged(nameof(View));
         NotifyMarkedCountChanged();
-        View = BuildView();
         NotifyVisibleCountChanged();
     }
 
-    private void MarkChanged(object? sender, PropertyChangedEventArgs e)
+    private void MarkChanged()
     {
-        if (e.PropertyName != nameof(ResultRow.Marked) || sender is not ResultRow row) return;
-        MarkedCount += row.Marked ? 1 : -1;
         if (!_clearingMarks) NotifyMarkedCountChanged();
     }
 
@@ -169,7 +201,7 @@ public sealed class ResultsViewModel : ObservableObject
         _clearingMarks = true;
         try
         {
-            foreach (var row in _rows) row.Marked = false;
+            foreach (var row in Rows) row.Marked = false;
         }
         finally
         {
@@ -184,37 +216,77 @@ public sealed class ResultsViewModel : ObservableObject
         ClearMarksCommand.NotifyCanExecuteChanged();
     }
 
-    private ListCollectionView BuildView()
-    {
-        var view = new ListCollectionView(_rows);
-        using (view.DeferRefresh())
-        {
-            view.Filter = value => Matches((ResultRow)value);
-            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ResultRow.Group)));
-            view.SortDescriptions.Add(new(nameof(ResultRow.CurrentGroup), ListSortDirection.Descending));
-            view.SortDescriptions.Add(new("File.Root.Priority", ListSortDirection.Descending));
-            view.SortDescriptions.Add(new("File.Path", ListSortDirection.Ascending));
-        }
-        return view;
-    }
-
     public void Filter(string text, ResultKind kind, SignatureFilter signature)
     {
         // Keep the user's spaces in the editor. Compare the trimmed query once per edit.
         var query = text.Trim();
-        var refresh = query != _query || kind != _kind || signature != _signature;
         _query = query;
 
         SetProperty(ref _searchText, text, nameof(SearchText));
         SetProperty(ref _kind, kind, nameof(SelectedKind));
         SetProperty(ref _signature, signature, nameof(SelectedSignature));
-        if (refresh) RefreshView();
+        if (CurrentFilter != _displayFilter) RefreshView();
+        else CancelPendingSearch();
     }
 
     private void RefreshView()
     {
-        View.Refresh();
+        CancelPendingSearch();
+        _displayFilter = CurrentFilter;
+        _view.Apply(_displayFilter.Prepare(_table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
         NotifyVisibleCountChanged();
+    }
+
+    private void QueueTextSearch()
+    {
+        var previous = _search;
+        var search = new CancellationTokenSource();
+        _search = search;
+        previous?.Cancel();
+        if (previous == null) OnPropertyChanged(nameof(IsFiltering));
+        _ = ApplyTextSearchAsync(search);
+    }
+
+    private async Task ApplyTextSearchAsync(CancellationTokenSource search)
+    {
+        using (search)
+        {
+            var token = search.Token;
+            try
+            {
+                await Task.Delay(200, token).ConfigureAwait(true);
+                var rows = _table.GetSearchRows();
+                var filter = CurrentFilter;
+                var strings = LocalizationService.Instance.Snapshot();
+                var display = await Task.Run(() => filter.Prepare(rows, strings, token), token).ConfigureAwait(true);
+                token.ThrowIfCancellationRequested();
+                _displayFilter = filter;
+                _view.Apply(display);
+                NotifyVisibleCountChanged();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                if (!token.IsCancellationRequested) FilterFailed?.Invoke(ex);
+            }
+            finally
+            {
+                if (ReferenceEquals(_search, search))
+                {
+                    _search = null;
+                    OnPropertyChanged(nameof(IsFiltering));
+                }
+            }
+        }
+    }
+
+    internal void CancelPendingSearch()
+    {
+        if (_search == null) return;
+        var search = _search;
+        _search = null;
+        search.Cancel();
+        OnPropertyChanged(nameof(IsFiltering));
     }
 
     private void NotifyVisibleCountChanged()
@@ -224,29 +296,43 @@ public sealed class ResultsViewModel : ObservableObject
         CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
-    private bool MatchesKind(ResultRow row) => _kind switch
-    {
-        ResultKind.AllFiles => true,
-        ResultKind.Duplicates => row.CurrentGroup != 0,
-        ResultKind.Singles => row.CurrentGroup == 0,
-        ResultKind.Diagnostics => row.Diagnostic != null || row.File.Streams == StreamComparison.Unknown,
-        _ => false
-    };
+    private ResultFilter CurrentFilter => new(_query, _kind, _signature);
 
-    private bool Matches(ResultRow row) => MatchesKind(row)
-        && _signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult)
-        && (_query.Length == 0 || row.File.Path.Contains(_query, StringComparison.OrdinalIgnoreCase)
-            || row.Signature.Contains(_query, StringComparison.CurrentCultureIgnoreCase)
-            || row.MatchesHash(_query)
-            || row.File.Embedded.Certificate?.Publisher.Contains(_query, StringComparison.OrdinalIgnoreCase) == true
-            || row.Diagnostic?.Contains(_query, StringComparison.OrdinalIgnoreCase) == true
-            || row.File.Catalogs?.Matches.Any(m => m.Path.Contains(_query, StringComparison.OrdinalIgnoreCase)
-                || m.Trust.Certificate?.Publisher.Contains(_query, StringComparison.OrdinalIgnoreCase) == true) == true);
+    private readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature)
+    {
+        internal ResultListView.Display Prepare(ResultRow.SearchEntry[] rows, LocalizationService strings, CancellationToken token)
+        {
+            var filter = this;
+            return ResultListView.Prepare(rows, entry => filter.Matches(entry, strings), token);
+        }
+
+        internal bool Matches(ResultRow.SearchEntry entry, LocalizationService strings)
+        {
+            var row = entry.Row;
+            var kindMatches = Kind switch
+            {
+                ResultKind.AllFiles => true,
+                ResultKind.Duplicates => entry.Group.Number != 0,
+                ResultKind.Singles => entry.Group.Number == 0,
+                ResultKind.Diagnostics => row.FormatDiagnostic(entry.Failure, strings) != null || row.File.Streams == StreamComparison.Unknown,
+                _ => false
+            };
+            var query = Query;
+            return kindMatches && Signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult)
+                && (query.Length == 0 || row.File.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || row.FormatSignature(strings).Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                    || entry.Hashes.Matches(query)
+                    || row.File.Embedded.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+                    || row.FormatDiagnostic(entry.Failure, strings)?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
+                    || row.File.Catalogs?.Matches.Any(m => m.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || m.Trust.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true) == true);
+        }
+    }
 
     public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans()
     {
-        var all = CleanupPlan.Create(_rows.Select(row => row.File));
-        if (all.Items.Count == 0 || View.Count == _rows.Count) return (all, all);
+        var all = CleanupPlan.Create(Rows.Select(row => row.File));
+        if (all.Items.Count == 0 || View.Count == Rows.Count) return (all, all);
 
         // The collection view includes rows in collapsed groups. Filter only the removals
         // so each candidate keeps its reference copy from the complete scan.
@@ -255,12 +341,16 @@ public sealed class ResultsViewModel : ObservableObject
         return (filtered, all);
     }
 
-    public IReadOnlyList<CleanupItem> Manual() => _rows.Where(r => r.Marked).Select(r => new CleanupItem(r.File, null)).ToArray();
+    public IReadOnlyList<CleanupItem> Manual() => Rows.Where(r => r.Marked).Select(r => new CleanupItem(r.File, null)).ToArray();
 
     public int LastCopiesSelected()
     {
-        var singles = _rows.Count(r => r.File.Variant == 0 && r.Marked);
-        var variants = _rows.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
-        return singles + variants.Count(group => group.All(r => r.Marked));
+        // Only the diagnosed base path loses its scan identity. An unconfirmed transfer
+        // may still be selectable, but cannot serve as the surviving copy for another row.
+        var copies = Rows.Where(row => !_table.UnavailableCopies.Contains(row.File.Path));
+        var singles = copies.Count(r => r.File.Variant == 0 && r.Marked);
+        var variants = copies.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
+        return singles + variants.Count(group => group.Any(r => r.Marked)
+            && group.All(r => r.Marked || _table.UnconfirmedTransfers.Contains(r.File.Path)));
     }
 }

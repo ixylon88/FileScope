@@ -20,28 +20,10 @@ internal sealed partial class WindowsFileFacts : IFileFacts
 
     public FileStamp Read(FileStream file) => Read(file.SafeFileHandle);
 
-    private static unsafe FileStamp Read(SafeFileHandle handle)
+    private static FileStamp Read(SafeFileHandle handle)
     {
-        var id = WindowsFileIdentity.Read(handle);
-
-        // FILE_BASIC_INFO and FILE_STANDARD_INFO are read through the same handle.
-        // ChangeTime also changes on metadata/stream edits that preserve LastWriteTime.
-        BasicInfo basic = default;
-        StandardInfo standard = default;
-        if (!GetFileInformationByHandleEx(handle, 0, &basic, (uint)sizeof(BasicInfo))
-            || !GetFileInformationByHandleEx(handle, 1, &standard, (uint)sizeof(StandardInfo)))
-        {
-            throw new Win32Exception();
-        }
-
-        if (id.Id == Guid.Empty || standard.Links == 0 || standard.DeletePending != 0
-            || (basic.Attributes & ((uint)FileAttributes.ReparsePoint | (uint)FileAttributes.Directory)) != 0)
-        {
-            throw new IOException("An ordinary file with a stable identity is required.");
-        }
-
-        return new(new(id.Volume, id.Id), standard.EndOfFile, DateTime.FromFileTimeUtc(basic.Written),
-            basic.Changed, standard.Links);
+        var info = WindowsFileInformation.Read(handle);
+        return new(new(info.Identity.Volume, info.Identity.Id), info.Length, info.ModifiedUtc, info.ChangeTime, info.Links);
     }
 
     public unsafe IReadOnlyList<NamedStream> Streams(FileStream file)
@@ -105,17 +87,6 @@ internal sealed partial class WindowsFileFacts : IFileFacts
         }
 
         throw new IOException("Incomplete file stream information.");
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BasicInfo { internal long Created, Accessed, Written, Changed; internal uint Attributes; }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct StandardInfo
-    {
-        internal long Allocation, EndOfFile;
-        internal uint Links;
-        internal byte DeletePending, Directory;
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]

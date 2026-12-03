@@ -8,13 +8,14 @@ public sealed record ResultExportOptions(
 {
     public IReadOnlyCollection<string> SourcePaths { get; init; } = [];
     public bool AllowOverwrite { get; init; } = true;
+    public ExportDestinationVersion? ApprovedVersion { get; init; }
 }
 
 public sealed class ExportSourceConflictException(string path)
     : IOException($"The export destination is a loaded source file: {path}");
 
 public sealed class ExportDestinationChangedException(string path, Exception? inner = null)
-    : IOException($"Another file now occupies the export destination: {path}", inner);
+    : IOException($"The export destination has changed: {path}", inner);
 
 public sealed record ResultExportColumn(string Id, string Header);
 

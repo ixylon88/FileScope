@@ -3,6 +3,8 @@ using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.Core.Files;
 
+internal sealed class ChangedScanFileException(string path) : IOException($"File changed since the scan: {path}");
+
 internal static class FileAccessChecks
 {
     internal static bool Expected(Exception ex) =>
@@ -42,7 +44,7 @@ internal static class FileAccessChecks
         {
             if (entry.Stamp == null || !entry.Stamp.Matches(facts.Read(file)))
             {
-                throw new IOException($"File changed since the scan: {entry.Path}");
+                throw new ChangedScanFileException(entry.Path);
             }
 
             return file;

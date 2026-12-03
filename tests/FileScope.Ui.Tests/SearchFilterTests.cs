@@ -24,8 +24,14 @@ public sealed partial class UiTests
             var panel = (Grid)window.FindName("FiltersPanel");
             var editor = VisualTreeQueries.VisualChildren<TextBox>(panel).Single(box =>
                 box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == nameof(vm.SearchText));
+            var edits = new List<string>();
+            vm.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(vm.SearchText)) edits.Add(vm.SearchText); };
+            editor.Text = "fi";
+            editor.Text = "filter";
             editor.Text = "  filter-needle  ";
+            Assert.IsEmpty(edits);
             PumpUntil(() => vm.SearchText == editor.Text && vm.RowsView.Count == 1);
+            Assert.AreEqual("  filter-needle  ", edits.Single());
             Assert.AreEqual("  filter-needle  ", vm.SearchText);
             Assert.AreEqual(match, ((FileRowViewModel)vm.RowsView.GetItemAt(0)).FullPath);
 

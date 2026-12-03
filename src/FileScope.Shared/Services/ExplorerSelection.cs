@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Windows.Threading;
 
 namespace FileScope.Shared.Services;
 
@@ -15,7 +16,32 @@ public sealed partial class ExplorerSelection : IExplorerClassFactory, IExplorer
     // The COM service may append -Embedding to the registered LocalServer32 command.
     public static bool IsRequested(string[] args) => args.Length > 0 && args[0] == Argument;
 
-    public static async Task<string[]> ReceiveAsync(Guid classId)
+    public static Task<string[]> ReceiveAsync(Guid classId) => ReceiveAsync(classId, null);
+
+    internal static Task<string[]> ReceiveAsync(Guid classId, Action? registered)
+    {
+        var completed = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            _ = dispatcher.InvokeAsync(() => { _ = ReceiveAndStopAsync(dispatcher); });
+            Dispatcher.Run();
+        })
+        { IsBackground = true, Name = "Explorer selection" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completed.Task;
+
+        async Task ReceiveAndStopAsync(Dispatcher dispatcher)
+        {
+            try { completed.SetResult(await ReceiveOnStaAsync(classId, registered).ConfigureAwait(true)); }
+            catch (Exception ex) { completed.SetException(ex); }
+            finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+        }
+    }
+
+    // OLE registration, IDataObject calls and cleanup share a pumping STA outside the main window.
+    private static async Task<string[]> ReceiveOnStaAsync(Guid classId, Action? registered)
     {
         var receiver = new ExplorerSelection();
         uint cookie = 0;
@@ -30,6 +56,7 @@ public sealed partial class ExplorerSelection : IExplorerClassFactory, IExplorer
             }
             finally { Marshal.Release(factory); }
 
+            registered?.Invoke();
             return await receiver._paths.Task.WaitAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         }
         finally

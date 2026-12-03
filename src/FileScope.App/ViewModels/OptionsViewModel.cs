@@ -24,6 +24,8 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     private bool _pathAutoWidth;
     private DialogValues? _beforeEdit;
     private UserPreferences _lastSaved;
+    private readonly SettingsWriter _writes = new();
+    public Task PendingWrites => _writes.Pending;
 
     private sealed record DialogValues(LanguageOption Language, FilterOption<AppTheme> Theme,
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
@@ -60,12 +62,27 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     public RelayCommand ClearExportColumnsCommand => field ??= new(() => SetExportSelection(_ => false));
 
     public OptionsViewModel(LocalizationService strings, IPreferencesStore store, IThemeService themes)
+        : this(strings, store, themes, ReadSettings(store)) { }
+
+    internal static async Task<OptionsViewModel> LoadAsync(LocalizationService strings, IPreferencesStore store, IThemeService themes)
+    {
+        var initial = await Task.Run(() => ReadSettings(store)).ConfigureAwait(true);
+        return new(strings, store, themes, initial);
+    }
+
+    private static (UserPreferences Saved, string? Error) ReadSettings(IPreferencesStore store)
+    {
+        try { return (store.Load(), null); }
+        catch (Exception ex) when (IsSettingsFailure(ex)) { return (new(), "SettingsLoadError"); }
+    }
+
+    private OptionsViewModel(LocalizationService strings, IPreferencesStore store, IThemeService themes,
+        (UserPreferences Saved, string? Error) initial)
     {
         _strings = strings;
         _store = store;
-        var saved = new UserPreferences();
-        try { saved = store.Load(); }
-        catch (Exception ex) when (IsSettingsFailure(ex)) { _settingsErrorKey = "SettingsLoadError"; }
+        var (saved, error) = initial;
+        _settingsErrorKey = error;
         _pathAutoWidth = saved.PathAutoWidth;
         WindowPreferences = saved.Window;
         OptionsWindowPreferences = saved.OptionsWindow;
@@ -127,11 +144,15 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         _beforeEdit = CaptureDialogValues();
     }
 
-    internal bool TryCommitEdit(WindowPreferences placement, WindowPreferences? opened = null)
+    internal async Task<bool> TryCommitEditAsync(WindowPreferences placement, WindowPreferences? opened = null, Func<Action, Task<bool>>? commit = null)
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
-        var previous = opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened };
-        if (!TryWrite(Snapshot(CaptureDialogValues(), placement), previous: previous)) return false;
+        var next = Snapshot(CaptureDialogValues(), placement);
+        if (!await _writes.EnqueueAsync(() => TryWriteEditAsync(next, opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened },
+                false, commit)).ConfigureAwait(true))
+        {
+            return false;
+        }
 
         OptionsWindowPreferences = placement;
         _beforeEdit = null;
@@ -147,11 +168,11 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
             SaveOptionsWindowPreferences(placement, opened);
     }
 
-    internal bool TryRestoreDefaults()
+    internal async Task<bool> TryRestoreDefaultsAsync(Func<Action, Task<bool>>? commit = null)
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
         var defaults = new UserPreferences();
-        if (!TryWrite(defaults, reset: true)) return false;
+        if (!await _writes.EnqueueAsync(() => TryWriteEditAsync(defaults, _lastSaved, true, commit)).ConfigureAwait(true)) return false;
 
         WindowPreferences = OptionsWindowPreferences = AboutWindowPreferences = ShortcutsWindowPreferences = null;
         AnalysisPreferences = new AnalysisPreferences();
@@ -285,11 +306,11 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     }
     public void SaveWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
         SaveWindowPreferences(window, value => WindowPreferences = value,
-            opened == null ? _lastSaved : _lastSaved with { Window = opened });
+            saved => opened == null ? saved : saved with { Window = opened });
 
     public void SaveOptionsWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
         SaveWindowPreferences(window, value => OptionsWindowPreferences = value,
-            opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened });
+            saved => opened == null ? saved : saved with { OptionsWindow = opened });
 
     public void SaveAboutWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => AboutWindowPreferences = value);
@@ -297,7 +318,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     public void SaveShortcutsWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => ShortcutsWindowPreferences = value);
 
-    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign, UserPreferences? baseline = null)
+    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign, Func<UserPreferences, UserPreferences>? baseline = null)
     {
         if (!double.IsFinite(window.Width) || !double.IsFinite(window.Height)
             || window.Width <= 0 || window.Height <= 0)
@@ -354,14 +375,15 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
 
     private void Save()
     {
-        if (_beforeEdit == null) TryWrite(CaptureDialogValues(), OptionsWindowPreferences);
+        if (_beforeEdit == null) SaveIndependentSettings();
     }
 
     // A write originating outside the dialog must never include its unfinished edits.
-    private void SaveIndependentSettings(UserPreferences? baseline = null) =>
-        TryWrite(Snapshot(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences), previous: baseline);
-
-    private bool TryWrite(DialogValues values, WindowPreferences? placement) => TryWrite(Snapshot(values, placement));
+    private void SaveIndependentSettings(Func<UserPreferences, UserPreferences>? baseline = null)
+    {
+        var next = Snapshot(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences);
+        _ = _writes.EnqueueAsync(() => TryWriteEditAsync(next, baseline?.Invoke(_lastSaved) ?? _lastSaved, false, null));
+    }
 
     private UserPreferences Snapshot(DialogValues values, WindowPreferences? placement) =>
         new()
@@ -380,21 +402,32 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
             Analysis = AnalysisPreferences
         };
 
-    private bool TryWrite(UserPreferences preferences, bool reset = false, UserPreferences? previous = null)
+    private async Task<bool> TryWriteEditAsync(UserPreferences preferences, UserPreferences previous, bool reset,
+        Func<Action, Task<bool>>? commit)
     {
-        try
+        void Write()
         {
             if (reset) _store.Save(preferences);
-            else _store.SaveChanges(previous ?? _lastSaved, preferences);
-            // Keep this instance's baseline. Remote changes have not been made in its UI.
-            _lastSaved = preferences;
-            _settingsErrorKey = null;
+            else _store.SaveChanges(previous, preferences);
         }
-        catch (Exception ex) when (IsSettingsFailure(ex)) { _settingsErrorKey = "SettingsSaveError"; }
 
+        try
+        {
+            if (commit == null) await Task.Run(Write).ConfigureAwait(true);
+            else if (!await commit(Write).ConfigureAwait(true)) return false;
+            return FinishWrite(preferences);
+        }
+        catch (Exception ex) when (IsSettingsFailure(ex)) { return FinishWrite(null); }
+    }
+
+    private bool FinishWrite(UserPreferences? saved)
+    {
+        // Keep this instance's baseline. Remote changes have not been made in its UI.
+        if (saved != null) _lastSaved = saved;
+        _settingsErrorKey = saved == null ? "SettingsSaveError" : null;
         OnPropertyChanged(nameof(SettingsError));
         OnPropertyChanged(nameof(HasSettingsError));
-        return !HasSettingsError;
+        return saved != null;
     }
 
     private static bool IsSettingsFailure(Exception exception) =>

@@ -40,12 +40,14 @@ internal static class FileScopeExecutable
     {
         var title = LocalizationService.Instance["ChooseFileScope"];
         var picker = new OpenFileDialog { Title = title, Filter = $"{FileName}|{FileName}", FileName = FileName };
-        if (Resolve(current) is { } existing) picker.InitialDirectory = Path.GetDirectoryName(existing);
+        if (IsExecutableName(current)) picker.InitialDirectory = Path.GetDirectoryName(current);
         if (picker.ShowDialog(owner) != true) return null;
-        if (!IsExecutable(picker.FileName)) throw new InvalidDataException(title);
+        if (!IsExecutableName(picker.FileName)) throw new InvalidDataException(title);
         return picker.FileName;
     }
 
-    private static bool IsExecutable(string? path) => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path)
-        && string.Equals(Path.GetFileName(path), FileName, StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+    private static bool IsExecutable(string? path) => IsExecutableName(path) && File.Exists(path);
+
+    private static bool IsExecutableName(string? path) => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path)
+        && string.Equals(Path.GetFileName(path), FileName, StringComparison.OrdinalIgnoreCase);
 }

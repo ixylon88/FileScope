@@ -28,11 +28,14 @@ public readonly partial record struct WindowsFileIdentity(ulong Volume, Guid Id)
 
     public static SafeFileHandle OpenDirectoryForListing(string path) => Open(path, 0x0081, followLinks: false);
 
-    private static SafeFileHandle Open(string path, uint access, bool followLinks)
+    // DELETE | FILE_READ_ATTRIBUTES lets the worker rename the verified object on this handle.
+    internal static SafeFileHandle OpenForRename(string path) => Open(path, 0x10080, followLinks: false, FileShare.Read);
+
+    private static SafeFileHandle Open(string path, uint access, bool followLinks, FileShare share = FileShare.ReadWrite | FileShare.Delete)
     {
         const uint backupSemantics = 0x02000000, openReparsePoint = 0x00200000;
         var flags = followLinks ? backupSemantics : backupSemantics | openReparsePoint;
-        var handle = CreateFileW(path, access, FileShare.ReadWrite | FileShare.Delete, 0, FileMode.Open, flags, 0);
+        var handle = CreateFileW(path, access, share, 0, FileMode.Open, flags, 0);
         if (!handle.IsInvalid) return handle;
         var error = Marshal.GetLastPInvokeError();
         handle.Dispose();
@@ -49,6 +52,21 @@ public readonly partial record struct WindowsFileIdentity(ulong Volume, Guid Id)
         }
         catch (Win32Exception) { return null; }
     }
+
+    internal static bool? TryReadDirectoryCaseSensitivity(string directory)
+    {
+        try
+        {
+            using var handle = OpenForAttributes(directory, followLinks: true);
+            return GetCaseSensitiveInfo(handle, 23, out var flags, sizeof(uint)) ? (flags & 1u) != 0 : null;
+        }
+        catch (Win32Exception) { return null; }
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCaseSensitiveInfo(SafeFileHandle handle, int kind, out uint flags, uint size);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct LegacyInfo

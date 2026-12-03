@@ -14,14 +14,17 @@ public sealed partial class FileShellService : IFileShellService
     /// borrowed for dialog ownership; this service neither creates nor closes it.
     /// Windows chooses the default property page and may read the target file.
     /// </remarks>
-    public bool TryShowProperties(string fullPath)
+    public async Task<bool> TryShowPropertiesAsync(string fullPath)
     {
         // Property sheets belong to the UI thread and to the main window.
-        Application.Current.Dispatcher.VerifyAccess();
-        if (!IsExistingFile(fullPath)) return false;
-        var owner = Application.Current.MainWindow;
-        var handle = owner is null ? IntPtr.Zero : new WindowInteropHelper(owner).Handle;
-        return Native.SHObjectProperties(handle, 0x2, fullPath, null); // SHOP_FILEPATH
+        var app = Application.Current;
+        if (!await Task.Run(() => IsExistingFile(fullPath)).ConfigureAwait(false)) return false;
+        return await app.Dispatcher.InvokeAsync(() =>
+        {
+            var owner = app.MainWindow;
+            if (owner is not { IsVisible: true }) return false;
+            return Native.SHObjectProperties(new WindowInteropHelper(owner).Handle, 0x2, fullPath, null);
+        }).Task.ConfigureAwait(false);
     }
 
     /// <inheritdoc/>

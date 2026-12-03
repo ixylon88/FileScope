@@ -49,25 +49,46 @@ public sealed class CleanupService
 
     private RecycleResult RecycleOne(CleanupItem item, FileOperationJournal? journal, int index, CancellationToken token)
     {
+        List<string>? missingCopies = null;
+        List<string>? changedCopies = null;
+        RecycleResult result;
         try
         {
-            Recycle(item, journal, index, token);
-            return new(item.File, true, null);
+            Recycle(item, journal, index, OpenCopy, token);
+            result = new(item.File, true, null);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         // The shell can translate failures to several managed exception types. A failed journal stops the batch.
         catch (Exception ex) when (journal?.WriteError == null && ex is not OutOfMemoryException)
         {
             // The missing path may be a keeper or a named stream, rather than the candidate.
-            return new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true) { NotFound = MissingPath.From(ex) };
+            result = new(item.File, false, ex.Message, journal?.IsUnconfirmed(index) == true) { NotFound = MissingPath.From(ex) };
+        }
+        if (changedCopies != null) result = result with { ChangedCopies = changedCopies.AsReadOnly() };
+        return missingCopies == null ? result : result with { MissingCopies = missingCopies.AsReadOnly() };
+
+        FileStream OpenCopy(FoundFile file, bool movable)
+        {
+            try { return FileAccessChecks.OpenVerified(file, _facts, movable); }
+            catch (ChangedScanFileException)
+            {
+                (changedCopies ??= []).Add(file.Path);
+                throw;
+            }
+            catch (Exception ex) when (MissingPath.From(ex) != null)
+            {
+                // This open verifies a base file. Preserve the evidence even if an alternate keeper succeeds.
+                (missingCopies ??= []).Add(file.Path);
+                throw;
+            }
         }
     }
 
-    private void Recycle(CleanupItem item, FileOperationJournal? journal, int index, CancellationToken token)
+    private void Recycle(CleanupItem item, FileOperationJournal? journal, int index, Func<FoundFile, bool, FileStream> openCopy, CancellationToken token)
     {
         var candidate = item.File;
-        using var source = FileAccessChecks.OpenVerified(candidate, _facts, movable: true);
-        using var keeper = OpenKeeper(item, out var keeperFile, token);
+        using var source = openCopy(candidate, true);
+        using var keeper = OpenKeeper(item, out var keeperFile, openCopy, token);
         List<FileStream>? heldStreams = null;
         try
         {
@@ -101,9 +122,9 @@ public sealed class CleanupService
                 token.ThrowIfCancellationRequested();
                 // The shell resolves a path. Check that it still names the same
                 // scanned file, and that neither side acquired a new stream.
-                using var current = FileAccessChecks.OpenVerified(candidate, _facts, movable: true);
+                using var current = openCopy(candidate, true);
                 if (keeper == null || keeperFile == null) return;
-                using var reference = FileAccessChecks.OpenVerified(keeperFile, _facts);
+                using var reference = openCopy(keeperFile, false);
                 if (!candidate.Manifest!.SequenceEqual(_facts.Streams(current)) ||
                     !candidate.Manifest!.SequenceEqual(_facts.Streams(reference)))
                 {
@@ -127,7 +148,7 @@ public sealed class CleanupService
         }
     }
 
-    private FileStream? OpenKeeper(CleanupItem item, out FoundFile? keeper, CancellationToken token)
+    private static FileStream? OpenKeeper(CleanupItem item, out FoundFile? keeper, Func<FoundFile, bool, FileStream> openCopy, CancellationToken token)
     {
         keeper = item.Keeper;
         if (keeper is null) return null; // Explicit manual selection.
@@ -136,11 +157,11 @@ public sealed class CleanupService
         foreach (var alternate in item.AlternateKeepers.Span)
         {
             token.ThrowIfCancellationRequested();
-            try { return FileAccessChecks.OpenVerified(keeper, _facts); }
+            try { return openCopy(keeper, false); }
             catch (Exception ex) when (FileAccessChecks.Expected(ex)) { keeper = alternate; }
         }
 
         token.ThrowIfCancellationRequested();
-        return FileAccessChecks.OpenVerified(keeper, _facts);
+        return openCopy(keeper, false);
     }
 }

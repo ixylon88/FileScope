@@ -42,4 +42,6 @@ public sealed record CleanupPlan(IReadOnlyList<CleanupItem> Items)
 public sealed record RecycleResult(FoundFile File, bool Moved, string? Reason, bool Unconfirmed = false)
 {
     public MissingPath? NotFound { get; init; }
+    public IReadOnlyList<string> MissingCopies { get; init; } = [];
+    public IReadOnlyList<string> ChangedCopies { get; init; } = [];
 }

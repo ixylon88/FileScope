@@ -137,6 +137,7 @@ public sealed partial class WindowTests
 
         model.SelectedKind = ResultKind.Duplicates;
         model.SearchText = "keep.bin";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.AreEqual(1, model.VisibleCount);
         InvokeButton(expand);
         model.SearchText = "";
@@ -156,6 +157,7 @@ public sealed partial class WindowTests
             CheckGroupState(ShowGroupHeader(grid, group), expanded: ((ResultGroup)group.Name).Number == 1);
 
         model.SearchText = "no matching file";
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.IsFalse(expand.IsEnabled);
         Assert.IsFalse(collapse.IsEnabled);
         model.ResetFiltersCommand.Execute(null);

@@ -5,12 +5,12 @@ namespace DuplicateFinder.App;
 
 public partial class CandidateOverviewWindow : Window
 {
-    private readonly Func<bool, bool> _saveAutoClose;
+    private readonly Func<bool, Task<bool>> _saveAutoClose;
     private bool _closing;
     private bool _restorePending;
     public RelayCommand CloseCommand => field ??= new(CloseIfOpen);
 
-    internal CandidateOverviewWindow(bool autoClose, Func<bool, bool> saveAutoClose)
+    internal CandidateOverviewWindow(bool autoClose, Func<bool, Task<bool>> saveAutoClose)
     {
         _saveAutoClose = saveAutoClose;
         InitializeComponent();
@@ -55,7 +55,14 @@ public partial class CandidateOverviewWindow : Window
 
     private void AutoCloseChanged(object sender, RoutedEventArgs args)
     {
+        if (AutoClose.IsEnabled) _ = SaveCheckAsync();
+    }
+
+    private async Task SaveCheckAsync()
+    {
+        AutoClose.IsEnabled = false;
         var value = AutoClose.IsChecked == true;
-        if (!_saveAutoClose(value)) AutoClose.IsChecked = !value;
+        try { if (!await _saveAutoClose(value)) AutoClose.IsChecked = !value; }
+        finally { AutoClose.IsEnabled = true; }
     }
 }

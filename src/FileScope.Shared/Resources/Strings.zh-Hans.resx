@@ -494,6 +494,15 @@
   <data name="ExplorerMenuTitle" xml:space="preserve">
     <value>上下文菜单</value>
   </data>
+  <data name="ExplorerRegisteredProgram" xml:space="preserve">
+    <value>已注册的程序</value>
+  </data>
+  <data name="ExplorerRegistrationUnavailable" xml:space="preserve">
+    <value>注册的命令不完整或找不到程序。</value>
+  </data>
+  <data name="ExplorerUseThisCopy" xml:space="preserve">
+    <value>在资源管理器中使用此程序副本</value>
+  </data>
   <data name="ExplorerMenuHint" xml:space="preserve">
     <value>在此 Windows 用户账户的文件资源管理器中，为选中的文件和文件夹显示此命令。单击“保存”以应用更改。</value>
   </data>
