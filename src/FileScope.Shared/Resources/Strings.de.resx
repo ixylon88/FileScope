@@ -515,4 +515,19 @@
   <data name="SettingsTabTitle" xml:space="preserve">
     <value>Einstellungen</value>
   </data>
+  <data name="CrashClosing" xml:space="preserve">
+    <value>{0} muss wegen eines Fehlers geschlossen werden. Bei der Analyse werden Ihre Dateien nur gelesen. Bereits bestätigte Dateiaktionen können ausgeführt worden sein.</value>
+  </data>
+  <data name="CrashOpenReport" xml:space="preserve">
+    <value>Vollständigen Fehlerbericht im Editor öffnen?</value>
+  </data>
+  <data name="CrashDumpFailed" xml:space="preserve">
+    <value>Das Speicherabbild konnte nicht fertiggestellt werden.</value>
+  </data>
+  <data name="CrashReportFailed" xml:space="preserve">
+    <value>Der Fehlerbericht konnte nicht gespeichert werden.</value>
+  </data>
+  <data name="CrashEditorFailed" xml:space="preserve">
+    <value>Der Editor konnte nicht geöffnet werden.</value>
+  </data>
 </root>

@@ -176,6 +176,12 @@ Kurz erklärt: `\.` steht für einen echten Punkt, `$` für das Ende und `^` fü
 
 Ein ungültiges Muster wird direkt am Feld gemeldet; die Dateiaufnahme bleibt bis zur Korrektur gesperrt. Dauert eine Prüfung zu lange, wird die neue Aufnahme abgebrochen, ohne einen Teil ihrer Treffer hinzuzufügen. Bereits vorhandene Ergebnisse bleiben erhalten. Nach einer erfolgreichen Aufnahme nennt die Statusleiste auch die Zahl der durch den Filter ausgeschlossenen Kandidaten.
 
+### Wenn eine App unerwartet beendet wird
+
+Bei einer unbehandelten Ausnahme in FileScope oder DuplicateFinder sichern reguläre CI-Builds (auch in der Konfiguration `Release`) und getaggte Vorabversionen wie `v1.2.3-rc.1` einen Textbericht und ein Windows-Minidump. Sie liegen im Benutzerprofil unter `%LOCALAPPDATA%\FileScope\CrashReports` bzw. `%LOCALAPPDATA%\DuplicateFinder\CrashReports`. Bei einem Schreibfehler versucht die App denselben Unterordner unter `%TEMP%`. Der Fehlerdialog zeigt die Pfade und bietet an, den Bericht im Windows-Editor zu öffnen. Der Bericht enthält die Ausnahme, innere Ausnahmen und den Aufrufstapel. Das Minidump enthält unter anderem Threadstapel und geladene Module. Beide Dateien bleiben lokal und können Dateipfade enthalten.
+
+Bei endgültigen Releases wie `v1.2.3` und standardmäßig bei lokalen Builds erscheint nur die Fehlermeldung. Bei der Untersuchung lesen beide Apps die Dateien. Zum Zeitpunkt eines Absturzes können bereits bestätigte Verschiebe- oder Papierkorbaktionen teilweise ausgeführt und ungespeicherte Ergebnisse verloren sein.
+
 ### Wenn das Fenster nicht mehr reagiert
 
 Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf den betroffenen Prozess klicken (`FileScope.App.exe` oder `DuplicateFinder.App.exe`) und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)

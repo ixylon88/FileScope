@@ -515,4 +515,19 @@
   <data name="SettingsTabTitle" xml:space="preserve">
     <value>设置</value>
   </data>
+  <data name="CrashClosing" xml:space="preserve">
+    <value>{0} 遇到错误，必须关闭。分析只读取文件。已经确认的文件操作可能已执行。</value>
+  </data>
+  <data name="CrashOpenReport" xml:space="preserve">
+    <value>是否在记事本中打开完整的错误报告？</value>
+  </data>
+  <data name="CrashDumpFailed" xml:space="preserve">
+    <value>未能完成内存转储。</value>
+  </data>
+  <data name="CrashReportFailed" xml:space="preserve">
+    <value>无法保存错误报告。</value>
+  </data>
+  <data name="CrashEditorFailed" xml:space="preserve">
+    <value>无法打开记事本。</value>
+  </data>
 </root>

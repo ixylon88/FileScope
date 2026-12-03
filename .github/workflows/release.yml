@@ -75,6 +75,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       source_sha: ${{ needs.source.outputs.sha }}
+      prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
       reports_only: ${{ github.event_name == 'workflow_dispatch' }}
 
   archive:
