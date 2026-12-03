@@ -195,6 +195,7 @@ public sealed partial class DuplicateTests
         public async Task<IReadOnlyDictionary<ChecksumAlgorithm, string>> ComputeAsync(Stream stream,
             IReadOnlyCollection<ChecksumAlgorithm> algorithms, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
         {
+            Assert.IsFalse(stream.CanWrite, "DuplicateFinder must open checksum candidates read-only.");
             var start = stream.Position;
             var result = await _inner.ComputeAsync(stream, algorithms, progress, cancellationToken);
             Bytes.Add(((FileStream)stream).Name, stream.Position - start);
