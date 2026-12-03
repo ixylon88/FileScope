@@ -11,7 +11,7 @@ internal sealed class ResultTable
     internal Dictionary<int, ResultGroup> Groups { get; }
     internal MarkedRows Marks { get; } = new();
 
-    internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo culture, CancellationToken token)
+    internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture, CancellationToken token)
     {
         var rows = new List<ResultRow>();
         foreach (var file in files)
@@ -22,7 +22,7 @@ internal sealed class ResultTable
         return new(rows.ToArray(), [], culture, token);
     }
 
-    internal ResultTable(ResultRow[] rows, Dictionary<int, ResultGroup> groups, CultureInfo culture, CancellationToken token)
+    internal ResultTable(ResultRow[] rows, Dictionary<int, ResultGroup> groups, CultureInfo? culture, CancellationToken token)
     {
         Rows = rows;
         Groups = groups;
@@ -51,7 +51,8 @@ internal sealed class ResultTable
         }
 
         Ordered = (ResultRow[])rows.Clone();
-        var paths = StringComparer.Create(culture, ignoreCase: false);
+        // WPF's SortFieldComparer uses invariant ordering when the view has no explicit culture.
+        var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
         try
         {
             Array.Sort(Ordered, (left, right) =>

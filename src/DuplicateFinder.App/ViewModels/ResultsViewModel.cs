@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows.Data;
 using DuplicateFinder.Core.Models;
 
@@ -8,7 +7,7 @@ public enum ResultKind { AllFiles, Duplicates, Singles, Diagnostics }
 
 public sealed class ResultsViewModel : ObservableObject
 {
-    private ResultTable _table = new([], [], CultureInfo.CurrentCulture, CancellationToken.None);
+    private ResultTable _table = new([], [], null, CancellationToken.None);
     private ResultListView _view;
     private string _searchText = "";
     private string _query = "";

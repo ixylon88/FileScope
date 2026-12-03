@@ -1173,6 +1173,7 @@ public sealed partial class UiTests
                 properties.IsChecked = inspectProperties;
                 pe.IsChecked = inspectPe;
                 DrainDispatcher();
+                PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
                 Assert.IsTrue(vm.InspectFileProperties == inspectProperties && vm.InspectPeHeader == inspectPe
                     && store.Saved.Analysis?.InspectFileProperties == inspectProperties && store.Saved.Analysis.InspectPeHeader == inspectPe,
                     "actual metadata checkbox bindings update and save independent choices");
