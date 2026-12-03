@@ -1,4 +1,3 @@
-using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.Tests;
@@ -6,30 +5,59 @@ namespace DuplicateFinder.Tests;
 public sealed partial class DuplicateTests
 {
     [TestMethod]
-    [DataRow(9, 1, DisplayName = "The parent folder has higher priority")]
-    [DataRow(1, 9, DisplayName = "The nested folder has higher priority")]
-    [DataRow(5, 5, DisplayName = "Equal priorities preserve the first selected folder")]
-    public async Task OverlappingRootsListEachDirectoryOnce(int parentPriority, int nestedPriority)
+    [DataRow(10, 3, true)]
+    [DataRow(10, 3, false)]
+    [DataRow(3, 10, true)]
+    [DataRow(3, 10, false)]
+    [DataRow(5, 5, true)]
+    [DataRow(5, 5, false)]
+    public async Task DeepestSelectedFolderOwnsItsFilesInEitherOrder(int parentPriority, int nestedPriority, bool parentFirst)
     {
-        var photo = Put("archive/photos/2025", "photo", "one");
+        var parentCopy = Put("archive", "original", "same");
+        var photo = Put("archive/photos/2025", "photo", "same");
         var sibling = Put("archive/photos-old", "older", "other");
-        var parent = Path.Combine(_dir, "archive");
-        var nested = Path.Combine(parent, "photos");
-        var leaf = Path.GetDirectoryName(photo)!;
-
+        var parent = new SearchRoot(Path.GetDirectoryName(parentCopy)!, parentPriority);
+        var nested = new SearchRoot(Path.Combine(parent.Path, "photos") + Path.DirectorySeparatorChar, nestedPriority);
+        var checksums = new CountingChecksums();
         var progress = new Stages();
-        var scan = await ScanAsync(progress: progress, roots: [new(nested + Path.DirectorySeparatorChar, nestedPriority),
-            new(parent, parentPriority)]);
+        var scan = await ScanAsync(checksums, progress: progress, roots: parentFirst ? [parent, nested] : [nested, parent]);
 
         Assert.IsEmpty(scan.Issues);
-        CollectionAssert.AreEquivalent(new[] { photo, sibling }, scan.Files.Select(file => file.Path).ToArray());
-        Assert.AreEqual(1, progress.Paths("Search").Count(path => path == leaf), "The leaf directory is listed once.");
-        Assert.AreEqual(2, progress.Updates.Last(update => update.Stage == "Search").Completed);
+        CollectionAssert.AreEquivalent(new[] { parentCopy, photo, sibling }, scan.Files.Select(file => file.Path).ToArray());
+        CollectionAssert.AreEquivalent(new[] { parent.Path, Path.TrimEndingDirectorySeparator(nested.Path),
+            Path.GetDirectoryName(photo)!, Path.GetDirectoryName(sibling)! }, _facts.ListedDirectories);
+        CollectionAssert.AreEquivalent(new[] { parentCopy, photo }, checksums.Bytes.Keys.ToArray());
+        Assert.AreEqual(3, progress.Updates.Last(update => update.Stage == "Search").Completed);
+        Assert.AreEqual(nested with { Path = Path.TrimEndingDirectorySeparator(nested.Path) }, scan.Files.Single(f => f.Path == photo).Root);
+        Assert.AreEqual(parent, scan.Files.Single(f => f.Path == sibling).Root);
 
-        var photoRoot = scan.Files.Single(file => file.Path == photo).Root;
-        Assert.AreEqual(Math.Max(parentPriority, nestedPriority), photoRoot.Priority);
-        Assert.AreEqual(nestedPriority >= parentPriority ? nested : parent, Path.TrimEndingDirectorySeparator(photoRoot.Path));
-        Assert.AreEqual(parent, scan.Files.Single(file => file.Path == sibling).Root.Path);
+        var plan = CleanupPlan.Create(scan.Files);
+        if (parentPriority == nestedPriority) Assert.IsEmpty(plan.Items);
+        else
+        {
+            var item = plan.Items.Single();
+            Assert.AreEqual(parentPriority > nestedPriority ? parentCopy : photo, item.Keeper!.Path);
+            Assert.AreEqual(parentPriority > nestedPriority ? photo : parentCopy, item.File.Path);
+        }
+    }
+
+    [TestMethod]
+    public async Task ExplicitGrandchildOverridesBothAncestorsAndHardLinksKeepTheirHighestWeightedPath()
+    {
+        var parentCopy = Put("archive", "original", "same");
+        var lowAlias = Put("archive/nested", "link", "alias");
+        var highAlias = Put("other", "link", "alias");
+        var deepCopy = Put("archive/nested/leaf/year", "copy", "same");
+        _facts.Keys[lowAlias] = _facts.Keys[highAlias] = new(1, Guid.NewGuid());
+        _facts.Links[lowAlias] = _facts.Links[highAlias] = 2;
+        var scan = await ScanAsync(roots: [new(Path.GetDirectoryName(parentCopy)!, 10),
+            new(Path.GetDirectoryName(lowAlias)!, 3), new(Path.GetDirectoryName(highAlias)!, 6),
+            new(Path.GetDirectoryName(Path.GetDirectoryName(deepCopy)!)!, 5)]);
+
+        CollectionAssert.AreEquivalent(new[] { parentCopy, highAlias, deepCopy }, scan.Files.Select(f => f.Path).ToArray());
+        Assert.AreEqual(5, scan.Files.Single(f => f.Path == deepCopy).Root.Priority);
+        Assert.AreEqual(deepCopy, CleanupPlan.Create(scan.Files).Items.Single().File.Path);
+        CollectionAssert.AllItemsAreUnique(_facts.ListedDirectories);
     }
 
     [TestMethod]
@@ -50,30 +78,6 @@ public sealed partial class DuplicateTests
         Assert.HasCount(expectedDirectories, scan.Files);
         Assert.AreEqual(sameDirectory ? 9 : 1, scan.Files.Single(file => file.Name == "first").Root.Priority);
         if (!sameDirectory) Assert.AreEqual(9, scan.Files.Single(file => file.Name == "second").Root.Priority);
-    }
-
-    [TestMethod]
-    public void CaseOnlyDirectoryMatchesRequireTheSameKnownIdentity()
-    {
-        var first = new FileKey(1, Guid.NewGuid());
-        var other = new FileKey(1, Guid.NewGuid());
-        var reads = new List<string>();
-        var comparer = new DirectoryPathComparer(path =>
-        {
-            reads.Add(path);
-            return path switch { "Photos" or "PHOTOS" => first, "photos" => other, _ => null };
-        });
-
-        Assert.IsTrue(comparer.Equals("Photos", "Photos"));
-        Assert.IsFalse(comparer.Equals("Photos", "Photos-old"));
-        Assert.IsEmpty(reads);
-
-        Assert.IsTrue(comparer.Equals("Photos", "PHOTOS"));
-        Assert.IsFalse(comparer.Equals("Photos", "photos"));
-        Assert.IsFalse(comparer.Equals("Photos", "pHoToS"));
-        Assert.IsTrue(comparer.Equals("PHOTOS", "Photos"));
-        Assert.HasCount(4, reads);
-        CollectionAssert.AllItemsAreUnique(reads);
     }
 
     [TestMethod]
@@ -102,6 +106,7 @@ public sealed partial class DuplicateTests
 
         var scan = await ScanAsync(progress: progress, roots: [new(nested, 9), new(parent, 1)]);
 
+        Assert.IsTrue(scan.Files.All(file => file.Root == new SearchRoot(nested, 9)), "A retry retains the nested root.");
         Assert.AreEqual(pending, scan.Issues.Single().Path);
         Assert.AreEqual(2, progress.Paths("Search").Count(path => path == pending));
         Assert.AreEqual(1, progress.Paths("Search").Count(path => path == Path.GetDirectoryName(ready)));

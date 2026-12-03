@@ -489,7 +489,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private FolderScanResult ScanFolders(string[] folders, IReadOnlyList<string> directFiles,
         CancellationToken token)
     {
-        var files = new List<string>(directFiles);
+        var files = new List<string>();
+        var completedDirectories = FolderScanner.TrackOverlappingRoots(folders);
+        // A direct selection can also be returned by a folder, and an incomplete subtree may be retried.
+        var seen = directFiles.Count != 0 || completedDirectories != null
+            ? new HashSet<string>(_paths.Comparer) : null;
+        foreach (var path in directFiles)
+        {
+            if (!string.IsNullOrWhiteSpace(path) && seen!.Add(NormalizeFilePath(path))) files.Add(path);
+        }
         var issues = new List<FolderScanIssue>();
         var skippedLinks = 0;
         foreach (var folder in folders)
@@ -497,8 +505,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             token.ThrowIfCancellationRequested();
             try
             {
-                var result = _folderScanner.Scan(folder, token);
-                files.AddRange(result.Files);
+                var result = _folderScanner.Scan(folder, completedDirectories, token);
+                if (seen == null) files.AddRange(result.Files);
+                else files.AddRange(result.Files.Where(seen.Add));
                 issues.AddRange(result.Issues);
                 skippedLinks += result.SkippedDirectoryLinks;
             }
@@ -654,10 +663,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     token.ThrowIfCancellationRequested();
                 }
                 if (string.IsNullOrWhiteSpace(path)) continue;
-                string normalized;
-                try { normalized = Path.GetFullPath(path); }
-                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
-                { normalized = path; } // The core service reports the invalid path as a row.
+                var normalized = NormalizeFilePath(path);
                 if (!_paths.Add(normalized)) { _skipped++; continue; }
                 var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
                 row.PropertyChanged += OnRowPropertyChanged;
@@ -692,6 +698,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         await RunBatchAsync(added, warning, _intakeExcluded);
+    }
+
+    private static string NormalizeFilePath(string path)
+    {
+        try { return Path.GetFullPath(path); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        { return path; } // The core service reports the invalid path as a row.
     }
 
     // A filename filter limits result rows. A .cat outside that filter can still identify an admitted file.

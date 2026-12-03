@@ -10,15 +10,34 @@ internal sealed class SettingsFileTransaction(string settingsPath, string rootsP
     private readonly string _undoPath = settingsPath + ".undo";
     internal sealed record Backup([property: JsonRequired] byte[]? Settings, [property: JsonRequired] byte[]? Roots);
 
-    internal Backup? Pending()
+    internal string? DamagedBackupPath { get; private set; }
+    internal bool HasUnarchivedDamage { get; private set; }
+
+    internal Backup? Pending(bool reading = false)
     {
+        HasUnarchivedDamage = false;
         try
         {
             using var input = JsonSettingsFile.OpenRead(_undoPath);
-            return JsonSerializer.Deserialize<Backup>(input) ?? throw new IOException("Invalid settings recovery file.");
+            return JsonSerializer.Deserialize<Backup>(input) ?? throw new JsonException("Invalid settings recovery file.");
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
-        catch (JsonException ex) { throw new IOException("Invalid settings recovery file.", ex); }
+        catch (JsonException)
+        {
+            // No valid rollback is possible. Preserve the original bytes before allowing any write.
+            var archive = _undoPath + ".damaged-" + Guid.NewGuid().ToString("N") + ".bak";
+            DamagedBackupPath = _undoPath;
+            try
+            {
+                File.Move(_undoPath, archive);
+                DamagedBackupPath = archive;
+            }
+            catch (Exception ex) when (reading && ex is IOException or UnauthorizedAccessException)
+            {
+                HasUnarchivedDamage = true;
+            }
+            return null;
+        }
     }
 
     internal void Save(Action writeBoth)

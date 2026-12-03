@@ -675,8 +675,11 @@ public sealed partial class DuplicateTests
         internal List<string> StreamReads { get; } = [];
         internal int ReadCount(string path) => _metadataReads.Count(name => name == path) + Reads.Count(file => file.Name == path);
 
+        internal List<string> ListedDirectories { get; } = [];
+
         public IEnumerable<ListedEntry> ListDirectory(string directory)
         {
+            ListedDirectories.Add(directory);
             foreach (var entry in WindowsFileFacts.ListWithoutIds(directory))
             {
                 if (entry.Stamp == null) yield return entry;

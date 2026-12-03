@@ -125,6 +125,96 @@ public sealed class SearchRootSettingsTests
     }
 
     [TestMethod]
+    [DataRow("{")]
+    [DataRow("null")]
+    [DataRow("{\"Roots\":null}")]
+    public void DamagedUndoPreservesTheReadablePairAndAllowsEditsAndFactoryReset(string damaged)
+    {
+        var store = Store;
+        var original = new Preferences { Roots = [Root("archive", 8)], Theme = AppTheme.Dark };
+        store.Save(original);
+        var undo = SettingsPath + ".undo";
+        File.WriteAllText(undo, damaged);
+        var bytes = File.ReadAllBytes(undo);
+
+        var loaded = store.Load();
+        Assert.AreEqual(original.Theme, loaded.Theme);
+        CollectionAssert.AreEqual(original.Roots, loaded.Roots);
+        Assert.IsNotNull(store.DamagedBackupPath);
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(store.DamagedBackupPath));
+        Assert.IsFalse(File.Exists(undo));
+
+        var edited = loaded with { Roots = [Root("photos", 3)], Online = true };
+        store.SaveChanges(loaded, edited);
+        Assert.IsTrue(Store.Load().Online);
+        CollectionAssert.AreEqual(edited.Roots, Store.Load().Roots);
+        store.Save(new Preferences());
+        Assert.IsFalse(Store.Load().Online);
+        Assert.IsEmpty(Store.Load().Roots);
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(store.DamagedBackupPath));
+        var restarted = Store;
+        Assert.IsEmpty(restarted.Load().Roots);
+        Assert.IsNull(restarted.DamagedBackupPath);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void LockedDamagedUndoAllowsReadingAndDefersMigrationUntilItCanBePreserved()
+    {
+        var store = Store;
+        var roots = new[] { Root("legacy", 4) };
+        var legacy = JsonSerializer.Serialize(new { Theme = AppTheme.Dark, Roots = roots });
+        File.WriteAllText(SettingsPath, legacy);
+        var undo = SettingsPath + ".undo";
+        File.WriteAllText(undo, "{");
+
+        using (File.Open(undo, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var loaded = store.Load();
+            CollectionAssert.AreEqual(roots, loaded.Roots);
+            Assert.AreEqual(AppTheme.Dark, loaded.Theme);
+            Assert.AreEqual(undo, store.DamagedBackupPath);
+            Assert.AreEqual(legacy, File.ReadAllText(SettingsPath));
+            Assert.IsFalse(File.Exists(RootsPath));
+            Assert.Throws<IOException>(() => store.Save(new Preferences()));
+        }
+
+        CollectionAssert.AreEqual(roots, store.Load().Roots);
+        Assert.IsTrue(File.Exists(RootsPath));
+        Assert.IsNotNull(store.DamagedBackupPath);
+        Assert.AreEqual("{", File.ReadAllText(store.DamagedBackupPath));
+        Assert.IsFalse(File.Exists(undo));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ValidUndoStillSuppliesTheOriginalPairWhileRollbackIsBlocked()
+    {
+        var store = Store;
+        var original = new Preferences { Roots = [Root("previous", 7)], Online = true };
+        store.Save(original);
+        var undo = SettingsPath + ".undo";
+        var backup = new SettingsFileTransaction.Backup(File.ReadAllBytes(SettingsPath), File.ReadAllBytes(RootsPath));
+        File.WriteAllText(undo, JsonSerializer.Serialize(backup));
+        File.WriteAllText(SettingsPath, "{}");
+        File.WriteAllText(RootsPath, "[]");
+
+        using (File.Open(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var loaded = store.Load();
+            Assert.IsTrue(loaded.Online);
+            CollectionAssert.AreEqual(original.Roots, loaded.Roots);
+            Assert.IsNull(store.DamagedBackupPath);
+            Assert.IsTrue(File.Exists(undo));
+            Assert.AreEqual("[]", File.ReadAllText(RootsPath));
+        }
+
+        Assert.IsTrue(store.Load().Online);
+        Assert.IsFalse(File.Exists(undo));
+        CollectionAssert.AreEqual(original.Roots, Store.Load().Roots);
+    }
+
+    [TestMethod]
     public void RestartRestoresBothFilesAfterAnInterruptedSave()
     {
         var original = new Preferences { Roots = [Root("original", 8)], Theme = AppTheme.Dark };

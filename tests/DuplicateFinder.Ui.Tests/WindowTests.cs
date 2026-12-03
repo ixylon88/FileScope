@@ -497,6 +497,78 @@ public sealed partial class WindowTests
         }));
 
     [TestMethod]
+    public Task ASlowHardLinkCheckRunsOnlyForExpandedDetailsAndFollowsTheSelection() =>
+        OriginDetailsChecks.WithFilesAsync((first, second) => WpfTestHost.RunAsync((app, strings) =>
+        {
+            var listed = new FileStamp(new FileKey(1, Guid.NewGuid()), 3, DateTime.UnixEpoch, 1, null);
+            using var release = new ManualResetEventSlim();
+            var reads = 0;
+            var facts = new DetailFacts(path =>
+            {
+                Assert.IsFalse(app.Dispatcher.CheckAccess(), "The metadata read must not block the UI.");
+                Assert.AreEqual(first, path);
+                Interlocked.Increment(ref reads);
+                Assert.IsTrue(release.Wait(TimeSpan.FromSeconds(20)));
+                return listed with { Links = 2 };
+            });
+            var file = new FoundFile(first, new("search", 1), facts) { Stamp = listed };
+            var model = new ResultsViewModel();
+            model.Replace([file, new FoundFile(second, file.Root)]);
+            var window = ShowResults(model, new ThemeService(app));
+            var grid = ExpandResults(window);
+            var details = new SelectedFileDetailsChecks(window);
+            var firstRow = model.Rows.Single(row => row.File == file);
+            try
+            {
+                grid.SelectedItem = firstRow;
+                Assert.IsFalse(details.Expander.IsExpanded);
+                Assert.DoesNotContain(strings["HardLink"], firstRow.Details);
+                var settled = Task.Delay(250);
+                WpfTestHost.PumpUntil(() => settled.IsCompleted);
+                Assert.AreEqual(0, Volatile.Read(ref reads));
+
+                details.Expander.IsExpanded = true;
+                WpfTestHost.PumpUntil(() => Volatile.Read(ref reads) == 1);
+                grid.SelectedItem = model.Rows.Single(row => row.File.Path == second);
+                WpfTestHost.PumpUntil(() => details.Editor.Text.Contains("HostUrl=second-mirror", StringComparison.Ordinal));
+                release.Set();
+                WpfTestHost.PumpUntil(() => file.IsHardLink);
+                Assert.AreEqual(second, details.Path.Text);
+                Assert.DoesNotContain(strings["HardLink"], details.Editor.Text);
+
+                grid.SelectedItem = firstRow;
+                WpfTestHost.PumpUntil(() => details.Editor.Text.Contains(strings["HardLink"], StringComparison.Ordinal));
+                details.Expander.IsExpanded = false;
+                details.Expander.IsExpanded = true;
+                WpfTestHost.PumpUntil(() => details.Editor.Text.Contains("HostUrl=mirror", StringComparison.Ordinal));
+                Assert.AreEqual(1, Volatile.Read(ref reads));
+            }
+            finally { release.Set(); }
+        }));
+
+    private sealed class DetailFacts(Func<string, FileStamp> readMetadata) : IFileFacts
+    {
+        public FileStamp ReadMetadata(string path) => readMetadata(path);
+        public IEnumerable<ListedEntry> ListDirectory(string directory) => throw new NotSupportedException();
+        public FileStamp Read(FileStream file) => throw new NotSupportedException();
+        public IReadOnlyList<NamedStream> Streams(FileStream file) => throw new NotSupportedException();
+    }
+
+    [TestMethod]
+    public Task DamagedSettingsRecoveryShowsTheLocationOfThePreservedFile() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var store = Store;
+        store.Save(new Preferences());
+        File.WriteAllText(Path.Combine(_settingsFolder, "settings.json.undo"), "{");
+        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), store.Load(), store: store);
+        var notice = (TextBlock)window.FindName("SettingsRecoveryText");
+        Assert.IsTrue(notice.IsVisible);
+        Assert.IsNotNull(store.DamagedBackupPath);
+        Assert.AreEqual(strings.Format("DamagedSettingsBackup", store.DamagedBackupPath), notice.Text);
+        Assert.IsTrue(File.Exists(store.DamagedBackupPath));
+    });
+
+    [TestMethod]
     public Task SelectedFileDetailsSurviveFocusChangesAndFollowTheVisibleSelection() => WpfTestHost.RunAsync((app, strings) =>
     {
         strings.SetCulture("de");
@@ -710,10 +782,10 @@ public sealed partial class WindowTests
 
     private MainWindow ShowResults(ResultsViewModel model, IThemeService theme, Preferences? preferences = null,
         IFileShellService? shell = null, IRecycleBin? recycleBin = null, Func<string[], Task>? openInFileScope = null,
-        IDuplicateScanner? scanner = null)
+        IDuplicateScanner? scanner = null, SettingsStore? store = null)
     {
         var window = new MainWindow(model, scanner ?? new DuplicateScanner(), new CleanupService(recycleBin ?? new RecordingRecycleBin()),
-            preferences ?? new Preferences(), Store, theme, shell ?? new FileShellService(), _settingsFolder, openInFileScope);
+            preferences ?? new Preferences(), store ?? Store, theme, shell ?? new FileShellService(), _settingsFolder, openInFileScope);
         window.Show();
         return window;
     }

@@ -166,7 +166,7 @@
     <value>Suchordner</value>
   </data>
   <data name="PriorityHint" xml:space="preserve">
-    <value>Gib jedem Suchordner eine Aufbewahrungspriorität. Je höher die Zahl, desto eher bleiben seine Kopien erhalten. Zum Bearbeiten auf die Zahl doppelklicken.</value>
+    <value>Gib jedem Suchordner eine Aufbewahrungspriorität. Je höher die Zahl, desto eher bleiben seine Kopien erhalten. Zum Bearbeiten auf die Zahl doppelklicken. Bei verschachtelten Suchordnern gilt die Priorität des tiefsten eingetragenen Ordners.</value>
   </data>
   <data name="BadPriority" xml:space="preserve">
     <value>Bitte für jede Priorität eine ganze Zahl eingeben.</value>
@@ -455,5 +455,8 @@
   </data>
   <data name="FileScopeContextHeading" xml:space="preserve">
     <value>FileScope-Aufruf im Kontextmenü</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>Die Wiederherstellungsdatei ist beschädigt. DuplicateFinder verwendet die lesbaren Einstellungen und Suchordner. Die Wiederherstellungsdatei liegt unter {0}.</value>
   </data>
 </root>

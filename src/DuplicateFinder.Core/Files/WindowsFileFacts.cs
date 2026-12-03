@@ -44,9 +44,6 @@ internal sealed partial class WindowsFileFacts : IFileFacts
             basic.Changed, standard.Links);
     }
 
-    internal static FileKey? TryReadDirectoryKey(string path) =>
-        WindowsFileIdentity.TryReadPath(path, followLinks: false) is { } id ? new(id.Volume, id.Id) : null;
-
     public unsafe IReadOnlyList<NamedStream> Streams(FileStream file)
     {
         // Filesystems without FILE_NAMED_STREAMS (e.g. FAT32) have an empty

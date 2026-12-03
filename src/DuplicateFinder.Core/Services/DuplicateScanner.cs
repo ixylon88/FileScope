@@ -62,11 +62,9 @@ public sealed class DuplicateScanner : IDuplicateScanner
     private List<FoundFile> Discover(IReadOnlyList<SearchRoot> roots, FileSizeRange sizes, ScanCatalogs? catalogs,
         List<ScanIssue> issues, IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        // Highest priority first, including roots contained in another selected root.
         var paths = new HashSet<string>(StringComparer.Ordinal);
         var identities = new HashSet<FileKey>();
         var files = new List<FoundFile>();
-        var scanner = new FolderScanner(FileAccessChecks.IsRecycleDirectory);
         var seen = 0;
         var updateClock = Stopwatch.StartNew();
 
@@ -77,10 +75,15 @@ public sealed class DuplicateScanner : IDuplicateScanner
         }
 
         var orderedRoots = OrderRoots(roots, issues, token);
-        HashSet<string>? completedDirectories = HasOverlappingRoots(orderedRoots)
-            ? new(OperatingSystem.IsWindows() ? new DirectoryPathComparer(WindowsFileFacts.TryReadDirectoryKey) : StringComparer.Ordinal) : null;
+        var completedDirectories = FolderScanner.TrackOverlappingRoots(orderedRoots.Select(root => root.Path).ToArray());
+        // Leave an explicitly selected subtree for its own turn, preserving priority order even for hard-link aliases.
+        var pendingRoots = completedDirectories == null ? null
+            : orderedRoots.Select(root => root.Path).ToHashSet(completedDirectories.Comparer);
+        Dictionary<string, SearchRoot>? incompleteRoots = null;
+        var scanner = new FolderScanner(path => FileAccessChecks.IsRecycleDirectory(path) || pendingRoots?.Contains(path) == true);
         foreach (var root in orderedRoots)
         {
+            pendingRoots?.Remove(root.Path);
             token.ThrowIfCancellationRequested();
             try
             {
@@ -100,10 +103,12 @@ public sealed class DuplicateScanner : IDuplicateScanner
 
                 var (directoryIssues, _) = scanner.WalkDirectories(root.Path, ReadDirectory, ReportSearch, completedDirectories, token);
                 ReportSearch(root.Path);
+                if (directoryIssues.Count > 0) RememberIncomplete(root);
                 issues.AddRange(directoryIssues.Select(i => new ScanIssue(i.Path, i.Message) { NotFound = i.NotFound }));
 
                 void ReadDirectory(string directory, Action<string, FileAttributes> subdirectory)
                 {
+                    var owner = OwnerOf(directory, root);
                     foreach (var entry in _facts.ListDirectory(directory))
                     {
                         token.ThrowIfCancellationRequested();
@@ -113,7 +118,7 @@ public sealed class DuplicateScanner : IDuplicateScanner
                             continue;
                         }
 
-                        IncludeFile(entry, root);
+                        IncludeFile(entry, owner);
                     }
                 }
 
@@ -139,10 +144,34 @@ public sealed class DuplicateScanner : IDuplicateScanner
                     files.Add(new FoundFile(entry.Path, folder, _facts) { Stamp = listed });
                 }
             }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { issues.Add(new(root.Path, ex)); }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex))
+            {
+                issues.Add(new(root.Path, ex));
+                RememberIncomplete(root);
+            }
         }
 
         return files;
+
+        void RememberIncomplete(SearchRoot root)
+        {
+            if (completedDirectories != null)
+                (incompleteRoots ??= new(completedDirectories.Comparer)).TryAdd(root.Path, root);
+        }
+
+        SearchRoot OwnerOf(string directory, SearchRoot root)
+        {
+            // Only an interrupted subtree can be reached again through another selected folder.
+            if (incompleteRoots != null)
+            {
+                for (string? path = directory; path != null; path = Path.GetDirectoryName(path))
+                {
+                    if (incompleteRoots.TryGetValue(path, out var owner)) return owner;
+                    if (path == root.Path) break;
+                }
+            }
+            return root;
+        }
     }
 
     private List<FoundFile> VerifySizePeers(List<FoundFile> files, FileSizeRange sizes, List<ScanIssue> issues,
@@ -203,25 +232,6 @@ public sealed class DuplicateScanner : IDuplicateScanner
         }
 
         return ordered;
-    }
-
-    private static bool HasOverlappingRoots(List<SearchRoot> roots)
-    {
-        if (roots.Count < 2) return false;
-
-        var selected = roots.Select(root => root.Path).ToHashSet(
-            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        if (selected.Count < roots.Count) return true;
-
-        foreach (var root in roots)
-        {
-            for (var parent = Path.GetDirectoryName(root.Path); parent != null; parent = Path.GetDirectoryName(parent))
-            {
-                if (selected.Contains(parent)) return true;
-            }
-        }
-
-        return false;
     }
 
     // Keep discovery order and allocate comparison groups only for files that actually have a peer.

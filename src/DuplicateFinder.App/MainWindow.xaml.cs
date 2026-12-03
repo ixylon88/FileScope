@@ -93,6 +93,7 @@ public partial class MainWindow : Window
         _timer.Tick += Tick;
 
         InitializeResultsView();
+        RefreshSettingsRecoveryNotice();
     }
 
     private void InitializeResultsView()
@@ -308,6 +309,14 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, Strings["Options"]);
             return false;
         }
+        finally { RefreshSettingsRecoveryNotice(); }
+    }
+
+    private void RefreshSettingsRecoveryNotice()
+    {
+        if (_store.DamagedBackupPath is not { } path) return;
+        SettingsRecoveryText.Text = Strings.Format("DamagedSettingsBackup", path);
+        SettingsRecoveryText.Visibility = Visibility.Visible;
     }
 
     private void ApplyAppearance(Preferences next)
@@ -321,6 +330,7 @@ public partial class MainWindow : Window
         }
 
         Dispatcher.VerifyAccess();
+        RefreshSettingsRecoveryNotice();
         _theme.Apply(next.Theme);
         _model.SetHashFormat(next.HashFormat);
         SetPathWidth(next.PathAutoWidth);

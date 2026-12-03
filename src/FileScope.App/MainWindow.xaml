@@ -139,17 +139,17 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="174" /><ColumnDefinition Width="244" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc SearchLabel}" Style="{StaticResource FieldLabel}" />
-        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" MinHeight="34" Padding="9,5" ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
+        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" Style="{StaticResource ResultFilterTextBox}" ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc StateFilterLabel}" Style="{StaticResource FieldLabel}" />
-        <ComboBox ItemsSource="{Binding StateFilters}" SelectedItem="{Binding StateFilter}" DisplayMemberPath="Label" MinHeight="34" AutomationProperties.Name="{loc:Loc StateFilterLabel}" />
+        <ComboBox ItemsSource="{Binding StateFilters}" SelectedItem="{Binding StateFilter}" DisplayMemberPath="Label" Style="{StaticResource ResultFilterComboBox}" AutomationProperties.Name="{loc:Loc StateFilterLabel}" />
       </StackPanel>
       <StackPanel Grid.Column="2" Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc SignatureResultsLabel}" Style="{StaticResource FieldLabel}" />
-        <ComboBox x:Name="SignatureBox" ItemsSource="{Binding SignatureFilters}" SelectedItem="{Binding SignatureFilterOption}" DisplayMemberPath="Label" MinHeight="34" ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{loc:Loc SignatureResultsLabel}" />
+        <ComboBox x:Name="SignatureBox" ItemsSource="{Binding SignatureFilters}" SelectedItem="{Binding SignatureFilterOption}" DisplayMemberPath="Label" Style="{StaticResource ResultFilterComboBox}" ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{loc:Loc SignatureResultsLabel}" />
       </StackPanel>
-      <Button Grid.Column="3" Content="{loc:Loc ResetFilters}" Command="{Binding ResetFiltersCommand}" VerticalAlignment="Bottom" Padding="12,7" MinHeight="34" />
+      <Button Grid.Column="3" Content="{loc:Loc ResetFilters}" Command="{Binding ResetFiltersCommand}" Style="{StaticResource ResetFiltersButtonStyle}" />
     </Grid>
 
     <Border Grid.Row="3" Margin="24,0,24,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
