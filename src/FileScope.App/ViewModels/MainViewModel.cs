@@ -609,6 +609,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var selected = _selectedRows.ToDictionary(row => row.FullPath, StringComparer.Ordinal);
         var paths = selected.Keys.ToArray();
         var folder = SignatureMoveSelection.FolderName(status, _strings);
+        var verification = new FileMoveVerification(selected.ToDictionary(pair => pair.Key, pair => pair.Value.Result!.FileVersion,
+            StringComparer.Ordinal), SignatureMoveSelection.FolderNames(status, _strings));
         var listedPaths = _paths.ToArray();
         var token = BeginFileOperation("MovingFiles");
         using var journal = new FileOperationJournal(_journalDirectory);
@@ -616,14 +618,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             // The service records cancellation per file, preserving completed moves.
-            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths.ToHashSet(FileSystemPathComparer.ForScan()), journal, token));
+            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths.ToHashSet(FileSystemPathComparer.ForScan()), verification, journal, token));
             foreach (var result in results)
             {
-                if (result.Outcome != FileMoveOutcome.Moved || result.DestinationPath is null) continue;
                 var row = selected[result.SourcePath];
+                if (result.Outcome == FileMoveOutcome.SourceChanged)
+                {
+                    row.Complete(FileAnalysisResult.Failure(row.FullPath, AnalysisError.SourceChanged, null));
+                }
+                if (result.Outcome != FileMoveOutcome.Moved || result.DestinationPath is null) continue;
                 _paths.Remove(row.FullPath);
                 if (_catalogPaths.Remove(row.FullPath)) _catalogPaths.Add(result.DestinationPath);
-                row.Relocate(result.DestinationPath);
+                row.Relocate(result.DestinationPath, result.DestinationVersion);
                 _paths.Add(row.FullPath);
             }
             SetStatus("MovesFinished");

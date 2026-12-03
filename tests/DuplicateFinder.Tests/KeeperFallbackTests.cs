@@ -17,6 +17,7 @@ public sealed partial class DuplicateTests
         var result = new CleanupService(bin, _facts).Execute([item]).Single();
 
         Assert.IsTrue(result.Moved, result.Reason);
+        CollectionAssert.AreEqual(new[] { preferred }, result.MissingCopies.ToArray());
         Assert.AreEqual(item.File.Path, bin.Paths.Single());
         Assert.IsTrue(File.Exists(other.Path));
     }

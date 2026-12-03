@@ -1,3 +1,4 @@
+using System.Globalization;
 using FileScope.App.ViewModels;
 using FileScope.Core.Models;
 
@@ -16,4 +17,8 @@ public static class SignatureMoveSelection
     }
 
     public static string FolderName(SignatureStatus status, LocalizationService strings) => strings["MoveFolder_" + status];
+
+    public static IReadOnlySet<string> FolderNames(SignatureStatus status, LocalizationService strings) =>
+        strings.Languages.Select(language => strings.GetString("MoveFolder_" + status, CultureInfo.GetCultureInfo(language.CultureName)))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

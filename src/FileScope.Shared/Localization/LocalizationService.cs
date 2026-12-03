@@ -21,7 +21,8 @@ public sealed class LocalizationService : ObservableObject
     ]);
     public CultureInfo Culture { get; private set; }
     public string DefaultLanguage { get; }
-    public string this[string key] => _application?.GetString(key, Culture) ?? SharedText(key, Culture) ?? $"[{key}]";
+    public string this[string key] => GetString(key, Culture);
+    public string GetString(string key, CultureInfo culture) => _application?.GetString(key, culture) ?? SharedText(key, culture) ?? $"[{key}]";
 
     internal static string? SharedText(string key, CultureInfo culture) => Shared.GetString(key, culture);
 

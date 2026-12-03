@@ -6,10 +6,13 @@ namespace DuplicateFinder.App.ViewModels;
 /// <summary>Rows in scan order and display order, ready to publish together.</summary>
 internal sealed class ResultTable
 {
-    internal ResultRow[] Rows { get; }
-    internal ResultRow[] Ordered { get; }
-    internal Dictionary<int, ResultGroup> Groups { get; }
+    internal List<ResultRow> Rows { get; }
+    internal SortedSet<ResultRow> Ordered { get; }
+    internal Dictionary<int, ResultGroup> Groups { get; } = [];
     internal MarkedRows Marks { get; } = new();
+    internal Dictionary<FoundFile, ResultRow> ByFile { get; } = [];
+    internal HashSet<string> MissingPaths { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, HashSet<ResultRow>> _members = [];
 
     internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture, CancellationToken token)
     {
@@ -19,64 +22,95 @@ internal sealed class ResultTable
             token.ThrowIfCancellationRequested();
             rows.Add(new(file, format));
         }
-        return new(rows.ToArray(), [], culture, token);
+        return new(rows, culture, token);
     }
 
-    internal ResultTable(ResultRow[] rows, Dictionary<int, ResultGroup> groups, CultureInfo? culture, CancellationToken token)
+    internal ResultTable(List<ResultRow> rows, CultureInfo? culture, CancellationToken token)
     {
         Rows = rows;
-        Groups = groups;
-        var counts = new Dictionary<int, int>();
         foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
-            if (row.File.Group > 0) counts[row.File.Group] = counts.GetValueOrDefault(row.File.Group) + 1;
+            ByFile.Add(row.File, row);
+            if (row.File.NotFound?.Path is { } missing) MissingPaths.Add(missing);
+            if (row.File.Group == 0) continue;
+            if (!_members.TryGetValue(row.File.Group, out var members)) _members.Add(row.File.Group, members = []);
+            members.Add(row);
         }
 
         Action<bool> markChanged = Marks.Update;
-        for (var i = 0; i < rows.Length; i++)
+        var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
+        Ordered = new(Comparer<ResultRow>.Create((left, right) =>
+        {
+            var group = right.CurrentGroup.CompareTo(left.CurrentGroup);
+            if (group != 0) return group;
+            var priority = right.File.Root.Priority.CompareTo(left.File.Root.Priority);
+            if (priority != 0) return priority;
+            var path = paths.Compare(left.File.Path, right.File.Path);
+            return path != 0 ? path : left.ScanIndex.CompareTo(right.ScanIndex);
+        }));
+        for (var i = 0; i < rows.Count; i++)
         {
             token.ThrowIfCancellationRequested();
             var row = rows[i];
-            var number = counts.GetValueOrDefault(row.File.Group) > 1 ? row.File.Group : 0;
-            if (!groups.TryGetValue(number, out var header))
-            {
-                header = new(number, row.File.Size);
-                groups.Add(number, header);
-            }
-            row.Group = header;
-            row.DisplayIndex = i;
+            var number = _members.TryGetValue(row.File.Group, out var members) && members.Count > 1 ? row.File.Group : 0;
+            row.Group = Header(number, row.File.Size);
+            row.ScanIndex = i;
             row.MarkChanged = markChanged;
-            if (row.Marked) Marks.Update(true);
-        }
-
-        Ordered = (ResultRow[])rows.Clone();
-        // WPF's SortFieldComparer uses invariant ordering when the view has no explicit culture.
-        var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
-        try
-        {
-            Array.Sort(Ordered, (left, right) =>
-            {
-                token.ThrowIfCancellationRequested();
-                var group = right.CurrentGroup.CompareTo(left.CurrentGroup);
-                if (group != 0) return group;
-                var priority = right.File.Root.Priority.CompareTo(left.File.Root.Priority);
-                if (priority != 0) return priority;
-                var path = paths.Compare(left.File.Path, right.File.Path);
-                return path != 0 ? path : left.DisplayIndex.CompareTo(right.DisplayIndex);
-            });
-        }
-        catch (InvalidOperationException ex) when (ex.InnerException is OperationCanceledException && token.IsCancellationRequested)
-        {
-            // Array.Sort wraps exceptions raised by its comparer.
-            throw new OperationCanceledException(token);
-        }
-        for (var i = 0; i < Ordered.Length; i++)
-        {
-            token.ThrowIfCancellationRequested();
-            Ordered[i].DisplayIndex = i;
+            Ordered.Add(row);
         }
     }
+
+    private ResultGroup Header(int number, long? size)
+    {
+        if (!Groups.TryGetValue(number, out var header)) Groups.Add(number, header = new(number, size));
+        return header;
+    }
+
+    // Tell the view before changing a survivor's sort key so it can remove the old position.
+    internal void Remove(HashSet<ResultRow> moved, Action<ResultRow> hide, Action<ResultRow> showIfMatched)
+    {
+        var touched = new HashSet<int>();
+        foreach (var row in moved)
+        {
+            hide(row);
+            Ordered.Remove(row);
+            ByFile.Remove(row.File);
+            row.MarkChanged = null;
+            if (row.Marked) Marks.Update(false);
+            if (_members.TryGetValue(row.File.Group, out var members))
+            {
+                members.Remove(row);
+                touched.Add(row.File.Group);
+            }
+        }
+        if (moved.Count == 1)
+        {
+            var row = moved.Single();
+            Rows.RemoveAt(Rows.BinarySearch(row, ScanOrder));
+        }
+        else
+        {
+            Rows.RemoveAll(moved.Contains);
+        }
+
+        foreach (var number in touched)
+        {
+            var members = _members[number];
+            if (members.Count > 1) continue;
+            _members.Remove(number);
+            Groups.Remove(number);
+            if (members.Count == 0) continue;
+            var survivor = members.Single();
+            hide(survivor);
+            Ordered.Remove(survivor);
+            survivor.Group = Header(0, null);
+            Ordered.Add(survivor);
+            showIfMatched(survivor);
+        }
+    }
+
+    private static readonly IComparer<ResultRow> ScanOrder = Comparer<ResultRow>.Create((a, b) => a.ScanIndex.CompareTo(b.ScanIndex));
 
     // A retained row from an old grid can keep its counter without retaining the table or window.
     internal sealed class MarkedRows

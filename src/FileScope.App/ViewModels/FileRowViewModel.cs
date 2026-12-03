@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using FileScope.App.Presentation;
+using FileScope.Core.Files;
 using FileScope.Core.Models;
 
 namespace FileScope.App.ViewModels;
@@ -49,10 +50,10 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public string FileName => GetName(FullPath);
 
     /// <summary>Keep the analysis and selected signer when a successful move changes only the path.</summary>
-    public void Relocate(string fullPath)
+    public void Relocate(string fullPath, WindowsFileInformation? version = null)
     {
         FullPath = Path.GetFullPath(fullPath);
-        if (Result is not null) Result = Result with { FullPath = FullPath };
+        if (Result is not null) Result = Result with { FullPath = FullPath, FileVersion = version };
         RefreshRow();
     }
     public FileAnalysisResult? Result { get; private set; }

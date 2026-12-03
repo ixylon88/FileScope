@@ -451,7 +451,7 @@ public partial class MainWindow : Window
             thread.Start();
 
             result = await completion.Task;
-            _model.RemoveMoved(result);
+            await ApplyRecycleResultsAsync(result);
         });
 
         if (result == null) return;
@@ -469,6 +469,24 @@ public partial class MainWindow : Window
             }).ToList();
             if (result.Count < items.Count) lines.Add(strings.Format("Unprocessed", items.Count - result.Count));
             return lines;
+        }
+    }
+
+    internal async Task ApplyRecycleResultsAsync(IReadOnlyList<RecycleResult> result)
+    {
+        // Keep large sets of WPF collection notifications from occupying a whole dispatcher turn.
+        const int batchSize = 64;
+        if (result.Count <= batchSize)
+        {
+            _model.RemoveMoved(result);
+            return;
+        }
+        var applied = 0;
+        foreach (var batch in result.Chunk(batchSize))
+        {
+            _model.RemoveMoved(batch);
+            applied += batch.Length;
+            if (applied < result.Count) await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
         }
     }
 

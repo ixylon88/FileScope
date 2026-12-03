@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Security;
 using System.Security.Cryptography;
 using FileScope.Core.Abstractions;
+using FileScope.Core.Files;
 using FileScope.Core.Models;
 using FileScope.Core.Metadata;
 using FileScope.Core.Signatures;
@@ -46,8 +47,10 @@ public sealed class FileAnalysisService(IChecksumService checksums, ISignatureIn
                 BufferSize = 128 * 1024,
                 Options = FileOptions.SequentialScan
             });
-            var length = stream.Length;
-            var modified = new DateTimeOffset(File.GetLastWriteTimeUtc(stream.SafeFileHandle));
+            // Only a signature result can be used for a status-folder move.
+            var version = options.InspectSignature ? WindowsFileInformation.TryRead(stream.SafeFileHandle) : null;
+            var length = version?.Length ?? stream.Length;
+            var modified = new DateTimeOffset(version?.ModifiedUtc ?? File.GetLastWriteTimeUtc(stream.SafeFileHandle));
             if (options.Algorithms.Count > 0) progress?.Report(new AnalysisProgress(AnalysisStage.Reading, 0, length));
             var hashProgress = new ForwardProgress<long>(n =>
                 progress?.Report(new AnalysisProgress(AnalysisStage.Reading, n, length)));
@@ -93,7 +96,7 @@ public sealed class FileAnalysisService(IChecksumService checksums, ISignatureIn
 
             cancellationToken.ThrowIfCancellationRequested();
             return new FileAnalysisResult(fullPath, length, modified, hashes, signature)
-            { Properties = fileProperties, PeHeader = peHeader, Catalogs = lookup };
+            { FileVersion = version, Properties = fileProperties, PeHeader = peHeader, Catalogs = lookup };
         }
         catch (OperationCanceledException) { throw; }
         catch (FileNotFoundException ex) { return Failure(AnalysisError.NotFound, ex); }

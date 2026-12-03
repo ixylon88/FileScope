@@ -11,7 +11,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
-    internal int DisplayIndex { get; set; }
+    internal int ScanIndex { get; set; }
     internal Action<bool>? MarkChanged { get; set; }
     public bool Marked
     {

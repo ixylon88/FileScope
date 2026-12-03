@@ -225,7 +225,7 @@ public sealed partial class PresentationTests
             Assert.IsTrue(report.All(result => text.Contains(result.SourcePath) && text.Contains(result.DestinationPath!)
                     && text.Contains(strings["MoveOutcome_" + result.Outcome])) && text.Contains("custom error"),
                 "the move report includes every localized outcome, both paths and failure details / " + culture);
-            Assert.IsTrue(FileMoveReport.Summary(report, strings) == strings.Format("MoveReportSummary", 9, 1, 2, 6),
+            Assert.IsTrue(FileMoveReport.Summary(report, strings) == strings.Format("MoveReportSummary", 11, 1, 2, 8),
                 "the move summary distinguishes success, errors and skipped or cancelled files / " + culture);
         }
         strings.SetCulture("en");

@@ -2862,7 +2862,7 @@ public sealed partial class UiTests
         public int ThreadId { get; private set; }
         public Func<IReadOnlyList<string>, string, CancellationToken, IReadOnlyList<FileMoveResult>>? OnMove { get; set; }
         public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-            IReadOnlySet<string> listedPaths, FileOperationJournal? journal, CancellationToken cancellationToken = default)
+            IReadOnlySet<string> listedPaths, FileMoveVerification? verification, FileOperationJournal? journal, CancellationToken cancellationToken = default)
         {
             Sources = sources.ToArray();
             Folder = folderName;

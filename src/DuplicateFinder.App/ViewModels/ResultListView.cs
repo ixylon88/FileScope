@@ -7,7 +7,7 @@ namespace DuplicateFinder.App.ViewModels;
 /// <summary>The grid and its group items share the same prepared display order.</summary>
 internal sealed class ResultListView : ListCollectionView
 {
-    private readonly ResultRow[] _ordered;
+    private readonly SortedSet<ResultRow> _ordered;
     private readonly VisibleRows _visible;
     private ObservableCollection<object> _groups;
     private ReadOnlyObservableCollection<object> _groupView;
@@ -18,7 +18,7 @@ internal sealed class ResultListView : ListCollectionView
         internal ObservableCollection<object> Groups { get; } = [];
     }
 
-    internal ResultListView(ResultRow[] ordered, Display display) : base(display.Rows)
+    internal ResultListView(SortedSet<ResultRow> ordered, Display display) : base(display.Rows)
     {
         _ordered = ordered;
         _visible = display.Rows;
@@ -28,7 +28,7 @@ internal sealed class ResultListView : ListCollectionView
 
     public override ReadOnlyObservableCollection<object> Groups => _groupView;
 
-    internal static Display Prepare(ResultRow[] ordered, Predicate<ResultRow> matches, CancellationToken token)
+    internal static Display Prepare(IEnumerable<ResultRow> ordered, Predicate<ResultRow> matches, CancellationToken token)
     {
         var display = new Display();
         RowGroup? group = null;
@@ -58,15 +58,18 @@ internal sealed class ResultListView : ListCollectionView
     // A recycle error can introduce or remove a filtered row. Keep the surviving group containers and selection.
     internal void SetVisible(ResultRow row, bool visible)
     {
-        var flatIndex = LowerBound(_visible, row.DisplayIndex, static item => item.DisplayIndex);
-        var groupIndex = LowerBound(_groups, -row.CurrentGroup, static item => -((RowGroup)item).Number);
+        var order = _ordered.Comparer;
+        var flatIndex = LowerBound(_visible, item => order.Compare(item, row));
+        var present = flatIndex < _visible.Count && ReferenceEquals(_visible[flatIndex], row);
+        if (present == visible) return;
+        var groupIndex = LowerBound(_groups, item => row.CurrentGroup.CompareTo(((RowGroup)item).Number));
         var group = groupIndex < _groups.Count ? (RowGroup)_groups[groupIndex] : null;
         if (group is null || group.Name != row.Group)
         {
             group = new(row.Group!);
             _groups.Insert(groupIndex, group);
         }
-        var localIndex = LowerBound(group.Items, row.DisplayIndex, static item => ((ResultRow)item).DisplayIndex);
+        var localIndex = LowerBound(group.Items, item => order.Compare((ResultRow)item, row));
         if (visible)
         {
             group.InsertRow(localIndex, row);
@@ -80,14 +83,14 @@ internal sealed class ResultListView : ListCollectionView
         }
     }
 
-    private static int LowerBound<T>(IList<T> items, int key, Func<T, int> sortKey)
+    private static int LowerBound<T>(IList<T> items, Func<T, int> compareToTarget)
     {
         var low = 0;
         var high = items.Count;
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (sortKey(items[middle]) < key) low = middle + 1;
+            if (compareToTarget(items[middle]) < 0) low = middle + 1;
             else high = middle;
         }
         return low;
