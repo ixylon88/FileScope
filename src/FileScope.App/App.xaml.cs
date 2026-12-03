@@ -62,3 +62,9 @@ public partial class App : Application
             (fromExplorer ? viewModel.DropFilesCommand : viewModel.BrowseCommand).Execute(paths);
     }
 }
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main() => DesktopCrashHandler.Run("FileScope", App.Main);
+}

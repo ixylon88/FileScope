@@ -323,6 +323,12 @@ GitHub-Referenzen:
 [Runner-Auswahl](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job),
 [SDK aus global.json](https://github.com/actions/setup-dotnet#using-the-global-json-file-input).
 
+### Absturzdiagnose für CI und Vorabversionen
+
+Der reguläre CI-Lauf aktiviert die MSBuild-Eigenschaft `FileScopeCrashDiagnostics` für Debug und Release. Beim wiederverwendeten Release-Workflow entscheidet der geprüfte Tag. Ein Vorab-Tag wie `v1.2.3-rc.1` aktiviert die Diagnose, ein endgültiger Tag wie `v1.2.3` schaltet sie aus. Ohne die Eigenschaft verwendet der Compiler ebenfalls die einfache Fehlermeldung. In den Diagnose-Builds sind die Debugsymbole eingebettet.
+
+Der Windows-Prüflauf löst über einen ausschließlich im Test geladenen .NET-Start-Hook echte unbehandelte Ausnahmen auf dem UI-Thread und einem Hintergrundthread beider Anwendungen aus. Er prüft den Dialog, den Fehler-Exitcode und bei aktiver Diagnose den Bericht und den Minidump-Dateikopf. Der reguläre CI-Lauf baut zusätzlich beide Apps mit deaktivierter Diagnose in ein separates Verzeichnis und prüft, dass der Dump-Schreiber im ausgelieferten Programmcode fehlt.
+
 ## Tagbasierte Releases
 
 Unter **Actions → Release** erscheinen Versions-Tags und ihre manuell gestarteten

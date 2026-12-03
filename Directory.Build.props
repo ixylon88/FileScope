@@ -52,6 +52,13 @@
     <!--<DefineConstants>TRACE</DefineConstants>-->
   </PropertyGroup>
 
+  <!-- CI and tagged previews opt in. Final packages and ordinary local builds use the quiet handler. -->
+  <PropertyGroup Condition="'$(FileScopeCrashDiagnostics)' == 'true'">
+    <DefineConstants>$(DefineConstants);CI_CRASH_DIAGNOSTICS</DefineConstants>
+    <DebugType>embedded</DebugType>
+    <DebugSymbols>true</DebugSymbols>
+  </PropertyGroup>
+
   <ItemGroup Label="Packages">
     <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1">
       <PrivateAssets>all</PrivateAssets>

@@ -12,6 +12,10 @@ on:
         description: Exact release commit to check out
         required: true
         type: string
+      prerelease:
+        description: The validated release tag has a prerelease suffix
+        required: true
+        type: boolean
       reports_only:
         description: Recheck an existing release without rebuilding its packages
         required: true
@@ -29,6 +33,8 @@ jobs:
     name: Verify and publish (${{ matrix.runtime }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    env:
+      FileScopeCrashDiagnostics: ${{ (!inputs.source_sha || inputs.prerelease) && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -155,3 +161,22 @@ jobs:
           path: artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained_debug/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Exercise crashes in the published applications
+        if: ${{ !inputs.reports_only }}
+        run: |
+          dotnet run --project tests/CrashProbe -c Release -- $env:FileScopeCrashDiagnostics `
+            "artifacts/publish/FileScope/${{ matrix.runtime }}/FileScope.App.exe" `
+            "artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained/DuplicateFinder.App.exe"
+
+      - name: Exercise final-release behavior without creating a tag
+        if: ${{ !inputs.source_sha }}
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'final-crash-check'
+          foreach ($product in 'FileScope', 'DuplicateFinder') {
+            dotnet publish "src/$product.App/$product.App.csproj" -c Release -r ${{ matrix.runtime }} --no-self-contained `
+              -p:FileScopeCrashDiagnostics=false --artifacts-path "$root/build" -o "$root/$product"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          dotnet run --project tests/CrashProbe -c Release --no-build -- false `
+            "$root/FileScope/FileScope.App.exe" "$root/DuplicateFinder/DuplicateFinder.App.exe"

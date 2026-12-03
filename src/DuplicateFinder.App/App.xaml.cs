@@ -49,3 +49,9 @@ public partial class App : Application
         }
     }
 }
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main() => DesktopCrashHandler.Run("DuplicateFinder", App.Main);
+}
