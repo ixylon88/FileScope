@@ -30,23 +30,22 @@ internal static partial class CiCrashReport
             return;
         }
 
-        var saved = SaveDumpForReport(report, details, product, threadId, exceptionPointers);
-        report = saved.Report;
+        var (reportPath, dumpStatus) = SaveDumpForReport(report, details, product, threadId, exceptionPointers);
 
         var summary = error == null ? exception : $"{error.GetType().FullName}: {error.Message}";
         if (summary.Length > 1000) summary = summary[..1000] + "…";
-        var message = $"{closing}\n\n{summary}\n\n{report}\n{saved.DumpStatus}\n\n{Text("CrashOpenReport")}";
+        var message = $"{closing}\n\n{summary}\n\n{reportPath}\n{dumpStatus}\n\n{Text("CrashOpenReport")}";
         if (DesktopCrashHandler.ShowMessage(product, message, ask: true) != 6) return; // IDYES
 
         try
         {
             var editor = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe")) { UseShellExecute = false };
-            editor.ArgumentList.Add(report);
+            editor.ArgumentList.Add(reportPath);
             using var process = Process.Start(editor);
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            DesktopCrashHandler.ShowMessage(product, $"{Text("CrashEditorFailed")}\n\n{report}");
+            DesktopCrashHandler.ShowMessage(product, $"{Text("CrashEditorFailed")}\n\n{reportPath}");
         }
     }
 
