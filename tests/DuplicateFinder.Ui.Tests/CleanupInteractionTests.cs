@@ -44,9 +44,20 @@ public sealed partial class WindowTests
                 foreach (var stage in stages)
                 {
                     const string path = @"C:\scan\sample";
-                    scanner.Progress!.Report(new(stage, path, 1, 0));
-                    var text = stage == "Search" ? strings.Format("Stage_Search", 1) : strings["Stage_" + stage];
-                    WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, text) + " · " + path);
+                    var counted = stage is "Signature" or "Catalog" or "CatalogIndex";
+                    var total = stage == "Search" ? 0 : 7;
+                    scanner.Progress!.Report(new(stage, path, 1, total));
+                    var text = counted ? strings.Format("Stage_" + stage, 1, total) :
+                        stage == "Search" ? strings.Format("Stage_Search", 1) : strings["Stage_" + stage];
+                    if (!counted) text += " · " + path;
+                    WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus(stage, text));
+                    var meter = (ProgressBar)window.FindName("Meter");
+                    Assert.AreEqual(total == 0, meter.IsIndeterminate);
+                    if (counted)
+                    {
+                        Assert.AreEqual(total, meter.Maximum);
+                        Assert.AreEqual(1d, meter.Value);
+                    }
                 }
             }
         }
@@ -88,9 +99,15 @@ public sealed partial class WindowTests
 
     private sealed class FinishingScanner : IDuplicateScanner
     {
-        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal TaskCompletionSource<ScanResult> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Started { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<ScanResult> Finished { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal IProgress<ScanProgress>? Progress { get; private set; }
+
+        internal void NextRun()
+        {
+            Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
 
         public Task<ScanResult> ScanAsync(IReadOnlyList<SearchRoot> roots, SearchOptions options,
             IProgress<ScanProgress>? progress = null, CancellationToken token = default)
@@ -102,7 +119,7 @@ public sealed partial class WindowTests
     }
 
     [TestMethod]
-    public Task HashStatusSeparatesOverallProgressFromTheFileAndChangesBeforeResultsAreDisplayed() => WpfTestHost.RunAsync((app, strings) =>
+    public Task HashMeterTracksCandidatesAndCurrentFileWhileStatusShowsThePhaseTotal() => WpfTestHost.RunAsync((app, strings) =>
     {
         var scanner = new FinishingScanner();
         var preferences = new Preferences { Roots = [new SearchRoot(@"C:\scan", 1)] };
@@ -122,44 +139,35 @@ public sealed partial class WindowTests
         WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
         try
         {
-            Check(hash with { FileFraction = .25 }, .63, 1523, strings.Format("HashCurrentFile", .25));
-            Check(hash with { FileFraction = .75 }, .63, 1523, strings.Format("HashCurrentFile", .75));
+            Assert.AreEqual(Dock.Left, DockPanel.GetDock(meter));
+            Check(hash with { FileFraction = .25 });
+            Check(hash with { FileFraction = .75 });
             // A small file can start and finish between two dispatcher ticks.
             scanner.Progress!.Report(hash with { FileFraction = 0 });
-            Check(hash with { FileFraction = 1 }, .63, 1524);
-            Check(hash with { Stage = "OpenHashCandidate", Completed = 1524, Path = @"C:\scan\next.bin" }, .63, 1524);
-            Check(hash with { Completed = 2408, FileFraction = .999 }, .99, 2408, strings.Format("HashCurrentFile", .99));
-            Check(hash with { Completed = 2408, FileFraction = 1 }, 1, 2409);
+            Check(hash with { FileFraction = 1 });
+            Check(hash with { Stage = "OpenHashCandidate", Completed = 1524, Path = @"C:\scan\next.bin" });
+            Check(hash with { Completed = 2408, FileFraction = .999 });
+            Check(hash with { Completed = 2408, FileFraction = 1 });
             scanner.Progress!.Report(new("GroupHashes", "", 0, 0));
             WpfTestHost.PumpUntil(() => status.Text == ExpectedStatus("GroupHashes", strings["Stage_GroupHashes"]));
         }
         finally
         {
-            tip.IsOpen = false;
             scanner.Finished.TrySetResult(new([], []));
             WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
         }
         Assert.AreEqual(ExpectedStatus("DisplayResults", strings["Stage_DisplayResults"]), statusAtReplace);
         Assert.AreEqual(ExpectedStatus("Summary", strings.Format("Summary", 0, 0, 0, 0)), status.Text);
 
-        void Check(ScanProgress update, double overall, int done, string? detail = null)
+        void Check(ScanProgress update)
         {
             scanner.Progress!.Report(update);
-            var summary = strings.Format("Stage_Hash", overall, done, 2409);
-            if (update.Stage == "OpenHashCandidate") summary += " · " + strings["HashOpening"];
-            var extended = summary + " · " + strings.Format("HashSize", 2, 4096);
-            if (detail != null) extended += " · " + detail;
-#if DEBUG
-            var line = ExpectedStatus(update.Stage, extended);
-#else
-            var line = summary;
-#endif
+            var line = ExpectedStatus(update.Stage, strings.Format("Stage_" + update.Stage, update.Total));
             var value = update.Completed + update.FileFraction.GetValueOrDefault();
-            WpfTestHost.PumpUntil(() => status.Text == line + " · " + update.Path && meter.Value == value);
-            tip.PlacementTarget = status;
-            tip.IsOpen = true;
-            WpfTestHost.PumpUntil(() => Equals(tip.Content, ExpectedStatus(update.Stage, extended) + " · " + update.Path));
+            WpfTestHost.PumpUntil(() => status.Text == line && meter.Value == value);
+            Assert.AreEqual(update.Path, tip.Content);
             Assert.AreEqual(2409d, meter.Maximum);
+            Assert.IsFalse(meter.IsIndeterminate);
         }
     });
 

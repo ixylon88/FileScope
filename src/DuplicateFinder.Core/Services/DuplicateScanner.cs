@@ -42,36 +42,22 @@ public sealed class DuplicateScanner : IDuplicateScanner
         var files = Discover(roots, options.SizeRange, catalogs, issues, progress, token);
         var candidates = VerifySizePeers(files, options.SizeRange, issues, progress, token);
 
-        if (candidates.Count > 0)
+        // Metadata checks can remove hard links or leave a file with a unique size.
+        var groups = candidates.GroupBy(file => file.Stamp!.Length).Where(group => group.Count() > 1).ToArray();
+        var overview = Array.AsReadOnly(groups.Select(group => new SizeCandidateGroup(group.Key,
+            Array.AsReadOnly(group.Select(file => file.Path).ToArray()))).ToArray());
+        if (progress is IScanCandidateProgress observer) observer.CandidatesReady(overview);
+
+        if (groups.Length > 0)
         {
-            await HashCandidatesAsync(candidates, options.Hashes, progress, token).ConfigureAwait(false);
+            await HashCandidatesAsync(groups, options.Hashes, progress, token).ConfigureAwait(false);
             progress?.Report(new(ScanStage.GroupHashes, "", 0, 0));
             var matches = FilesWithPeers(candidates, ContentKey, token);
-            if (matches.Length > 0) Classify(matches, InspectSignatures, progress, token);
+            if (matches.Length > 0) Classify(matches, options, catalogs, progress, token);
         }
 
         token.ThrowIfCancellationRequested();
-        return new(files.AsReadOnly(), issues.AsReadOnly());
-
-        // Called only for members of a byte-confirmed group, on the handle used for stream metadata.
-        void InspectSignatures(FoundFile file, FileStream input)
-        {
-            try
-            {
-                if (options.Embedded)
-                {
-                    progress?.Report(new(ScanStage.Signature, file.Path, 0, 0));
-                    file.Embedded = _signatures.Inspect(input, file.Path, options.Revocation, token);
-                }
-
-                if (catalogs != null && OperatingSystem.IsWindows())
-                    file.Catalogs = catalogs.Inspect(input, options.Revocation, token);
-            }
-            catch (Exception ex) when (FileAccessChecks.Expected(ex))
-            {
-                file.RecordError(ex);
-            }
-        }
+        return new(files.AsReadOnly(), issues.AsReadOnly()) { CandidateGroups = overview };
     }
 
     private List<FoundFile> Discover(IReadOnlyList<SearchRoot> roots, FileSizeRange sizes, ScanCatalogs? catalogs,
@@ -245,11 +231,9 @@ public sealed class DuplicateScanner : IDuplicateScanner
         return files.Where(file => keyOf(file) is { } key && repeated.Contains(key)).ToArray();
     }
 
-    private async Task HashCandidatesAsync(List<FoundFile> candidates, IReadOnlyList<ChecksumAlgorithm> selected,
+    private async Task HashCandidatesAsync(IGrouping<long, FoundFile>[] groups, IReadOnlyList<ChecksumAlgorithm> selected,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        // A size can become unique during metadata verification, for example after collapsing hard links.
-        var groups = candidates.GroupBy(file => file.Stamp!.Length).Where(group => group.Count() > 1).ToArray();
         var total = groups.Sum(group => group.Count());
         var algorithms = SearchOptions.ComparisonHashes(selected);
         var completed = 0;
@@ -335,48 +319,86 @@ public sealed class DuplicateScanner : IDuplicateScanner
         file.Diagnostic is null && file.Size is long size && file.Hashes.TryGetValue(ChecksumAlgorithm.SHA256, out var hash)
             ? (size, hash) : null;
 
-    private void Classify(FoundFile[] matches, Action<FoundFile, FileStream> inspectSignatures,
+    private void Classify(FoundFile[] matches, SearchOptions options, ScanCatalogs? catalogs,
         IProgress<ScanProgress>? progress, CancellationToken token)
     {
-        var nextGroup = 0;
-        var nextVariant = 0;
+        var confirmed = new List<List<FoundFile>>();
         foreach (var bucket in matches.GroupBy(ContentKey))
         {
             token.ThrowIfCancellationRequested();
-            // A hash collision can yield several actual groups. Compare against a
-            // representative of EACH class rather than dropping nonmatching peers.
-            var mainClasses = Partition(bucket, namedStreams: false, progress, token);
+            // A hash collision can yield several bytewise classes in the same bucket.
+            var classes = Partition(bucket, namedStreams: false, progress, token);
+            confirmed.AddRange(classes.Where(group => group.Count > 1));
+        }
 
-            foreach (var group in mainClasses.Where(g => g.Count > 1))
+        var total = confirmed.Sum(group => group.Count);
+        var completed = 0;
+        var nextGroup = 0;
+        var nextVariant = 0;
+        foreach (var group in confirmed)
+        {
+            var id = ++nextGroup;
+            foreach (var file in group)
             {
-                var id = ++nextGroup;
-                foreach (var file in group)
-                {
-                    token.ThrowIfCancellationRequested();
-                    file.Group = id;
-                    file.Streams = StreamComparison.Unknown;
-                    try
-                    {
-                        using var input = FileAccessChecks.OpenVerified(file, _facts);
-                        inspectSignatures(file, input);
-                        file.Manifest = _facts.Streams(input);
-                    }
-                    catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
-                }
+                token.ThrowIfCancellationRequested();
+                file.Group = id;
+                file.Streams = StreamComparison.Unknown;
+                InspectConfirmedFile(file, completed, total, options, catalogs, progress, token);
+                completed++;
+            }
 
-                var variants = Partition(group.Where(f => f.Manifest != null), namedStreams: true, progress, token);
-                foreach (var peers in variants)
+            var variants = Partition(group.Where(f => f.Manifest != null), namedStreams: true, progress, token);
+            foreach (var peers in variants)
+            {
+                var variant = ++nextVariant;
+                foreach (var file in peers)
                 {
-                    var variant = ++nextVariant;
-                    foreach (var file in peers)
-                    {
-                        file.Variant = variant;
-                        // Two verified peers still match when another file's streams were unreadable.
-                        file.Streams = variants.Count > 1 ? StreamComparison.Different :
-                            peers.Count > 1 ? StreamComparison.Identical : StreamComparison.Unknown;
-                    }
+                    file.Variant = variant;
+                    // Two verified peers still match when another file's streams were unreadable.
+                    file.Streams = variants.Count > 1 ? StreamComparison.Different :
+                        peers.Count > 1 ? StreamComparison.Identical : StreamComparison.Unknown;
                 }
             }
+        }
+    }
+
+    private void InspectConfirmedFile(FoundFile file, int completed, int total, SearchOptions options,
+        ScanCatalogs? catalogs, IProgress<ScanProgress>? progress, CancellationToken token)
+    {
+        void Report(string stage, int count) => progress?.Report(new(stage, file.Path, count, total));
+
+        if (options.Embedded) Report(ScanStage.Signature, completed);
+        else if (catalogs != null) Report(ScanStage.Catalog, completed);
+
+        FileStream input;
+        try { input = FileAccessChecks.OpenVerified(file, _facts); }
+        catch (Exception ex) when (FileAccessChecks.Expected(ex))
+        {
+            file.RecordError(ex);
+            if (options.Embedded) Report(ScanStage.Signature, completed + 1);
+            if (catalogs != null) Report(ScanStage.Catalog, completed + 1);
+            return;
+        }
+
+        // Signatures, catalog membership and the stream list use the same verified handle.
+        using (input)
+        {
+            if (options.Embedded)
+            {
+                try { file.Embedded = _signatures.Inspect(input, file.Path, options.Revocation, token); }
+                catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+                Report(ScanStage.Signature, completed + 1);
+            }
+
+            if (catalogs != null && OperatingSystem.IsWindows())
+            {
+                try { file.Catalogs = catalogs.Inspect(input, options.Revocation, completed, total, token); }
+                catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
+                Report(ScanStage.Catalog, completed + 1);
+            }
+
+            try { file.Manifest = _facts.Streams(input); }
+            catch (Exception ex) when (FileAccessChecks.Expected(ex)) { file.RecordError(ex); }
         }
     }
 

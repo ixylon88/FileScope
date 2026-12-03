@@ -638,9 +638,17 @@ public sealed partial class DuplicateTests
         }
     }
 
-    private sealed class Stages(Action<ScanProgress>? onReport = null) : IProgress<ScanProgress>
+    private sealed class Stages(Action<ScanProgress>? onReport = null) : IScanCandidateProgress
     {
         internal List<ScanProgress> Updates { get; } = [];
+
+        internal IReadOnlyList<SizeCandidateGroup>? Groups { get; private set; }
+        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups)
+        {
+            Assert.IsNull(Groups);
+            Assert.IsFalse(Updates.Any(update => update.Stage is ScanStage.Hash or ScanStage.OpenHashCandidate));
+            Groups = groups;
+        }
 
         public void Report(ScanProgress value)
         {

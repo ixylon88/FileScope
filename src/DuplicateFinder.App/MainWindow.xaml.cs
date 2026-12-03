@@ -31,8 +31,6 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _job;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
-    private string _statusLine = "";
-    private ScanProgress? _shownProgress;
     private bool? _pathAutoWidth;
 
     private static LocalizationService Strings => LocalizationService.Instance;
@@ -139,6 +137,7 @@ public partial class MainWindow : Window
             FileScopeMenuIcon = null;
         }
         _preferences = next;
+        if (_candidateWindow != null) _candidateWindow.AutoClose.IsChecked = next.CloseCandidateOverviewAfterScan;
         _ = RefreshFileScopeMenuIconAsync();
     }
 
@@ -274,7 +273,13 @@ public partial class MainWindow : Window
         SetSavedPreferences(next);
         ApplyAppearance(next);
         if (dialog.RestoredDefaults) _placement.RestoreDefaults();
-        if (rescan) { _issues = []; _model.Replace([]); }
+        if (rescan)
+        {
+            _issues = [];
+            _model.Replace([]);
+            SetOverview(null);
+            _candidateWindow?.Close();
+        }
         UpdateButtons();
         Summary();
     }
@@ -300,6 +305,7 @@ public partial class MainWindow : Window
         {
             Strings.SetCulture(next.Language);
             _model.Relocalize();
+            _overview?.Relocalize();
             RefreshFileActionError();
         }
 
@@ -320,15 +326,33 @@ public partial class MainWindow : Window
     {
         return RunJobAsync(async token =>
         {
-            var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
-            token.ThrowIfCancellationRequested();
-            // Show the transition before sorting and grouping the rows on the dispatcher.
-            _progress.Take();
-            DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
-            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
-            token.ThrowIfCancellationRequested();
-            _issues = scan.Issues;
-            _model.Replace(scan.Files);
+            var previous = _overview;
+            var current = new CandidateOverviewViewModel();
+            _candidateDismissed = false;
+            SetOverview(current);
+            try
+            {
+                var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
+                token.ThrowIfCancellationRequested();
+                PublishCandidates(_progress.TakeCandidates() ?? scan.CandidateGroups);
+                _progress.Take();
+                DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
+                await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+                token.ThrowIfCancellationRequested();
+                current.Complete(scan.Files);
+                _model.Replace(scan.Files);
+                _issues = scan.Issues;
+            }
+            catch
+            {
+                SetOverview(previous);
+                throw;
+            }
+            finally
+            {
+                _progress.TakeCandidates();
+                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.Close();
+            }
         });
     }
 
@@ -444,64 +468,37 @@ public partial class MainWindow : Window
 
     private void Tick(object? sender, EventArgs e)
     {
+        if (_progress.TakeCandidates() is { } groups && _job?.IsCancellationRequested == false) PublishCandidates(groups);
         if (_progress.Take() is { } update) DisplayProgress(update);
     }
 
     private void DisplayProgress(ScanProgress update)
     {
-        var fraction = update.FileFraction.GetValueOrDefault();
+        var key = "Stage_" + update.Stage;
         var stage = update.Stage switch
         {
-            ScanStage.Search => Strings.Format("Stage_Search", update.Completed),
-            ScanStage.Hash or ScanStage.OpenHashCandidate => FormatChecksumProgress(),
-            _ => Strings["Stage_" + update.Stage]
+            ScanStage.Search => Strings.Format(key, update.Completed),
+            ScanStage.Hash or ScanStage.OpenHashCandidate => Strings.Format(key, update.Total),
+            ScanStage.Signature or ScanStage.Catalog or ScanStage.CatalogIndex => Strings.Format(key, update.Completed, update.Total),
+            _ => Strings[key]
         };
-        SetStatus(update.Stage, stage, update);
+        var showPath = update.Stage is ScanStage.Search or ScanStage.Metadata or ScanStage.Compare or ScanStage.Recycle;
+        SetStatus(update.Stage, stage, update.Path, showPath);
         Meter.IsIndeterminate = update.Total == 0;
         if (update.Total > 0)
         {
             Meter.Maximum = update.Total;
-            Meter.Value = update.Completed + fraction;
-        }
-
-        string FormatChecksumProgress()
-        {
-            var done = update.Completed + (fraction == 1 ? 1 : 0);
-            var overall = done == update.Total ? 1 : UnfinishedPercent((update.Completed + fraction) / update.Total);
-            var summary = Strings.Format("Stage_Hash", overall, done, update.Total);
-            return update.Stage == ScanStage.OpenHashCandidate ? summary + " · " + Strings["HashOpening"] : summary;
+            Meter.Value = update.Completed + update.FileFraction.GetValueOrDefault();
         }
     }
 
-    // Whole-percent formatting can round 99.5 % up to 100 % while work is still pending.
-    private static double UnfinishedPercent(double fraction) => Math.Min(fraction, .99);
-
-    private void SetStatus(string code, string text, ScanProgress? update = null)
+    private void SetStatus(string code, string text, string path = "", bool showPath = false)
     {
-        _shownProgress = update;
 #if DEBUG
-        _statusLine = $"[{nameof(ScanStage)}.{code}] {text}";
-        Status.Text = StatusDescription(detailed: true);
-#else
-        _statusLine = text;
-        Status.Text = StatusDescription(detailed: false);
+        text = $"[{nameof(ScanStage)}.{code}] {text}";
 #endif
-        if (StatusTip.IsOpen) StatusTip.Content = StatusDescription(detailed: true);
-    }
-
-    private void StatusTipOpened(object sender, RoutedEventArgs e) => StatusTip.Content = StatusDescription(detailed: true);
-
-    private string StatusDescription(bool detailed)
-    {
-        var text = _statusLine;
-        if (_shownProgress is not { } update) return text;
-        if (detailed && update.FilesOfSize > 0)
-        {
-            text += " · " + Strings.Format("HashSize", update.FilesOfSize, update.SizeInBytes);
-            if (update.FileFraction is > 0 and < 1)
-                text += " · " + Strings.Format("HashCurrentFile", UnfinishedPercent(update.FileFraction.Value));
-        }
-        return update.Path.Length == 0 ? text : text + " · " + update.Path;
+        Status.Text = showPath && path.Length > 0 ? text + " · " + path : text;
+        StatusTip.Content = path.Length > 0 ? path : text;
     }
 
     private void ShowError(Exception ex) => MessageBox.Show(this, ex.Message, "DuplicateFinder", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -541,9 +538,12 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed class LatestProgress : IProgress<ScanProgress>
+    private sealed class LatestProgress : IScanCandidateProgress
     {
+        private IReadOnlyList<SizeCandidateGroup>? _candidates;
         private ScanProgress? _latest;
+        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups) => Interlocked.Exchange(ref _candidates, groups);
+        public IReadOnlyList<SizeCandidateGroup>? TakeCandidates() => Interlocked.Exchange(ref _candidates, null);
         public void Report(ScanProgress value) => Interlocked.Exchange(ref _latest, value);
         public ScanProgress? Take() => Interlocked.Exchange(ref _latest, null);
     }

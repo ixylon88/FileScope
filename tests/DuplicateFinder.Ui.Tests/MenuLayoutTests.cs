@@ -23,7 +23,8 @@ public sealed partial class WindowTests
         Button FindButton(string name) => (Button)window.FindName(name);
         Button[] fileActions = [FindButton("ScanButton"), FindButton("CancelButton"), FindButton("IssuesButton"),
             FindButton("CleanButton"), FindButton("RecycleButton")];
-        Button[] tableActions = [FindButton("ExpandAllGroupsButton"), FindButton("CollapseAllGroupsButton"), FindButton("ClearMarksButton")];
+        Button[] tableActions = [FindButton("ExpandAllGroupsButton"), FindButton("CollapseAllGroupsButton"),
+            FindButton("ClearMarksButton"), FindButton("CandidateOverviewButton")];
         Button[] dialogs = [FindButton("OptionsButton"), FindButton("ShortcutsButton"), FindButton("AboutButton")];
         var buttons = fileActions.Concat(tableActions).Concat(dialogs).ToArray();
         Rect Bounds(Button button) => button.TransformToAncestor(viewport).TransformBounds(new Rect(button.RenderSize));

@@ -62,7 +62,11 @@ public sealed partial class DuplicateTests
             && update.FilesOfSize == (update.SizeInBytes == 4_096 ? 160 : 2))));
         CollectionAssert.AreEquivalent(duplicates, scan.Files.Where(f => f.Group > 0).Select(f => f.Path).ToArray());
         Assert.HasCount(64, scan.Files.Where(f => f.Group > 0).Select(f => f.Group).Distinct());
-        CollectionAssert.AreEquivalent(duplicates, progress.Paths("Signature"));
+        var signatures = progress.Updates.Where(update => update.Stage == "Signature").ToArray();
+        CollectionAssert.AreEquivalent(duplicates, signatures.Select(update => update.Path).Distinct().ToArray());
+        Assert.IsTrue(signatures.All(update => update.Total == duplicates.Count));
+        CollectionAssert.AreEqual(Enumerable.Range(0, duplicates.Count).SelectMany(i => new[] { i, i + 1 }).ToArray(),
+            signatures.Select(update => update.Completed).ToArray());
         CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), progress.Paths("Metadata"));
     }
 
@@ -98,6 +102,10 @@ public sealed partial class DuplicateTests
         CollectionAssert.AreEqual(Enumerable.Range(0, 2_409).ToArray(), hashes.Select(update => update.Completed).ToArray());
         Assert.IsTrue(hashes.All(update => update.Total == 2_409 && update.SizeInBytes == checksums.Bytes[update.Path]
             && update.FilesOfSize == (update.SizeInBytes == 1_204 ? 3 : 2)));
+        Assert.AreSame(progress.Groups, scan.CandidateGroups);
+        Assert.HasCount(1_204, scan.CandidateGroups);
+        CollectionAssert.AreEquivalent(checksums.Bytes.Keys.ToArray(), scan.CandidateGroups.SelectMany(group => group.Paths).ToArray());
+        Assert.IsTrue(scan.CandidateGroups.All(group => group.Paths.Count >= 2 && group.Paths.All(path => checksums.Bytes[path] == group.SizeInBytes)));
         Assert.HasCount(1_204, hashes.Select(update => update.SizeInBytes).Distinct());
         Assert.HasCount(150, scan.Files.Where(file => file.Group > 0).Select(file => file.Group).Distinct());
     }

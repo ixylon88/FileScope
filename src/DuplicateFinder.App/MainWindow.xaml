@@ -24,49 +24,6 @@
       <Setter Property="Margin" Value="6,0,14,6" />
       <Setter Property="Background" Value="{DynamicResource LineBrush}" />
     </Style>
-
-    <Style x:Key="ResultGroup" TargetType="GroupItem">
-      <Style.Resources>
-        <!-- Only group headers stay fixed horizontally while wide file rows scroll underneath. -->
-        <ControlTemplate x:Key="DefaultExpanderToggleButtonDownStyle" TargetType="ToggleButton">
-          <Grid Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"
-                HorizontalAlignment="Left" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
-                Background="Transparent">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" ClipToBounds="True" />
-            <Path x:Name="GroupChevron" Grid.Column="1" Width="18" Height="12" VerticalAlignment="Center"
-                  Data="M 1,2 L 9,10 17,2" RenderTransformOrigin="0.5,0.5"
-                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" StrokeLineJoin="Round"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-          </Grid>
-          <ControlTemplate.Triggers>
-            <DataTrigger Binding="{Binding IsExpanded, RelativeSource={RelativeSource AncestorType=Expander}}" Value="True">
-              <Setter TargetName="GroupChevron" Property="RenderTransform">
-                <Setter.Value><ScaleTransform ScaleY="-1" /></Setter.Value>
-              </Setter>
-            </DataTrigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Style.Resources>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="GroupItem">
-            <Expander x:Name="GroupExpander" Template="{StaticResource ImmediateDownExpanderTemplate}"
-                      IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Name.Title}">
-              <Expander.Header>
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock FontWeight="SemiBold" Text="{Binding Name.Title}" />
-                  <TextBlock Margin="10,0" Foreground="{DynamicResource MutedBrush}" Text="{Binding ItemCount}" />
-                </StackPanel>
-              </Expander.Header>
-              <ItemsPresenter />
-            </Expander>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
   </Window.Resources>
   <Grid Margin="18,14,18,10">
     <Grid.RowDefinitions>
@@ -110,8 +67,12 @@
                 <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}"
                         ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
               </StackPanel>
-              <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
                         ToolTip="{loc:Loc ClearMarksTip}" />
+                <Button x:Name="CandidateOverviewButton" Command="{Binding CandidateOverviewCommand, ElementName=WindowRoot}"
+                        Content="{loc:Loc CandidateOverview}" />
+              </StackPanel>
               <Border Style="{StaticResource BandDivider}" />
             </StackPanel>
 
@@ -163,11 +124,10 @@
                 HeadersVisibility="Column" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
                 ScrollViewer.CanContentScroll="True">
-        <DataGrid.GroupStyle>
-          <GroupStyle ContainerStyle="{StaticResource ResultGroup}">
-            <GroupStyle.Panel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></GroupStyle.Panel>
-          </GroupStyle>
-        </DataGrid.GroupStyle>
+        <DataGrid.Resources>
+          <ResourceDictionary Source="/DuplicateFinder.App;component/Presentation/FileGroups.xaml" />
+        </DataGrid.Resources>
+        <DataGrid.GroupStyle><StaticResource ResourceKey="FileGroupStyle" /></DataGrid.GroupStyle>
         <DataGrid.RowStyle>
           <Style TargetType="DataGridRow" BasedOn="{StaticResource DefaultDataGridRowStyle}">
             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="RowClick" />
@@ -233,9 +193,9 @@
     </shared:SelectedFileDetails>
     <DockPanel Grid.Row="4" Margin="0,9,0,0">
       <shared:JobProgressBar x:Name="Meter" Style="{StaticResource JobProgressBarStyle}"
-                   DockPanel.Dock="Right" Width="115" Height="8" Margin="12,0,0,0" />
+                   DockPanel.Dock="Left" Width="115" Height="8" Margin="0,0,12,0" />
       <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-        <TextBlock.ToolTip><ToolTip x:Name="StatusTip" Opened="StatusTipOpened" /></TextBlock.ToolTip>
+        <TextBlock.ToolTip><ToolTip x:Name="StatusTip" /></TextBlock.ToolTip>
       </TextBlock>
     </DockPanel>
     <TextBlock x:Name="FileActionErrorText" Grid.Row="5" Foreground="{DynamicResource SystemFillColorCriticalBrush}"

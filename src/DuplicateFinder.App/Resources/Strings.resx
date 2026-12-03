@@ -201,6 +201,36 @@
   <data name="CollapseAllGroups" xml:space="preserve">
     <value>Collapse all</value>
   </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>Candidate overview</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>Close this window when the scan finishes</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>You can reopen this scan’s report at any time using Candidate overview in the main window.</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>Searching for files of the same size…</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} candidates in {1:N0} exact-size groups</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} candidates in {1:N0} exact-size groups · {2:N0} confirmed duplicate groups</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>Duplicate group</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} bytes</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1} ({2:N0} bytes)</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>Opening files for checksums ({0:N0} candidates)</value>
+  </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>Group {0}</value>
   </data>
@@ -280,19 +310,10 @@
     <value>Finding files · {0:N0} file entries seen</value>
   </data>
   <data name="Stage_CatalogIndex" xml:space="preserve">
-    <value>Indexing catalogs</value>
+    <value>Building the catalog index ({0:N0}/{1:N0} catalogs)</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>Checksums {0:P0} · {1:N0}/{2:N0} candidates processed</value>
-  </data>
-  <data name="HashSize" xml:space="preserve">
-    <value>{0:N0} files of {1:N0} bytes each</value>
-  </data>
-  <data name="HashOpening" xml:space="preserve">
-    <value>Opening file</value>
-  </data>
-  <data name="HashCurrentFile" xml:space="preserve">
-    <value>{0:P0} of current file read</value>
+    <value>Checksums ({0:N0} candidates)</value>
   </data>
   <data name="Stage_GroupHashes" xml:space="preserve">
     <value>Grouping checksums</value>
@@ -301,10 +322,10 @@
     <value>Displaying results</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
-    <value>Checking embedded signatures</value>
+    <value>Checking signatures ({0:N0}/{1:N0} files)</value>
   </data>
   <data name="Stage_Catalog" xml:space="preserve">
-    <value>Checking catalogs</value>
+    <value>Checking catalog membership ({0:N0}/{1:N0} files)</value>
   </data>
   <data name="Stage_Compare" xml:space="preserve">
     <value>Comparing bytes</value>

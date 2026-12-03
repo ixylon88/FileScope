@@ -1,0 +1,37 @@
+<Window x:Class="DuplicateFinder.App.CandidateOverviewWindow" x:Name="WindowRoot"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:DuplicateFinder.App.Localization" Title="{loc:Loc CandidateOverview}"
+        Icon="Resources/DuplicateFinder.ico" Style="{StaticResource AppWindowStyle}" Width="800" Height="520" MinWidth="520" MinHeight="330"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+    <DataGrid x:Name="Candidates" Grid.Row="1" ItemsSource="{Binding View}" Style="{StaticResource ResultsGridStyle}"
+              AutoGenerateColumns="False" CanUserSortColumns="False" HeadersVisibility="Column" RowHeaderWidth="0"
+              VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
+              ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+      <DataGrid.Resources>
+        <ResourceDictionary Source="/DuplicateFinder.App;component/Presentation/FileGroups.xaml" />
+      </DataGrid.Resources>
+      <DataGrid.GroupStyle><StaticResource ResourceKey="FileGroupStyle" /></DataGrid.GroupStyle>
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="{loc:Loc Path}" Binding="{Binding Path, Mode=OneWay}" Width="SizeToCells" MinWidth="245" ElementStyle="{StaticResource GridText}" />
+        <DataGridTextColumn Header="{loc:Loc ConfirmedGroup}" Binding="{Binding ConfirmedGroup, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource GridText}" />
+      </DataGrid.Columns>
+    </DataGrid>
+    <StackPanel Grid.Row="2" Margin="0,10,0,8">
+      <CheckBox x:Name="AutoClose" Content="{loc:Loc CandidateAutoClose}" />
+      <TextBlock Margin="0,4,0,0" Text="{loc:Loc CandidateReopenHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+    </StackPanel>
+    <DockPanel Grid.Row="3">
+      <Button x:Name="Dismiss" Content="{loc:Loc Close}" Command="{Binding CloseCommand, ElementName=WindowRoot}"
+              Style="{StaticResource BandButton}" DockPanel.Dock="Right"/>
+      <StackPanel Orientation="Horizontal">
+        <Button x:Name="ExpandAll" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}" Style="{StaticResource BandButton}" />
+        <Button x:Name="CollapseAll" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}" Style="{StaticResource BandButton}" />
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

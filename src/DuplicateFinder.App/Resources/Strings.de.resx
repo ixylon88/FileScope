@@ -196,10 +196,40 @@
     <value>Wirkt auf alle Duplikatgruppen, die zum aktuellen Filter passen.</value>
   </data>
   <data name="ExpandAllGroups" xml:space="preserve">
-    <value>Alles aufklappen</value>
+    <value>Alle aufklappen</value>
   </data>
   <data name="CollapseAllGroups" xml:space="preserve">
-    <value>Alles zuklappen</value>
+    <value>Alle zuklappen</value>
+  </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>Prüfkandidaten-Übersicht</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>Fenster nach Abschluss der Untersuchung schließen</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>Über „Prüfkandidaten-Übersicht“ im Hauptfenster kannst du diesen Bericht jederzeit wieder öffnen.</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>Dateien mit gleicher Größe werden gesucht …</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} Prüfkandidaten in {1:N0} Größengruppen</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} Prüfkandidaten in {1:N0} Größengruppen · {2:N0} bestätigte Duplikatgruppen</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>Duplikatgruppe</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} Byte</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1} ({2:N0} Byte)</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>Dateien für Prüfsummen öffnen ({0:N0} Kandidaten)</value>
   </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>Gruppe {0}</value>
@@ -280,19 +310,10 @@
     <value>Dateien suchen · {0:N0} Dateieinträge gesichtet</value>
   </data>
   <data name="Stage_CatalogIndex" xml:space="preserve">
-    <value>Katalogindex aufbauen</value>
+    <value>Katalogindex aufbauen ({0:N0}/{1:N0} Kataloge)</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>Prüfsummen {0:P0} · {1:N0}/{2:N0} Kandidaten geprüft</value>
-  </data>
-  <data name="HashSize" xml:space="preserve">
-    <value>{0:N0} Dateien à {1:N0} Byte</value>
-  </data>
-  <data name="HashOpening" xml:space="preserve">
-    <value>Datei öffnen</value>
-  </data>
-  <data name="HashCurrentFile" xml:space="preserve">
-    <value>{0:P0} der aktuellen Datei gelesen</value>
+    <value>Prüfsummen ({0:N0} Kandidaten)</value>
   </data>
   <data name="Stage_GroupHashes" xml:space="preserve">
     <value>Prüfsummen gruppieren</value>
@@ -301,10 +322,10 @@
     <value>Ergebnisse anzeigen</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
-    <value>Eingebettete Signaturen prüfen</value>
+    <value>Signaturen prüfen ({0:N0}/{1:N0} Dateien)</value>
   </data>
   <data name="Stage_Catalog" xml:space="preserve">
-    <value>Kataloge prüfen</value>
+    <value>Katalogzuordnung prüfen ({0:N0}/{1:N0} Dateien)</value>
   </data>
   <data name="Stage_Compare" xml:space="preserve">
     <value>Bytes vergleichen</value>
