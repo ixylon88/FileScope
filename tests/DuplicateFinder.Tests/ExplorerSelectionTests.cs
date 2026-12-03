@@ -37,13 +37,15 @@ public sealed partial class DuplicateTests
         WindowsTests.WriteLooseCatalog(Path.Combine(_dir, "2", "local.cat"));
         var progress = new Stages();
         var scan = await ScanAsync(options: Options with { Embedded = true, Catalogs = true, Revocation = mode }, progress: progress);
+        var confirmed = scan.Files.Where(f => f.Group > 0).ToArray();
+        Assert.HasCount(4, confirmed);
         foreach (var stage in new[] { ScanStage.Signature, ScanStage.Catalog })
         {
             if (stage == ScanStage.Catalog && !OperatingSystem.IsWindows()) continue;
             var updates = progress.Updates.Where(p => p.Stage == stage).ToArray();
             Assert.IsNotEmpty(updates);
-            var checkedPaths = stage == ScanStage.Signature ? scan.Files.Select(f => f.Path).ToArray()
-                : scan.Files.SelectMany(f => f.Catalogs!.Matches.Select(_ => f.Path)).ToArray();
+            var checkedPaths = stage == ScanStage.Signature ? confirmed.Select(f => f.Path).ToArray()
+                : confirmed.SelectMany(f => f.Catalogs!.Matches.Select(_ => f.Path)).ToArray();
             if (stage == ScanStage.Catalog)
             {
                 CollectionAssert.AreEquivalent(new[] { first, second }, checkedPaths.Distinct().ToArray());
