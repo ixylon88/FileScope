@@ -64,6 +64,10 @@ jobs:
           global-json-file: global.json
           architecture: ${{ matrix.architecture }}
 
+      - name: Build the crash test driver
+        if: ${{ !inputs.reports_only }}
+        run: dotnet build tests/CrashProbe -c Release
+
       # The same script builds and runs both applications and their test projects locally and in CI.
       # Resource consistency is part of the presentation test project.
       # Each job executes WPF and native Windows checks on its own architecture.
@@ -165,7 +169,7 @@ jobs:
       - name: Exercise crashes in the published applications
         if: ${{ !inputs.reports_only }}
         run: |
-          dotnet run --project tests/CrashProbe -c Release -- $env:FileScopeCrashDiagnostics `
+          dotnet run --project tests/CrashProbe -c Release --no-build -- $env:FileScopeCrashDiagnostics `
             "artifacts/publish/FileScope/${{ matrix.runtime }}/FileScope.App.exe" `
             "artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained/DuplicateFinder.App.exe"
 

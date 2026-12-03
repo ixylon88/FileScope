@@ -74,7 +74,11 @@ internal static partial class CiCrashReport
     {
         string? failure = null;
         // DbgHelp runs on a fresh stack. A stalled writer must not hold the fatal dialog hostage.
-        var writer = new Thread(() =>
+        var writer = new Thread(Write) { IsBackground = true, Name = "Crash dump" };
+        writer.Start();
+        return writer.Join(TimeSpan.FromSeconds(15)) ? failure : "DbgHelp timed out.";
+
+        void Write()
         {
             var temporary = path + ".partial";
             try
@@ -92,9 +96,7 @@ internal static partial class CiCrashReport
                 try { File.Delete(temporary); }
                 catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
             }
-        }) { IsBackground = true, Name = "Crash dump" };
-        writer.Start();
-        return writer.Join(TimeSpan.FromSeconds(15)) ? failure : "DbgHelp timed out.";
+        }
     }
 
     private static unsafe void WriteCurrentProcessDump(SafeProcessHandle process, SafeFileHandle file, uint threadId, nint pointers)
