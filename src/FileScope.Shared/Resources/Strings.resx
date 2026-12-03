@@ -503,4 +503,7 @@
   <data name="ExplorerSelectionError" xml:space="preserve">
     <value>Could not receive the Explorer selection. {0}</value>
   </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
 </root>

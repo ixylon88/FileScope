@@ -16,13 +16,25 @@ internal sealed class OptionsFooterChecks(Window window)
 
     public void RequestReset(bool confirm)
     {
-        var tab = (TabItem)window.FindName("DefaultsTab");
+        var tab = (TabItem)window.FindName("SettingsTab");
         var tabs = (TabControl)ItemsControl.ItemsControlFromItemContainer(tab);
+        Assert.HasCount(3, tabs.Items);
         Assert.AreSame(tab, tabs.Items[2]);
+        Assert.AreEqual(LocalizationService.Instance["SettingsTabTitle"], tab.Header);
         tabs.SelectedItem = tab;
         window.UpdateLayout();
-        var button = (Button)window.FindName("ResetSettingsButton");
-        var hint = (TextBlock)window.FindName("ResetSettingsHint");
+        var panel = (ApplicationSettingsPanel)tab.Content;
+        var groups = (StackPanel)panel.FindName("SettingsGroups");
+        var explorer = (TextBlock)panel.FindName("ExplorerHeading");
+        var defaults = (TextBlock)panel.FindName("DefaultsHeading");
+        var divider = groups.Children.OfType<Separator>().Single();
+        Assert.AreEqual(LocalizationService.Instance["ExplorerMenuTitle"], explorer.Text);
+        Assert.AreEqual(LocalizationService.Instance["FactoryDefaults"], defaults.Text);
+        Assert.AreSame(explorer.Style, defaults.Style);
+        Assert.IsTrue(groups.Children.IndexOf(explorer) < groups.Children.IndexOf(divider));
+        Assert.IsTrue(groups.Children.IndexOf(divider) < groups.Children.IndexOf(defaults));
+        var button = (Button)panel.FindName("ResetSettingsButton");
+        var hint = (TextBlock)panel.FindName("ResetSettingsHint");
         Assert.AreEqual(LocalizationService.Instance["FactoryDefaultsHint"], hint.Text);
         Assert.IsTrue(button.IsVisible && hint.IsVisible && hint.TranslatePoint(new Point(), button).Y >= button.ActualHeight);
         var inspect = window.Dispatcher.InvokeAsync(() =>

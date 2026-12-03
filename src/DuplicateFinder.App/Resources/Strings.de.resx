@@ -280,7 +280,7 @@
     <value>F5</value>
   </data>
   <data name="ShortcutScanAction" xml:space="preserve">
-    <value>Eingerichtete Suchordner durchsuchen</value>
+    <value>Startobjekte prüfen oder die eingestellten Suchordner durchsuchen</value>
   </data>
   <data name="ShortcutFilterAction" xml:space="preserve">
     <value>Zum Tabellenfilter springen</value>
@@ -437,5 +437,23 @@
   </data>
   <data name="StageOnlineRevocation" xml:space="preserve">
     <value>{0} · mit Online-Sperrprüfung …</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>Startobjekte</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>Startobjekte prüfen</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>Dieses Fenster wurde aus dem Windows-Explorer geöffnet. „Startobjekte prüfen“ und F5 prüfen die hier aufgeführten Dateien und durchsuchen die Ordner rekursiv.</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>Gespeicherte Suchordner verwenden</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>Die gespeicherten Suchordner konnten nicht gelesen werden.</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>FileScope-Aufruf im Kontextmenü</value>
   </data>
 </root>

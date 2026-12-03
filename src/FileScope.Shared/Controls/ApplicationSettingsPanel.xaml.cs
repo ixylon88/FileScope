@@ -1,21 +1,32 @@
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using FileScope.Shared.Dialogs;
+using FileScope.Shared.Infrastructure;
 using FileScope.Shared.Localization;
 using FileScope.Shared.Services;
 
 namespace FileScope.Shared.Controls;
 
-public partial class ExplorerMenuOptions : StackPanel
+public partial class ApplicationSettingsPanel : ScrollViewer
 {
     private ExplorerMenuRegistration? _registration;
     private bool _wasEnabled;
     private string _openingLabel = "";
 
-    public ExplorerMenuOptions() => InitializeComponent();
+    private Action? _saveAndClose;
+    public bool ResetRequested { get; private set; }
+    public RelayCommand ResetSettingsCommand => field ??= new(RequestReset);
 
-    public void Open(ExplorerMenuRegistration? registration)
+    public ApplicationSettingsPanel()
     {
+        InitializeComponent();
+        SettingsGroups.DataContext = this;
+    }
+
+    public void Open(ExplorerMenuRegistration? registration, Action saveAndClose)
+    {
+        _saveAndClose = saveAndClose;
         _registration = registration;
         _openingLabel = LocalizationService.Instance["ExplorerVerb"];
         EnableEntry.IsEnabled = registration is not null;
@@ -27,12 +38,20 @@ public partial class ExplorerMenuOptions : StackPanel
         }
     }
 
-    public bool Commit(bool reset, Func<bool> saveOptions)
+    private void RequestReset()
+    {
+        if (_saveAndClose is null || Window.GetWindow(this) is not { } owner || !ReportDialog.ConfirmFactoryReset(owner)) return;
+        ResetRequested = true;
+        try { _saveAndClose(); }
+        finally { ResetRequested = false; }
+    }
+
+    public bool Commit(Func<bool> saveOptions)
     {
         if (_registration is null) return saveOptions();
         var label = LocalizationService.Instance["ExplorerVerb"];
         var enabled = EnableEntry.IsChecked == true;
-        bool? change = reset ? false : enabled != _wasEnabled ? enabled : null;
+        bool? change = ResetRequested ? false : enabled != _wasEnabled ? enabled : null;
         if (change is null && (!_wasEnabled || _openingLabel == label)) return saveOptions();
 
         try

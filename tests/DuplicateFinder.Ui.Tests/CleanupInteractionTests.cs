@@ -109,21 +109,56 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
-    public Task RepeatingAnExplorerScanUsesTheSelectionAndPreservesSavedFolders() => WpfTestHost.RunAsync((app, _) =>
+    public Task RepeatingAnExplorerScanUsesTheSelectionAndPreservesSavedFolders() => WpfTestHost.RunAsync((app, strings) =>
     {
         var saved = new SearchRoot(@"C:\saved", 8);
-        var paths = new[] { Path.Combine(_settingsFolder, "one.bin"), Path.Combine(_settingsFolder, "another folder") };
+        var paths = new[] { Path.Combine(_settingsFolder, "Grüße.bin"), Path.Combine(_settingsFolder, "another folder") };
         Store.Save(new Preferences { Roots = [saved] });
         var scanner = new FinishingScanner();
-        var window = ShowResults(new ResultsViewModel(), new ThemeService(app), Store.Load(), scanner: scanner);
+        var model = new ResultsViewModel();
+        var window = ShowResults(model, new ThemeService(app), Store.Load(), scanner: scanner);
+        var caption = (Button)window.FindName("ScanButton");
         try
         {
             var first = window.ScanExplorerSelectionAsync(paths);
             WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
             CollectionAssert.AreEqual(Array.ConvertAll(paths, SearchRoot.FromExplorer), scanner.Roots.ToArray());
-            scanner.Finished.SetResult(new([], []));
+            scanner.Finished.SetResult(new([FileAt(paths[0], 0)], []));
             WpfTestHost.PumpUntil(() => first.IsCompleted);
             first.GetAwaiter().GetResult();
+            var row = model.Rows.Single();
+            Assert.AreEqual(strings["ScanStartupItems"], caption.Content);
+            InOptions(window, dialog =>
+            {
+                var items = (DataGrid)dialog.FindName("StartupItemsGrid");
+                Assert.AreEqual(strings["StartupItems"], ((TabItem)dialog.FindName("SearchTab")).Header);
+                Assert.IsTrue(items.IsVisible && items.IsReadOnly && !items.CanUserAddRows && !items.CanUserDeleteRows);
+                Assert.AreEqual(ScrollBarVisibility.Visible, items.HorizontalScrollBarVisibility);
+                CollectionAssert.AreEqual(paths, items.Items.Cast<SearchRoot>().Select(root => root.Path).ToArray());
+                Assert.IsFalse(((DataGrid)dialog.FindName("RootsGrid")).IsVisible);
+                Assert.IsFalse(dialog.AddFoldersCommand.CanExecute(null) || dialog.RemoveFoldersCommand.CanExecute(null));
+                Assert.IsTrue(((TextBox)dialog.FindName("MinimumSize")).IsVisible);
+                var autoWidth = (CheckBox)dialog.FindName("AutoPathWidth");
+                autoWidth.IsChecked = !autoWidth.IsChecked;
+                dialog.SaveCommand.Execute(null);
+            });
+            InOptions(window, dialog =>
+            {
+                var useSaved = (Button)dialog.FindName("UseSavedFoldersButton");
+                Assert.IsTrue(useSaved.IsVisible && useSaved.IsEnabled);
+                useSaved.Command.Execute(null);
+                dialog.UpdateLayout();
+                var roots = (DataGrid)dialog.FindName("RootsGrid");
+                Assert.AreEqual(strings["SearchFolders"], ((TabItem)dialog.FindName("SearchTab")).Header);
+                Assert.IsTrue(roots.IsVisible && dialog.AddFoldersCommand.CanExecute(null));
+                Assert.IsFalse(((DataGrid)dialog.FindName("StartupItemsGrid")).IsVisible);
+                var entry = roots.Items.Cast<OptionsWindow.RootEditor>().Single();
+                Assert.AreEqual((saved.Path, "8"), (entry.Path, entry.Priority));
+                entry.Priority = "99";
+                dialog.CloseCommand.Execute(null);
+            });
+            Assert.AreSame(row, model.Rows.Single());
+            Assert.AreEqual(strings["ScanStartupItems"], caption.Content);
             scanner.NextRun();
             window.ScanCommand.Execute(null);
             WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);

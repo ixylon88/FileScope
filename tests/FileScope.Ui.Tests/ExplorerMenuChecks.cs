@@ -67,10 +67,10 @@ internal static class ExplorerMenuChecks
             {
                 try
                 {
-                    var tab = (TabItem)dialog.FindName("ExplorerTab");
+                    var tab = (TabItem)dialog.FindName("SettingsTab");
                     tab.IsSelected = true;
                     dialog.UpdateLayout();
-                    var options = (ExplorerMenuOptions)tab.Content;
+                    var options = (ApplicationSettingsPanel)tab.Content;
                     var toggle = (CheckBox)options.FindName("EnableEntry");
                     Assert.IsTrue(toggle.IsEnabled && toggle.IsVisible);
                     Assert.AreEqual(LocalizationService.Instance["ExplorerVerb"], toggle.Content);

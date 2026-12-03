@@ -25,6 +25,6 @@ public class LocExtension(string key) : MarkupExtension
         return CreateBinding(Key).ProvideValue(serviceProvider);
     }
 
-    internal static Binding CreateBinding(string key) =>
+    public static Binding CreateBinding(string key) =>
         new($"[{key}]") { Source = LocalizationService.Instance, Mode = BindingMode.OneWay };
 }

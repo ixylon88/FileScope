@@ -503,4 +503,7 @@
   <data name="ExplorerSelectionError" xml:space="preserve">
     <value>无法接收文件资源管理器中的选择。{0}</value>
   </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>设置</value>
+  </data>
 </root>

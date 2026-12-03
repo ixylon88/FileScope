@@ -280,7 +280,7 @@
     <value>F5</value>
   </data>
   <data name="ShortcutScanAction" xml:space="preserve">
-    <value>Scan the configured folders</value>
+    <value>Scan the startup items or the configured search folders</value>
   </data>
   <data name="ShortcutFilterAction" xml:space="preserve">
     <value>Focus the table filter</value>
@@ -437,5 +437,23 @@
   </data>
   <data name="StageOnlineRevocation" xml:space="preserve">
     <value>{0} · including online revocation check…</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>Startup items</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>Scan startup items</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>This window was opened from File Explorer. Use “Scan startup items” or F5 to check the files below and search the listed folders recursively.</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>Use saved search folders</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>The saved search folders could not be read.</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>Open FileScope from the context menu</value>
   </data>
 </root>

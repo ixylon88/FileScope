@@ -253,13 +253,17 @@ public partial class MainWindow : Window
     {
         Dispatcher.VerifyAccess();
         var original = _preferences;
-        var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu) { Owner = this };
+        var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection, _store.LoadSearchRoots) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
         dialog.Saving += (next, reset) =>
         {
-            if (!reset) return _store.SaveChanges(original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow }, next);
-            _store.Save(next);
-            return next;
+            if (reset)
+            {
+                _store.Save(next);
+                return next;
+            }
+            var opened = original with { OptionsWindow = dialog.OpeningPlacement ?? original.OptionsWindow, Roots = dialog.OpeningRoots };
+            return _store.SaveChanges(opened, next, refreshUnchangedRoots: _explorerSelection != null && !dialog.UsesStartupItems);
         };
 
         if (dialog.ShowDialog() != true)
@@ -271,9 +275,12 @@ public partial class MainWindow : Window
         }
 
         var next = dialog.Result;
-        var rescan = !_preferences.Roots.SequenceEqual(next.Roots) || !_preferences.Hashes.SequenceEqual(next.Hashes)
+        var leaveStartupItems = _explorerSelection != null && (!dialog.UsesStartupItems || dialog.RestoredDefaults);
+        var rescan = leaveStartupItems || (_explorerSelection == null && !_preferences.Roots.SequenceEqual(next.Roots))
+            || !_preferences.Hashes.SequenceEqual(next.Hashes)
             || _preferences.Embedded != next.Embedded || _preferences.Catalogs != next.Catalogs || _preferences.Online != next.Online
             || _preferences.SizeRange != next.SizeRange;
+        if (leaveStartupItems) SetExplorerSelection(null);
         SetSavedPreferences(next);
         ApplyAppearance(next);
         if (dialog.RestoredDefaults) _placement.RestoreDefaults();
@@ -329,8 +336,14 @@ public partial class MainWindow : Window
     internal Task ScanExplorerSelectionAsync(string[] paths)
     {
         if (_job is not null || paths.Length == 0) return Task.CompletedTask;
-        _explorerSelection = Array.ConvertAll(paths, SearchRoot.FromExplorer);
+        SetExplorerSelection(Array.ConvertAll(paths, SearchRoot.FromExplorer));
         return StartScanAsync(null);
+    }
+
+    private void SetExplorerSelection(SearchRoot[]? selection)
+    {
+        _explorerSelection = selection;
+        ScanButton.SetBinding(ContentControl.ContentProperty, LocExtension.CreateBinding(selection == null ? "Scan" : "ScanStartupItems"));
     }
 
     private Task StartScanAsync(object? parameter)
