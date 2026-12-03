@@ -1,9 +1,15 @@
 namespace FileScope.Core.Files;
 
-/// <summary>Compares directory spellings during one Windows scan, including case-sensitive NTFS directories.</summary>
-internal sealed class DirectoryPathComparer(Func<string, WindowsFileIdentity?> readKey) : IEqualityComparer<string>
+/// <summary>Compares path spellings during one scan, including case-sensitive NTFS directories.</summary>
+public sealed class FileSystemPathComparer : IEqualityComparer<string>
 {
+    private readonly Func<string, WindowsFileIdentity?> _readKey;
     private Dictionary<string, WindowsFileIdentity?>? _keys;
+
+    internal FileSystemPathComparer(Func<string, WindowsFileIdentity?> readKey) => _readKey = readKey;
+
+    public static IEqualityComparer<string> ForScan() => OperatingSystem.IsWindows()
+        ? new FileSystemPathComparer(path => WindowsFileIdentity.TryReadPath(path, followLinks: false)) : StringComparer.Ordinal;
 
     public bool Equals(string? first, string? second)
     {
@@ -21,7 +27,7 @@ internal sealed class DirectoryPathComparer(Func<string, WindowsFileIdentity?> r
         _keys ??= new(StringComparer.Ordinal);
         if (_keys.TryGetValue(path, out var key)) return key;
 
-        key = readKey(path);
+        key = _readKey(path);
         _keys.Add(path, key);
         return key;
     }

@@ -25,8 +25,7 @@ public sealed class FolderScanner(Func<string, bool>? skipDirectory) : IFolderSc
         if (roots.Count < 2) return null;
         var selected = roots.ToHashSet(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         if (selected.Count == roots.Count && !roots.Any(HasSelectedAncestor)) return null;
-        return new(OperatingSystem.IsWindows()
-            ? new DirectoryPathComparer(path => WindowsFileIdentity.TryReadPath(path, followLinks: false)) : StringComparer.Ordinal);
+        return new(FileSystemPathComparer.ForScan());
 
         bool HasSelectedAncestor(string path)
         {

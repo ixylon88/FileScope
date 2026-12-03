@@ -141,12 +141,15 @@ public sealed partial class DuplicateTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
-    [DataRow(false, DisplayName = "The directory entry identifies the original single file for manual removal")]
-    [DataRow(true, DisplayName = "The directory entry protects a replacement of the same size and write time")]
-    public async Task ManualRemovalOfASingleChecksTheDirectoryEntry(bool replaced)
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public async Task ManualRemovalOfASingleChecksTheDirectoryEntry(bool fromExplorer, bool replaced)
     {
         var path = Put("1", "one.bin", "abcd");
-        var entry = (await new DuplicateScanner().ScanAsync([new(_dir, 1)], Options)).Files.Single();
+        var root = fromExplorer ? SearchRoot.FromExplorer(path) : new(_dir, 1);
+        var entry = (await new DuplicateScanner().ScanAsync([root], Options)).Files.Single();
         if (replaced)
         {
             File.Move(path, path + ".old");
@@ -191,6 +194,27 @@ public sealed partial class DuplicateTests
         Assert.IsTrue(entry.CheckHardLinkForDetails());
         Assert.AreEqual(1, _facts.ReadCount(path));
         Assert.IsEmpty(_facts.Reads);
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public async Task ATemporaryHardLinkReadFailureCanBeRetriedAndEitherSuccessfulAnswerIsCached(int links)
+    {
+        var path = Put("9", "single", "data");
+        _facts.Links[path] = (uint)links;
+        var file = (await ScanAsync()).Files.Single();
+        _facts.UnreadableSize.Add(path);
+        Assert.IsFalse(file.CheckHardLinkForDetails());
+        Assert.IsTrue(file.NeedsHardLinkCheck);
+        Assert.AreEqual(1, _facts.ReadCount(path));
+
+        _facts.UnreadableSize.Remove(path);
+        Assert.AreEqual(links > 1, file.CheckHardLinkForDetails());
+        Assert.IsFalse(file.NeedsHardLinkCheck);
+        Assert.AreEqual(links > 1, file.CheckHardLinkForDetails());
+        Assert.AreEqual(2, _facts.ReadCount(path));
+        Assert.IsEmpty(_facts.Reads, "Only metadata was requested.");
     }
 
     [TestMethod]
@@ -676,10 +700,12 @@ public sealed partial class DuplicateTests
         internal int ReadCount(string path) => _metadataReads.Count(name => name == path) + Reads.Count(file => file.Name == path);
 
         internal List<string> ListedDirectories { get; } = [];
+        internal HashSet<string> Unlistable { get; } = [];
 
         public IEnumerable<ListedEntry> ListDirectory(string directory)
         {
             ListedDirectories.Add(directory);
+            if (Unlistable.Contains(directory)) throw new UnauthorizedAccessException("Directory listing unavailable.");
             foreach (var entry in WindowsFileFacts.ListWithoutIds(directory))
             {
                 if (entry.Stamp == null) yield return entry;

@@ -12,15 +12,19 @@ internal static class FileAccessChecks
     internal static bool IsRecycleDirectory(string path) =>
         string.Equals(System.IO.Path.GetFileName(path), "$Recycle.Bin", StringComparison.OrdinalIgnoreCase);
 
-    internal static void CheckPath(string path)
+    internal static FileAttributes CheckPath(string path)
     {
-        for (string? current = path; current != null; current = System.IO.Path.GetDirectoryName(current))
+        var attributes = CheckEntry(path);
+        for (var parent = Path.GetDirectoryName(path); parent != null; parent = Path.GetDirectoryName(parent))
+            CheckEntry(parent);
+        return attributes;
+
+        static FileAttributes CheckEntry(string current)
         {
             if (IsRecycleDirectory(current)) throw new IOException("The recycle bin is excluded from the scan.");
-            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            {
-                throw new IOException($"Reparse point: {current}");
-            }
+            var attributes = File.GetAttributes(current);
+            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new IOException($"Reparse point: {current}");
+            return attributes;
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -26,17 +27,40 @@ public static class JsonSettingsFile
         });
     }
 
-    public static JsonObject? ReadObject(string path)
+    public static JsonObject? ReadObject(string path, bool ignoreInvalidDocument = true)
     {
         try
         {
-            using var reader = new StreamReader(OpenRead(path));
-            var document = JsonNode.Parse(reader.ReadToEnd()) as JsonObject;
-            // Materialize the top-level keys here so duplicate names follow the same fallback as invalid JSON.
-            _ = document?.Count;
-            return document;
+            using var input = OpenRead(path);
+            var root = ReadDocument(input);
+            if (root == null) return null;
+            return root as JsonObject ?? throw new JsonException("Expected a settings object.");
         }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException or ArgumentException) { return null; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (JsonException) when (ignoreInvalidDocument) { return null; }
+    }
+
+    public static JsonNode? ReadDocument(Stream input)
+    {
+        using var reader = new StreamReader(input, leaveOpen: true);
+        return ToNode(JsonElement.Parse(reader.ReadToEnd()));
+
+        // Match the serializer's last-value-wins rule before the settings are edited as a JsonObject.
+        static JsonNode? ToNode(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Array)
+                return new JsonArray(element.EnumerateArray().Select(ToNode).ToArray());
+            if (element.ValueKind != JsonValueKind.Object) return JsonValue.Create(element);
+            var fields = new JsonObject();
+            foreach (var property in element.EnumerateObject()) fields[property.Name] = ToNode(property.Value);
+            return fields;
+        }
+    }
+
+    public static T ReadSettings<T>(JsonObject document, string? independentMembersOf = null, Predicate<T>? valid = null)
+    {
+        ReadableSettings(document, null, independentMembersOf, valid, out var settings);
+        return settings;
     }
 
     /// <summary>Returns the updated document or null when the current document needs no write.</summary>
@@ -44,13 +68,60 @@ public static class JsonSettingsFile
         string? independentMembersOf = null, Predicate<T>? valid = null)
     {
         var after = JsonSerializer.SerializeToNode(next, options)!.AsObject();
-        try
+        if (current == null) return after;
+
+        var readable = ReadableSettings(current, options, independentMembersOf, valid, out _);
+        var before = JsonSerializer.SerializeToNode(previous, options)!.AsObject();
+        return ApplyChanges(readable, before, after, independentMembersOf) || readable != current ? readable : null;
+    }
+
+    private static JsonObject ReadableSettings<T>(JsonObject document, JsonSerializerOptions? options,
+        string? independentMembersOf, Predicate<T>? valid, out T settings)
+    {
+        if (TryRead(document, out var parsed))
         {
-            if (current == null || current.Deserialize<T>(options) is not { } value || valid?.Invoke(value) == false) return after;
-            var before = JsonSerializer.SerializeToNode(previous, options)!.AsObject();
-            return ApplyChanges(current, before, after, independentMembersOf) ? current : null;
+            settings = parsed;
+            return document;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException) { return after; }
+
+        // On a damaged field, use the same converters and defaults as a normal load. Unknown keys survive.
+        var recovered = new JsonObject();
+        foreach (var (name, value) in document)
+        {
+            if (name == independentMembersOf && value is JsonObject members)
+            {
+                var group = new JsonObject();
+                recovered[name] = group;
+                foreach (var member in members) KeepIfReadable(group, member.Key, member.Value);
+            }
+            else
+            {
+                KeepIfReadable(recovered, name, value);
+            }
+        }
+
+        settings = recovered.Deserialize<T>(options)!;
+        return recovered;
+
+        void KeepIfReadable(JsonObject group, string name, JsonNode? value)
+        {
+            group[name] = value?.DeepClone();
+            if (!TryRead(recovered, out _)) group.Remove(name);
+        }
+
+        bool TryRead(JsonObject fields, [NotNullWhen(true)] out T? result)
+        {
+            try
+            {
+                result = fields.Deserialize<T>(options);
+                return result != null && (valid == null || valid(result));
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
+            {
+                result = default;
+                return false;
+            }
+        }
     }
 
     private static bool ApplyChanges(JsonObject current, JsonObject before, JsonObject after, string? independentMembersOf = null)

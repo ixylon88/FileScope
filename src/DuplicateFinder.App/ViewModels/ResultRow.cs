@@ -8,7 +8,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private static LocalizationService Strings => LocalizationService.Instance;
     private FileHashDisplay _hashes = new(file.Hashes, hashFormat);
     private LocalizedTextCache _details;
-    private Task<bool>? _hardLinkCheck;
+    private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
     public bool Marked { get; set => SetProperty(ref field, value); }
@@ -69,20 +69,20 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     public string Details => _details[Strings.Culture] ??= BuildDetails();
 
-    public async Task LoadDetailsAsync(CancellationToken token)
+    public Task LoadDetailsAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (_hardLinkCheck == null && !File.NeedsHardLinkCheck) return;
-        // A second expansion can reuse an OS read already in flight for this row.
-        _hardLinkCheck ??= Task.Run(File.CheckHardLinkForDetails);
-        var hardLink = await _hardLinkCheck.WaitAsync(token).ConfigureAwait(true);
-        token.ThrowIfCancellationRequested();
-        _hardLinkCheck = null;
-        if (hardLink)
-        {
-            _details.Clear();
-            OnPropertyChanged(nameof(Details));
-        }
+        if (File.NeedsHardLinkCheck && (_hardLinkCheck == null || _hardLinkCheck.IsCompleted))
+            _hardLinkCheck = CheckHardLinkAsync();
+        return _hardLinkCheck?.WaitAsync(token) ?? Task.CompletedTask;
+    }
+
+    private async Task CheckHardLinkAsync()
+    {
+        // The worker belongs to this row even when the user selects another row before it finishes.
+        if (!await Task.Run(File.CheckHardLinkForDetails).ConfigureAwait(true)) return;
+        _details.Clear();
+        OnPropertyChanged(nameof(Details));
     }
 
     private string BuildDetails()

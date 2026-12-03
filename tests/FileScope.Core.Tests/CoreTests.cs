@@ -54,7 +54,7 @@ public sealed partial class CoreTests
         var first = new WindowsFileIdentity(1, Guid.NewGuid());
         var other = new WindowsFileIdentity(1, Guid.NewGuid());
         var reads = new List<string>();
-        var comparer = new DirectoryPathComparer(path =>
+        var comparer = new FileSystemPathComparer(path =>
         {
             reads.Add(path);
             return path switch { "Photos" or "PHOTOS" => first, "photos" => other, _ => null };

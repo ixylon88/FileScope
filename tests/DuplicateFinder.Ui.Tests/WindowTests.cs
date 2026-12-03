@@ -497,7 +497,9 @@ public sealed partial class WindowTests
         }));
 
     [TestMethod]
-    public Task ASlowHardLinkCheckRunsOnlyForExpandedDetailsAndFollowsTheSelection() =>
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task ASlowHardLinkCheckRunsOnlyForExpandedDetailsAndFollowsTheSelection(bool firstReadFails) =>
         OriginDetailsChecks.WithFilesAsync((first, second) => WpfTestHost.RunAsync((app, strings) =>
         {
             var listed = new FileStamp(new FileKey(1, Guid.NewGuid()), 3, DateTime.UnixEpoch, 1, null);
@@ -507,8 +509,9 @@ public sealed partial class WindowTests
             {
                 Assert.IsFalse(app.Dispatcher.CheckAccess(), "The metadata read must not block the UI.");
                 Assert.AreEqual(first, path);
-                Interlocked.Increment(ref reads);
+                var attempt = Interlocked.Increment(ref reads);
                 Assert.IsTrue(release.Wait(TimeSpan.FromSeconds(20)));
+                if (firstReadFails && attempt == 1) throw new IOException("Temporarily unavailable.");
                 return listed with { Links = 2 };
             });
             var file = new FoundFile(first, new("search", 1), facts) { Stamp = listed };
@@ -529,10 +532,14 @@ public sealed partial class WindowTests
 
                 details.Expander.IsExpanded = true;
                 WpfTestHost.PumpUntil(() => Volatile.Read(ref reads) == 1);
+                var firstCheck = firstRow.LoadDetailsAsync(CancellationToken.None);
                 grid.SelectedItem = model.Rows.Single(row => row.File.Path == second);
                 WpfTestHost.PumpUntil(() => details.Editor.Text.Contains("HostUrl=second-mirror", StringComparison.Ordinal));
                 release.Set();
-                WpfTestHost.PumpUntil(() => file.IsHardLink);
+                WpfTestHost.PumpUntil(() => firstCheck.IsCompleted);
+                Assert.IsTrue(firstCheck.IsCompletedSuccessfully);
+                Assert.AreEqual(!firstReadFails, file.IsHardLink);
+                Assert.AreEqual(1, Volatile.Read(ref reads));
                 Assert.AreEqual(second, details.Path.Text);
                 Assert.DoesNotContain(strings["HardLink"], details.Editor.Text);
 
@@ -541,7 +548,7 @@ public sealed partial class WindowTests
                 details.Expander.IsExpanded = false;
                 details.Expander.IsExpanded = true;
                 WpfTestHost.PumpUntil(() => details.Editor.Text.Contains("HostUrl=mirror", StringComparison.Ordinal));
-                Assert.AreEqual(1, Volatile.Read(ref reads));
+                Assert.AreEqual(firstReadFails ? 2 : 1, Volatile.Read(ref reads));
             }
             finally { release.Set(); }
         }));
