@@ -25,7 +25,10 @@ public sealed partial class DuplicateTests
 
         var needsCatalog = secondContents == "same";
         Assert.AreEqual(needsCatalog ? 1 : 0, _facts.ReadCount(catalog));
-        Assert.AreEqual(needsCatalog ? 1 : 0, progress.Paths("CatalogIndex").Length);
+        var index = progress.Updates.Where(update => update.Stage == "CatalogIndex").ToArray();
+        int[] expected = needsCatalog ? [0, 1] : [];
+        CollectionAssert.AreEqual(expected, index.Select(update => update.Completed).ToArray());
+        Assert.IsTrue(index.All(update => update.Path == catalog && update.Total == 1));
         Assert.IsFalse(progress.Paths("Metadata").Contains(catalog));
         Assert.IsFalse(scan.Files.Any(file => file.Path == catalog));
         Assert.IsEmpty(scan.Issues);
@@ -41,11 +44,24 @@ public sealed partial class DuplicateTests
         var catalog = Put("5", "unreadable.cat", "outside the intake range");
         _facts.UnreadableSize.Add(catalog);
 
-        var scan = await ScanAsync(options: Options with { Catalogs = true, SizeRange = new(4, 4) });
+        Put("5", "third", "other");
+        Put("1", "fourth", "other");
+        var valid = Path.Combine(_dir, "1", "readable.cat");
+        WindowsTests.WriteLooseCatalog(valid);
+        var progress = new Stages();
+        var scan = await ScanAsync(options: Options with { Catalogs = true, SizeRange = new(4, 5) }, progress: progress);
+        var index = progress.Updates.Where(update => update.Stage == "CatalogIndex").ToArray();
+        Assert.IsTrue(index.All(update => update.Total == 2));
+        int[] positions = [0, 1, 1, 2];
+        CollectionAssert.AreEqual(positions, index.Select(update => update.Completed).ToArray());
+        var membership = progress.Updates.Where(update => update.Stage == "Catalog").ToArray();
+        Assert.IsTrue(membership.All(update => update.Total == 4));
+        CollectionAssert.AreEqual(Enumerable.Range(0, 5).ToArray(), membership.Select(update => update.Completed).Distinct().ToArray());
+        Assert.AreEqual(4, membership[^1].Completed);
 
         Assert.AreEqual(catalog, scan.Issues.Single().Path);
         Assert.AreEqual(1, _facts.ReadCount(catalog));
-        Assert.HasCount(2, scan.Files);
+        Assert.HasCount(4, scan.Files);
         Assert.IsTrue(scan.Files.All(file => file.Group > 0 && file.Catalogs is { IndexComplete: false }));
     }
 }

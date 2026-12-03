@@ -46,6 +46,10 @@ public sealed partial class DuplicateTests
         Assert.IsNotNull(missing.Diagnostic);
         Assert.AreEqual(reference, missing.NotFound?.Path);
         Assert.AreEqual(0, missing.Group);
+        var compared = progress.Updates.Where(update => update.Stage == ScanStage.Compare).ToArray();
+        Assert.IsTrue(compared.All(update => update.Total == 2));
+        CollectionAssert.AreEqual(compared.Select(Position).Order().ToArray(), compared.Select(Position).ToArray());
+        Assert.AreEqual(2d, Position(compared[^1]));
         Assert.IsNull(keeper.Diagnostic);
         Assert.IsNull(candidate.Diagnostic);
         Assert.IsGreaterThan(0, keeper.Group);

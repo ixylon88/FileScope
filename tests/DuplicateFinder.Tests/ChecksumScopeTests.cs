@@ -58,10 +58,61 @@ public sealed partial class DuplicateTests
         CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), hashUpdates.Select(group => group.Key).ToArray());
         Assert.IsTrue(hashUpdates.All(group => group.First().FileFraction == 0 && group.Last().FileFraction == 1
             && group.All(update => update.Total == expectedReads.Count)));
+        Assert.IsTrue(hashUpdates.All(group => group.All(update => update.SizeInBytes == expectedReads[group.Key]
+            && update.FilesOfSize == (update.SizeInBytes == 4_096 ? 160 : 2))));
         CollectionAssert.AreEquivalent(duplicates, scan.Files.Where(f => f.Group > 0).Select(f => f.Path).ToArray());
         Assert.HasCount(64, scan.Files.Where(f => f.Group > 0).Select(f => f.Group).Distinct());
-        CollectionAssert.AreEquivalent(duplicates, progress.Paths("Signature"));
+        var signatures = progress.Updates.Where(update => update.Stage == "Signature").ToArray();
+        CollectionAssert.AreEquivalent(duplicates, signatures.Select(update => update.Path).Distinct().ToArray());
+        Assert.IsTrue(signatures.All(update => update.Total == duplicates.Count));
+        CollectionAssert.AreEqual(Enumerable.Range(0, duplicates.Count).SelectMany(i => new[] { i, i + 1 }).ToArray(),
+            signatures.Select(update => update.Completed).ToArray());
         CollectionAssert.AreEquivalent(expectedReads.Keys.ToArray(), progress.Paths("Metadata"));
+    }
+
+    [TestMethod]
+    public async Task CandidateTotalSpansManyExactSizesWhileFewFilesMatchByContent()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_dir, "candidates")).FullName;
+        for (var size = 1; size <= 1_204; size++)
+        {
+            var data = new byte[size];
+            File.WriteAllBytes(Path.Combine(root, $"{size}-a"), data);
+            if (size > 150) data[0] = 1;
+            File.WriteAllBytes(Path.Combine(root, $"{size}-b"), data);
+            if (size == 1_204)
+            {
+                data[0] = 2;
+                File.WriteAllBytes(Path.Combine(root, $"{size}-c"), data);
+            }
+        }
+
+        var singleton = Path.Combine(root, "empty");
+        File.WriteAllBytes(singleton, []);
+        var progress = new Stages();
+        var checksums = new CountingChecksums();
+        IFileFacts facts = OperatingSystem.IsWindows() ? new WindowsFileFacts() : _facts;
+        var scanner = new DuplicateScanner(facts, checksums, new WindowsAuthenticodeInspector());
+        var scan = await scanner.ScanAsync([new(root, 1)], Options, progress);
+
+        Assert.IsEmpty(scan.Issues);
+        Assert.HasCount(2_409, checksums.Bytes);
+        Assert.IsFalse(checksums.Bytes.ContainsKey(singleton));
+        var hashes = progress.Updates.Where(update => update.Stage == "Hash" && update.FileFraction == 1).ToArray();
+        CollectionAssert.AreEqual(Enumerable.Range(0, 2_409).ToArray(), hashes.Select(update => update.Completed).ToArray());
+        Assert.IsTrue(hashes.All(update => update.Total == 2_409 && update.SizeInBytes == checksums.Bytes[update.Path]
+            && update.FilesOfSize == (update.SizeInBytes == 1_204 ? 3 : 2)));
+        Assert.AreSame(progress.Groups, scan.CandidateGroups);
+        var grouping = progress.Updates.Where(update => update.Stage == ScanStage.GroupHashes).ToArray();
+        Assert.IsTrue(grouping.All(update => update.Total == 2_409));
+        Assert.AreEqual(0, grouping[0].Completed);
+        Assert.IsTrue(grouping.Any(update => update.Completed is > 0 and < 2_409));
+        Assert.AreEqual(2_409, grouping[^1].Completed);
+        Assert.HasCount(1_204, scan.CandidateGroups);
+        CollectionAssert.AreEquivalent(checksums.Bytes.Keys.ToArray(), scan.CandidateGroups.SelectMany(group => group.Paths).ToArray());
+        Assert.IsTrue(scan.CandidateGroups.All(group => group.Paths.Count >= 2 && group.Paths.All(path => checksums.Bytes[path] == group.SizeInBytes)));
+        Assert.HasCount(1_204, hashes.Select(update => update.SizeInBytes).Distinct());
+        Assert.HasCount(150, scan.Files.Where(file => file.Group > 0).Select(file => file.Group).Distinct());
     }
 
     [TestMethod]
@@ -95,14 +146,18 @@ public sealed partial class DuplicateTests
         var first = Put("9", "keep", "same");
         var missing = Put("5", "missing", "same");
         var last = Put("1", "copy", "same");
-        _facts.AfterMetadata = path =>
+        var progress = new Stages(update =>
         {
-            if (path == last) File.Delete(missing);
-        };
+            if (update.Stage == "OpenHashCandidate" && update.Path == missing) File.Delete(missing);
+        });
         var checksums = new CountingChecksums();
-        var scan = await ScanAsync(checksums);
+        var scan = await ScanAsync(checksums, progress: progress);
 
         CollectionAssert.AreEquivalent(new[] { first, last }, checksums.Bytes.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { first, missing, last }, progress.Paths("OpenHashCandidate"));
+        var positions = progress.Updates.Where(update => update.Stage is "OpenHashCandidate" or "Hash")
+            .Select(update => update.Completed + update.FileFraction.GetValueOrDefault()).ToArray();
+        CollectionAssert.AreEqual(new double[] { 0, 0, 1, 1, 2, 2, 3 }, positions);
         Assert.AreEqual(missing, scan.Files.Single(file => file.Diagnostic != null).Path);
         Assert.AreEqual(last, CleanupPlan.Create(scan.Files).Items.Single().File.Path);
     }

@@ -142,7 +142,7 @@ public sealed class ResultsViewModel : ObservableObject
             var number = counts.GetValueOrDefault(row.File.Group) > 1 ? row.File.Group : 0;
             if (!_groups.TryGetValue(number, out var group))
             {
-                group = new(number);
+                group = new(number, row.File.Size);
                 _groups.Add(number, group);
             }
 

@@ -41,7 +41,7 @@ public sealed partial class DuplicateTests
         int? readsBeforeStreamComparison = null;
         var progress = new Stages(update =>
         {
-            if (update.Stage == "Compare" && _facts.StreamReads.Count == fileCount)
+            if (update.Stage == ScanStage.CompareStreams && _facts.StreamReads.Count == fileCount)
                 readsBeforeStreamComparison ??= _facts.Reads.Count;
         });
         var scan = await ScanAsync(options: Options with { SizeRange = new(main.Length, main.Length) }, progress: progress);

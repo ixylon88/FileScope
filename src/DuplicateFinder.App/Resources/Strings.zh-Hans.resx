@@ -201,6 +201,36 @@
   <data name="CollapseAllGroups" xml:space="preserve">
     <value>全部折叠</value>
   </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>候选文件概览</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>扫描完成后关闭此窗口</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>随时可从主窗口的“候选文件概览”重新打开本次扫描的报告。</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>正在查找大小相同的文件…</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} 个候选文件，按精确大小分为 {1:N0} 组</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} 个候选文件，按精确大小分为 {1:N0} 组 · 已确认 {2:N0} 组重复文件</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>重复文件组</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} 字节</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1}（{2:N0} 字节）</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>打开文件以计算校验和</value>
+  </data>
   <data name="GroupNumber" xml:space="preserve">
     <value>第 {0} 组</value>
   </data>
@@ -276,23 +306,38 @@
   <data name="Summary" xml:space="preserve">
     <value>显示 {1:N0} 个文件中的 {0:N0} 个 · 已勾选 {2:N0} 个 · {3:N0} 条扫描诊断</value>
   </data>
+  <data name="StageOneFile" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
+  <data name="StageFiles" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
   <data name="Stage_Search" xml:space="preserve">
     <value>查找文件 · 已查看 {0:N0} 个文件条目</value>
   </data>
   <data name="Stage_CatalogIndex" xml:space="preserve">
-    <value>正在为安全目录文件建立索引</value>
+    <value>建立签名目录索引</value>
   </data>
   <data name="Stage_Hash" xml:space="preserve">
-    <value>正在计算校验和 · 大小相同的候选文件 {0:N0}/{1:N0} · {2:P0}</value>
+    <value>计算校验和</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>正在按校验和分组</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>正在显示结果</value>
   </data>
   <data name="Stage_Signature" xml:space="preserve">
-    <value>检查嵌入式签名</value>
+    <value>检查签名</value>
   </data>
   <data name="Stage_Catalog" xml:space="preserve">
-    <value>检查目录</value>
+    <value>检查文件的目录签名归属</value>
   </data>
   <data name="Stage_Compare" xml:space="preserve">
     <value>逐字节比较</value>
+  </data>
+  <data name="Stage_CompareStreams" xml:space="preserve">
+    <value>逐字节比较备用数据流</value>
   </data>
   <data name="Stage_Recycle" xml:space="preserve">
     <value>重新验证并移到回收站</value>

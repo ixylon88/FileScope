@@ -137,6 +137,7 @@ public partial class MainWindow : Window
             FileScopeMenuIcon = null;
         }
         _preferences = next;
+        if (_candidateWindow != null) _candidateWindow.AutoClose.IsChecked = next.CloseCandidateOverviewAfterScan;
         _ = RefreshFileScopeMenuIconAsync();
     }
 
@@ -272,7 +273,13 @@ public partial class MainWindow : Window
         SetSavedPreferences(next);
         ApplyAppearance(next);
         if (dialog.RestoredDefaults) _placement.RestoreDefaults();
-        if (rescan) { _issues = []; _model.Replace([]); }
+        if (rescan)
+        {
+            _issues = [];
+            _model.Replace([]);
+            SetOverview(null);
+            _candidateWindow?.CloseIfOpen();
+        }
         UpdateButtons();
         Summary();
     }
@@ -298,6 +305,7 @@ public partial class MainWindow : Window
         {
             Strings.SetCulture(next.Language);
             _model.Relocalize();
+            _overview?.Relocalize();
             RefreshFileActionError();
         }
 
@@ -318,10 +326,33 @@ public partial class MainWindow : Window
     {
         return RunJobAsync(async token =>
         {
-            var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
-            token.ThrowIfCancellationRequested();
-            _issues = scan.Issues;
-            _model.Replace(scan.Files);
+            var previous = _overview;
+            var current = new CandidateOverviewViewModel();
+            _candidateDismissed = false;
+            SetOverview(current);
+            try
+            {
+                var scan = await Task.Run(() => _scanner.ScanAsync(_preferences.Roots, _preferences.Search, _progress, token), token);
+                token.ThrowIfCancellationRequested();
+                PublishCandidates(_progress.TakeCandidates() ?? scan.CandidateGroups);
+                _progress.Take();
+                DisplayProgress(new(ScanStage.DisplayResults, "", 0, 0));
+                await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+                token.ThrowIfCancellationRequested();
+                current.Complete(scan.Files);
+                _model.Replace(scan.Files);
+                _issues = scan.Issues;
+            }
+            catch
+            {
+                SetOverview(previous);
+                throw;
+            }
+            finally
+            {
+                _progress.TakeCandidates();
+                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.CloseIfOpen();
+            }
         });
     }
 
@@ -407,8 +438,7 @@ public partial class MainWindow : Window
             _progress.Take();
             _job = null;
             UpdateButtons();
-            Summary();
-            if (cancelled) Status.Text = Strings["Row_Cancelled"] + " · " + Status.Text;
+            Summary(cancelled);
             Meter.IsIndeterminate = false;
             Meter.Value = 0;
         }
@@ -427,28 +457,48 @@ public partial class MainWindow : Window
         IssuesCommand.NotifyCanExecuteChanged();
     }
 
-    private void Summary()
+    private void Summary(bool cancelled = false)
     {
-        Status.Text = _preferences.Roots.Length == 0 ? Strings["StartHint"] :
+        var empty = _preferences.Roots.Length == 0;
+        var text = empty ? Strings["StartHint"] :
             Strings.Format("Summary", _model.VisibleCount, _model.Rows.Count, _model.MarkedCount, _issues.Count);
+        if (cancelled) SetStatus(ScanStage.Cancelled, Strings["Row_Cancelled"] + " · " + text);
+        else SetStatus(empty ? ScanStage.StartHint : ScanStage.Summary, text);
     }
 
     private void Tick(object? sender, EventArgs e)
     {
-        if (_progress.Take() is not { } update) return;
+        if (_progress.TakeCandidates() is { } groups && _job?.IsCancellationRequested == false) PublishCandidates(groups);
+        if (_progress.Take() is { } update) DisplayProgress(update);
+    }
+
+    private void DisplayProgress(ScanProgress update)
+    {
+        var key = "Stage_" + update.Stage;
         var stage = update.Stage switch
         {
-            "Search" => Strings.Format("Stage_Search", update.Completed),
-            "Hash" => Strings.Format("Stage_Hash", update.Completed + 1, update.Total, update.FileFraction.GetValueOrDefault()),
-            _ => Strings["Stage_" + update.Stage]
+            ScanStage.Search => Strings.Format(key, update.Completed),
+            ScanStage.Hash or ScanStage.OpenHashCandidate or ScanStage.Signature or ScanStage.Catalog or ScanStage.CatalogIndex
+                => Strings.Format(update.Total == 1 ? "StageOneFile" : "StageFiles", Strings[key], update.Total),
+            _ => Strings[key]
         };
-        Status.Text = stage + " · " + update.Path;
+        var showPath = update.Stage is ScanStage.Search or ScanStage.Metadata or ScanStage.Compare or ScanStage.CompareStreams or ScanStage.Recycle;
+        SetStatus(update.Stage, stage, update.Path, showPath);
         Meter.IsIndeterminate = update.Total == 0;
         if (update.Total > 0)
         {
             Meter.Maximum = update.Total;
             Meter.Value = update.Completed + update.FileFraction.GetValueOrDefault();
         }
+    }
+
+    private void SetStatus(string code, string text, string path = "", bool showPath = false)
+    {
+#if DEBUG
+        text = $"[{nameof(ScanStage)}.{code}] {text}";
+#endif
+        Status.Text = showPath && path.Length > 0 ? text + " · " + path : text;
+        StatusTip.Content = path.Length > 0 ? path : text;
     }
 
     private void ShowError(Exception ex) => MessageBox.Show(this, ex.Message, "DuplicateFinder", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -488,9 +538,12 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed class LatestProgress : IProgress<ScanProgress>
+    private sealed class LatestProgress : IScanCandidateProgress
     {
+        private IReadOnlyList<SizeCandidateGroup>? _candidates;
         private ScanProgress? _latest;
+        public void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups) => Interlocked.Exchange(ref _candidates, groups);
+        public IReadOnlyList<SizeCandidateGroup>? TakeCandidates() => Interlocked.Exchange(ref _candidates, null);
         public void Report(ScanProgress value) => Interlocked.Exchange(ref _latest, value);
         public ScanProgress? Take() => Interlocked.Exchange(ref _latest, null);
     }

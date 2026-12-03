@@ -45,6 +45,7 @@ try {
     if ($Publish) {
         $mode = if ($SelfContained) { 'self-contained' } else { 'framework-dependent' }
         $outputName = if ($SelfContained) { "${Runtime}_self-contained" } else { $Runtime }
+        if ($Configuration -eq 'Debug') { $outputName += '_debug' }
         $outputName = "$product/$outputName"
         $outputPath = Join-Path $PSScriptRoot "artifacts/publish/$outputName"
         Write-BuildMessage "PUBLISH | $mode" -Kind Phase

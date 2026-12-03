@@ -217,6 +217,15 @@ try {
         }
     }
 
+    $releaseMarker = Join-Path $fixture 'artifacts/publish/DuplicateFinder/win-x64_self-contained/keep-release.txt'
+    [void](New-Item -ItemType Directory -Path (Split-Path $releaseMarker -Parent) -Force)
+    Set-Content -LiteralPath $releaseMarker -Value 'Release package'
+    $debug = Invoke-Scenario 'Build.ps1' @{ Application = 'DuplicateFinder'; Runtime = 'win-x64'; Configuration = 'Debug'; Publish = $true; SelfContained = $true }
+    $debugPath = Join-Path $fixture 'artifacts/publish/DuplicateFinder/win-x64_self-contained_debug'
+    $debugPublish = $debug.Calls | Where-Object Name -eq 'publish'
+    Check ($debug.Error -eq '' -and (Has-Option $debugPublish '--output' $debugPath) -and
+        (Test-Path -LiteralPath $releaseMarker)) 'the debug package has its own directory beside release'
+
     foreach ($runtime in @('win-x64', 'win-arm64')) {
         $result = Invoke-Scenario 'Build.ps1' @{ Runtime = $runtime; Configuration = 'Debug'; Run = $true }
         $build = @($result.Calls | Where-Object Name -eq 'build')

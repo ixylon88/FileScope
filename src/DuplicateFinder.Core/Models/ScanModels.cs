@@ -17,6 +17,8 @@ public sealed record ScanIssue(string Path, string Reason)
 public sealed record ScanProgress(string Stage, string Path, int Completed, int Total)
 {
     public double? FileFraction { get; init; }
+    public int FilesOfSize { get; init; }
+    public long SizeInBytes { get; init; }
 }
 public enum StreamComparison { Unmatched, Identical, Different, Unknown }
 public sealed record SearchOptions(IReadOnlyList<ChecksumAlgorithm> Hashes, bool Embedded, bool Catalogs, RevocationMode Revocation)
@@ -79,7 +81,18 @@ public sealed class FoundFile
     internal IReadOnlyList<NamedStream>? Manifest { get; set; }
 }
 
-public sealed record ScanResult(IReadOnlyList<FoundFile> Files, IReadOnlyList<ScanIssue> Issues);
+public sealed record SizeCandidateGroup(long SizeInBytes, IReadOnlyList<string> Paths);
+
+/// <summary>The fixed size groups are delivered once, independently of sampled status updates.</summary>
+public interface IScanCandidateProgress : IProgress<ScanProgress>
+{
+    void CandidatesReady(IReadOnlyList<SizeCandidateGroup> groups);
+}
+
+public sealed record ScanResult(IReadOnlyList<FoundFile> Files, IReadOnlyList<ScanIssue> Issues)
+{
+    public IReadOnlyList<SizeCandidateGroup> CandidateGroups { get; init; } = [];
+}
 internal readonly record struct FileKey(ulong Volume, Guid Id);
 internal sealed record FileStamp(FileKey Key, long Length, DateTime ModifiedUtc, long ChangeTime, uint? Links)
 {

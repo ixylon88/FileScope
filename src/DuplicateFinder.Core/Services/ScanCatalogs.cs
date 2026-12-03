@@ -22,10 +22,10 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
     }
 
     [SupportedOSPlatform("windows")]
-    internal CatalogLookup Inspect(FileStream file, RevocationMode mode, CancellationToken token)
+    internal CatalogLookup Inspect(FileStream file, RevocationMode mode, int completed, int total, CancellationToken token)
     {
         _index ??= new WindowsCatalogIndex(PathsToIndex(token), (path, reason) => issues.Add(new(path, reason)), token);
-        progress?.Report(new("Catalog", file.Name, 0, 0));
+        progress?.Report(new(ScanStage.Catalog, file.Name, completed, total));
 
         var result = _index.Inspect(file, mode, token);
         return _unreadablePath ? result with { IndexComplete = false } : result;
@@ -40,9 +40,9 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
         foreach (var (path, knownKey) in _paths)
         {
             token.ThrowIfCancellationRequested();
-            progress?.Report(new("CatalogIndex", path, index++, _paths.Count));
+            progress?.Report(new(ScanStage.CatalogIndex, path, index, _paths.Count));
 
-            FileKey key;
+            FileKey? key = null;
             try
             {
                 FileAccessChecks.CheckPath(path);
@@ -52,10 +52,12 @@ internal sealed class ScanCatalogs(IFileFacts facts, List<ScanIssue> issues, IPr
             {
                 issues.Add(new(path, ex));
                 _unreadablePath = true;
-                continue;
             }
 
-            if (seen.Add(key)) yield return path;
+            if (key.HasValue && seen.Add(key.Value)) yield return path;
+            // Enumeration resumes after the consumer has finished indexing this catalog.
+            index++;
+            progress?.Report(new(ScanStage.CatalogIndex, path, index, _paths.Count));
         }
     }
 }

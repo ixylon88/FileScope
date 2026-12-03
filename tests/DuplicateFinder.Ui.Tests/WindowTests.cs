@@ -131,7 +131,7 @@ public sealed partial class WindowTests
         Assert.IsEmpty(model.Manual());
         Assert.IsFalse(check.IsChecked);
         Assert.IsFalse(clear.IsEnabled || recycle.IsEnabled);
-        Assert.AreEqual(strings.Format("Summary", 2, 3, 0, 0), ((TextBlock)window.FindName("Status")).Text);
+        Assert.AreEqual(ExpectedStatus("Summary", strings.Format("Summary", 2, 3, 0, 0)), ((TextBlock)window.FindName("Status")).Text);
         Assert.AreSame(selected, grid.SelectedItem);
         Assert.AreEqual(selected.File.Path, new SelectedFileDetailsChecks(window).Path.Text);
         Assert.AreEqual("shown", model.SearchText);
@@ -644,10 +644,13 @@ public sealed partial class WindowTests
         Assert.IsTrue(options.IsEnabled && options.Command.CanExecute(null));
         var header = new SelectedFileDetailsChecks(window).Path;
         var meter = (ProgressBar)window.FindName("Meter");
-        Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+        Assert.AreEqual(Visibility.Collapsed, meter.Visibility);
         Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
-        var idleWidth = meter.DesiredSize.Width;
-        Assert.IsGreaterThan(0.0, idleWidth, "The idle progress bar reserves space beside the status text.");
+        var status = (TextBlock)window.FindName("Status");
+        var strip = (DockPanel)status.Parent;
+        double StatusOffset() => status.TranslatePoint(new Point(), strip).X;
+        Assert.AreEqual(0d, meter.DesiredSize.Width);
+        Assert.AreEqual(0d, StatusOffset());
 
         (Visibility Visibility, double Width) activeMeter = default;
         (bool GridEnabled, bool CanMark, bool CanRecycle, bool CanCancel, Color Background, string? Path) busy = default;
@@ -674,8 +677,10 @@ public sealed partial class WindowTests
         Assert.AreEqual(Visibility.Visible, activeMeter.Visibility);
         Assert.AreEqual((TaskbarItemProgressState.Indeterminate, TaskbarItemProgressState.Normal, 0.375), taskbar);
         Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
-        Assert.AreEqual(idleWidth, activeMeter.Width);
-        Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+        Assert.IsGreaterThan(0d, activeMeter.Width);
+        window.UpdateLayout();
+        Assert.AreEqual(0d, StatusOffset());
+        Assert.AreEqual(Visibility.Collapsed, meter.Visibility);
         Assert.IsFalse(busyOptions.Enabled || busyOptions.CanExecute);
         Assert.IsLessThan(1.0, busyOptions.Opacity);
         Assert.IsTrue(busy.GridEnabled && busy.CanCancel);
@@ -699,7 +704,7 @@ public sealed partial class WindowTests
 
         Assert.IsTrue(visibleWhileCancelling);
         Assert.IsTrue(cancelledJob.IsCompletedSuccessfully);
-        Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+        Assert.AreEqual(Visibility.Collapsed, meter.Visibility);
         Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
     });
 
