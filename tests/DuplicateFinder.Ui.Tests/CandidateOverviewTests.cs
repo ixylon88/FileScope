@@ -209,6 +209,7 @@ public sealed partial class WindowTests
             var toggle = (IToggleProvider)new CheckBoxAutomationPeer(report.AutoClose).GetPattern(PatternInterface.Toggle)!;
             toggle.Toggle();
             Assert.AreEqual(false, report.AutoClose.IsChecked);
+            WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
             Assert.IsFalse(Store.Load().CloseCandidateOverviewAfterScan);
         }
         finally

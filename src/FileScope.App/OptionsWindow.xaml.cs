@@ -40,8 +40,8 @@ public partial class OptionsWindow : Window
         IsEnabled = false;
         try
         {
-            ChangesSaved = reset ? await _options.TryRestoreDefaultsAsync(AppSettings.CommitAsync)
-                : await _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, AppSettings.CommitAsync);
+            ChangesSaved = reset ? await _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
+                : await _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
             RestoredDefaults = reset && ChangesSaved;
         }
         finally { _saving = false; IsEnabled = true; }

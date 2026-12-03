@@ -109,10 +109,17 @@ public sealed partial class UiTests
     }
 
     [TestMethod]
-    public Task ExplorerComActivationDeliversOneCompleteUnicodeSelection() => WpfTestHost.RunAsync((_, _) =>
+    public Task ExplorerComActivationDeliversOneCompleteUnicodeSelection() => WpfTestHost.RunAsync((app, _) =>
     {
         var id = Guid.NewGuid();
-        var receive = ExplorerSelection.ReceiveAsync(id);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var receive = ExplorerSelection.ReceiveAsync(id, () =>
+        {
+            Assert.IsFalse(app.Dispatcher.CheckAccess());
+            ready.SetResult();
+        });
+        WpfTestHost.PumpUntil(() => ready.Task.IsCompleted || receive.IsCompleted);
+        Assert.IsTrue(ready.Task.IsCompletedSuccessfully);
         var paths = Enumerable.Range(0, 125).Select(i => $@"C:\Users\Test\a & b Ω\{i:D3}.bin").Append(@"C:\選択したフォルダー").ToArray();
         var invoke = Task.Run(() =>
         {

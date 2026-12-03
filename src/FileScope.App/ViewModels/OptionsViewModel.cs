@@ -24,6 +24,8 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     private bool _pathAutoWidth;
     private DialogValues? _beforeEdit;
     private UserPreferences _lastSaved;
+    private readonly SettingsWriter _writes = new();
+    public Task PendingWrites => _writes.Pending;
 
     private sealed record DialogValues(LanguageOption Language, FilterOption<AppTheme> Theme,
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
@@ -145,8 +147,12 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     internal async Task<bool> TryCommitEditAsync(WindowPreferences placement, WindowPreferences? opened = null, Func<Action, Task<bool>>? commit = null)
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
-        var previous = opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened };
-        if (!await TryWriteEditAsync(Snapshot(CaptureDialogValues(), placement), previous, false, commit).ConfigureAwait(true)) return false;
+        var next = Snapshot(CaptureDialogValues(), placement);
+        if (!await _writes.EnqueueAsync(() => TryWriteEditAsync(next, opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened },
+                false, commit)).ConfigureAwait(true))
+        {
+            return false;
+        }
 
         OptionsWindowPreferences = placement;
         _beforeEdit = null;
@@ -166,7 +172,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     {
         if (_beforeEdit == null) throw new InvalidOperationException("No options dialog is open.");
         var defaults = new UserPreferences();
-        if (!await TryWriteEditAsync(defaults, _lastSaved, true, commit).ConfigureAwait(true)) return false;
+        if (!await _writes.EnqueueAsync(() => TryWriteEditAsync(defaults, _lastSaved, true, commit)).ConfigureAwait(true)) return false;
 
         WindowPreferences = OptionsWindowPreferences = AboutWindowPreferences = ShortcutsWindowPreferences = null;
         AnalysisPreferences = new AnalysisPreferences();
@@ -300,11 +306,11 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     }
     public void SaveWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
         SaveWindowPreferences(window, value => WindowPreferences = value,
-            opened == null ? _lastSaved : _lastSaved with { Window = opened });
+            saved => opened == null ? saved : saved with { Window = opened });
 
     public void SaveOptionsWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
         SaveWindowPreferences(window, value => OptionsWindowPreferences = value,
-            opened == null ? _lastSaved : _lastSaved with { OptionsWindow = opened });
+            saved => opened == null ? saved : saved with { OptionsWindow = opened });
 
     public void SaveAboutWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => AboutWindowPreferences = value);
@@ -312,7 +318,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     public void SaveShortcutsWindowPreferences(WindowPreferences window) =>
         SaveWindowPreferences(window, value => ShortcutsWindowPreferences = value);
 
-    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign, UserPreferences? baseline = null)
+    private void SaveWindowPreferences(WindowPreferences window, Action<WindowPreferences> assign, Func<UserPreferences, UserPreferences>? baseline = null)
     {
         if (!double.IsFinite(window.Width) || !double.IsFinite(window.Height)
             || window.Width <= 0 || window.Height <= 0)
@@ -369,14 +375,15 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
 
     private void Save()
     {
-        if (_beforeEdit == null) TryWrite(CaptureDialogValues(), OptionsWindowPreferences);
+        if (_beforeEdit == null) SaveIndependentSettings();
     }
 
     // A write originating outside the dialog must never include its unfinished edits.
-    private void SaveIndependentSettings(UserPreferences? baseline = null) =>
-        TryWrite(Snapshot(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences), previous: baseline);
-
-    private bool TryWrite(DialogValues values, WindowPreferences? placement) => TryWrite(Snapshot(values, placement));
+    private void SaveIndependentSettings(Func<UserPreferences, UserPreferences>? baseline = null)
+    {
+        var next = Snapshot(_beforeEdit ?? CaptureDialogValues(), OptionsWindowPreferences);
+        _ = _writes.EnqueueAsync(() => TryWriteEditAsync(next, baseline?.Invoke(_lastSaved) ?? _lastSaved, false, null));
+    }
 
     private UserPreferences Snapshot(DialogValues values, WindowPreferences? placement) =>
         new()
@@ -411,13 +418,6 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
             return FinishWrite(preferences);
         }
         catch (Exception ex) when (IsSettingsFailure(ex)) { return FinishWrite(null); }
-    }
-
-    private bool TryWrite(UserPreferences preferences, UserPreferences? previous = null)
-    {
-        try { _store.SaveChanges(previous ?? _lastSaved, preferences); }
-        catch (Exception ex) when (IsSettingsFailure(ex)) { return FinishWrite(null); }
-        return FinishWrite(preferences);
     }
 
     private bool FinishWrite(UserPreferences? saved)

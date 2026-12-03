@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup;
     private readonly string _journalDirectory;
     private readonly SettingsStore _store;
+    private readonly SettingsWriter _writes = new();
+    internal Task PendingSettingsWrites => _writes.Pending;
     private readonly ExplorerMenuRegistration? _explorerMenu;
     private readonly IThemeService _theme;
     private readonly WindowPlacement _placement;
@@ -56,7 +58,7 @@ public partial class MainWindow : Window
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
 
-    public RelayCommand OptionsCommand => field ??= new(OpenOptions, () => _job is null);
+    public AsyncRelayCommand OptionsCommand => field ??= new(_ => OpenOptionsAsync(), ShowError, _ => _job is null);
     public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null);
     public RelayCommand IssuesCommand => field ??= new(ShowIssues, () => _job is null && _issues.Count > 0);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
@@ -188,10 +190,16 @@ public partial class MainWindow : Window
         catch (TimeoutException ex) { throw new InvalidOperationException(Strings["FileScopeTransferTimeout"], ex); }
 
         // An options save or reset while FileScope was starting takes precedence.
-        if (resolved == null && ReferenceEquals(_preferences, original))
+        if (resolved == null && IsLoaded)
         {
-            var next = _preferences with { FileScopePath = executable };
-            if (TrySave(next)) SetSavedPreferences(next);
+            await _writes.EnqueueAsync(async () =>
+            {
+                if (_preferences.FileScopePath != original.FileScopePath || !IsLoaded) return true;
+                var next = _preferences with { FileScopePath = executable };
+                if (!await TrySaveAsync(_preferences, next)) return false;
+                SetSavedPreferences(next);
+                return true;
+            });
         }
     }
 
@@ -242,18 +250,25 @@ public partial class MainWindow : Window
     private void OpenAbout()
     {
         var dialog = WindowPlacement.RememberDialogSize(AboutWindow.Create(height: 750),
-            _preferences.AboutWindow, value => SavePlacement(_preferences with { AboutWindow = value }));
+            _preferences.AboutWindow, value => SavePlacement(current => current with { AboutWindow = value }));
 
         ShowOwnedDialog(dialog);
     }
 
     private ShortcutsDialog CreateShortcutsDialog() =>
         WindowPlacement.RememberDialogSize(ShortcutsWindow.Create(height: 810),
-            _preferences.ShortcutsWindow, value => SavePlacement(_preferences with { ShortcutsWindow = value }));
+            _preferences.ShortcutsWindow, value => SavePlacement(current => current with { ShortcutsWindow = value }));
+
+    private async Task OpenOptionsAsync()
+    {
+        await _writes.Pending.ConfigureAwait(false);
+        await Dispatcher.InvokeAsync(OpenOptions);
+    }
 
     private void OpenOptions()
     {
         Dispatcher.VerifyAccess();
+        if (!IsLoaded || !IsEnabled || _job != null) return;
         var original = _preferences;
         var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection, _store.LoadSearchRoots) { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
@@ -273,7 +288,7 @@ public partial class MainWindow : Window
         {
             ApplyAppearance(_preferences);
             if (dialog.ChangedPlacement is { } placement)
-                SavePlacement(_preferences with { OptionsWindow = placement });
+                SavePlacement(current => current with { OptionsWindow = placement });
             return;
         }
 
@@ -298,15 +313,22 @@ public partial class MainWindow : Window
         Summary();
     }
 
-    private void SavePlacement(Preferences next)
+    private void SavePlacement(Func<Preferences, Preferences> change) => _ = _writes.EnqueueAsync(async () =>
     {
-        if (TrySave(next)) _preferences = next;
-    }
+        var next = change(_preferences);
+        if (!await TrySaveAsync(_preferences, next)) return false;
+        _preferences = next;
+        return true;
+    });
 
-    private bool TrySave(Preferences preferences, Preferences? previous = null)
+    private async Task<bool> TrySaveAsync(Preferences previous, Preferences next)
     {
-        try { _store.SaveChanges(previous ?? _preferences, preferences); return true; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        try
+        {
+            await Task.Run(() => _store.SaveChanges(previous, next));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.Text.Json.JsonException)
         {
             MessageBox.Show(this, ex.Message, Strings["Options"]);
             return false;
@@ -387,7 +409,7 @@ public partial class MainWindow : Window
             finally
             {
                 _progress.TakeCandidates();
-                if (_preferences.CloseCandidateOverviewAfterScan || _overview == null) _candidateWindow?.CloseIfOpen();
+                if (_candidateWindow?.AutoClose.IsChecked == true || _overview == null) _candidateWindow?.CloseIfOpen();
             }
         });
     }
@@ -560,11 +582,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!e.Cancel)
+        _placement.SaveBeforeClosing(e, () =>
         {
-            var opened = _placement.OpeningPlacement ?? _preferences.MainWindow;
-            TrySave(_preferences with { MainWindow = _placement.Capture() }, _preferences with { MainWindow = opened });
-        }
+            var placement = _placement.Capture();
+            var opened = _placement.OpeningPlacement;
+            return _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
+                _preferences with { MainWindow = placement }));
+        });
     }
 
     protected override void OnClosed(EventArgs e)

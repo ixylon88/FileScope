@@ -30,7 +30,11 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (!e.Cancel) _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
+        _placement.SaveBeforeClosing(e, () =>
+        {
+            _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
+            return _options.PendingWrites;
+        });
     }
 
     private void OnResultsGridLoaded(object sender, RoutedEventArgs args) => DataGridScrollFix.Apply(ResultsGrid);

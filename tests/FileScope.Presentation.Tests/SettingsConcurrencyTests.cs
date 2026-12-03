@@ -7,7 +7,7 @@ namespace FileScope.Presentation.Tests;
 public sealed partial class PresentationTests
 {
     [TestMethod]
-    public void InvalidFieldsKeepIndependentAnalysisOptionsAndOtherInstancesEditsAfterRestart()
+    public async Task InvalidFieldsKeepIndependentAnalysisOptionsAndOtherInstancesEditsAfterRestart()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -30,6 +30,7 @@ public sealed partial class PresentationTests
             newer.SaveAnalysisPreferences(newer.AnalysisPreferences with { SHA512 = true });
             var placement = new WindowPreferences(1080, 720, false);
             older.SaveWindowPreferences(placement);
+            await Task.WhenAll(newer.PendingWrites, older.PendingWrites);
             using var restarted = Open();
             Assert.AreEqual(placement, restarted.WindowPreferences);
             Assert.AreEqual(HashFormat.Base64, restarted.SelectedHashFormat.Value);
@@ -65,6 +66,7 @@ public sealed partial class PresentationTests
             first.SelectedHashFormat = first.HashFormats.Single(item => item.Value == HashFormat.Base64);
             Assert.IsTrue(await first.TryCommitEditAsync(dialog));
             older.SaveWindowPreferences(main);
+            await older.PendingWrites;
             var saved = store.Load();
             Assert.AreEqual(("Dark", "Base64", main, dialog), (saved.Theme, saved.HashFormat, saved.Window, saved.OptionsWindow));
 
@@ -73,6 +75,7 @@ public sealed partial class PresentationTests
             Assert.IsTrue(await older.TryCommitEditAsync(dialog));
             first.SaveAnalysisPreferences(first.AnalysisPreferences with { MD5 = true });
             older.SaveAnalysisPreferences(older.AnalysisPreferences with { SHA384 = true });
+            await Task.WhenAll(first.PendingWrites, older.PendingWrites);
             saved = store.Load();
             Assert.AreEqual(("Dark", "Base64", false), (saved.Theme, saved.HashFormat, saved.PathAutoWidth));
             Assert.AreEqual(new AnalysisPreferences { MD5 = true, SHA384 = true }, saved.Analysis);
@@ -82,6 +85,7 @@ public sealed partial class PresentationTests
             first.BeginEdit();
             Assert.IsTrue(await first.TryRestoreDefaultsAsync());
             beforeReset.SaveWindowPreferences(main with { Width = 1200 });
+            await beforeReset.PendingWrites;
             Assert.AreEqual(new UserPreferences { Window = main with { Width = 1200 } }, store.Load());
             Assert.DoesNotContain("FutureOption", File.ReadAllText(path));
         }
@@ -109,6 +113,7 @@ public sealed partial class PresentationTests
             older.PathAutoWidth = false;
             Assert.IsTrue(await older.TryCommitEditAsync(opened, opened));
             older.SaveWindowPreferences(opened, opened);
+            await older.PendingWrites;
             Assert.AreEqual(new UserPreferences { Window = resized, OptionsWindow = resized, PathAutoWidth = false }, store.Load());
         }
         finally { folder.Delete(true); }

@@ -1057,8 +1057,7 @@ public sealed partial class UiTests
                     && themes.CurrentTheme == AppTheme.Dark && HasNativeTheme(app, AppTheme.Dark),
                     "the displayed theme label and accessible name follow the language / " + language.CultureName);
             }
-            var save = new OptionsFooterChecks(settings).Save;
-            save.Command.Execute(null);
+            new OptionsFooterChecks(settings).SaveAndWait();
             Assert.IsFalse(settings.IsVisible);
             Assert.AreEqual("Dark", store.Saved.Theme);
             using var reopened = new OptionsViewModel(strings, store, new ThemeService(app));
@@ -1114,6 +1113,7 @@ public sealed partial class UiTests
             vm.InspectPeHeader = false;
             foreach (var option in vm.ChecksumOptions) option.IsSelected = false;
             vm.OnlineRevocation = false;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
             Assert.IsTrue(store.Saved.Analysis == new AnalysisPreferences { SHA256 = false, InspectCertificates = false },
                 "unchecking options persists immediately before closing the window");
         }
@@ -1131,6 +1131,7 @@ public sealed partial class UiTests
         reopened.OnlineRevocation = true;
         reopened.InspectFileProperties = true;
         reopened.InspectPeHeader = true;
+        PumpUntil(() => reopened.Options.PendingWrites.IsCompleted);
         Assert.IsTrue(store.Saved.Analysis is { MD5: true, SHA1: true, SHA256: true, SHA384: true, SHA512: true,
             InspectCertificates: true, OnlineRevocation: true, InspectFileProperties: true, InspectPeHeader: true } && reopened.CanChooseOnlineRevocation,
             "each checksum, signature and metadata checkbox can be enabled and saved");
@@ -1478,15 +1479,21 @@ public sealed partial class UiTests
         }
         var intakeAnalysis = new ImmediateAnalysis();
         using var intake = CreateMainViewModel(intakeAnalysis, new EmptyPicker(), strings, CreateOptions(strings));
+        FileRowViewModel[] preparedRows = [];
+        DispatcherOperation? cancel = null;
+        intake.Rows.CollectionChanged += (_, _) => cancel ??= Dispatcher.CurrentDispatcher.InvokeAsync(() =>
+        {
+            Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
+            preparedRows = intake.Rows.ToArray();
+            Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
+                "chunked intake enables cancel and disables clear");
+            intake.ClearCommand.Execute(null);
+            CollectionAssert.AreEqual(preparedRows, intake.Rows.ToArray());
+            intake.CancelCommand.Execute(null);
+        }, DispatcherPriority.Input);
         intake.DropFilesCommand.Execute(Enumerable.Range(0, 300).Select(index => source + index).ToArray());
-        Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
-        var preparedRows = intake.Rows.ToArray();
-        Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
-            "chunked intake enables cancel and disables clear");
-        intake.ClearCommand.Execute(null);
-        Assert.IsTrue(intake.IsBusy && intake.Rows.SequenceEqual(preparedRows) && intake.CancelCommand.CanExecute(null),
-            "disabled clear leaves chunked intake and prepared rows unchanged");
-        intake.CancelCommand.Execute(null);
+        PumpUntil(() => cancel?.Task.IsCompleted == true);
+        cancel!.Task.GetAwaiter().GetResult();
         PumpUntil(() => !intake.IsBusy);
         Assert.IsTrue(intake.Rows.SequenceEqual(preparedRows) && intake.Rows.All(row => row.State == RowStatus.Cancelled)
             && intakeAnalysis.Calls == 0 && !intake.HasError && intake.ClearCommand.CanExecute(null),
@@ -1608,6 +1615,7 @@ public sealed partial class UiTests
             Assert.IsFalse(vm.InspectCatalogs);
             vm.InspectCertificates = false;
             check.IsChecked = true;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
             Assert.IsTrue(vm.CanChooseOnlineRevocation && store.Saved.Analysis!.InspectCatalogs);
 
             vm.IntakePattern = @"\.bin$";
@@ -2252,6 +2260,7 @@ public sealed partial class UiTests
                 window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => !window.IsVisible);
                 closed = true;
                 Assert.IsTrue(store.Saved.Window is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2,
@@ -2297,6 +2306,7 @@ public sealed partial class UiTests
                 if (minimize) window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => options.PendingWrites.IsCompleted);
                 closed = true;
                 Assert.IsTrue(store.Saved.OptionsWindow is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2

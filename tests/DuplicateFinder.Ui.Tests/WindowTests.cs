@@ -1026,6 +1026,7 @@ public sealed partial class WindowTests
         window.WindowState = WindowState.Minimized;
         DrainLayout();
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
 
         var saved = Store.Load();
         Assert.IsNotNull(saved.MainWindow);
@@ -1096,6 +1097,7 @@ public sealed partial class WindowTests
         }, DispatcherPriority.ApplicationIdle);
 
         owner.OptionsCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => owner.OptionsCommand.CanExecute(null));
         if (!handled) operation.Abort();
         Assert.IsTrue(handled, "The options command must open an owned modal window.");
         if (error != null) ExceptionDispatchInfo.Capture(error).Throw();

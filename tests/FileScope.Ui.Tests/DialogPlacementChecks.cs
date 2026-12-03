@@ -23,6 +23,7 @@ internal static class DialogPlacementChecks
             dialog.UpdateLayout();
         });
 
+        WpfTestHost.PumpUntil(() => savedAbout() != null);
         var about = savedAbout();
         Assert.IsNotNull(about);
         Assert.AreEqual(width, about.Width, 1);
@@ -30,6 +31,7 @@ internal static class DialogPlacementChecks
         Assert.IsNull(savedShortcuts(), "Resizing About must only write About's placement.");
 
         Show<ShortcutsDialog>(owner, dialog => dialog.WindowState = WindowState.Maximized);
+        WpfTestHost.PumpUntil(() => savedShortcuts() != null);
         var shortcuts = savedShortcuts();
         Assert.IsNotNull(shortcuts);
         Assert.IsTrue(shortcuts.Maximized);

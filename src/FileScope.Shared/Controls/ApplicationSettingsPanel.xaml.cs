@@ -65,9 +65,8 @@ public partial class ApplicationSettingsPanel : ScrollViewer
         finally { ResetRequested = false; }
     }
 
-    public async Task<bool> CommitAsync(Action saveOptions)
+    public async Task<bool> CommitAsync(Action saveOptions, bool reset)
     {
-        var reset = ResetRequested;
         await _loading.ConfigureAwait(true);
         var label = LocalizationService.Instance["ExplorerVerb"];
         var enabled = EnableEntry.IsChecked;

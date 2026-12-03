@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -11,6 +12,32 @@ namespace FileScope.Ui.Tests;
 
 public sealed partial class UiTests
 {
+    [TestMethod]
+    public Task QueuedCheckboxChangesAndTheLastWindowSizeSurviveAContendedClose() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "settings.json");
+            var store = new PreferencesStore(path);
+            using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
+            using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+            var window = new MainWindow(vm);
+            window.Show();
+            SettingsWriteChecks.CloseWhileLocked(window, path, () =>
+            {
+                window.WindowState = WindowState.Maximized;
+                vm.InspectCatalogs = true;
+                vm.InspectPeHeader = true;
+                vm.InspectCatalogs = false;
+            });
+            var saved = store.Load();
+            Assert.IsTrue(saved.Analysis is { InspectCatalogs: false, InspectPeHeader: true });
+            Assert.IsTrue(saved.Window?.Maximized);
+        }
+        finally { folder.Delete(true); }
+    });
+
     [TestMethod]
     public Task ResetRestoresFirstRunSettingsAndClosesOptionsOnlyAfterSuccess() => WpfTestHost.RunAsync((app, strings) =>
     {
@@ -58,6 +85,7 @@ public sealed partial class UiTests
         CollectionAssert.AreEqual(new[] { ChecksumAlgorithm.SHA256 }, vm.ChecksumOptions.Where(c => c.IsSelected).Select(c => c.Algorithm).ToArray());
         Assert.IsTrue(vm.InspectCertificates && !vm.InspectCatalogs && !vm.OnlineRevocation);
         window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
         Assert.IsFalse(store.Saved.Window!.Maximized);
         Assert.IsNull(store.Saved.OptionsWindow);
         Assert.AreEqual(new AnalysisPreferences(), store.Saved.Analysis);

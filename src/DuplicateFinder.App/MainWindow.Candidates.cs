@@ -34,7 +34,7 @@ public partial class MainWindow
             return;
         }
 
-        var window = new CandidateOverviewWindow(_preferences.CloseCandidateOverviewAfterScan, SaveAutoClose)
+        var window = new CandidateOverviewWindow(_preferences.CloseCandidateOverviewAfterScan, SaveAutoCloseAsync)
         {
             DataContext = _overview,
             Owner = this,
@@ -49,12 +49,12 @@ public partial class MainWindow
         window.Show();
     }
 
-    private bool SaveAutoClose(bool enabled)
+    private Task<bool> SaveAutoCloseAsync(bool enabled) => _writes.EnqueueAsync(async () =>
     {
         if (enabled == _preferences.CloseCandidateOverviewAfterScan) return true;
         var next = _preferences with { CloseCandidateOverviewAfterScan = enabled };
-        if (!TrySave(next)) return false;
+        if (!await TrySaveAsync(_preferences, next)) return false;
         _preferences = next;
         return true;
-    }
+    });
 }

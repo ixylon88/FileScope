@@ -300,7 +300,7 @@ public partial class OptionsWindow : Window
         var saved = next;
         try
         {
-            if (!await AppSettings.CommitAsync(() => saved = write?.Invoke() ?? next)) return false;
+            if (!await AppSettings.CommitAsync(() => saved = write?.Invoke() ?? next, reset)) return false;
             Result = saved;
             return true;
         }

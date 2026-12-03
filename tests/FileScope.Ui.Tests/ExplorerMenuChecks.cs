@@ -92,6 +92,13 @@ internal static class ExplorerMenuChecks
                 Assert.AreEqual($"\"{executable}\" {ExplorerSelection.Argument}", repaired.GetValue(""));
             }
             finally { File.Delete(oldPath); }
+
+            using (var incomplete = Registry.CurrentUser.OpenSubKey(verbPath, writable: true))
+                incomplete!.DeleteSubKeyTree("DropTarget");
+            Assert.IsNull(registration.Inspect().Enabled);
+            Assert.IsFalse(registration.Commit(true, "Repair", () => false));
+            using var missingTarget = Registry.CurrentUser.OpenSubKey(verbPath + @"\DropTarget");
+            Assert.IsNull(missingTarget, "A failed repair must preserve an incomplete registration.");
         }
         finally { Registry.CurrentUser.DeleteSubKeyTree(classes, throwOnMissingSubKey: false); }
 
