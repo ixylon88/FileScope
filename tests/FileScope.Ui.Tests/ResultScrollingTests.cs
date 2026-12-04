@@ -54,7 +54,7 @@ public sealed partial class UiTests
     }).WaitAsync(TimeSpan.FromSeconds(45));
 
     [TestMethod]
-    public Task ScrollingWithAnOpenSignatureToolTipKeepsTheSelectedSigner() => WpfTestHost.RunAsync((_, strings) =>
+    public Task ScrollingWithAnOpenSignatureToolTipKeepsTheSelectedSigner() => WpfTestHost.RunAsync((app, strings) =>
     {
         var paths = Enumerable.Range(0, 1500).Select(i => $@"C:\scroll-test\{i:D4}\" +
             ((i % 3) switch { 0 => "multi.exe", 1 => "unsigned.bin", _ => "single.exe" })).ToArray();
