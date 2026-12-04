@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -79,6 +80,7 @@ public sealed partial class UiTests
         Assert.AreSame(selected, first.SelectedSignature);
         var badge = Cell<StatusBadge>(status);
         var point = badge.TranslatePoint(new Point(badge.ActualWidth / 2, badge.ActualHeight / 2), grid);
+        Assert.AreSame(badge, BadgeAtPoint(), "The stationary point must hit the visible signature badge.");
         var scroll = new ResultGridScrollChecks(grid);
         ToolTipService.SetInitialShowDelay(badge, 0);
         ToolTipService.SetShowDuration(badge, 60_000);
@@ -90,11 +92,19 @@ public sealed partial class UiTests
         try
         {
             SendMessageW(source.Handle, 0x0200, 0, (int)client.X | ((int)client.Y << 16));
+            WpfTestHost.DrainLayout();
+            if (CurrentTip() == null)
+            {
+                // An unattended Windows desktop can discard the native move. Hand the same hit-tested element
+                // to WPF's mouse-hover handler, which still creates and owns the actual production tooltip.
+                var service = typeof(FrameworkElement).GetProperty("PopupControlService", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+                service.GetType().GetMethod("OnMouseMove", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(service, [grid.InputHitTest(point)]);
+            }
             PumpUntil(() => CurrentTip() is { IsOpen: true });
             var tip = CurrentTip()!;
             Assert.AreSame(badge, tip.PlacementTarget);
             Assert.AreEqual(first.SignatureText, tip.Content);
-            if (SystemParameters.WheelScrollLines > 0) scroll.Wheel(-120);
+            if (SystemParameters.WheelScrollLines > 0) scroll.Wheel(-120, badge);
             CheckHover();
             scroll.ScrollToBottom();
             CheckFileInViewport(grid, vm.Rows[^1]);
@@ -113,13 +123,19 @@ public sealed partial class UiTests
             .SelectMany(source => VisualTreeQueries.VisualChildren<ToolTip>(source.RootVisual))
             .FirstOrDefault(tip => tip.IsOpen);
 
+        StatusBadge? BadgeAtPoint()
+        {
+            DependencyObject? element = grid.InputHitTest(point) as DependencyObject;
+            while (element is not null and not StatusBadge) element = VisualTreeHelper.GetParent(element);
+            return element as StatusBadge;
+        }
+
         void CheckHover()
         {
             if (CurrentTip() is not { } tip) return;
-            DependencyObject? element = grid.InputHitTest(point) as DependencyObject;
-            while (element is not null and not StatusBadge) element = VisualTreeHelper.GetParent(element);
-            Assert.AreSame(element, tip.PlacementTarget, "An open tooltip must still belong to the badge at the stationary pointer.");
-            var owner = Assert.IsInstanceOfType<StatusBadge>(element);
+            var owner = BadgeAtPoint();
+            Assert.AreSame(owner, tip.PlacementTarget, "An open tooltip must still belong to the badge at the stationary pointer.");
+            Assert.IsNotNull(owner);
             var row = Assert.IsInstanceOfType<FileRowViewModel>(owner.DataContext);
             Assert.AreEqual(row.SignatureText, tip.Content);
         }
