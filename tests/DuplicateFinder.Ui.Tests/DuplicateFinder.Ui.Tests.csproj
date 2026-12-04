@@ -8,6 +8,7 @@
     <ProjectReference Include="../../src/DuplicateFinder.App/DuplicateFinder.App.csproj" />
     <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
     <Compile Include="../FileScope.Presentation.Tests/DigestSearchChecks.cs" Link="DigestSearchChecks.cs" />
+    <Compile Include="../FileScope.Ui.Tests/PausedResultHashes.cs" Link="PausedResultHashes.cs" />
     <Compile Include="../FileScope.Ui.Tests/VisualTreeQueries.cs" Link="VisualTreeQueries.cs" />
     <Compile Include="../FileScope.Ui.Tests/JournalRecoveryUiTests.cs" Link="JournalRecoveryUiTests.cs" />
     <Compile Include="../FileScope.Ui.Tests/WpfTestHost.cs" Link="WpfTestHost.cs" />

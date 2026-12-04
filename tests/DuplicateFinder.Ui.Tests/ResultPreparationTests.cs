@@ -6,7 +6,6 @@ using System.Windows.Threading;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 using FileScope.Ui.Tests;
 
 namespace DuplicateFinder.Ui.Tests;
@@ -144,24 +143,5 @@ public sealed partial class WindowTests
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
         private void Observe() { if (dispatcher.CheckAccess()) ReadOnDispatcher = true; }
-    }
-
-    private sealed class PausedResultHashes(Dispatcher dispatcher, ManualResetEventSlim entered, ManualResetEventSlim release)
-        : Dictionary<ChecksumAlgorithm, string>, IReadOnlyDictionary<ChecksumAlgorithm, string>
-    {
-        internal bool ReadOnDispatcher { get; private set; }
-        int IReadOnlyCollection<KeyValuePair<ChecksumAlgorithm, string>>.Count
-        {
-            get
-            {
-                if (!entered.IsSet)
-                {
-                    ReadOnDispatcher = dispatcher.CheckAccess();
-                    entered.Set();
-                    if (!ReadOnDispatcher && !release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
-                }
-                return Count;
-            }
-        }
     }
 }

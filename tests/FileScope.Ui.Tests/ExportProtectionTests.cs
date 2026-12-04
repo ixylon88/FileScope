@@ -23,7 +23,7 @@ public sealed partial class UiTests
                 using var vm = CreateMainViewModel(new ImmediateAnalysis(), picker, strings, CreateOptions(strings));
                 vm.BrowseCommand.Execute(null);
                 PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1);
-                vm.SearchText = "no matching row";
+                FilterByText(vm, "no matching row");
                 foreach (var column in vm.Options.Columns) column.IsExportSelected = column.Id == "Name";
                 Assert.AreEqual(0, vm.RowsView.Count);
                 vm.ExportCommand.Execute(null);

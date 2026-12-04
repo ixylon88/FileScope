@@ -21,7 +21,7 @@ internal static partial class CiCrashReport
         var exception = error?.ToString() ?? "No managed exception information.";
         var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var details = $"{product} {version}\r\n{now:O}\r\n{RuntimeInformation.OSDescription} / {RuntimeInformation.ProcessArchitecture}" +
-            $"\r\n{RuntimeInformation.FrameworkDescription}\r\nPID {Environment.ProcessId}, thread {threadId}\r\n{origin}\r\n\r\n{exception}\r\n";
+            $"\r\n{RuntimeInformation.FrameworkDescription}\r\nPID {Environment.ProcessId}, thread {threadId}\r\nWinDbg: ~~[0x{threadId:X}]k\r\n{origin}\r\n\r\n{exception}\r\n";
         var report = TryWriteReport(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), product, stem, details)
             ?? TryWriteReport(Path.GetTempPath(), product, stem, details);
         if (report == null)
@@ -30,26 +30,22 @@ internal static partial class CiCrashReport
             return;
         }
 
-        var dump = Path.ChangeExtension(report, ".dmp");
-        var failure = WriteDump(dump, threadId, exceptionPointers);
-        var dumpStatus = failure == null ? dump : $"{Text("CrashDumpFailed")} {failure}";
-        try { File.AppendAllText(report, $"\r\n{dumpStatus}\r\n"); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var (reportPath, dumpStatus) = SaveDumpForReport(report, details, product, threadId, exceptionPointers);
 
         var summary = error == null ? exception : $"{error.GetType().FullName}: {error.Message}";
         if (summary.Length > 1000) summary = summary[..1000] + "…";
-        var message = $"{closing}\n\n{summary}\n\n{report}\n{dumpStatus}\n\n{Text("CrashOpenReport")}";
+        var message = $"{closing}\n\n{summary}\n\n{reportPath}\n{dumpStatus}\n\n{Text("CrashOpenReport")}";
         if (DesktopCrashHandler.ShowMessage(product, message, ask: true) != 6) return; // IDYES
 
         try
         {
             var editor = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "notepad.exe")) { UseShellExecute = false };
-            editor.ArgumentList.Add(report);
+            editor.ArgumentList.Add(reportPath);
             using var process = Process.Start(editor);
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            DesktopCrashHandler.ShowMessage(product, $"{Text("CrashEditorFailed")}\n\n{report}");
+            DesktopCrashHandler.ShowMessage(product, $"{Text("CrashEditorFailed")}\n\n{reportPath}");
         }
     }
 
@@ -70,32 +66,73 @@ internal static partial class CiCrashReport
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private static string? WriteDump(string path, uint threadId, nint exceptionPointers)
+    internal static (string Report, string DumpStatus) SaveDumpForReport(string report, string details, string product,
+        uint threadId, nint exceptionPointers)
     {
+        var path = Path.ChangeExtension(report, ".dmp");
         string? failure = null;
-        // DbgHelp runs on a fresh stack. A stalled writer must not hold the fatal dialog hostage.
+        // Both attempts share a fresh stack and one deadline. Never start a second DbgHelp writer after a timeout.
         var writer = new Thread(Write) { IsBackground = true, Name = "Crash dump" };
         writer.Start();
-        return writer.Join(TimeSpan.FromSeconds(15)) ? failure : "DbgHelp timed out.";
+        var problem = writer.Join(TimeSpan.FromSeconds(15)) ? failure : "DbgHelp timed out.";
+        var status = problem == null ? path : $"{Text("CrashDumpFailed")} {problem}";
+        var footer = $"\r\n{status}\r\n";
+        try { File.AppendAllText(report, footer); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A full first volume may not even have room for the new path in the original report.
+            if (problem == null && !string.Equals(Path.ChangeExtension(path, ".txt"), report, StringComparison.OrdinalIgnoreCase))
+            {
+                report = TryWriteReport(Path.GetTempPath(), product, Path.GetFileNameWithoutExtension(report), details + footer) ?? report;
+            }
+        }
+        return (report, status);
 
         void Write()
         {
-            var temporary = path + ".partial";
             try
             {
-                using (var process = Process.GetCurrentProcess())
-                using (var file = File.OpenHandle(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                try { WriteNewDump(path, threadId, exceptionPointers); }
+                catch (Exception ex) when (IsDestinationFailure(ex))
                 {
-                    WriteCurrentProcessDump(process.SafeHandle, file, threadId, exceptionPointers);
+                    var directory = Path.Combine(Path.GetTempPath(), product, "CrashReports");
+                    var alternate = Path.Combine(directory, Path.GetFileName(path));
+                    if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(alternate), StringComparison.OrdinalIgnoreCase)) throw;
+                    Directory.CreateDirectory(directory);
+                    path = alternate;
+                    WriteNewDump(path, threadId, exceptionPointers);
                 }
-                File.Move(temporary, path);
             }
-            catch (Exception ex)
+            catch (Exception ex) { failure = ex.Message; }
+        }
+    }
+
+    internal static bool IsDestinationFailure(Exception error)
+    {
+        if (error is IOException or UnauthorizedAccessException) return true;
+        // DbgHelp reports storage failures as HRESULT_FROM_WIN32, e.g. ERROR_HANDLE_DISK_FULL / ERROR_DISK_FULL.
+        return error is Win32Exception native && (native.NativeErrorCode & 0xffff) is 5 or 19 or 29 or 39 or 112 or 223 or 1295;
+    }
+
+    private static void WriteNewDump(string path, uint threadId, nint exceptionPointers)
+    {
+        var temporary = path + ".partial";
+        var file = File.OpenHandle(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (file)
+            using (var process = Process.GetCurrentProcess())
             {
-                failure = ex.Message;
-                try { File.Delete(temporary); }
-                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
+                WriteCurrentProcessDump(process.SafeHandle, file, threadId, exceptionPointers);
             }
+            File.Move(temporary, path);
+        }
+        catch
+        {
+            // Only remove the partial file if this attempt created it.
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            throw;
         }
     }
 

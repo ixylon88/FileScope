@@ -114,9 +114,9 @@ public sealed partial class UiTests
         Assert.IsTrue(vm.Rows.All(r => r.SHA256 == HashValue(ChecksumAlgorithm.SHA256)), "results reach the grid model");
         Assert.IsTrue(vm.Rows.All(r => r.MD5.Length == 0), "unselected hashes remain empty");
         CheckPresentation(window, vm, service);
-        vm.SearchText = HashValue(ChecksumAlgorithm.SHA256).ToLowerInvariant();
+        FilterByText(vm, HashValue(ChecksumAlgorithm.SHA256).ToLowerInvariant());
         Assert.IsTrue(vm.RowsView.Count == 2, "case-insensitive checksum search");
-        vm.SearchText = "does-not-exist";
+        FilterByText(vm, "does-not-exist");
         Assert.IsTrue(vm.RowsView.Count == 0 && vm.ShowNoMatches, "no-match filter state");
         vm.ResetFiltersCommand.Execute(null);
         vm.SignatureFilterOption = vm.SignatureFilters.Single(x => x.Value == SignatureFilter.Valid);
@@ -981,7 +981,7 @@ public sealed partial class UiTests
             var input = Path.Combine(Path.GetTempPath(), "FileScope-theme-row.bin");
             vm.DropFilesCommand.Execute(new[] { input });
             PumpUntil(() => !vm.IsBusy);
-            vm.SearchText = Path.GetFileName(input);
+            FilterByText(vm, Path.GetFileName(input));
             vm.SelectedRow = vm.Rows.Single();
             options.SelectedColumn = options.Columns.Single(column => column.Id == "SHA256");
             options.MoveLastCommand.Execute(null);
@@ -1248,7 +1248,7 @@ public sealed partial class UiTests
             checkbox.IsChecked = true;
             vm.Options.SetColumnOrder(["SHA256", "Name"]);
             vm.Options.SelectedHashFormat = vm.Options.HashFormats.Single(format => format.Value == HashFormat.Base64);
-            vm.SearchText = "no-row-matches";
+            FilterByText(vm, "no-row-matches");
             Assert.IsTrue(vm.RowsView.Count == 0 && vm.ExportCommand.CanExecute(null), "filters never disable export of loaded rows");
             vm.ExportCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);
@@ -1552,7 +1552,7 @@ public sealed partial class UiTests
         {
             void AwaitFinished(int count)
             {
-                PumpUntil(() => vm.HasError || (!vm.IsBusy && vm.Rows.Count == count
+                PumpUntil(() => vm.HasError || (!vm.IsBusy && !vm.IsFiltering && vm.Rows.Count == count
                     && vm.Rows.All(r => r.State == RowStatus.Completed)));
                 Assert.IsTrue(!vm.HasError, "file intake completes without a view error: " + vm.LastError);
             }
@@ -1568,7 +1568,7 @@ public sealed partial class UiTests
                 "multi-file drop skips repeated paths without losing new files");
 
             vm.RowsView.MoveCurrentTo(vm.Rows[0]);
-            vm.SearchText = "FileScope-intake";
+            FilterByText(vm, "FileScope-intake");
             vm.RowsView.SortDescriptions.Add(new SortDescription(
                 nameof(FileRowViewModel.FileName), ListSortDirection.Descending));
             picker.Files = [second, third];
@@ -1578,7 +1578,7 @@ public sealed partial class UiTests
                 && ((FileRowViewModel)vm.RowsView.GetItemAt(0)).FullPath == third,
                 "file picker adds files to a filtered, sorted view");
 
-            vm.SearchText = "no-file-matches-this-filter";
+            FilterByText(vm, "no-file-matches-this-filter");
             vm.DropFilesCommand.Execute(new[] { fourth });
             AwaitFinished(4);
             Assert.IsTrue(vm.RowsView.Count == 0 && vm.Rows.Single(r => r.FullPath == fourth).SHA256 == HashValue(ChecksumAlgorithm.SHA256),
@@ -2006,7 +2006,7 @@ public sealed partial class UiTests
         PumpUntil(() => !vm.IsBusy);
         Assert.IsTrue(vm.LastRunSummary is { ProcessedFiles: 1, TotalBytes: 3, UnknownSizeFiles: 0 } && vm.Rows.Count == 4,
             "a later batch counts only newly analyzed files and excludes duplicate paths");
-        vm.SearchText = Input("clean");
+        FilterByText(vm, Input("clean"));
         vm.ReanalyseCommand.Execute(null);
         PumpUntil(() => !vm.IsBusy);
         Assert.IsTrue(vm.LastRunSummary is { ProcessedFiles: 4, TotalBytes: 9, UnknownSizeFiles: 1 },
@@ -2084,7 +2084,7 @@ public sealed partial class UiTests
             multi.SelectedSignature = multi.Signatures[0];
             DrainDispatcher();
             Assert.IsTrue(vm.DiagnosticRowCount == 3, "selecting a clean signature removes only that row from the diagnostic count");
-            vm.SearchText = Input("clean");
+            FilterByText(vm, Input("clean"));
             DrainDispatcher();
             Assert.IsTrue(vm.RowsView.Count == 1 && vm.DiagnosticRowCount == 3 && diagnostic.Visibility == Visibility.Visible,
                 "filtering diagnostic rows out does not hide their column or status hint");
@@ -2185,10 +2185,10 @@ public sealed partial class UiTests
             DrainDispatcher();
             Assert.IsTrue(vm.RowsView.Count == 1 && analysis.Calls == calls, "selecting a warning restores the row without reanalysis");
             vm.ResetFiltersCommand.Execute(null);
-            vm.SearchText = "Second publisher";
+            FilterByText(vm, "Second publisher");
             Assert.IsTrue(vm.RowsView.Count == 1, "search sees the selected certificate");
             combo.SelectedItem = row.Signatures[0];
-            DrainDispatcher();
+            PumpUntil(() => !vm.IsFiltering);
             Assert.IsTrue(vm.RowsView.Count == 0, "search refreshes after dropdown selection");
             vm.ResetFiltersCommand.Execute(null);
             combo.DataContext = vm.Rows.Single(r => !r.HasMultipleSignatures);
@@ -2226,9 +2226,9 @@ public sealed partial class UiTests
         Assert.IsTrue(vm.RowsView.Count == Enum.GetValues<SignatureStatus>().Length - 1
             && vm.RowsView.Cast<FileRowViewModel>().All(row => row.SignatureState != SignatureStatus.Valid),
             "except-valid excludes only valid and includes unsigned, unchecked, unsupported and failed signatures");
-        vm.SearchText = nameof(SignatureStatus.CheckFailed);
+        FilterByText(vm, nameof(SignatureStatus.CheckFailed));
         Assert.IsTrue(vm.RowsView.Count == 1, "except-valid combines with text search");
-        vm.SearchText = "";
+        FilterByText(vm, "");
         vm.SignatureFilterOption = vm.SignatureFilters.Single(filter => filter.Value == SignatureFilter.Attention);
         Assert.IsTrue(vm.RowsView.Count == Enum.GetValues<SignatureStatus>().Length - 3,
             "existing attention filter continues to omit unsigned and unchecked files");
@@ -2616,12 +2616,12 @@ public sealed partial class UiTests
                 "editing generation preserves the base column's fallback to the display template");
             BindingOperations.ClearBinding(editingPresenter, ContentPresenter.ContentProperty);
 
-            vm.SearchText = "no-matching-template-row";
+            FilterByText(vm, "no-matching-template-row");
             DrainDispatcher();
             Assert.IsTrue(grid.Items.Count == 0, "filtering can detach all template cells");
             vm.InspectCertificates = false;
             DrainDispatcher();
-            vm.SearchText = "";
+            FilterByText(vm, "");
             vm.InspectCertificates = true;
             DrainDispatcher();
             Assert.IsTrue(columns.All(column => DisplaysRow(column, second)) && columns.All(column => DisplaysRow(column, first)),
@@ -2796,10 +2796,10 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.Rows.All(row => row.SHA256 == expected && row.Details.Contains(expected)),
                 "format dropdown updates existing grid values and details");
             Assert.IsTrue(analysis.Calls == analysisCalls, "switching format performs no new analysis");
-            vm.SearchText = expected;
+            FilterByText(vm, expected);
             Assert.IsTrue(vm.RowsView.Count == 2, "formatted digests are searchable");
             selector.SelectedIndex = vm.Options.HashFormats.ToList().FindIndex(option => option.Value == HashFormat.HexUpper);
-            DrainDispatcher();
+            PumpUntil(() => !vm.IsFiltering);
             Assert.IsTrue(vm.RowsView.Count == 0, "active filters refresh after a representation change");
             vm.ResetFiltersCommand.Execute(null);
             Assert.IsTrue(vm.Rows.Select(row => row.Result).Zip(results).All(pair => ReferenceEquals(pair.First, pair.Second)),
@@ -3012,6 +3012,7 @@ public sealed partial class UiTests
             IProgress<AnalysisProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             Calls++;
+            if (Path.GetExtension(path).Equals(".bin", StringComparison.OrdinalIgnoreCase)) return Task.FromResult(Result(path, options));
             var time = new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.Zero);
             var certificate = new CertificateInfo("First publisher", "Subject", "Issuer", "01", "00FF", "00FF",
                 time.AddYears(-1), time.AddYears(1), "sha256RSA");

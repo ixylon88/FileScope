@@ -56,9 +56,13 @@ internal static class WpfTestHost
         foreach (var inspection in inspections) inspection.Task.GetAwaiter().GetResult();
     }
 
-    internal static void PumpUntil(Func<bool> condition)
+    internal static void PumpUntil(Func<bool> condition, bool drainLayout = true)
     {
-        if (condition()) { DrainLayout(); return; }
+        if (condition())
+        {
+            if (drainLayout) DrainLayout();
+            return;
+        }
 
         var clock = Stopwatch.StartNew();
         var frame = new DispatcherFrame();
@@ -69,7 +73,7 @@ internal static class WpfTestHost
         finally { timer.Stop(); }
 
         if (!condition()) throw new TimeoutException("UI check timed out.");
-        DrainLayout();
+        if (drainLayout) DrainLayout();
     }
 
     public static async Task RunAsync(Action<Application, LocalizationService> scenario)

@@ -327,7 +327,7 @@ GitHub-Referenzen:
 
 Der reguläre CI-Lauf aktiviert die MSBuild-Eigenschaft `FileScopeCrashDiagnostics` für Debug und Release. Beim wiederverwendeten Release-Workflow entscheidet der geprüfte Tag. Ein Vorab-Tag wie `v1.2.3-rc.1` aktiviert die Diagnose, ein endgültiger Tag wie `v1.2.3` schaltet sie aus. Ohne die Eigenschaft verwendet der Compiler ebenfalls die einfache Fehlermeldung. In den Diagnose-Builds sind die Debugsymbole eingebettet.
 
-Der Windows-Prüflauf löst über einen ausschließlich im Test geladenen .NET-Start-Hook echte unbehandelte Ausnahmen auf dem UI-Thread und einem Hintergrundthread beider Anwendungen aus. Er prüft den Dialog, den Fehler-Exitcode und bei aktiver Diagnose den Bericht und den Minidump-Dateikopf. Der reguläre CI-Lauf baut zusätzlich beide Apps mit deaktivierter Diagnose in ein separates Verzeichnis und prüft, dass der Dump-Schreiber im ausgelieferten Programmcode fehlt.
+Der Windows-Prüflauf löst über einen ausschließlich im Test geladenen .NET-Start-Hook echte unbehandelte Ausnahmen auf dem UI-Thread und einem Hintergrundthread beider Anwendungen aus. Er prüft den Dialog, den Fehler-Exitcode und bei aktiver Diagnose die Zuordnung zwischen Textbericht und Minidump. Dazu sucht er die gemeldete Windows-Thread-ID in der Threadliste des Dumps und liest die gespeicherten Stackdaten und den Registerkontext vollständig. Ein vorhandener Ausnahme-Datenstrom muss denselben Thread nennen. Der reguläre CI-Lauf baut zusätzlich beide Apps mit deaktivierter Diagnose in ein separates Verzeichnis und prüft, dass der Dump-Schreiber im ausgelieferten Programmcode fehlt.
 
 ## Tagbasierte Releases
 

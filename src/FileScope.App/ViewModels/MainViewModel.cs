@@ -15,7 +15,7 @@ using FileScope.App.Presentation;
 
 namespace FileScope.App.ViewModels;
 
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IFileAnalysisService _analysis;
     private readonly IFilePickerService _picker;
@@ -110,7 +110,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         SignatureFilters = SignatureFilter.Options(strings);
         _stateFilter = StateFilters[0];
         _signatureFilter = SignatureFilters[0];
-        Rows.CollectionChanged += (_, _) => _listedRows = null;
+        Rows.CollectionChanged += (_, _) =>
+        {
+            _listedRows = null;
+            if (IsIdle && _query.Length > 0) RefreshView();
+        };
         RowsView = (ListCollectionView)CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = MatchesFilters;
 
@@ -129,6 +133,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set
         {
             if (!SetProperty(ref field, value)) return;
+            if (value && IsFiltering)
+            {
+                _refreshTextWhenIdle = true;
+                CancelTextSearch();
+            }
+            else if (!value && _refreshTextWhenIdle)
+            {
+                _refreshTextWhenIdle = false;
+                RefreshView();
+            }
             OnPropertyChanged(nameof(IsIdle));
             OnPropertyChanged(nameof(CanAddFiles));
             OnPropertyChanged(nameof(CanChooseOnlineRevocation));
@@ -253,7 +267,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool ContainsRow(FileRowViewModel row) => (_listedRows ??= Rows.ToHashSet()).Contains(row);
 
     private SignatureStatus? GetMoveStatus() =>
-        IsIdle && _selectedRows.All(ContainsRow) ? SignatureMoveSelection.GetStatus(_selectedRows) : null;
+        IsIdle && !IsFiltering && _selectedRows.All(ContainsRow) ? SignatureMoveSelection.GetStatus(_selectedRows) : null;
 
     public void SetSelectedRows(IEnumerable<FileRowViewModel> rows)
     {
@@ -328,18 +342,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _query = query;
             _searchText = value;
             OnPropertyChanged();
-            if (refresh) RefreshView();
+            if (refresh) RefreshView(debounce: true);
         }
     }
     public FilterOption<RowStatus?> StateFilter
     {
         get => _stateFilter;
-        set { if (IsIdle && value is not null && SetProperty(ref _stateFilter, value)) RefreshView(); }
+        set { if (IsIdle && value is not null && SetProperty(ref _stateFilter, value) && !IsFiltering) PublishView(); }
     }
     public FilterOption<SignatureFilter> SignatureFilterOption
     {
         get => _signatureFilter;
-        set { if (IsIdle && value is not null && SetProperty(ref _signatureFilter, value)) RefreshView(); }
+        set { if (IsIdle && value is not null && SetProperty(ref _signatureFilter, value) && !IsFiltering) PublishView(); }
     }
     private void OnHashFormatChanged(object? sender, EventArgs args)
     {
@@ -1004,7 +1018,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (item is not FileRowViewModel row) return false;
         if (StateFilter.Value is RowStatus status && row.State != status) return false;
         var matchesSignature = SignatureFilterOption.Value.Matches(row.SignatureState, row.SignatureMode, row.CatalogResult);
-        return matchesSignature && row.Matches(_query);
+        return matchesSignature && (_textMatches == null || _textMatches.Contains(row));
     }
 
     private void RefreshAfterStateChange()
@@ -1023,9 +1037,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void RefreshView()
+    private void RefreshView(bool debounce = false)
     {
-        if (_analysisDisplay is not null) return;
+        if (_disposed || _analysisDisplay is not null) return;
+        if (IsBusy)
+        {
+            _refreshTextWhenIdle = _query.Length > 0;
+            return;
+        }
+        if (_query.Length > 0)
+        {
+            StartTextSearch(debounce);
+            return;
+        }
+        CancelTextSearch();
+        _textMatches = null;
+        PublishView();
+    }
+
+    private void PublishView()
+    {
         RowsView.Refresh();
         NotifyRowsChanged();
     }
@@ -1082,6 +1113,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        CancelTextSearch();
         _displayTimer?.Stop();
         _analysisDisplay?.Close();
         _strings.CultureChanged -= OnCultureChanged;

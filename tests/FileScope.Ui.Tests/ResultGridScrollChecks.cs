@@ -45,13 +45,13 @@ internal sealed class ResultGridScrollChecks(DataGrid grid)
         Assert.AreEqual(0d, _viewer.VerticalOffset);
     }
 
-    private void Wheel(int delta)
+    internal void Wheel(int delta, UIElement? origin = null)
     {
         var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
         {
             RoutedEvent = UIElement.MouseWheelEvent
         };
-        _viewer.RaiseEvent(wheel);
+        (origin ?? _viewer).RaiseEvent(wheel);
         WpfTestHost.DrainLayout();
         Assert.IsTrue(wheel.Handled);
     }

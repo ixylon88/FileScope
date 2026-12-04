@@ -79,14 +79,17 @@ internal static partial class Program
             if (diagnostics)
             {
                 var report = generated.Single(path => path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase));
-                var dump = Path.ChangeExtension(report, ".dmp");
+                var dump = generated.Single(path => path.EndsWith(".dmp", StringComparison.OrdinalIgnoreCase));
                 Check(generated.Count == 2 && message.Contains(report, StringComparison.OrdinalIgnoreCase), "Expected a report and dump before acknowledging");
                 var details = File.ReadAllText(report);
                 var origin = fault == "dispatcher" ? "Dispatcher.UnhandledException" : "AppDomain.UnhandledException";
                 Check(details.Contains(origin, StringComparison.Ordinal) && details.Contains("StartupHook.ThrowProbe", StringComparison.Ordinal)
                     && details.Contains("inner exception marker", StringComparison.Ordinal), "Missing fault origin, stack or inner exception");
-                using var binary = new BinaryReader(File.OpenRead(dump));
-                Check(binary.BaseStream.Length > 32 && binary.ReadUInt32() == 0x504D444D, "Invalid Windows minidump");
+                Check(details.Contains(dump, StringComparison.OrdinalIgnoreCase) && message.Contains(dump, StringComparison.OrdinalIgnoreCase),
+                    "The report and dialog must identify the actual dump");
+                var thread = MiniDumpChecks.ReportedThread(report, child.Id);
+                Check(details.Contains($"~~[0x{thread:X}]k", StringComparison.Ordinal), "Report must give the WinDbg command for the same thread");
+                MiniDumpChecks.Verify(dump, thread);
             }
             else
             {
