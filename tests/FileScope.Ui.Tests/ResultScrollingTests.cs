@@ -95,13 +95,15 @@ public sealed partial class UiTests
             WpfTestHost.DrainLayout();
             if (CurrentTip() == null)
             {
-                // An unattended Windows desktop can discard the native move. Hand the same hit-tested element
-                // to WPF's mouse-hover handler, which still creates and owns the actual production tooltip.
+                // An unattended desktop can discard the native move. Ask WPF's hover service to open the
+                // production tooltip on the same hit-tested badge, without requiring a physical cursor.
                 var service = typeof(FrameworkElement).GetProperty("PopupControlService", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-                service.GetType().GetMethod("OnMouseMove", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(service, [grid.InputHitTest(point)]);
+                service.GetType().GetMethod("ShowToolTip", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(service, [badge, false]);
             }
-            PumpUntil(() => CurrentTip() is { IsOpen: true });
-            var tip = CurrentTip()!;
+            ToolTip? tip = null;
+            // Keep the open check and the wheel event in the same dispatcher turn.
+            WpfTestHost.PumpUntil(() => (tip = CurrentTip()) != null, drainLayout: false);
+            Assert.IsNotNull(tip);
             Assert.AreSame(badge, tip.PlacementTarget);
             Assert.AreEqual(first.SignatureText, tip.Content);
             if (SystemParameters.WheelScrollLines > 0) scroll.Wheel(-120, badge);

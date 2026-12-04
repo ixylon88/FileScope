@@ -32,6 +32,7 @@ public partial class StatusBadge : UserControl
         if (parent is not ScrollViewer viewer) return;
 
         // Only the visible tooltip observes the table. Recycling can also replace a row at the same offset.
+        var position = badge.TranslatePoint(default, viewer);
         viewer.ScrollChanged += OnScroll;
         badge.DataContextChanged += OnRowChanged;
         badge.Unloaded += OnUnloaded;
@@ -39,7 +40,11 @@ public partial class StatusBadge : UserControl
 
         void OnScroll(object source, ScrollChangedEventArgs change)
         {
-            if (change.VerticalChange != 0 || change.HorizontalChange != 0) tip.IsOpen = false;
+            if ((change.VerticalChange != 0 || change.HorizontalChange != 0)
+                && (!badge.IsDescendantOf(viewer) || badge.TranslatePoint(default, viewer) != position))
+            {
+                tip.IsOpen = false;
+            }
         }
 
         void OnRowChanged(object source, DependencyPropertyChangedEventArgs change) => tip.IsOpen = false;
