@@ -6,6 +6,7 @@ public sealed partial class MainViewModel
 {
     private CancellationTokenSource? _textSearch;
     private HashSet<FileRowViewModel>? _textMatches;
+    private bool _refreshTextWhenIdle;
     public bool IsFiltering => _textSearch != null;
 
     private void StartTextSearch(bool debounce)

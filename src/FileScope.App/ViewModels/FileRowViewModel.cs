@@ -182,10 +182,15 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         {
             var row = new FileRowViewModel(Path, language, Hashes.Format)
             {
-                Result = Result, State = State, Stage = Stage, _runningRevocationMode = Revocation, _hashes = Hashes, CatalogResult = Catalog
+                Result = Result,
+                State = State,
+                Stage = Stage,
+                _runningRevocationMode = Revocation,
+                _hashes = Hashes,
+                CatalogResult = Catalog
             };
             row.RebuildSignatures();
-            if (Signer is { } signer) row._selectedSignature = row.Signatures.First(s => s.Value == signer);
+            if (Signer is { } signer) row._selectedSignature = row.Signatures.FirstOrDefault(s => s.Value == signer) ?? row._selectedSignature;
             row.RebuildCertificateHashText();
             return row;
         }

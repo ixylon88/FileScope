@@ -133,8 +133,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         private set
         {
             if (!SetProperty(ref field, value)) return;
-            if (value) CancelTextSearch();
-            else if (_query.Length > 0) RefreshView();
+            if (value && IsFiltering)
+            {
+                _refreshTextWhenIdle = true;
+                CancelTextSearch();
+            }
+            else if (!value && _refreshTextWhenIdle)
+            {
+                _refreshTextWhenIdle = false;
+                RefreshView();
+            }
             OnPropertyChanged(nameof(IsIdle));
             OnPropertyChanged(nameof(CanAddFiles));
             OnPropertyChanged(nameof(CanChooseOnlineRevocation));
@@ -1031,7 +1039,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshView(bool debounce = false)
     {
-        if (!IsIdle || _analysisDisplay is not null) return;
+        if (_disposed || _analysisDisplay is not null) return;
+        if (IsBusy)
+        {
+            _refreshTextWhenIdle = _query.Length > 0;
+            return;
+        }
         if (_query.Length > 0)
         {
             StartTextSearch(debounce);
