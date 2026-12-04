@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace FileScope.Shared.Presentation;
 
 /// <summary>Restores the normal size and remembers the last non-minimized state.</summary>
-public sealed class WindowPlacement
+public sealed partial class WindowPlacement
 {
     private readonly Window _window;
     private readonly WindowPreferences _defaults;
@@ -91,22 +93,36 @@ public sealed class WindowPlacement
         if (pending.IsCompletedSuccessfully) return;
         args.Cancel = true;
         _savingOnClose = true;
-        _window.IsEnabled = false;
         _ = FinishClosingAsync(pending);
     }
 
     private async Task FinishClosingAsync(Task pending)
     {
-        // A second Close is allowed only after WPF has left the first Closing event.
-        await System.Windows.Threading.Dispatcher.Yield();
-        await pending.ConfigureAwait(true);
-        _savingOnClose = false;
-        if (_closed || _window.Dispatcher.HasShutdownStarted) return;
-        _window.IsEnabled = true;
-        _readyToClose = true;
-        try { _window.Close(); }
-        finally { _readyToClose = false; }
+        // Block input at the HWND. Window.IsEnabled also switches every visible control to its disabled style.
+        var handle = new WindowInteropHelper(_window).Handle;
+        // EnableWindow returns true if the HWND was already disabled, for example by a modal dialog.
+        var restoreInput = handle != 0 && !EnableWindow(handle, false);
+        try
+        {
+            // A second Close is allowed only after WPF has left the first Closing event.
+            await System.Windows.Threading.Dispatcher.Yield();
+            await pending.ConfigureAwait(true);
+            if (_closed || _window.Dispatcher.HasShutdownStarted) return;
+            _readyToClose = true;
+            _window.Close();
+        }
+        finally
+        {
+            _readyToClose = false;
+            _savingOnClose = false;
+            if (restoreInput && !_closed) EnableWindow(handle, true);
+        }
     }
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnableWindow(nint handle, [MarshalAs(UnmanagedType.Bool)] bool enable);
 
     public WindowPreferences Capture()
     {
