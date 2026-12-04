@@ -68,14 +68,11 @@ public sealed partial class UiTests
         var gated = new PausedResultHashes(dispatcher, entered, release);
         var sample = Result(@"C:\filter-test\sample.bin", new AnalysisOptions([ChecksumAlgorithm.SHA256], false));
         const int count = 50_000;
-        using (vm.RowsView.DeferRefresh())
+        for (var i = 0; i < count; i++)
         {
-            for (var i = 0; i < count; i++)
-            {
-                var row = new FileRowViewModel($@"C:\filter-test\row-{i:D5}.bin", strings);
-                row.Complete(sample with { FullPath = row.FullPath, Checksums = i == 0 ? gated : sample.Checksums });
-                vm.Rows.Add(row);
-            }
+            var row = new FileRowViewModel($@"C:\filter-test\row-{i:D5}.bin", strings);
+            row.Complete(sample with { FullPath = row.FullPath, Checksums = i == 0 ? gated : sample.Checksums });
+            vm.Rows.Add(row);
         }
         var updates = new List<int>();
         ((INotifyCollectionChanged)vm.RowsView).CollectionChanged += (_, e) =>
