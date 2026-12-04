@@ -139,7 +139,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="174" /><ColumnDefinition Width="244" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc SearchLabel}" Style="{StaticResource FieldLabel}" />
-        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" Style="{StaticResource ResultFilterTextBox}" ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
+        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ResultFilterTextBox}" ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
       </StackPanel>
       <StackPanel Grid.Column="1" Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc StateFilterLabel}" Style="{StaticResource FieldLabel}" />

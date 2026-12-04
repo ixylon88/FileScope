@@ -171,20 +171,20 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         }
     }
 
-    internal readonly record struct ExportState(string Path, FileAnalysisResult? Result, RowStatus State,
-        AnalysisStage Stage, RevocationMode Revocation, HashFormat Format, EmbeddedSignature? Signer)
+    internal readonly record struct DisplayState(string Path, FileAnalysisResult? Result, RowStatus State,
+        AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, EmbeddedSignature? Signer)
     {
-        // Only this detached row is formatted on the export worker.
+        // Workers format their own detached row and share only the thread-safe checksum cache.
         internal FileRowViewModel ForDisplay(LocalizationService language)
         {
-            var row = new FileRowViewModel(Path, language, Format) { State = State, Stage = Stage, _runningRevocationMode = Revocation };
-            row.ApplyResult(Result);
+            var row = new FileRowViewModel(Path, language, Hashes.Format) { State = State, Stage = Stage, _runningRevocationMode = Revocation };
+            row.ApplyResult(Result, Hashes);
             if (Signer is { } signer) row.SelectedSignature = row.Signatures.FirstOrDefault(s => s.Value == signer);
             return row;
         }
     }
 
-    internal ExportState CaptureExportState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes.Format, SelectedSignature?.Value);
+    internal DisplayState CaptureDisplayState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, SelectedSignature?.Value);
 
     public void Reset()
     {
@@ -244,12 +244,12 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         OnPropertyChanged(null);
     }
 
-    private void ApplyResult(FileAnalysisResult? result)
+    private void ApplyResult(FileAnalysisResult? result, FileHashDisplay? capturedHashes = null)
     {
         Result = result;
         CatalogResult = CatalogPresentation.From(result?.Catalogs);
         RebuildSignatures();
-        _hashes = new(result?.Checksums, _hashes.Format);
+        _hashes = capturedHashes ?? new FileHashDisplay(result?.Checksums, _hashes.Format);
         RebuildCertificateHashText();
 
         _details.Clear();

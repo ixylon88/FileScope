@@ -14,7 +14,7 @@ public static class ResultExportProjection
         if (selected.Length == 0) throw new InvalidOperationException("Select at least one export column.");
         var fields = Array.AsReadOnly(selected.Select(column => new ResultExportColumn(column.Id, column.Label)).ToArray());
         var language = LocalizationService.Instance.Snapshot();
-        var states = rows.Select(row => row.CaptureExportState()).ToArray();
+        var states = rows.Select(row => row.CaptureDisplayState()).ToArray();
         return token =>
         {
             var values = new IReadOnlyList<string>[states.Length];

@@ -45,7 +45,7 @@ internal sealed class ResultGridScrollChecks(DataGrid grid)
         Assert.AreEqual(0d, _viewer.VerticalOffset);
     }
 
-    private void Wheel(int delta)
+    internal void Wheel(int delta)
     {
         var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
         {

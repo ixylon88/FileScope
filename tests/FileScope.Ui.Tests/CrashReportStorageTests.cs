@@ -28,21 +28,21 @@ public sealed partial class UiTests
             if (blockAlternate) File.WriteAllText(expectedDump + ".partial", "existing alternate file");
 
             using var reader = preventAppend ? File.OpenRead(report) : null;
-            var saved = CiCrashReport.SaveDumpForReport(report, details, root.Name, 0, 0);
+            var (reportPath, dumpStatus) = CiCrashReport.SaveDumpForReport(report, details, root.Name, 0, 0);
             Assert.AreEqual("existing file", File.ReadAllText(occupied));
-            Assert.Contains(details, File.ReadAllText(saved.Report));
+            Assert.Contains(details, File.ReadAllText(reportPath));
             if (blockAlternate)
             {
-                Assert.AreEqual(report, saved.Report);
+                Assert.AreEqual(report, reportPath);
                 Assert.IsFalse(File.Exists(expectedDump));
-                Assert.Contains(saved.DumpStatus, File.ReadAllText(report));
+                Assert.Contains(dumpStatus, File.ReadAllText(report));
                 Assert.AreEqual("existing alternate file", File.ReadAllText(expectedDump + ".partial"));
             }
             else
             {
-                Assert.AreEqual(expectedDump, saved.DumpStatus);
-                Assert.AreEqual(preventAppend ? Path.ChangeExtension(expectedDump, ".txt") : report, saved.Report);
-                Assert.Contains(expectedDump, File.ReadAllText(saved.Report));
+                Assert.AreEqual(expectedDump, dumpStatus);
+                Assert.AreEqual(preventAppend ? Path.ChangeExtension(expectedDump, ".txt") : report, reportPath);
+                Assert.Contains(expectedDump, File.ReadAllText(reportPath));
                 using var binary = new BinaryReader(File.OpenRead(expectedDump));
                 Assert.AreEqual(0x504D444Du, binary.ReadUInt32());
                 Assert.IsFalse(File.Exists(expectedDump + ".partial"));

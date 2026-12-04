@@ -1,6 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 using FileScope.App;
+using FileScope.App.Behaviors;
 using FileScope.App.ViewModels;
 
 namespace FileScope.Ui.Tests;
@@ -48,6 +52,90 @@ public sealed partial class UiTests
         Assert.AreEqual(first.Details, details.Editor.Text);
         Assert.AreEqual(paths.Length, analysis.Calls);
     }).WaitAsync(TimeSpan.FromSeconds(45));
+
+    [TestMethod]
+    public Task ScrollingWithAnOpenSignatureToolTipKeepsTheSelectedSigner() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        var paths = Enumerable.Range(0, 1500).Select(i => $@"C:\scroll-test\{i:D4}\" +
+            ((i % 3) switch { 0 => "multi.exe", 1 => "unsigned.bin", _ => "single.exe" })).ToArray();
+        var analysis = new MultipleSignatureAnalysis();
+        using var vm = CreateMainViewModel(analysis, new TestPicker { Files = paths }, strings, CreateOptions(strings));
+        vm.BrowseCommand.Execute(null);
+        PumpUntil(() => vm.IsIdle && vm.Rows.Count == paths.Length);
+        var window = new MainWindow(vm) { Width = 1050, Height = 760, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        var grid = (DataGrid)window.FindName("ResultsGrid");
+        var first = vm.Rows.First(row => row.HasMultipleSignatures);
+        var choice = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "SignatureChoice");
+        var status = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Signature");
+        T Cell<T>(DataGridColumn column) where T : FrameworkElement
+        {
+            grid.ScrollIntoView(first, column);
+            WpfTestHost.DrainLayout();
+            return VisualTreeQueries.VisualChildren<T>(column.GetCellContent(first)).Single();
+        }
+        var selected = first.Signatures[1];
+        Cell<ComboBox>(choice).SelectedItem = selected;
+        Assert.AreSame(selected, first.SelectedSignature);
+        var badge = Cell<StatusBadge>(status);
+        var point = badge.TranslatePoint(new Point(badge.ActualWidth / 2, badge.ActualHeight / 2), grid);
+        var scroll = new ResultGridScrollChecks(grid);
+        ToolTipService.SetInitialShowDelay(badge, 0);
+        ToolTipService.SetShowDuration(badge, 60_000);
+        var source = (HwndSource)PresentationSource.FromVisual(window);
+        var client = source.CompositionTarget.TransformToDevice.Transform(grid.TranslatePoint(point, source.RootVisual as UIElement));
+        // Feed WPF one native move local to this window, including on unattended CI desktops.
+        // Win32 capture lets the input provider accept it without moving the user's physical cursor.
+        SetCapture(source.Handle);
+        try
+        {
+            SendMessageW(source.Handle, 0x0200, 0, (int)client.X | ((int)client.Y << 16));
+            PumpUntil(() => CurrentTip() is { IsOpen: true });
+            var tip = CurrentTip()!;
+            Assert.AreSame(badge, tip.PlacementTarget);
+            Assert.AreEqual(first.SignatureText, tip.Content);
+            if (SystemParameters.WheelScrollLines > 0) scroll.Wheel(-120);
+            CheckHover();
+            scroll.ScrollToBottom();
+            CheckFileInViewport(grid, vm.Rows[^1]);
+            CheckHover();
+            scroll.CheckScrollBarReturnsToTop();
+            CheckFileInViewport(grid, first);
+            CheckHover();
+        }
+        finally { ReleaseCapture(); }
+        Assert.AreSame(selected, Cell<ComboBox>(choice).SelectedItem);
+        Assert.AreEqual("Second publisher", first.Publisher);
+        Assert.AreEqual(paths.Length, analysis.Calls);
+
+        static ToolTip? CurrentTip() => PresentationSource.CurrentSources.OfType<HwndSource>()
+            .Where(source => source.RootVisual != null)
+            .SelectMany(source => VisualTreeQueries.VisualChildren<ToolTip>(source.RootVisual))
+            .FirstOrDefault(tip => tip.IsOpen);
+
+        void CheckHover()
+        {
+            if (CurrentTip() is not { } tip) return;
+            DependencyObject? element = grid.InputHitTest(point) as DependencyObject;
+            while (element != null && element is not StatusBadge) element = VisualTreeHelper.GetParent(element);
+            Assert.AreSame(element, tip.PlacementTarget, "An open tooltip must still belong to the badge at the stationary pointer.");
+            var owner = Assert.IsInstanceOfType<StatusBadge>(element);
+            var row = Assert.IsInstanceOfType<FileRowViewModel>(owner.DataContext);
+            Assert.AreEqual(row.SignatureText, tip.Content);
+        }
+    }).WaitAsync(TimeSpan.FromSeconds(45));
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint SetCapture(nint window);
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int ReleaseCapture();
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);
 
     private static void CheckCollapseGivesSpaceToTable(Expander expander, DataGrid grid)
     {
