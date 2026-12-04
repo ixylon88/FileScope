@@ -13,18 +13,22 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
-    public Task QueuedCheckboxChangesAndTheLastWindowSizeSurviveAContendedClose() => WpfTestHost.RunAsync((_, strings) =>
+    public Task ClosingFileScopeKeepsTheDarkResultsVisibleAndSavesQueuedChanges() => WpfTestHost.RunAsync((app, strings) =>
     {
         var folder = Directory.CreateTempSubdirectory();
         try
         {
             var path = Path.Combine(folder.FullName, "settings.json");
             var store = new PreferencesStore(path);
-            using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
+            store.Save(new UserPreferences { Theme = nameof(AppTheme.Dark) });
+            using var options = new OptionsViewModel(strings, store, new ThemeService(app));
             using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
             var window = new MainWindow(vm);
             window.Show();
-            SettingsWriteChecks.CloseWhileLocked(window, path, () =>
+            vm.BrowseCommand.Execute(new[] { Path.Combine(folder.FullName, "result.bin") });
+            PumpUntil(() => vm.IsIdle && vm.Rows.Count == 1);
+            var grid = (DataGrid)window.FindName("ResultsGrid");
+            SettingsWriteChecks.CloseWhileLocked(window, grid, path, () =>
             {
                 window.WindowState = WindowState.Maximized;
                 vm.InspectCatalogs = true;
