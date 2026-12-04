@@ -48,10 +48,7 @@ public sealed partial class MainViewModel
                     foreach (var (row, state) in rows)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (state.Path.Contains(query, StringComparison.CurrentCultureIgnoreCase) || state.ForDisplay(language).Matches(query))
-                        {
-                            found.Add(row);
-                        }
+                        if (state.Matches(query, language)) found.Add(row);
                     }
                     return found;
                 }, token);
@@ -62,7 +59,12 @@ public sealed partial class MainViewModel
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                if (!token.IsCancellationRequested) OnCommandError(ex);
+                if (!token.IsCancellationRequested)
+                {
+                    _textMatches = [];
+                    PublishView();
+                    OnCommandError(ex);
+                }
             }
             finally
             {

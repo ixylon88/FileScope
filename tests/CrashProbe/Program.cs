@@ -87,7 +87,9 @@ internal static partial class Program
                     && details.Contains("inner exception marker", StringComparison.Ordinal), "Missing fault origin, stack or inner exception");
                 Check(details.Contains(dump, StringComparison.OrdinalIgnoreCase) && message.Contains(dump, StringComparison.OrdinalIgnoreCase),
                     "The report and dialog must identify the actual dump");
-                MiniDumpChecks.Verify(dump, MiniDumpChecks.ReportedThread(report, child.Id));
+                var thread = MiniDumpChecks.ReportedThread(report, child.Id);
+                Check(details.Contains($"~~[0x{thread:X}]k", StringComparison.Ordinal), "Report must give the WinDbg command for the same thread");
+                MiniDumpChecks.Verify(dump, thread);
             }
             else
             {

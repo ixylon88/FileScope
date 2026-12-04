@@ -172,19 +172,26 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     }
 
     internal readonly record struct DisplayState(string Path, FileAnalysisResult? Result, RowStatus State,
-        AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, EmbeddedSignature? Signer)
+        AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, CatalogPresentation Catalog, EmbeddedSignature? Signer)
     {
-        // Workers format their own detached row and share only the thread-safe checksum cache.
+        internal bool Matches(string query, LocalizationService language) =>
+            Path.Contains(query, StringComparison.CurrentCultureIgnoreCase) || ForDisplay(language).MatchesFields(query);
+
+        // Workers localize their own row, sharing the immutable catalog and thread-safe checksum cache.
         internal FileRowViewModel ForDisplay(LocalizationService language)
         {
-            var row = new FileRowViewModel(Path, language, Hashes.Format) { State = State, Stage = Stage, _runningRevocationMode = Revocation };
-            row.ApplyResult(Result, Hashes);
-            if (Signer is { } signer) row.SelectedSignature = row.Signatures.FirstOrDefault(s => s.Value == signer);
+            var row = new FileRowViewModel(Path, language, Hashes.Format)
+            {
+                Result = Result, State = State, Stage = Stage, _runningRevocationMode = Revocation, _hashes = Hashes, CatalogResult = Catalog
+            };
+            row.RebuildSignatures();
+            if (Signer is { } signer) row._selectedSignature = row.Signatures.First(s => s.Value == signer);
+            row.RebuildCertificateHashText();
             return row;
         }
     }
 
-    internal DisplayState CaptureDisplayState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, SelectedSignature?.Value);
+    internal DisplayState CaptureDisplayState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, CatalogResult, SelectedSignature?.Value);
 
     public void Reset()
     {
@@ -244,12 +251,12 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         OnPropertyChanged(null);
     }
 
-    private void ApplyResult(FileAnalysisResult? result, FileHashDisplay? capturedHashes = null)
+    private void ApplyResult(FileAnalysisResult? result)
     {
         Result = result;
         CatalogResult = CatalogPresentation.From(result?.Catalogs);
         RebuildSignatures();
-        _hashes = capturedHashes ?? new FileHashDisplay(result?.Checksums, _hashes.Format);
+        _hashes = new(result?.Checksums, _hashes.Format);
         RebuildCertificateHashText();
 
         _details.Clear();
@@ -268,7 +275,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
                 single.NativeStatusCode, single.Diagnostic, "", SignatureTimestamp.NotPresent)];
         }
 
-        Signatures = Array.AsReadOnly(entries.Select(entry => new SignatureOption(entry, strings)).ToArray());
+        Signatures = entries.Count == 0 ? [] : Array.AsReadOnly(entries.Select(entry => new SignatureOption(entry, strings)).ToArray());
         _selectedSignature = Signatures.Count > 0 ? Signatures[0] : default;
     }
 
@@ -291,11 +298,13 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
             || DigestSearch.Matches(Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
             || DigestSearch.Matches(Certificate?.ThumbprintSha256, CertificateSha256, _hashes.Format, query));
 
-    public bool Matches(string query)
+    public bool Matches(string query) => query.Length == 0 || FullPath.Contains(query, StringComparison.CurrentCultureIgnoreCase) || MatchesFields(query);
+
+    private bool MatchesFields(string query)
     {
         bool Contains(string value) => value.Contains(query, StringComparison.CurrentCultureIgnoreCase);
 
-        if (query.Length == 0 || Contains(FullPath) || MatchesHash(query)) return true;
+        if (MatchesHash(query)) return true;
         if (Contains(SizeText) || Contains(ModifiedText) || Contains(StateText)) return true;
 
         if (Contains(SignatureText) || Contains(SignatureChoiceText) || Contains(SigningTimeText)

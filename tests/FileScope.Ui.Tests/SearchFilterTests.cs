@@ -82,12 +82,17 @@ public sealed partial class UiTests
         {
             if (e.Action == NotifyCollectionChangedAction.Reset) updates.Add(vm.RowsView.Count);
         };
+        var watch = new Stopwatch();
         vm.SearchText = "row-49999";
         try
         {
             PumpUntil(() => entered.IsSet);
             Assert.IsFalse(gated.ReadOnDispatcher);
-            var input = dispatcher.InvokeAsync(() => vm.SearchText = "absent-from-all-results", DispatcherPriority.Input);
+            var input = dispatcher.InvokeAsync(() =>
+            {
+                watch.Start();
+                vm.SearchText = "absent-from-all-results";
+            }, DispatcherPriority.Input);
             PumpUntil(() => input.Task.IsCompleted);
             Assert.AreEqual("absent-from-all-results", vm.SearchText);
             Assert.IsTrue(vm.IsFiltering);
@@ -95,7 +100,6 @@ public sealed partial class UiTests
         }
         finally { release.Set(); }
 
-        var watch = Stopwatch.StartNew();
         PumpUntil(() => !vm.IsFiltering);
         Console.WriteLine($"FileScope filter: {count} rows, no matches, {watch.ElapsedMilliseconds} ms after the last edit (includes debounce).");
         Assert.AreEqual(0, updates.Single());

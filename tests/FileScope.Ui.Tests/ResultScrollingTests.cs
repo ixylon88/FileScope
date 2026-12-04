@@ -103,7 +103,7 @@ public sealed partial class UiTests
             CheckFileInViewport(grid, first);
             CheckHover();
         }
-        finally { ReleaseCapture(); }
+        finally { _ = ReleaseCapture(); }
         Assert.AreSame(selected, Cell<ComboBox>(choice).SelectedItem);
         Assert.AreEqual("Second publisher", first.Publisher);
         Assert.AreEqual(paths.Length, analysis.Calls);
@@ -117,7 +117,7 @@ public sealed partial class UiTests
         {
             if (CurrentTip() is not { } tip) return;
             DependencyObject? element = grid.InputHitTest(point) as DependencyObject;
-            while (element != null && element is not StatusBadge) element = VisualTreeHelper.GetParent(element);
+            while (element is not null and not StatusBadge) element = VisualTreeHelper.GetParent(element);
             Assert.AreSame(element, tip.PlacementTarget, "An open tooltip must still belong to the badge at the stationary pointer.");
             var owner = Assert.IsInstanceOfType<StatusBadge>(element);
             var row = Assert.IsInstanceOfType<FileRowViewModel>(owner.DataContext);

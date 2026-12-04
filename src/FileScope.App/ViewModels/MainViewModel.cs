@@ -340,12 +340,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public FilterOption<RowStatus?> StateFilter
     {
         get => _stateFilter;
-        set { if (IsIdle && value is not null && SetProperty(ref _stateFilter, value)) RefreshView(); }
+        set { if (IsIdle && value is not null && SetProperty(ref _stateFilter, value) && !IsFiltering) PublishView(); }
     }
     public FilterOption<SignatureFilter> SignatureFilterOption
     {
         get => _signatureFilter;
-        set { if (IsIdle && value is not null && SetProperty(ref _signatureFilter, value)) RefreshView(); }
+        set { if (IsIdle && value is not null && SetProperty(ref _signatureFilter, value) && !IsFiltering) PublishView(); }
     }
     private void OnHashFormatChanged(object? sender, EventArgs args)
     {
@@ -1031,7 +1031,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshView(bool debounce = false)
     {
-        if (_analysisDisplay is not null || _disposed) return;
+        if (!IsIdle || _analysisDisplay is not null) return;
         if (_query.Length > 0)
         {
             StartTextSearch(debounce);

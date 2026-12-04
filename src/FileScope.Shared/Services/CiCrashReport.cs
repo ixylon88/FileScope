@@ -21,7 +21,7 @@ internal static partial class CiCrashReport
         var exception = error?.ToString() ?? "No managed exception information.";
         var version = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var details = $"{product} {version}\r\n{now:O}\r\n{RuntimeInformation.OSDescription} / {RuntimeInformation.ProcessArchitecture}" +
-            $"\r\n{RuntimeInformation.FrameworkDescription}\r\nPID {Environment.ProcessId}, thread {threadId}\r\n{origin}\r\n\r\n{exception}\r\n";
+            $"\r\n{RuntimeInformation.FrameworkDescription}\r\nPID {Environment.ProcessId}, thread {threadId}\r\nWinDbg: ~~[0x{threadId:X}]k\r\n{origin}\r\n\r\n{exception}\r\n";
         var report = TryWriteReport(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), product, stem, details)
             ?? TryWriteReport(Path.GetTempPath(), product, stem, details);
         if (report == null)
