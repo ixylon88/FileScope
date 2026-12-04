@@ -16,10 +16,14 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
-    public Task ClosingDuplicateFinderRemainsResponsiveWhileAnotherInstanceWritesSettings() => WpfTestHost.RunAsync((app, _) =>
+    public Task ClosingDuplicateFinderKeepsTheDarkResultsVisibleAndSavesWindowSize() => WpfTestHost.RunAsync((app, _) =>
     {
-        var window = ShowResults(new ResultsViewModel(), new ThemeService(app));
-        SettingsWriteChecks.CloseWhileLocked(window, Path.Combine(_settingsFolder, "settings.json"),
+        var theme = new ThemeService(app);
+        theme.Apply(AppTheme.Dark);
+        var model = new ResultsViewModel();
+        model.Replace([FileAt("result.bin", 10)]);
+        var window = ShowResults(model, theme, new Preferences { Theme = AppTheme.Dark });
+        SettingsWriteChecks.CloseWhileLocked(window, ExpandResults(window), Path.Combine(_settingsFolder, "settings.json"),
             () => window.WindowState = WindowState.Maximized);
         Assert.IsTrue(Store.Load().MainWindow?.Maximized);
     });
