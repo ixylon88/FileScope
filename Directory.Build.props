@@ -18,6 +18,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Product>FileScope</Product>
     <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>1.1</MinVerMinimumMajorMinor>
     <Company></Company>
     <Owners>ixylon88</Owners>
     <Authors>ixylon88</Authors>
