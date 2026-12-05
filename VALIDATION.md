@@ -1,5 +1,107 @@
 # Prüfstand der ausgelieferten Quellen
 
+## Gemeinsame WPF-Befehle
+
+Die Ressourcenprüfung erfasst die Aktionsschaltflächen beider Anwendungen und des gemeinsamen Über-Dialogs. Die WPF-Szenarien verwenden die gebundenen Befehle für die Dialogbedienung und prüfen die Freigabe der Papierkorb-Bestätigung bei leerer Filterauswahl. Die Erwartungen an den Titel der DuplicateFinder-Optionen folgen dem eigenen Ressourcenschlüssel für den Dialog.
+
+Unter Linux x64 mit .NET SDK 10.0.404 wurde die Solution im Release-Modus ohne Warnungen gebaut. 83 portable C#-Fälle und 91 PowerShell-Prüfbedingungen bestanden. Neun optionale oder plattformabhängige C#-Fälle wurden übersprungen. Die 50 WPF-Fälle wurden kompiliert. Ihre Ausführung auf Windows steht aus.
+
+## FileScope – Vorschau im Optionsdialog
+
+Zwei Präsentationstests prüfen das Verwerfen aller geänderten Optionen, unabhängige Schreibzugriffe für die Fenstergröße und Prüfoptionen sowie erneutes Speichern nach einem Schreibfehler. Der neue WPF-Fall öffnet den Dialog über den Optionenknopf und prüft beim Abbrechen und Schließen die ursprüngliche Darstellung einschließlich einer manuell eingestellten Spaltenbreite.
+
+Unter Linux x64 mit .NET SDK 10.0.404 bestanden der Release-Build ohne Warnungen, 82 portable C#-Fälle und 91 PowerShell-Prüfbedingungen. Neun weitere C#-Fälle wurden wegen Plattform oder optionaler Beispieldateien übersprungen. Die 50 WPF-Fälle sind kompiliert. Die Ausführung unter Windows steht aus.
+
+## DuplicateFinder – Signaturen und Darstellungsoptionen
+
+Auf Basis von `dev` bei `8d81c2d` wurden beide Signaturoptionen im Suchlauf mit 7.500 Sparse-Dateien aktiviert. Die 1.500 Treffer zwischen 150 und 200 MB hatten jeweils eine einmalige Größe. Ein Zähler an der Schnittstelle zur eingebetteten Signaturprüfung registrierte vorher 1.500 Aufrufe und danach keinen. Die Zahl der Metadatenabrufe am Dateihandle sank von 3.000 auf 1.500. Die Messung unter Linux erfasst die Aufrufe des Scanners. Die native Katalogprüfung gehört zum Windows-Testlauf.
+
+Der Release-Build unter Linux x64 mit .NET SDK 10.0.404 war ohne Warnungen erfolgreich. 80 portable C#-Fälle und 91 Skriptprüfungen bestanden. Neun weitere Fälle benötigen Windows oder optionale Beispieldateien. Die 49 WPF-Fälle wurden kompiliert, einschließlich der neuen Prüfungen für die Darstellungsoptionen, die getrennten Fensterzustände und die Designerressourcen. Die Design-Time-Auswertung von MSBuild erkennt das gemeinsame Wörterbuch in beiden Anwendungen und im Windows-Ziel der Shared-Bibliothek. Die interaktive Vorschau in Visual Studio und die Ausführung der WPF-Tests stehen auf Windows aus. Die vier frameworkabhängigen Pakete für beide Anwendungen auf x64 und ARM64 enthalten das Designerwörterbuch und die deutschen und chinesischen Sprachressourcen.
+
+## DuplicateFinder – Größenfilter beim Auflisten
+
+Verglichen wurden `dev` bei `426e935` und die geänderte Fassung unter Linux x64 mit .NET SDK 10.0.404. Der Suchbaum enthielt 7.500 Sparse-Dateien. Genau 1.500 hatten eine Größe zwischen 150 und 200 MB, jede davon eine andere. Beide Signaturprüfungen waren ausgeschaltet. Der Scanner lief durch echte Verzeichnisse und öffnete echte Dateien. Ein Testadapter zählte die Metadatenabrufe am geöffneten Handle.
+
+| Messgröße | Vorher | Mit Größenvorauswahl |
+| --- | ---: | ---: |
+| Aufgenommene Dateien | 1.500 | 1.500 |
+| Verschiedene zum Lesen geöffnete Dateien | 7.500 | 1.500 |
+| Metadatenabrufe am geöffneten Handle insgesamt | 9.000 | 1.500 |
+
+Der Vergleich erfasst die vermiedenen Öffnungen. Die Laufzeit auf einer Windows-Festplatte mit aktivem Virenscanner ist offen.
+
+Der Release-Build der Solution und die frameworkabhängigen DuplicateFinder-Pakete für `win-x64` und `win-arm64` waren erfolgreich. 80 C#-Fälle und 91 Skriptprüfungen bestanden. Neun C#-Fälle benötigen Windows oder optionale Beispieldateien. Die 46 WPF-Fälle wurden unter Linux kompiliert.
+
+## Produktordner für Publish
+
+Auf `dev` bei `68f3873` brachen beide Windows-Jobs im Skripttest ab, weil er für FileScope noch den früheren Ausgabeordner erwartete. Der vorherige Lauf hatte die nativen Tests und die WPF-Tests auf x64 und ARM64 bestanden. [CI-Lauf 17](https://github.com/ixylon88/FileScope/actions/runs/45903348307) · [CI-Lauf 16](https://github.com/ixylon88/FileScope/actions/runs/45902764988)
+
+Unter Linux x64 mit dem .NET SDK 10.0.404 bestanden alle 91 Skriptprüfungen. Die acht Publish-Aufrufe aus dem Workflow erzeugten ihre Pakete in den konfigurierten Upload-Ordnern. Für jedes Paket wurden EXE-Architektur, Runtime-Konfiguration, Lizenz sowie deutsche und chinesische Sprachressourcen geprüft.
+
+## DuplicateFinder-Skripte, VS-Code-Tasks und FileScope-Katalogtest
+
+Basis ist `e9e2163` auf `dev`. Beide Windows-Jobs brachen in `FileScopeFindsOnlyTheSuppliedCatalogMember` ab. Der Test erwartete genau einen Treffer für den gesamten Katalogpfad. Der mitgelieferte V2-Katalog enthält den SHA-256-Mitgliedseintrag und einen SHA-1-Suchschlüssel. Die Prüfung wählt jetzt den eindeutigen Treffer anhand von Pfad und SHA-256-Mitgliedskennung. Bei einer um ein Bit geänderten Datei muss die vollständige Suche für diesen Katalog weiterhin leer bleiben. [CI-Lauf 15](https://github.com/ixylon88/FileScope/actions/runs/45901013141)
+
+| Prüfung unter Linux x64 mit .NET SDK 10.0.404 | Ergebnis |
+| --- | --- |
+| Build | Release-Solution einschließlich beider WPF-Testprojekte und gezielter DuplicateFinder-Build erfolgreich. Das korrigierte Core-Testprojekt kompilierte für `win-x64` und `win-arm64` mit jeweils 0 Warnungen und 0 Fehlern. |
+| Skripte und VS-Code-Tasks | 91 Prüfbedingungen bestanden. Geprüft wurden unter anderem App-Auswahl, Standardtasks für die gesamte Solution, Aufrufe pro Architektur und die Trennung der Publish-Verzeichnisse. |
+| Direkte MSTest-Läufe | 23 FileScope-Core-, 35 Präsentations- und 21 DuplicateFinder-Core-Fälle bestanden. Neun weitere Fälle wurden wegen Plattform oder optionaler Dateien übersprungen. |
+| DuplicateFinder-Publish | Alle vier Pakete erfolgreich erstellt. Für jedes Paket wurden die EXE-Architektur, die Runtime-Konfiguration, Lizenz und Sprachressourcen geprüft. Beide self-contained-Pakete enthalten die Desktop-Runtime. |
+
+`Verify.ps1` erreichte sowohl für DuplicateFinder als auch für die gesamte Solution den Teststart. Die lokale Umgebung blockierte die Named Pipe des Test-Runners. Die drei C#-Testprojekte liefen deshalb direkt mit MSTest und denselben Runsettings ohne TRX. Die native Windows-Katalogprüfung und die 46 WPF-Fälle stehen für diesen Patch auf Windows noch aus.
+
+## Gemeinsame Oberfläche, Signaturfilter und Katalogprüfung in FileScope
+
+Basis ist `34456cc` auf `dev`. Die Release-Solution wurde mit .NET SDK 10.0.404 unter Linux x64 einschließlich beider WPF-Anwendungen und beider WPF-Testprojekte ohne Warnungen gebaut.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| FileScope Core | 23 von 29 Fällen bestanden. Sechs benötigen Windows oder optionale Dateien. Der Test für unvollständige Katalogprüfungen und erhaltene Prüfsummen bestand. |
+| Präsentation und Ressourcen | Alle 35 Fälle bestanden, einschließlich der zwölf exakten Signaturfilter in drei Sprachen sowie der getrennten Kataloganzeige und des Exports. |
+| DuplicateFinder Core | 21 von 24 Fällen bestanden. Die übrigen drei verwenden Windows-APIs. |
+| Skripte | Alle 66 Prüfbedingungen bestanden. |
+| Windows-Oberfläche und native Katalogprüfung | 36 FileScope- und 10 DuplicateFinder-WPF-Fälle kompiliert. Laufzeitprüfung dieser Fassung auf Windows steht aus. Der FileScope-Core-Test mit dem festen Katalog prüft dort auch ein um ein Bit geändertes Mitglied. |
+| Publish | Beide Anwendungen für win-x64 und win-arm64, jeweils framework-dependent und self-contained. In allen acht Paketen wurden die gemeinsamen WPF-Ressourcen und Sprachassemblies geprüft. Die Icon-Bilder in den EXE-Ressourcen stimmen byteweise mit dem jeweiligen ICO überein. |
+
+## DuplicateFinder – Gruppen öffnen und Dateien markieren
+
+Auf `dev` bei `2716d58` kompilierten beide Windows-Jobs. Anschließend scheiterten auf x64 und ARM64 jeweils drei der sieben DuplicateFinder-WPF-Fälle beim Erzeugen der ersten Dateizeile. Die Farbressource für deren Markierung lieferte einen weiteren Ressourcenverweis. Die übrigen vier WPF-Fälle sowie alle 24 DuplicateFinder-Core-Fälle bestanden auf beiden Architekturen. [GitHub Actions, Lauf 12](https://github.com/ixylon88/FileScope/actions/runs/45879227251)
+
+Der neue achte WPF-Fall prüft im hellen und dunklen Theme die Trefferfläche des Gruppenkopfs, das Öffnen und Schließen sowie die Markierung einer Datei in der Namensspalte. Der Release-Build unter Linux umfasste die WPF-Projekte. Die 76 portablen C#-Tests und 66 Skriptprüfbedingungen bestanden. Der Lauf der korrigierten WPF-Oberfläche auf Windows steht aus.
+
+## DuplicateFinder – Dateidetails, Dunkelmodus und Hash-Vorauswahl
+
+Basis `fcb20b9` auf `dev`, SDK 10.0.404. Der Ausgangsstand mit dem Größenfilter und dem festen Testkatalog bestand beide Windows-Jobs einschließlich WPF und Publish. [GitHub Actions, Lauf 11](https://github.com/ixylon88/FileScope/actions/runs/45868157743)
+
+Die überarbeitete Solution kompilierte unter Linux x64 in Release ohne Warnungen. Die direkten MSTest-Läufe bestanden mit 21 DuplicateFinder-Core-, 22 FileScope-Core- und 33 Präsentationsfällen. Der neue Core-Test vergleicht die gemeldeten Hash- und Signaturphasen bei einmaliger und mehrfach vorkommender Größe. Alle 66 Skriptprüfbedingungen bestanden. Die vier Publish-Varianten für x64 und ARM64 enthielten die überarbeiteten WPF-Fenster und die Sprachressourcen.
+
+Die neuen WPF-Fälle prüfen den Fokuswechsel ins kopierbare Detailfeld samt UTC-Änderungsdatum und den Tabellenhintergrund während eines Jobs. Die Ausführung dieser Fassung der WPF-Tests erfordert Windows.
+
+## DuplicateFinder – Katalogtest und Größenfilter
+
+Basis `058980b` auf `dev`, SDK 10.0.404. Im CI-Lauf 10 meldeten x64 und ARM64 denselben Fehler. Jeweils 16 von 17 DuplicateFinder-Tests bestanden, darunter die nativen NTFS- und Papierkorbtests. Im verbleibenden Test beendete sich Windows PowerShell beim Erzeugen des Testkatalogs mit Exitcode 1. Weder das Jobprotokoll noch der TRX-Bericht enthielten die PowerShell-Fehlermeldung. Die nachfolgenden WPF- und Publish-Schritte wurden dadurch nicht erreicht. [GitHub Actions, Lauf 10](https://github.com/ixylon88/FileScope/actions/runs/45855826683)
+
+Der Test verwendet jetzt einen festen, unsignierten V2-Katalog. Er prüft über die Windows-API den SHA-256-Mitgliedseintrag, eine um ein Bit veränderte Datei und einen fehlenden Katalog. Der Katalog liegt bewusst außerhalb der Größenlimits der Testsuche. Die Ausführung dieser Fassung und der fünf DuplicateFinder-WPF-Fälle auf Windows steht aus.
+
+Unter Linux x64 kompilierte die Release-Solution ohne Warnungen. Die direkten MSTest-Läufe bestanden mit 20 DuplicateFinder-, 22 FileScope-Core- und 33 Präsentationsfällen. Acht weitere Fälle benötigen Windows oder optionale Testdateien. Die 66 PowerShell-Prüfbedingungen bestanden ebenfalls. Für den Teststart über `Verify.ps1` fehlte dem lokalen `dotnet test` die Berechtigung zum Anlegen seiner Named Pipe.
+
+`Build.ps1` erzeugte DuplicateFinder für Windows x64 und ARM64 jeweils framework-dependent und self-contained. Geprüft wurden die PE-Architektur, die Laufzeitvariante und die mitgelieferten Sprachressourcen.
+
+## DuplicateFinder
+
+Stand 26. November 2026, Basis `272f3c9` auf `dev`, SDK 10.0.404.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Release-Build der Solution | Vier Produktionsprojekte und fünf Testprojekte kompiliert, 0 Warnungen und 0 Fehler. |
+| DuplicateFinder unter Linux x64 | 14 von 17 Core-Testfällen bestanden. Drei Windows-Integrationsfälle für NTFS, Katalogmitgliedschaft und die Shell sind plattformbedingt übersprungen. |
+| FileScope unter Linux x64 | 22 von 27 Core-Testfällen und alle 33 Präsentationstests bestanden. Fünf Core-Fälle benötigen Windows oder optionale Beispieldateien. |
+| PowerShell | 66 Skriptprüfungen bestanden. |
+| DuplicateFinder-Publish | `Build.ps1` erzeugte die vier Kombinationen aus x64/ARM64 und framework-dependent/self-contained. PE-Architektur des Apphosts, Laufzeitbestandteile, Lizenz und Sprachressourcen wurden in jedem Ausgabeordner geprüft. |
+
+Die drei plattformübergreifenden MSTest-Projekte liefen über ihre gebauten Test-DLLs. Der Start mit `dotnet test` innerhalb von `Verify.ps1` stieß in dieser Linux-Umgebung beim Anlegen seiner Named Pipe auf fehlende Berechtigungen. Für diesen ersten Stand waren vier WPF-Fälle und drei native Tests für Windows vorgesehen. Der Papierkorbtest verwendet eine eigens erzeugte temporäre Datei mit eindeutigem Namen.
+
 ## Umstellung: Ressourcenprüfungen in MSTest, ohne Python
 
 Stand: 2026-11-15, Basis `a67fbc4` (`dev`), .NET SDK **10.0.404**.
@@ -792,7 +894,7 @@ Mit `-SignedFile 'C:\Pfad\zur\signierten-datei.exe'` kann zusätzlich eine bekan
 
 18. Verarbeitungs- und Signaturstatus müssen dieselbe abgerundete Form, Abstände und Schrift verwenden. Gültige Signaturen erscheinen grün; fehlendes Vertrauen, unbekannter Sperrstatus und nicht unterstützte Prüfung gelb; ungültige, abgelaufene, gesperrte und fehlgeschlagene Prüfungen rot; ungeprüfte/unsignierte Dateien grau. Bei mehreren Signaturen wechseln Text und Farbe gemeinsam mit der Auswahl. Alle drei Sprachen, lange Beschriftungen mit Tooltip, Sortieren, Kopieren per Ctrl+C, Spaltenausblendung sowie Scrollen mit wiederverwendeten Zeilen kontrollieren.
 
-19. `FileScope.code-workspace` öffnen. Build über Ctrl+Shift+B starten; Publish und Verify über „Terminal → Task ausführen“. Einmal aus einem Pfad mit Leerzeichen prüfen. Publish muss unter `artifacts/publish/win-x64` einschließlich Sprachordnern landen.
+19. `FileScope.code-workspace` öffnen. Build über Ctrl+Shift+B starten; Publish und Verify über „Terminal → Task ausführen“. Einmal aus einem Pfad mit Leerzeichen prüfen. FileScope-Publish muss unter `artifacts/publish/FileScope/win-x64/` einschließlich Sprachordnern landen.
 20. Beide neuen Häkchen zunächst einzeln, dann gemeinsam aktivieren. EXE/DLL mit Versionsressourcen, eine .NET-AnyCPU-DLL, eine native Datei sowie eine Textdatei ablegen. Versionsfelder mit den Windows-Dateieigenschaften vergleichen; Textdateien müssen leere PE-Felder behalten. Eine PE-Datei in `.bin` umbenennen und erneut prüfen: PE-Angaben bleiben gleich, die Windows-Dateitypbezeichnung darf sich ändern.
 21. Beide Metadaten-Häkchen setzen, App neu starten und die Wiederherstellung prüfen. Ausschalten blendet jeweils die zugehörigen Spalten aus. Für bestehende Zeilen nach dem Einschalten „Alle neu prüfen“ verwenden. Neue Spalten unter Optionen umordnen, nach Metadaten suchen und Werte kopieren; Sprach- und Hashformatwechsel dürfen die Originalwerte nicht verändern.
 

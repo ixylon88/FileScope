@@ -1,18 +1,19 @@
 using System.Globalization;
 using System.Text;
-using FileScope.App.Infrastructure;
-using FileScope.App.Localization;
 using FileScope.App.Presentation;
+using FileScope.Core.Files;
 using FileScope.Core.Models;
 
 namespace FileScope.App.ViewModels;
 
 public sealed class FileRowViewModel(string path, LocalizationService strings, HashFormat format = HashFormat.HexUpper) : ObservableObject
 {
-    private HashFormat _hashFormat = format;
-    private readonly Dictionary<ChecksumAlgorithm, string> _hashText = [];
+    private FileHashDisplay _hashes = new(null, format);
     private SignatureOption? _selectedSignature;
     private RevocationMode _runningRevocationMode;
+    private LocalizedTextCache _details;
+    private LocalizedTextCache _catalogDetails;
+
     public IReadOnlyList<SignatureOption> Signatures { get; private set; } = [];
     public bool HasMultipleSignatures => Signatures.Count > 1;
     public event EventHandler? SignaturesChanged;
@@ -25,7 +26,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
             if (value is null || !Signatures.Contains(value) || ReferenceEquals(value, _selectedSignature)) return;
             _selectedSignature = value;
             RebuildCertificateHashText();
-            OnPropertyChanged(null);
+            RefreshRow();
             SignatureSelectionChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -49,11 +50,11 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public string FileName => GetName(FullPath);
 
     /// <summary>Keep the analysis and selected signer when a successful move changes only the path.</summary>
-    public void Relocate(string fullPath)
+    public void Relocate(string fullPath, WindowsFileInformation? version = null)
     {
         FullPath = Path.GetFullPath(fullPath);
-        if (Result is not null) Result = Result with { FullPath = FullPath };
-        OnPropertyChanged(null);
+        if (Result is not null) Result = Result with { FullPath = FullPath, FileVersion = version };
+        RefreshRow();
     }
     public FileAnalysisResult? Result { get; private set; }
     public RowStatus State { get; private set; } = RowStatus.Queued;
@@ -61,7 +62,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public double Progress { get; private set; }
     public long? Length => Result?.Length;
     public string SizeText => Length?.ToString("N0", strings.Culture) ?? "";
-    public string ModifiedText => FormatDate(Result?.LastWriteTime);
+    public string ModifiedText => strings.FormatModificationTime(Result?.LastWriteTime);
     public string MD5 => Hash(ChecksumAlgorithm.MD5);
     public string SHA1 => Hash(ChecksumAlgorithm.SHA1);
     public string SHA256 => Hash(ChecksumAlgorithm.SHA256);
@@ -109,72 +110,99 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public string StateText => State == RowStatus.Running
         ? AnalysisStageText.Format(Stage, _runningRevocationMode, strings)
         : strings[$"Row_{State}"];
-    public string SignatureText => SignatureGroup.From(SignatureState,
-        Result?.Signature.RevocationMode ?? RevocationMode.OfflineCache)?.Format(strings) ?? "?";
+    public RevocationMode SignatureMode => Result?.Signature.RevocationMode ?? RevocationMode.OfflineCache;
+    public string SignatureText => SignatureGroup.From(SignatureState, SignatureMode)?.Format(strings) ?? "?";
+    public CatalogPresentation CatalogResult { get; private set; } = CatalogPresentation.From(null);
+    public IEnumerable<SignatureBadgeItem> CatalogBadges => CatalogResult.Badges(strings);
+    public string CatalogText => CatalogResult.Summary(strings);
+    public string CatalogDetails => _catalogDetails[strings.Culture] ??= BuildCatalogDetails();
+
+    private string BuildCatalogDetails() => Result?.Catalogs is { } lookup
+        ? string.Join(Environment.NewLine, CatalogPresentation.Details(lookup, strings).Prepend(CatalogText)) : CatalogText;
+
     public string Diagnostic => Result is null ? "" : string.Join(" — ", new[]
     {
         Result.Error == AnalysisError.None ? null : strings[$"Error_{Result.Error}"],
         Result.Diagnostic, SelectedSignature?.Value.Diagnostic ?? (Signatures.Count == 0 ? Result.Signature.Diagnostic : null),
         MetadataDiagnostic("PropertiesError", Result.Properties?.Diagnostic),
-        MetadataDiagnostic("PeHeaderError", Result.PeHeader?.Diagnostic)
+        MetadataDiagnostic("PeHeaderError", Result.PeHeader?.Diagnostic),
+        CatalogPresentation.IncompleteDiagnostic(Result.Catalogs, strings)
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-    public string Details
-    {
-        get
-        {
-            var text = new StringBuilder();
-            void Line(string key, string value) { if (value.Length != 0) { text.AppendLine(CultureInfo.CurrentCulture, $"{strings[key]}: {value}"); } }
-            Line("Column_Path", FullPath);
-            Line("Column_Status", StateText);
-            Line("Column_Size", SizeText);
-            Line("Column_Modified", ModifiedText);
-            foreach (var algorithm in Enum.GetValues<ChecksumAlgorithm>())
-            {
-                if (Hash(algorithm).Length != 0) text.AppendLine(CultureInfo.CurrentCulture, $"{algorithm}: {Hash(algorithm)}");
-            }
+    public string Details => _details[strings.Culture] ??= BuildDetails();
 
-            Line("Column_SignatureChoice", SignatureChoiceText);
-            Line("Column_Signature", SignatureText);
-            Line("Column_SigningTime", SigningTimeText);
-            Line("Column_Publisher", Publisher);
-            Line("Column_Subject", Subject);
-            Line("Column_Issuer", Issuer);
-            Line("Column_Serial", SerialNumber);
-            Line("Column_CertSha1", CertificateSha1);
-            Line("Column_CertSha256", CertificateSha256);
-            Line("Column_ValidFrom", ValidFrom);
-            Line("Column_ValidUntil", ValidUntil);
-            Line("Column_CertAlgorithm", CertificateAlgorithm);
-            Line("Column_NativeCode", NativeCode);
-            Line("Column_FileDescription", FileDescription);
-            Line("Column_FileLanguage", FileLanguage);
-            Line("Column_FileType", FileType);
-            Line("Column_FileVersion", FileVersion);
-            Line("Column_ProductName", ProductName);
-            Line("Column_ProductVersion", ProductVersion);
-            Line("Column_CompanyName", CompanyName);
-            Line("Column_OriginalFilename", OriginalFilename);
-            Line("Column_InternalName", InternalName);
-            Line("Column_Copyright", FileCopyright);
-            Line("Column_Trademarks", FileTrademarks);
-            Line("Column_Comments", FileComments);
-            Line("Column_PeMachine", PeMachine);
-            Line("Column_PeFormat", PeFormat);
-            Line("Column_ManagedPlatform", ManagedPlatformText);
-            Line("Column_Diagnostic", Diagnostic);
-            return text.ToString().TrimEnd();
+    private string BuildDetails()
+    {
+        var text = new StringBuilder();
+        AppendField("Column_Path", FullPath);
+        AppendField("Column_Status", StateText);
+        AppendField("Column_Size", SizeText);
+        AppendField("Column_Modified", ModifiedText);
+
+        foreach (var algorithm in Enum.GetValues<ChecksumAlgorithm>())
+        {
+            var hash = Hash(algorithm);
+            if (hash.Length != 0) text.AppendLine(CultureInfo.CurrentCulture, $"{algorithm}: {hash}");
+        }
+
+        AppendField("Column_SignatureChoice", SignatureChoiceText);
+        AppendField("Column_Signature", SignatureText);
+        AppendField("Column_Catalog", CatalogDetails);
+        AppendField("Column_SigningTime", SigningTimeText);
+
+        AppendField("Column_Publisher", Publisher);
+        AppendField("Column_Subject", Subject);
+        AppendField("Column_Issuer", Issuer);
+        AppendField("Column_Serial", SerialNumber);
+        AppendField("Column_CertSha1", CertificateSha1);
+        AppendField("Column_CertSha256", CertificateSha256);
+        AppendField("Column_ValidFrom", ValidFrom);
+        AppendField("Column_ValidUntil", ValidUntil);
+        AppendField("Column_CertAlgorithm", CertificateAlgorithm);
+        AppendField("Column_NativeCode", NativeCode);
+
+        foreach (var field in FileMetadataField.All) AppendField(field.LabelKey, field.Read(this));
+        AppendField("Column_Diagnostic", Diagnostic);
+        return text.ToString().TrimEnd();
+
+        void AppendField(string key, string value)
+        {
+            if (value.Length != 0) text.AppendLine(CultureInfo.CurrentCulture, $"{strings[key]}: {value}");
         }
     }
 
+    internal readonly record struct DisplayState(string Path, FileAnalysisResult? Result, RowStatus State,
+        AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, CatalogPresentation Catalog, EmbeddedSignature? Signer)
+    {
+        internal bool Matches(string query, LocalizationService language) =>
+            Path.Contains(query, StringComparison.CurrentCultureIgnoreCase) || ForDisplay(language).MatchesFields(query);
+
+        // Workers localize their own row, sharing the immutable catalog and thread-safe checksum cache.
+        internal FileRowViewModel ForDisplay(LocalizationService language)
+        {
+            var row = new FileRowViewModel(Path, language, Hashes.Format)
+            {
+                Result = Result,
+                State = State,
+                Stage = Stage,
+                _runningRevocationMode = Revocation,
+                _hashes = Hashes,
+                CatalogResult = Catalog
+            };
+            row.RebuildSignatures();
+            if (Signer is { } signer) row._selectedSignature = row.Signatures.FirstOrDefault(s => s.Value == signer) ?? row._selectedSignature;
+            row.RebuildCertificateHashText();
+            return row;
+        }
+    }
+
+    internal DisplayState CaptureDisplayState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, CatalogResult, SelectedSignature?.Value);
+
     public void Reset()
     {
-        Result = null;
-        RebuildSignatures();
-        RebuildHashText();
         State = RowStatus.Queued;
         Progress = 0;
-        RefreshLanguage();
+        ApplyResult(null);
     }
 
     public void Start(RevocationMode revocationMode = RevocationMode.OfflineCache)
@@ -182,40 +210,63 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         State = RowStatus.Running;
         Stage = AnalysisStage.OpeningFile;
         _runningRevocationMode = revocationMode;
-        RefreshLanguage();
+        RefreshRow();
     }
 
     public void SetProgress(AnalysisProgress progress, double percent)
     {
-        var changedStage = Stage != progress.Stage;
-        Stage = progress.Stage;
-        if (Progress != percent)
+        var percentChanged = Progress != percent;
+        Progress = percent;
+
+        if (Stage != progress.Stage)
         {
-            Progress = percent;
-            OnPropertyChanged(nameof(Progress));
+            Stage = progress.Stage;
+            _details.Clear();
+            OnPropertyChanged(nameof(StateText));
+            OnPropertyChanged(nameof(Details));
         }
-        if (changedStage) OnPropertyChanged(nameof(StateText));
+
+        if (percentChanged) OnPropertyChanged(nameof(Progress));
     }
 
     public void Complete(FileAnalysisResult result)
     {
-        Result = result;
-        RebuildSignatures();
-        RebuildHashText();
         State = result.Succeeded ? RowStatus.Completed : RowStatus.Failed;
         Progress = 100;
-        RefreshLanguage();
+        ApplyResult(result);
     }
 
     public void Cancel()
     {
         State = RowStatus.Cancelled;
-        RefreshLanguage();
+        RefreshRow();
     }
 
     public void RefreshLanguage()
     {
+        _details.Clear();
+        _catalogDetails.Clear();
         foreach (var signature in Signatures) signature.RefreshLanguage();
+        OnPropertyChanged(null);
+    }
+
+    private void RefreshRow()
+    {
+        _details.Clear();
+        OnPropertyChanged(null);
+    }
+
+    private void ApplyResult(FileAnalysisResult? result)
+    {
+        Result = result;
+        CatalogResult = CatalogPresentation.From(result?.Catalogs);
+        RebuildSignatures();
+        _hashes = new(result?.Checksums, _hashes.Format);
+        RebuildCertificateHashText();
+
+        _details.Clear();
+        _catalogDetails.Clear();
+        SignaturesChanged?.Invoke(this, EventArgs.Empty);
         OnPropertyChanged(null);
     }
 
@@ -229,52 +280,56 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
                 single.NativeStatusCode, single.Diagnostic, "", SignatureTimestamp.NotPresent)];
         }
 
-        Signatures = Array.AsReadOnly(entries.Select(entry => new SignatureOption(entry, strings)).ToArray());
+        Signatures = entries.Count == 0 ? [] : Array.AsReadOnly(entries.Select(entry => new SignatureOption(entry, strings)).ToArray());
         _selectedSignature = Signatures.Count > 0 ? Signatures[0] : default;
-        SignaturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void SetHashFormat(HashFormat format)
     {
-        if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
-        if (_hashFormat == format) return;
-        _hashFormat = format;
-        RebuildHashText();
-        OnPropertyChanged(null); // Includes Details and the values used by clipboard/search.
-    }
-
-    private void RebuildHashText()
-    {
-        _hashText.Clear();
-        if (Result is not null)
-        {
-            foreach (var (algorithm, hex) in Result.Checksums)
-            {
-                _hashText[algorithm] = DigestFormatter.Format(hex, _hashFormat);
-            }
-        }
-
+        if (_hashes.Format == format) return;
+        _hashes = new(Result?.Checksums, format);
         RebuildCertificateHashText();
+        RefreshRow();
     }
 
     private void RebuildCertificateHashText()
     {
-        CertificateSha1 = DigestFormatter.Format(Certificate?.ThumbprintSha1, _hashFormat);
-        CertificateSha256 = DigestFormatter.Format(Certificate?.ThumbprintSha256, _hashFormat);
+        CertificateSha1 = DigestFormatter.Format(Certificate?.ThumbprintSha1, _hashes.Format);
+        CertificateSha256 = DigestFormatter.Format(Certificate?.ThumbprintSha256, _hashes.Format);
     }
 
-    public bool Matches(string query) => query.Length == 0 || new[]
+    private bool MatchesHash(string query) => Result is not null &&
+        (_hashes.Matches(query)
+            || DigestSearch.Matches(Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
+            || DigestSearch.Matches(Certificate?.ThumbprintSha256, CertificateSha256, _hashes.Format, query));
+
+    public bool Matches(string query) => query.Length == 0 || FullPath.Contains(query, StringComparison.CurrentCultureIgnoreCase) || MatchesFields(query);
+
+    private bool MatchesFields(string query)
     {
-        FullPath, SizeText, ModifiedText, StateText, SignatureText, SignatureChoiceText, SigningTimeText, MD5, SHA1, SHA256, SHA384, SHA512,
-        Publisher, Subject, Issuer, SerialNumber, CertificateSha1, CertificateSha256,
-        ValidFrom, ValidUntil, CertificateAlgorithm, NativeCode, Diagnostic,
-        FileDescription, FileLanguage, FileType, FileVersion, ProductName, ProductVersion,
-        CompanyName, OriginalFilename, InternalName, FileCopyright, FileTrademarks, FileComments,
-        PeMachine, PeFormat, ManagedPlatformText
-    }.Any(value => value.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        bool Contains(string value) => value.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+
+        if (MatchesHash(query)) return true;
+        if (Contains(SizeText) || Contains(ModifiedText) || Contains(StateText)) return true;
+
+        if (Contains(SignatureText) || Contains(SignatureChoiceText) || Contains(SigningTimeText)
+            || Contains(Publisher) || Contains(Subject) || Contains(Issuer) || Contains(SerialNumber)
+            || Contains(ValidFrom) || Contains(ValidUntil) || Contains(CertificateAlgorithm) || Contains(NativeCode))
+        {
+            return true;
+        }
+
+        if (Contains(Diagnostic)) return true;
+        foreach (var field in FileMetadataField.All)
+        {
+            if (Contains(field.Read(this))) return true;
+        }
+
+        return Contains(CatalogDetails);
+    }
 
     private string Hash(ChecksumAlgorithm algorithm) =>
-        _hashText.GetValueOrDefault(algorithm, "");
+        _hashes.Formatted.GetValueOrDefault(algorithm, "");
     private string? MetadataDiagnostic(string key, string? diagnostic) =>
         string.IsNullOrWhiteSpace(diagnostic) ? null : strings.Format(key, diagnostic);
     private string FormatDate(DateTimeOffset? date) =>

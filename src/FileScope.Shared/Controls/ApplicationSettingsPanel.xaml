@@ -1,0 +1,26 @@
+<ScrollViewer x:Class="FileScope.Shared.Controls.ApplicationSettingsPanel"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:loc="clr-namespace:FileScope.Shared.Localization"
+              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <StackPanel x:Name="SettingsGroups" Margin="12">
+    <TextBlock x:Name="ExplorerHeading" Text="{loc:Loc ExplorerMenuTitle}" Style="{StaticResource GroupHeading}" />
+    <CheckBox x:Name="EnableEntry" Content="{loc:Loc ExplorerVerb}" />
+    <TextBlock Text="{loc:Loc ExplorerMenuHint}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
+    <StackPanel x:Name="RegistrationDetails" Visibility="Collapsed" Margin="0,8,0,0">
+      <TextBlock Text="{loc:Loc ExplorerRegisteredProgram}" />
+      <TextBox x:Name="RegisteredPath" IsReadOnly="True" TextWrapping="Wrap" />
+      <TextBlock x:Name="Unavailable" Text="{loc:Loc ExplorerRegistrationUnavailable}" Visibility="Collapsed" TextWrapping="Wrap" />
+      <Button x:Name="UseThisCopy" HorizontalAlignment="Left" Margin="0,6,0,0" Content="{loc:Loc ExplorerUseThisCopy}"
+              Command="{Binding UseThisCopyCommand}" Style="{StaticResource BandButton}" />
+    </StackPanel>
+    <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
+               Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Polite" />
+    <Separator Margin="0,16" />
+    <TextBlock x:Name="DefaultsHeading" Text="{loc:Loc FactoryDefaults}" Style="{StaticResource GroupHeading}" />
+    <Button x:Name="ResetSettingsButton" HorizontalAlignment="Left" Content="{loc:Loc RestoreFactorySettings}"
+            Command="{Binding ResetSettingsCommand}" Style="{StaticResource BandButton}" />
+    <TextBlock x:Name="ResetSettingsHint" Text="{loc:Loc FactoryDefaultsHint}" TextWrapping="Wrap"
+               Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+  </StackPanel>
+</ScrollViewer>

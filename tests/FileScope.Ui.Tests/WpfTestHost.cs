@@ -1,7 +1,8 @@
+using System.Windows.Interop;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using FileScope.App.Localization;
 
 namespace FileScope.Ui.Tests;
 
@@ -20,6 +21,59 @@ internal static class WpfTestHost
     {
         // Starting the background thread never waits for its dispatcher.
         lock (StartupLock) return _shared ??= StartAsync();
+    }
+
+    internal static void DrainLayout()
+    {
+        var frame = new DispatcherFrame();
+        _ = Dispatcher.CurrentDispatcher.InvokeAsync(() => frame.Continue = false, DispatcherPriority.ApplicationIdle);
+        Dispatcher.PushFrame(frame);
+    }
+
+    internal static void InspectOwnedDialogs(Window owner, Action<Window> inspect, Action run)
+    {
+        var inspections = new List<DispatcherOperation>();
+        void OnEnterModal(object? sender, EventArgs args)
+        {
+            // Each ShowDialog starts its own dispatcher frame, including reports opened after a worker returns.
+            inspections.Add(owner.Dispatcher.InvokeAsync(() =>
+            {
+                var dialog = owner.OwnedWindows.Cast<Window>().Single(window => window.IsVisible);
+                try { inspect(dialog); }
+                finally { if (dialog.IsVisible) dialog.Close(); }
+            }, DispatcherPriority.ApplicationIdle));
+        }
+
+        ComponentDispatcher.EnterThreadModal += OnEnterModal;
+        try { run(); }
+        finally
+        {
+            ComponentDispatcher.EnterThreadModal -= OnEnterModal;
+            foreach (var inspection in inspections) inspection.Abort();
+        }
+
+        // Surface assertions from the nested modal frame on the MSTest thread.
+        foreach (var inspection in inspections) inspection.Task.GetAwaiter().GetResult();
+    }
+
+    internal static void PumpUntil(Func<bool> condition, bool drainLayout = true)
+    {
+        if (condition())
+        {
+            if (drainLayout) DrainLayout();
+            return;
+        }
+
+        var clock = Stopwatch.StartNew();
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) => { if (condition() || clock.Elapsed > TimeSpan.FromSeconds(10)) frame.Continue = false; };
+        timer.Start();
+        try { Dispatcher.PushFrame(frame); }
+        finally { timer.Stop(); }
+
+        if (!condition()) throw new TimeoutException("UI check timed out.");
+        if (drainLayout) DrainLayout();
     }
 
     public static async Task RunAsync(Action<Application, LocalizationService> scenario)
@@ -43,6 +97,7 @@ internal static class WpfTestHost
             {
                 // Also close windows whose scenario failed before its own cleanup.
                 foreach (var window in app.Windows.Cast<Window>().ToArray()) window.Close();
+                PumpUntil(() => !app.Windows.Cast<Window>().Any(window => window.IsVisible));
                 app.MainWindow = null;
                 strings.SetCulture("en");
                 ResetResources(app);
@@ -75,6 +130,7 @@ internal static class WpfTestHost
             {
                 // A plain Application loads production resources without invoking
                 // App.OnStartup or opening the production composition root.
+                LocalizationService.Instance.UseApplicationResources(typeof(ApplicationUnderTest).Assembly);
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 SynchronizationContext.SetSynchronizationContext(
                     new DispatcherSynchronizationContext(app.Dispatcher));
@@ -107,11 +163,11 @@ internal static class WpfTestHost
 #pragma warning restore WPF0001
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Source = new Uri("/FileScope.App;component/Styles/Controls.xaml", UriKind.Relative)
+            Source = new Uri($"/{typeof(LocalizationService).Assembly.GetName().Name};component/Styles/Controls.xaml", UriKind.Relative)
         });
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Source = new Uri("/FileScope.App;component/Styles/Themes/LightThemePalette.xaml", UriKind.Relative)
+            Source = new Uri($"/{typeof(LocalizationService).Assembly.GetName().Name};component/Styles/Themes/LightThemePalette.xaml", UriKind.Relative)
         });
         app.Resources.Add("BoolToVisibility", new BooleanToVisibilityConverter());
     }

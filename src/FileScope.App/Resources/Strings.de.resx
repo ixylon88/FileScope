@@ -132,9 +132,6 @@
   <data name="Group_Certificates" xml:space="preserve">
     <value>Signaturen &amp; Zertifikate</value>
   </data>
-  <data name="Group_Language" xml:space="preserve">
-    <value>Sprache</value>
-  </data>
   <data name="AddFiles" xml:space="preserve">
     <value>Dateien öffnen…</value>
   </data>
@@ -153,9 +150,6 @@
   <data name="ClearTip" xml:space="preserve">
     <value>Alle Zeilen und Filter leeren (Strg+L). Eine laufende Analyse wird zuvor abgebrochen.</value>
   </data>
-  <data name="Cancel" xml:space="preserve">
-    <value>Abbrechen</value>
-  </data>
   <data name="CancelTip" xml:space="preserve">
     <value>Aktuellen Durchlauf abbrechen (Esc). Fertige Ergebnisse bleiben erhalten.</value>
   </data>
@@ -163,16 +157,13 @@
     <value>Eingebettete Signaturen prüfen</value>
   </data>
   <data name="InspectCertificatesTip" xml:space="preserve">
-    <value>Primäre Authenticode-Signatur prüfen und deren Unterzeichnerzertifikat auslesen. Keine Katalog- oder PDF-Signaturanalyse.</value>
-  </data>
-  <data name="OnlineRevocation" xml:space="preserve">
-    <value>Online-Sperrprüfung</value>
+    <value>Prüft eingebettete Authenticode-Signaturen und ihre Zertifikate.</value>
   </data>
   <data name="OnlineRevocationTip" xml:space="preserve">
     <value>Windows darf Zertifizierungsstellen für Zertifikatsketten und Sperrinformationen kontaktieren. Sonst werden nur lokale/zwischengespeicherte Informationen genutzt; ein unbekannter Sperrstatus wird ausgewiesen.</value>
   </data>
   <data name="CertificateScope" xml:space="preserve">
-    <value>Primäre Authenticode-Signatur · standardmäßig lokaler Cache</value>
+    <value>Eingebettete Signaturen und Katalogtreffer erscheinen getrennt. Die Sperrprüfung nutzt standardmäßig den lokalen Cache.</value>
   </data>
   <data name="SearchLabel" xml:space="preserve">
     <value>Dateien, Prüfsummen oder Zertifikate suchen</value>
@@ -183,23 +174,8 @@
   <data name="StateFilterLabel" xml:space="preserve">
     <value>Analysestatus</value>
   </data>
-  <data name="SignatureFilterLabel" xml:space="preserve">
-    <value>Signaturstatus</value>
-  </data>
-  <data name="ResetFilters" xml:space="preserve">
-    <value>Filter zurücksetzen</value>
-  </data>
   <data name="AllStates" xml:space="preserve">
     <value>Alle Status</value>
-  </data>
-  <data name="AllSignatures" xml:space="preserve">
-    <value>Alle Signaturergebnisse</value>
-  </data>
-  <data name="Filter_Valid" xml:space="preserve">
-    <value>Gültige Signaturen</value>
-  </data>
-  <data name="Filter_Attention" xml:space="preserve">
-    <value>Prüfbedarf</value>
   </data>
   <data name="ResultsLabel" xml:space="preserve">
     <value>Ergebnisse der Dateianalyse</value>
@@ -216,12 +192,6 @@
   <data name="NoMatches" xml:space="preserve">
     <value>Keine Dateien entsprechen den aktuellen Filtern.</value>
   </data>
-  <data name="DetailsTitle" xml:space="preserve">
-    <value>Ausgewählte Datei · vollständige Details / Kopieren:</value>
-  </data>
-  <data name="DetailsHint" xml:space="preserve">
-    <value>Eine Tabellenzeile auswählen. Der Detailtext lässt sich markieren und mit Strg+C kopieren.</value>
-  </data>
   <data name="ProgressLabel" xml:space="preserve">
     <value>Analysefortschritt</value>
   </data>
@@ -230,9 +200,6 @@
   </data>
   <data name="OpenTitle" xml:space="preserve">
     <value>Dateien zur Analyse auswählen</value>
-  </data>
-  <data name="AllFiles" xml:space="preserve">
-    <value>Alle Dateien</value>
   </data>
   <data name="Ready" xml:space="preserve">
     <value>Bereit · Prüfungen wählen und Dateien ablegen.</value>
@@ -279,53 +246,14 @@
   <data name="Row_Failed" xml:space="preserve">
     <value>Fehler</value>
   </data>
-  <data name="Row_Cancelled" xml:space="preserve">
-    <value>Abgebrochen</value>
-  </data>
-  <data name="Signature_NotChecked" xml:space="preserve">
-    <value>Nicht geprüft</value>
-  </data>
-  <data name="Signature_ValidOnline" xml:space="preserve">
-    <value>Gültig · Online-Sperrprüfung</value>
-  </data>
-  <data name="Signature_ValidOffline" xml:space="preserve">
-    <value>Gültig · Sperrprüfung aus Cache</value>
-  </data>
-  <data name="Signature_NoEmbeddedSignature" xml:space="preserve">
-    <value>Keine eingebettete Signatur</value>
-  </data>
-  <data name="Signature_InvalidSignature" xml:space="preserve">
-    <value>Ungültige Signatur / Prüfsumme</value>
-  </data>
-  <data name="Signature_Untrusted" xml:space="preserve">
-    <value>Nicht vertrauenswürdig</value>
-  </data>
-  <data name="Signature_Expired" xml:space="preserve">
-    <value>Zertifikatszeitraum ungültig</value>
-  </data>
-  <data name="Signature_Revoked" xml:space="preserve">
-    <value>Zertifikat gesperrt</value>
-  </data>
-  <data name="Signature_RevocationUnknown" xml:space="preserve">
-    <value>Sperrstatus unbekannt</value>
-  </data>
-  <data name="Signature_UnsupportedFormat" xml:space="preserve">
-    <value>Signaturformat nicht unterstützt</value>
-  </data>
-  <data name="Signature_UnsupportedPlatform" xml:space="preserve">
-    <value>Windows erforderlich</value>
-  </data>
-  <data name="Signature_CheckFailed" xml:space="preserve">
-    <value>Signaturprüfung fehlgeschlagen</value>
+  <data name="Error_SourceChanged" xml:space="preserve">
+    <value>Die Datei hat sich seit der Analyse geändert. Bitte erneut analysieren.</value>
   </data>
   <data name="Error_InvalidPath" xml:space="preserve">
     <value>Ungültiger Dateipfad</value>
   </data>
   <data name="Error_DirectoryNotSupported" xml:space="preserve">
     <value>Bitte Dateien statt Ordner hinzufügen</value>
-  </data>
-  <data name="Error_NotFound" xml:space="preserve">
-    <value>Datei nicht gefunden</value>
   </data>
   <data name="Error_AccessDenied" xml:space="preserve">
     <value>Zugriff verweigert</value>
@@ -338,9 +266,6 @@
   </data>
   <data name="Column_Name" xml:space="preserve">
     <value>Dateiname</value>
-  </data>
-  <data name="Column_Status" xml:space="preserve">
-    <value>Analyse</value>
   </data>
   <data name="Column_Size" xml:space="preserve">
     <value>Größe (Bytes)</value>
@@ -387,15 +312,6 @@
   <data name="Column_Diagnostic" xml:space="preserve">
     <value>Diagnosedetails</value>
   </data>
-  <data name="OptionsTitle" xml:space="preserve">
-    <value>Optionen</value>
-  </data>
-  <data name="Group_HashFormat" xml:space="preserve">
-    <value>Hashdarstellung</value>
-  </data>
-  <data name="HashFormatHint" xml:space="preserve">
-    <value>Ändert die Darstellung von Datei-Hashes und Zertifikatsfingerabdrücken ohne erneute Analyse.</value>
-  </data>
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>Spaltenreihenfolge</value>
   </data>
@@ -420,32 +336,8 @@
   <data name="FitColumns" xml:space="preserve">
     <value>Breiten neu anpassen</value>
   </data>
-  <data name="OptionsSavedHint" xml:space="preserve">
-    <value>Änderungen gelten sofort und werden für den nächsten Start gespeichert.</value>
-  </data>
-  <data name="Close" xml:space="preserve">
-    <value>Schließen</value>
-  </data>
   <data name="SettingsLoadError" xml:space="preserve">
     <value>Gespeicherte Optionen konnten nicht gelesen werden. Es werden Standardwerte verwendet.</value>
-  </data>
-  <data name="SettingsSaveError" xml:space="preserve">
-    <value>Die Optionen gelten für diese Sitzung, konnten aber nicht für den nächsten Start gespeichert werden.</value>
-  </data>
-  <data name="HashFormat_HexUpper" xml:space="preserve">
-    <value>Hex · Großbuchstaben</value>
-  </data>
-  <data name="HashFormat_HexLower" xml:space="preserve">
-    <value>Hex · Kleinbuchstaben</value>
-  </data>
-  <data name="HashFormat_HexColon" xml:space="preserve">
-    <value>Hex · mit Doppelpunkten</value>
-  </data>
-  <data name="HashFormat_Base64" xml:space="preserve">
-    <value>Base64</value>
-  </data>
-  <data name="HashFormat_Base64Url" xml:space="preserve">
-    <value>Base64url · ohne Padding</value>
   </data>
   <data name="Column_SignatureChoice" xml:space="preserve">
     <value>Signaturauswahl</value>
@@ -565,7 +457,7 @@
     <value>Übersprungen: {0} nicht lesbare Ordner und {1} Verzeichnisverknüpfungen.</value>
   </data>
   <data name="ExportResults" xml:space="preserve">
-    <value>Exportieren...</value>
+    <value>Exportieren…</value>
   </data>
   <data name="ExportTitle" xml:space="preserve">
     <value>Ergebnisse exportieren</value>
@@ -578,6 +470,9 @@
   </data>
   <data name="ExportSourceConflict" xml:space="preserve">
     <value>Bitte einen anderen Dateinamen wählen: Eine analysierte Quelldatei darf nicht durch den Export überschrieben werden.</value>
+  </data>
+  <data name="ExportDestinationChanged" xml:space="preserve">
+    <value>Das Exportziel hat sich inzwischen geändert. Bitte den Dateinamen erneut wählen.</value>
   </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>Ergebnisse werden exportiert…</value>
@@ -605,9 +500,6 @@
   </data>
   <data name="IntakeCancelled" xml:space="preserve">
     <value>Hinzufügen abgebrochen. Bereits hinzugefügte Zeilen können erneut analysiert werden.</value>
-  </data>
-  <data name="Filter_ExceptValid" xml:space="preserve">
-    <value>Alles außer gültigen Signaturen</value>
   </data>
   <data name="CsvDelimiterLabel" xml:space="preserve">
     <value>CSV-Trennzeichen</value>
@@ -651,35 +543,17 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="RunSummaryUnknownSizes" xml:space="preserve">
     <value>Größe bei {0:N0} Datei(en) unbekannt.</value>
   </data>
-  <data name="Theme_Light" xml:space="preserve">
-    <value>Hell</value>
-  </data>
-  <data name="Theme_Dark" xml:space="preserve">
-    <value>Dunkel</value>
-  </data>
-  <data name="Group_Theme" xml:space="preserve">
-    <value>Design</value>
-  </data>
-  <data name="AboutButton" xml:space="preserve">
-    <value>Über</value>
-  </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>Über FileScope</value>
   </data>
-  <data name="AboutVersion" xml:space="preserve">
-    <value>Version</value>
-  </data>
   <data name="AboutDescription" xml:space="preserve">
     <value>Windows-Dateien untersuchen, ohne sie auszuführen.</value>
-  </data>
-  <data name="AboutFeatures" xml:space="preserve">
-    <value>Auf einen Blick</value>
   </data>
   <data name="AboutFeatureHashes" xml:space="preserve">
     <value>MD5, SHA-1, SHA-256, SHA-384 und SHA-512 berechnen.</value>
   </data>
   <data name="AboutFeatureSignatures" xml:space="preserve">
-    <value>Eingebettete Authenticode-Signaturen prüfen, einschließlich Mehrfachsignaturen und optionaler Online-Sperrprüfung.</value>
+    <value>Prüfe eingebettete Authenticode-Signaturen und Katalogsignaturen, auf Wunsch mit Online-Sperrprüfung.</value>
   </data>
   <data name="AboutFeatureMetadata" xml:space="preserve">
     <value>Dateigröße, Änderungsdatum, Versionsinformationen und PE-/Win16-NE-Header auslesen.</value>
@@ -698,36 +572,6 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   </data>
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>Header-, Versions- und Signaturprüfungen können zusätzliche Lesezugriffe erfordern. Windows kann dabei auch ergänzende Ressourcen heranziehen.</value>
-  </data>
-  <data name="AboutProject" xml:space="preserve">
-    <value>Projekt und Lizenz</value>
-  </data>
-  <data name="AboutRepository" xml:space="preserve">
-    <value>FileScope-Repository öffnen</value>
-  </data>
-  <data name="AboutLicenseOnline" xml:space="preserve">
-    <value>MIT-Lizenz (online)</value>
-  </data>
-  <data name="AboutLicenseText" xml:space="preserve">
-    <value>MIT-Lizenz und Copyright (offline)</value>
-  </data>
-  <data name="AboutLinkError" xml:space="preserve">
-    <value>Der Link konnte nicht im Standardbrowser geöffnet werden. Der vollständige Lizenztext ist unten auch ohne Internetverbindung verfügbar.</value>
-  </data>
-  <data name="AboutCredits" xml:space="preserve">
-    <value>Gemeinsam entwickelt von ixylon88 und ChatGPT – mit gegenseitigem Code-Review.</value>
-  </data>
-  <data name="FilePropertiesMenu" xml:space="preserve">
-    <value>Eigenschaften</value>
-  </data>
-  <data name="ShowInExplorerMenu" xml:space="preserve">
-    <value>Im Explorer anzeigen</value>
-  </data>
-  <data name="FilePropertiesError" xml:space="preserve">
-    <value>Windows konnte die Eigenschaften von „{0}“ nicht öffnen. Die Datei wurde möglicherweise verschoben oder gelöscht, oder der Zugriff wurde verweigert.</value>
-  </data>
-  <data name="FileExplorerError" xml:space="preserve">
-    <value>Windows konnte „{0}“ nicht im Explorer anzeigen. Die Datei wurde möglicherweise verschoben oder gelöscht, oder der Zugriff wurde verweigert.</value>
   </data>
   <data name="OpeningFile" xml:space="preserve">
     <value>Datei wird geöffnet…</value>
@@ -774,6 +618,12 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="MoveOutcome_SourceMissing" xml:space="preserve">
     <value>Fehler: Quelle wurde nicht gefunden</value>
   </data>
+  <data name="MoveOutcome_SourceChanged" xml:space="preserve">
+    <value>Übersprungen. Die Datei hat sich seit der Analyse geändert. Bitte erneut analysieren.</value>
+  </data>
+  <data name="MoveOutcome_SourceUnverified" xml:space="preserve">
+    <value>Übersprungen. Die analysierte Dateiversion ließ sich nicht bestätigen.</value>
+  </data>
   <data name="MoveOutcome_SourceLink" xml:space="preserve">
     <value>Übersprungen: Quelle ist ein symbolischer Link oder ein anderer Reparse Point</value>
   </data>
@@ -819,38 +669,8 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>fehler</value>
   </data>
-  <data name="PathAutoWidth" xml:space="preserve">
-    <value>Pfadspalte automatisch an den Inhalt anpassen</value>
-  </data>
-  <data name="PathAutoWidthHint" xml:space="preserve">
-    <value>Erlaubt die volle Pfadbreite. Ausgeschaltet bleibt die Spalte begrenzt breit und lässt sich mit der Maus anpassen.</value>
-  </data>
-  <data name="SingleFileActionHint" xml:space="preserve">
-    <value>Für diese Aktion genau eine Datei markieren.</value>
-  </data>
-  <data name="ShortcutsTitle" xml:space="preserve">
-    <value>Tastenkürzel</value>
-  </data>
-  <data name="ShortcutsButton" xml:space="preserve">
-    <value>Tastenkürzel</value>
-  </data>
-  <data name="ShortcutsTip" xml:space="preserve">
-    <value>Tastenkürzel anzeigen (F1)</value>
-  </data>
-  <data name="ShortcutsHint" xml:space="preserve">
-    <value>Tabellenkürzel gelten, wenn die Ergebnisliste den Tastaturfokus hat. In Textfeldern gelten die üblichen Textkürzel.</value>
-  </data>
-  <data name="ShortcutsGroupActions" xml:space="preserve">
-    <value>Aktionen</value>
-  </data>
-  <data name="ShortcutsGroupNavigation" xml:space="preserve">
-    <value>In der Tabelle navigieren</value>
-  </data>
-  <data name="ShortcutsGroupSelection" xml:space="preserve">
-    <value>Auswählen und kopieren</value>
-  </data>
-  <data name="ShortcutsCloseHint" xml:space="preserve">
-    <value>Esc oder Enter schließt diese Übersicht.</value>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope verschiebt jede Datei in einen Status-Unterordner auf demselben Volume. Eine vorhandene Zieldatei bleibt erhalten. Bei unklarem Ausgang vor einem neuen Versuch Quell- und Zielordner prüfen.</value>
   </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Strg+O</value>
@@ -863,66 +683,6 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   </data>
   <data name="ShortcutClearAction" xml:space="preserve">
     <value>Ergebnisse und Filter leeren, wenn kein Vorgang läuft</value>
-  </data>
-  <data name="ShortcutCancelKeys" xml:space="preserve">
-    <value>Esc</value>
-  </data>
-  <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>Laufenden Vorgang abbrechen</value>
-  </data>
-  <data name="ShortcutHelpKeys" xml:space="preserve">
-    <value>F1</value>
-  </data>
-  <data name="ShortcutHelpAction" xml:space="preserve">
-    <value>Diese Übersicht öffnen</value>
-  </data>
-  <data name="ShortcutTableEndsKeys" xml:space="preserve">
-    <value>Strg+Pos1 / Strg+Ende</value>
-  </data>
-  <data name="ShortcutTableEndsAction" xml:space="preserve">
-    <value>Erste / letzte Zelle der Tabelle</value>
-  </data>
-  <data name="ShortcutPageKeys" xml:space="preserve">
-    <value>BildAuf / BildAb</value>
-  </data>
-  <data name="ShortcutPageAction" xml:space="preserve">
-    <value>Eine sichtbare Tabellenseite nach oben / unten</value>
-  </data>
-  <data name="ShortcutRowEndsKeys" xml:space="preserve">
-    <value>Pos1 / Ende</value>
-  </data>
-  <data name="ShortcutRowEndsAction" xml:space="preserve">
-    <value>Erste / letzte Zelle der aktuellen Zeile</value>
-  </data>
-  <data name="ShortcutRowsKeys" xml:space="preserve">
-    <value>↑ / ↓</value>
-  </data>
-  <data name="ShortcutRowsAction" xml:space="preserve">
-    <value>Vorherige / nächste Zeile</value>
-  </data>
-  <data name="ShortcutSelectAllKeys" xml:space="preserve">
-    <value>Strg+A</value>
-  </data>
-  <data name="ShortcutSelectAllAction" xml:space="preserve">
-    <value>Alle Zeilen der aktuellen Ansicht markieren</value>
-  </data>
-  <data name="ShortcutExtendKeys" xml:space="preserve">
-    <value>Umschalt+↑ / Umschalt+↓</value>
-  </data>
-  <data name="ShortcutExtendAction" xml:space="preserve">
-    <value>Zeilenauswahl erweitern</value>
-  </data>
-  <data name="ShortcutCopyKeys" xml:space="preserve">
-    <value>Strg+C</value>
-  </data>
-  <data name="ShortcutCopyAction" xml:space="preserve">
-    <value>Markierte Zeilen einschließlich Spaltenüberschriften kopieren</value>
-  </data>
-  <data name="ShortcutContextMenuKeys" xml:space="preserve">
-    <value>Umschalt+F10 / Menütaste</value>
-  </data>
-  <data name="ShortcutContextMenuAction" xml:space="preserve">
-    <value>Kontextmenü der Zeile öffnen</value>
   </data>
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>Dateiaufnahme (Regex)</value>
@@ -948,7 +708,25 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="IntakeExcludedSummary" xml:space="preserve">
     <value>Durch Aufnahmefilter ausgeschlossen: {0}</value>
   </data>
-  <data name="MenuTitle" xml:space="preserve">
-    <value>Menü</value>
+  <data name="InspectCatalogs" xml:space="preserve">
+    <value>Katalogsignaturen prüfen</value>
+  </data>
+  <data name="InspectCatalogsTip" xml:space="preserve">
+    <value>Durchsucht die Windows-Katalogdatenbank und .cat-Dateien, die du mitöffnest oder per Ordner hinzufügst.</value>
+  </data>
+  <data name="CheckingCatalogs" xml:space="preserve">
+    <value>Katalogsignaturen werden geprüft…</value>
+  </data>
+  <data name="CheckingCatalogsOnline" xml:space="preserve">
+    <value>Katalogsignaturen werden geprüft (mit Online-Sperrprüfung)…</value>
+  </data>
+  <data name="SelectionImportError" xml:space="preserve">
+    <value>Die Dateiauswahl aus DuplicateFinder konnte nicht übernommen werden. {0}</value>
+  </data>
+  <data name="ExportTabTitle" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>In FileScope prüfen</value>
   </data>
 </root>

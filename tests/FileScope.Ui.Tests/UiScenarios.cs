@@ -14,18 +14,20 @@ using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Navigation;
+using System.Windows.Shell;
 using FileScope.App.Behaviors;
-using FileScope.App.Controls;
 using FileScope.App.Presentation;
 using System.Windows.Threading;
 using FileScope.App;
-using FileScope.App.Localization;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
 using FileScope.Core.Abstractions;
 using FileScope.Core.Models;
 using FileScope.Core.Files;
 using FileScope.Core.Export;
+
+using static FileScope.Ui.Tests.FileMenuChecks;
+using static FileScope.Ui.Tests.VisualTreeQueries;
 
 namespace FileScope.Ui.Tests;
 
@@ -55,6 +57,8 @@ public sealed partial class UiTests
 
         var blocked = new BlockingAnalysis();
         using var busyVm = CreateMainViewModel(blocked, new EmptyPicker(), strings, CreateOptions(strings));
+        busyVm.InspectCatalogs = true;
+        busyVm.OnlineRevocation = false;
         busyVm.DropFilesCommand.Execute(new[] { first });
         PumpUntil(() => blocked.Started.Task.IsCompleted);
         Assert.IsTrue(busyVm.IsBusy && !busyVm.DropFilesCommand.CanExecute(new[] { second }),
@@ -63,19 +67,22 @@ public sealed partial class UiTests
         busyVm.ClearCommand.Execute(null);
         Assert.IsTrue(busyVm.IsBusy && busyVm.Rows.Count == 1 && !blocked.Token.IsCancellationRequested,
             "disabled clear neither removes rows nor cancels analysis");
+        blocked.Progress!.Report(new(AnalysisStage.CheckingCatalogs, 1, 1));
+        PumpUntil(() => busyVm.ShowWaitIndicator);
+        Assert.Contains(strings["CheckingCatalogs"], busyVm.StatusText);
         busyVm.CancelCommand.Execute(null);
         Assert.IsTrue(blocked.Token.IsCancellationRequested, "cancel requests cancellation");
-        Assert.IsTrue(busyVm.IsBusy && !busyVm.ClearCommand.CanExecute(null),
+        Assert.IsTrue(busyVm.IsBusy && busyVm.ShowWaitIndicator && !busyVm.ClearCommand.CanExecute(null),
             "clear stays disabled while cancellation waits for a non-interruptible strategy");
         blocked.Release.TrySetResult();
         PumpUntil(() => !busyVm.IsBusy);
-        Assert.IsTrue(busyVm.Rows.Count == 1 && busyVm.Rows[0].State == RowStatus.Cancelled
+        Assert.IsTrue(!busyVm.ShowWaitIndicator && busyVm.Rows.Count == 1 && busyVm.Rows[0].State == RowStatus.Cancelled
             && busyVm.ClearCommand.CanExecute(null), "cancelled analysis keeps rows and enables clear");
         busyVm.ClearCommand.Execute(null);
         Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.ShowEmptyState, "clear empties the grid after cancellation finishes");
-        blocked.Progress?.Report(new AnalysisProgress(AnalysisStage.Reading, 1, 1));
+        blocked.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingSignature, 1, 1));
         DrainDispatcher();
-        Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.Progress == 0 && busyVm.CurrentFile.Length == 0,
+        Assert.IsTrue(busyVm.Rows.Count == 0 && busyVm.Progress == 0 && busyVm.CurrentFile.Length == 0 && !busyVm.ShowWaitIndicator,
             "late progress cannot restore cleared state");
     }
 
@@ -107,14 +114,15 @@ public sealed partial class UiTests
         Assert.IsTrue(vm.Rows.All(r => r.SHA256 == HashValue(ChecksumAlgorithm.SHA256)), "results reach the grid model");
         Assert.IsTrue(vm.Rows.All(r => r.MD5.Length == 0), "unselected hashes remain empty");
         CheckPresentation(window, vm, service);
-        vm.SearchText = HashValue(ChecksumAlgorithm.SHA256).ToLowerInvariant();
+        FilterByText(vm, HashValue(ChecksumAlgorithm.SHA256).ToLowerInvariant());
         Assert.IsTrue(vm.RowsView.Count == 2, "case-insensitive checksum search");
-        vm.SearchText = "does-not-exist";
+        FilterByText(vm, "does-not-exist");
         Assert.IsTrue(vm.RowsView.Count == 0 && vm.ShowNoMatches, "no-match filter state");
         vm.ResetFiltersCommand.Execute(null);
         vm.SignatureFilterOption = vm.SignatureFilters.Single(x => x.Value == SignatureFilter.Valid);
         Assert.IsTrue(vm.RowsView.Count == 0, "signature filter excludes unsigned files");
-        vm.SignatureFilterOption = vm.SignatureFilters.Single(x => x.Value == SignatureFilter.NoSignature);
+        vm.SignatureFilterOption = vm.SignatureFilters.Single(option =>
+            option.Value.Group is { IsCatalog: false, Status: SignatureStatus.NoEmbeddedSignature });
         Assert.IsTrue(vm.RowsView.Count == 2, "signature filter matches unsigned files");
         vm.ResetFiltersCommand.Execute(null);
         vm.StateFilter = vm.StateFilters.Single(x => x.Value == RowStatus.Completed);
@@ -211,7 +219,13 @@ public sealed partial class UiTests
         using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings,
             new OptionsViewModel(strings, store, themes));
         var main = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
-        var shortcuts = new ShortcutsWindow { ShowActivated = false };
+        var defaults = ShortcutsWindow.Create();
+        var shortcuts = ShortcutsWindow.Create(height: 560);
+        Assert.AreEqual(defaults.Width, shortcuts.Width);
+        Assert.AreEqual(Math.Min(560, SystemParameters.WorkArea.Height), shortcuts.Height);
+        defaults.Close();
+
+        shortcuts.ShowActivated = false;
         var errors = new StringWriter();
         using var listener = new TextWriterTraceListener(errors);
         var bindingSource = PresentationTraceSources.DataBindingSource;
@@ -239,46 +253,35 @@ public sealed partial class UiTests
             {
                 app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
                 {
-                    var dialog = app.Windows.OfType<ShortcutsWindow>().SingleOrDefault(window => window.IsVisible);
+                    var dialog = app.Windows.OfType<ShortcutsDialog>().SingleOrDefault(window => window.IsVisible);
                     if (dialog == null) return;
                     opened = ReferenceEquals(dialog.Owner, main) && ComponentDispatcher.IsThreadModal && !dialog.ShowInTaskbar;
-                    ((Button)dialog.FindName("CloseShortcutsButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ((Button)dialog.FindName("CloseShortcutsButton")).Command.Execute(null);
                 }));
             }
             CloseNextModal();
             var peer = new ButtonAutomationPeer(button);
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
-            PumpUntil(() => opened && !app.Windows.OfType<ShortcutsWindow>().Any(window => window.IsVisible));
+            PumpUntil(() => opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible));
             Assert.IsTrue(opened, "invoking the real shortcuts button opens an owned modal dialog and Close returns");
             opened = false;
             CloseNextModal();
             ((RoutedCommand)help.Command).Execute(null, main);
-            Assert.IsTrue(opened && !app.Windows.OfType<ShortcutsWindow>().Any(window => window.IsVisible),
+            Assert.IsTrue(opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible),
                 "the F1-bound routed command opens and closes the same owned help dialog");
 
             var saves = store.SaveCount;
             shortcuts.Show();
             DrainDispatcher();
             var close = (Button)shortcuts.FindName("CloseShortcutsButton");
-            Assert.IsTrue(close.IsCancel && close.IsDefault && !shortcuts.ShowInTaskbar && shortcuts.ResizeMode == ResizeMode.CanResizeWithGrip,
-                "shortcuts support Escape, Enter, resizing and no separate taskbar entry");
-            var entries = new[] { "Open", "Clear", "Cancel", "Help", "TableEnds", "Page", "RowEnds", "Rows", "SelectAll", "Extend", "Copy", "ContextMenu" };
-            var groups = new[] { "Actions", "Navigation", "Selection" };
+            Assert.IsTrue(!shortcuts.ShowInTaskbar && shortcuts.ResizeMode == ResizeMode.CanResizeWithGrip);
             foreach (var language in strings.Languages)
             {
                 strings.SetCulture(language.CultureName);
                 DrainDispatcher();
-                Assert.IsTrue(shortcuts.Title == strings["ShortcutsTitle"]
-                    && string.Equals(shortcuts.Language.IetfLanguageTag, strings.Culture.IetfLanguageTag, StringComparison.OrdinalIgnoreCase)
-                    && ((TextBlock)shortcuts.FindName("ShortcutsHintText")).Text == strings["ShortcutsHint"]
-                    && System.Windows.Automation.AutomationProperties.GetName(button) == strings["ShortcutsTitle"],
-                    "the existing shortcut window and accessible toolbar label follow the language / " + language.CultureName);
-                Assert.IsTrue(entries.All(id => ((TextBlock)shortcuts.FindName("Shortcut" + id + "Keys")).Text == strings["Shortcut" + id + "Keys"]
-                        && ((TextBlock)shortcuts.FindName("Shortcut" + id + "Action")).Text == strings["Shortcut" + id + "Action"])
-                    && groups.All(group =>
-                        ((TextBlock)shortcuts.FindName("ShortcutsGroup" + group)).Text == strings["ShortcutsGroup" + group])
-                    && close.Content.ToString() == strings["Close"],
-                    "all twelve shortcut pairs, section headings and Close are translated in place / " + language.CultureName);
+                MenuButtonChecks.Check(main, strings);
+                ShortcutDialogChecks.Check(shortcuts, strings, ["Open", "Clear"], "ContextMenu");
+                Assert.AreEqual(strings["ShortcutsTitle"], System.Windows.Automation.AutomationProperties.GetName(button));
             }
             foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
             {
@@ -297,7 +300,7 @@ public sealed partial class UiTests
                 "a small shortcut window scrolls its list while keeping Close outside the scrolling area");
             Assert.IsTrue(store.SaveCount == saves, "viewing and translating the cheat sheet does not write preferences");
             Assert.IsTrue(errors.ToString().Length == 0, "shortcuts, themes and translations produce no WPF binding errors: " + errors);
-            close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            close.Command.Execute(null);
             Assert.IsTrue(!shortcuts.IsVisible, "the shortcut Close button also closes a modeless test window");
         }
         finally
@@ -333,36 +336,27 @@ public sealed partial class UiTests
             var pathColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Path");
             var nameColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Name");
             var checkBox = (CheckBox)settings.FindName("PathAutoWidthCheckBox");
-            var header = (TextBlock)window.FindName("DetailsHeaderPath");
-            var label = (TextBlock)window.FindName("DetailsHeaderLabel");
-            var details = (TextBox)window.FindName("SelectedFileDetails");
+            var details = new SelectedFileDetailsChecks(window);
             DrainDispatcher();
             Assert.IsTrue(pathColumn == grid.Columns[^1] && pathColumn.DisplayIndex == grid.Columns.Count - 1
                 && checkBox.IsChecked == true && pathColumn.Width.IsAuto && double.IsPositiveInfinity(pathColumn.MaxWidth),
                 "path is the final default column with automatic content width enabled");
-            grid.SelectedItem = vm.Rows[0];
-            DrainDispatcher();
-            Assert.IsTrue(header.Text == firstPath && label.Text.EndsWith(':') && header.Margin.Left >= 16 && details.Text.Contains(firstPath),
-                "one selected file displays its full path after the spaced details label and colon");
-            grid.SelectedItems.Add(vm.Rows[1]);
-            DrainDispatcher();
-            Assert.IsTrue(header.Text.Length == 0 && details.Text.Length == 0 && vm.SingleSelectedRow is null,
-                "multiple selected files do not present one file as the complete selection");
-            grid.UnselectAll();
-            DrainDispatcher();
-            Assert.IsTrue(header.Text.Length == 0 && !vm.ShowFilePropertiesCommand.CanExecute(null) && !vm.ShowInExplorerCommand.CanExecute(null),
-                "empty selection clears the details header and disables single-file shell actions");
+            details.CheckSelectionAndCopy(grid, vm.Rows[0], vm.Rows[1], firstPath, vm.Rows[0].Details);
+            Assert.IsTrue(details.Label.Text.EndsWith(':') && vm.SingleSelectedRow is null
+                && !vm.ShowFilePropertiesCommand.CanExecute(null) && !vm.ShowInExplorerCommand.CanExecute(null),
+                "clearing selection also disables the single-file shell actions");
+
             grid.SelectedItem = vm.Rows[0];
             var relocated = Path.Combine(root, "unsigned", "first.exe");
             vm.Rows[0].Relocate(relocated);
             DrainDispatcher();
-            Assert.IsTrue(header.Text == relocated && details.Text.Contains(relocated), "relocation immediately updates the selected file's header and details");
+            Assert.IsTrue(details.Path.Text == relocated && details.Editor.Text.Contains(relocated), "relocation immediately updates the selected file's header and details");
             nameColumn.Width = new DataGridLength(300);
             checkBox.IsChecked = false;
             DrainDispatcher();
-            Assert.IsTrue(!options.PathAutoWidth && !store.Saved.PathAutoWidth && pathColumn.Width.IsAbsolute
+            Assert.IsTrue(!options.PathAutoWidth && store.Saved.PathAutoWidth && pathColumn.Width.IsAbsolute
                 && pathColumn.Width.Value == 320 && pathColumn.MaxWidth == 600 && nameColumn.Width.Value == 300,
-                "the real checkbox saves bounded path sizing without resetting another column's manual width");
+                "the real checkbox previews bounded path sizing without resetting another column's manual width");
             pathColumn.Width = new DataGridLength(400);
             foreach (var culture in new[] { "de", "en", "zh-Hans" })
             {
@@ -370,7 +364,7 @@ public sealed partial class UiTests
                 options.FitColumnsCommand.Execute(null);
                 DrainDispatcher();
                 Assert.IsTrue(pathColumn.Width.IsAbsolute && pathColumn.Width.Value == 400 && checkBox.Content.ToString() == strings["PathAutoWidth"]
-                    && label.Text == strings["DetailsTitle"],
+                    && details.Label.Text == strings["DetailsTitle"],
                     "language and global fit preserve the opted-out path width and translate the new UI / " + culture);
             }
             options.SelectedColumn = options.Columns.Single(column => column.Id == "Path");
@@ -389,7 +383,7 @@ public sealed partial class UiTests
                 "resetting a saved custom order returns the path to the end");
             vm.ClearCommand.Execute(null);
             DrainDispatcher();
-            Assert.IsTrue(header.Text.Length == 0 && details.Text.Length == 0, "Clear removes the previously selected path and details");
+            Assert.IsTrue(details.Path.Text.Length == 0 && details.Editor.Text.Length == 0, "Clear removes the previously selected path and details");
         }
         finally { settings.Close(); window.Close(); strings.SetCulture("en"); }
     }
@@ -406,8 +400,8 @@ public sealed partial class UiTests
         mover.OnMove = (paths, folder, token) =>
         {
             entered.Set();
-            using var registration = token.Register(release.Set);
-            release.Wait(CancellationToken.None); // Cancellation releases the fake and returns partial results.
+            // A filesystem call already in progress may return only after the user has cancelled.
+            if (!release.Wait(TimeSpan.FromSeconds(10), CancellationToken.None)) throw new TimeoutException("Test move was not released.");
             return paths.Select((path, index) => new FileMoveResult(path,
                 Path.Combine(Path.GetDirectoryName(path)!, folder, Path.GetFileName(path)),
                 index == 0 ? FileMoveOutcome.Moved : token.IsCancellationRequested ? FileMoveOutcome.Cancelled : FileMoveOutcome.TargetExists)).ToArray();
@@ -418,7 +412,7 @@ public sealed partial class UiTests
         app.MainWindow = window;
         var themes = new ThemeService(app);
         ContextMenu? menu = null;
-        FileMoveReportWindow? reportWindow = null;
+        ReportDialog? reportWindow = null;
         var errors = new StringWriter();
         using var listener = new TextWriterTraceListener(errors);
         var bindingSource = PresentationTraceSources.DataBindingSource;
@@ -473,10 +467,18 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.CanMoveSelected && moveItem.IsEnabled && moveItem.Command.CanExecute(moveItem.CommandParameter)
                 && moveItem.Header.ToString() == strings.Format("MoveSelectedMenu", "ohnesig"),
                 "a live move menu remains enabled after language refresh and row recycling");
+            CheckAppearance(menu, themes.CurrentTheme);
+            var image = Assert.IsInstanceOfType<Image>(moveItem.Icon);
+            var drawing = Assert.IsInstanceOfType<DrawingGroup>(Assert.IsInstanceOfType<DrawingImage>(image.Source).Drawing);
+            var folders = drawing.Children.OfType<ImageDrawing>().ToArray();
+            var arrow = drawing.Children.OfType<GeometryDrawing>().Single().Bounds;
+            Assert.HasCount(2, folders);
+            Assert.IsTrue(folders[0].Bounds.Left < arrow.Left && arrow.Right < folders[1].Bounds.Right
+                && arrow.Left <= folders[0].Bounds.Right && arrow.Right >= folders[1].Bounds.Left);
             var hash = first.SHA256;
             InvokeMenuItem(moveItem);
             PumpUntil(() => entered.IsSet);
-            Assert.IsTrue(vm.IsBusy && vm.IsProgressIndeterminate && !vm.CanMoveSelected
+            Assert.IsTrue(vm.IsBusy && vm.ShowWaitIndicator && !vm.CanMoveSelected
                 && !vm.ClearCommand.CanExecute(null) && vm.StatusText.StartsWith(strings["MovingFiles"], StringComparison.Ordinal),
                 "moving runs as a cancellable background job and disables conflicting commands");
             menu.IsOpen = false;
@@ -506,6 +508,8 @@ public sealed partial class UiTests
             vm.MoveSelectedCommand.Execute(null);
             PumpUntil(() => entered.IsSet);
             vm.CancelCommand.Execute(null);
+            Assert.IsTrue(vm.IsBusy && !vm.CancelCommand.CanExecute(null), "the window accepted cancellation while the file operation was blocked");
+            release.Set();
             PumpUntil(() => !vm.IsBusy && reports.Results!.Any(result => result.Outcome == FileMoveOutcome.Cancelled));
             Assert.IsTrue(second.FullPath == Path.Combine(directory, "ohnesig", "second.exe") && vm.Rows[3].FullPath == paths[0]
                 && reports.Results!.Select(result => result.Outcome).SequenceEqual([FileMoveOutcome.Moved, FileMoveOutcome.Cancelled]),
@@ -514,34 +518,45 @@ public sealed partial class UiTests
             var modalOpened = false;
             app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
             {
-                var dialog = app.Windows.OfType<FileMoveReportWindow>().SingleOrDefault(candidate => candidate.IsVisible);
+                var dialog = app.Windows.OfType<ReportDialog>().SingleOrDefault(candidate => candidate.IsVisible);
                 if (dialog == null) return;
                 modalOpened = ReferenceEquals(dialog.Owner, window) && ComponentDispatcher.IsThreadModal && !dialog.ShowInTaskbar;
-                ((Button)dialog.FindName("CloseMoveReportButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ((Button)dialog.FindName("CloseButton")).Command.Execute(null);
             }));
-            new FileMoveReportService().Show(reportResults);
-            Assert.IsTrue(modalOpened && !app.Windows.OfType<FileMoveReportWindow>().Any(candidate => candidate.IsVisible),
+            var showReport = new FileMoveReportService().ShowAsync(reportResults);
+            PumpUntil(() => showReport.IsCompleted);
+            showReport.GetAwaiter().GetResult();
+            Assert.IsTrue(modalOpened && !app.Windows.OfType<ReportDialog>().Any(candidate => candidate.IsVisible),
                 "the real move report service opens an owned modal window and its Close button returns");
-            reportWindow = new FileMoveReportWindow(reportResults) { Owner = window, ShowActivated = false };
+            reportWindow = FileMoveReportService.CreateDialog(reportResults);
+            reportWindow.Owner = window;
+            reportWindow.ShowActivated = false;
             reportWindow.Show();
-            var reportText = (TextBox)reportWindow.FindName("MoveReportText");
+            var reportText = (TextBox)reportWindow.FindName("ReportText");
             Assert.IsTrue(reportText.IsReadOnly && reportText.HorizontalScrollBarVisibility == ScrollBarVisibility.Auto
                 && reportText.VerticalScrollBarVisibility == ScrollBarVisibility.Auto && reportWindow.ResizeMode == ResizeMode.CanResize,
                 "the move report is resizable with selectable read-only text and both scrollbars");
+            reportText.Select(1, 4);
+            Assert.AreEqual(reportText.Text.Substring(1, 4), reportText.SelectedText);
+            Assert.IsFalse(reportWindow.ConfirmCommand.CanExecute(null));
+            Assert.AreEqual(Visibility.Collapsed, ((Button)reportWindow.FindName("ConfirmButton")).Visibility);
+            Assert.AreEqual(Math.Min(960, SystemParameters.WorkArea.Width), reportWindow.Width);
+            Assert.AreEqual(Math.Min(640, SystemParameters.WorkArea.Height), reportWindow.Height);
+
             foreach (var culture in new[] { "de", "en", "zh-Hans" })
             {
                 strings.SetCulture(culture);
                 DrainDispatcher();
                 Assert.IsTrue(reportWindow.Title == strings["MoveReportTitle"] && reportText.Text == FileMoveReport.Format(reportResults, strings)
-                    && ((TextBlock)reportWindow.FindName("MoveSummaryText")).Text == FileMoveReport.Summary(reportResults, strings)
-                    && ((Button)reportWindow.FindName("CloseMoveReportButton")).Content.ToString() == strings["Close"],
+                    && ((TextBlock)reportWindow.FindName("SummaryText")).Text == FileMoveReport.Summary(reportResults, strings)
+                    && ((Button)reportWindow.FindName("CloseButton")).Content.ToString() == strings["Close"],
                     "the existing move report updates title, counts, details and Close together / " + culture);
             }
             foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
             {
                 themes.Apply(theme);
                 DrainDispatcher();
-                Assert.IsTrue(((SolidColorBrush)((TextBlock)reportWindow.FindName("MoveSummaryText")).Foreground).Color
+                Assert.IsTrue(((SolidColorBrush)((TextBlock)reportWindow.FindName("SummaryText")).Foreground).Color
                         == ((SolidColorBrush)app.FindResource("MutedBrush")).Color,
                     "the existing move report follows the current palette / " + theme);
             }
@@ -585,7 +600,7 @@ public sealed partial class UiTests
         try
         {
             window.Show();
-            vm.DropFilesCommand.Execute(new[] { firstPath, secondPath });
+            vm.BrowseCommand.Execute(new[] { firstPath, secondPath });
             PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
             var first = vm.Rows[0];
             var second = vm.Rows[1];
@@ -604,6 +619,7 @@ public sealed partial class UiTests
             menu = OpenMenu(second);
             var properties = MenuFor(menu, vm.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, vm.ShowInExplorerCommand);
+            CheckExplorerIcon(explorer);
             Assert.IsTrue(menu.Items.Count == 4 && ReferenceEquals(properties.Command, vm.ShowFilePropertiesCommand)
                 && ReferenceEquals(explorer.Command, vm.ShowInExplorerCommand), "row menu binds both file commands");
             Assert.IsTrue(ReferenceEquals(vm.SingleSelectedRow, second) && ReferenceEquals(menu.DataContext, vm)
@@ -668,6 +684,8 @@ public sealed partial class UiTests
                     && ReferenceEquals(vm.SingleSelectedRow, second)
                     && MenuFor(menu, vm.ShowInExplorerCommand).IsEnabled && HasNativeTheme(app, theme),
                     "native context menu templates and row commands remain usable after a theme switch / " + theme);
+                CheckHighlight(MenuFor(menu, vm.ShowFilePropertiesCommand), MenuFor(menu, vm.ShowInExplorerCommand));
+                CheckAppearance(menu, theme);
                 menu.IsOpen = false;
             }
 
@@ -691,7 +709,9 @@ public sealed partial class UiTests
             // Exercise only the guards of the real service: no Explorer or property sheet is opened.
             File.Delete(secondPath);
             var native = new FileShellService();
-            Assert.IsTrue(!native.TryShowProperties(secondPath), "real Properties service rejects a file deleted since analysis");
+            var propertiesRequest = native.TryShowPropertiesAsync(secondPath);
+            PumpUntil(() => propertiesRequest.IsCompleted);
+            Assert.IsFalse(propertiesRequest.GetAwaiter().GetResult(), "real Properties service rejects a file deleted since analysis");
             var missing = native.TryShowInExplorerAsync(secondPath);
             PumpUntil(() => missing.IsCompleted);
             Assert.IsTrue(!missing.GetAwaiter().GetResult(), "real Explorer service rejects a file deleted since analysis");
@@ -728,25 +748,6 @@ public sealed partial class UiTests
         }
     }
 
-    private static MenuItem MenuFor(ContextMenu menu, System.Windows.Input.ICommand command) =>
-        menu.Items.OfType<MenuItem>().Single(item => ReferenceEquals(item.Command, command));
-
-    private static void InvokeMenuItem(MenuItem item) =>
-        ((IInvokeProvider)new MenuItemAutomationPeer(item).GetPattern(PatternInterface.Invoke)).Invoke();
-
-    private sealed class RecordingFileShell : IFileShellService
-    {
-        public List<(string Action, string Path)> Requests { get; } = [];
-        public bool Succeed { get; set; } = true;
-        public TaskCompletionSource<bool>? ExplorerCompletion { get; set; }
-        public bool TryShowProperties(string fullPath) { Requests.Add(("properties", fullPath)); return Succeed; }
-        public Task<bool> TryShowInExplorerAsync(string fullPath)
-        {
-            Requests.Add(("explorer", fullPath));
-            return ExplorerCompletion?.Task ?? Task.FromResult(Succeed);
-        }
-    }
-
     private static void CheckAboutDialog(Application app, LocalizationService strings)
     {
         strings.SetCulture("en");
@@ -756,7 +757,13 @@ public sealed partial class UiTests
         using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
         var main = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
         var links = new RecordingExternalLinks();
-        var about = new AboutWindow(links) { ShowActivated = false };
+        var defaults = AboutWindow.Create(links);
+        var about = AboutWindow.Create(links, width: 710);
+        Assert.AreEqual(Math.Min(710, SystemParameters.WorkArea.Width), about.Width);
+        Assert.AreEqual(defaults.Height, about.Height);
+        defaults.Close();
+
+        about.ShowActivated = false;
         var errors = new StringWriter();
         using var listener = new TextWriterTraceListener(errors);
         var bindingSource = PresentationTraceSources.DataBindingSource;
@@ -770,16 +777,17 @@ public sealed partial class UiTests
             var opened = false;
             app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
             {
-                // Exercise the real button and its modal event handler, then close
-                // the dialog without following a link or starting an external process.
-                var dialog = app.Windows.OfType<AboutWindow>().SingleOrDefault(window => window.IsVisible);
+                // Close through the bound button command without following a project link.
+                var dialog = app.Windows.OfType<AboutDialog>().SingleOrDefault(window => window.IsVisible);
                 if (dialog == null) return;
                 opened = ReferenceEquals(dialog.Owner, main) && ComponentDispatcher.IsThreadModal && !dialog.ShowInTaskbar;
-                ((Button)dialog.FindName("CloseAboutButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ((Button)dialog.FindName("CloseAboutButton")).Command.Execute(null);
             }));
             var button = (Button)main.FindName("AboutButton");
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.IsTrue(opened && !app.Windows.OfType<AboutWindow>().Any(window => window.IsVisible),
+            var peer = new ButtonAutomationPeer(button);
+            ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+            PumpUntil(() => opened && !app.Windows.OfType<AboutDialog>().Any(window => window.IsVisible));
+            Assert.IsTrue(opened && !app.Windows.OfType<AboutDialog>().Any(window => window.IsVisible),
                 "the real About button opens an owned modal dialog and its Close button returns to the main window");
 
             var saves = store.SaveCount;
@@ -820,9 +828,9 @@ public sealed partial class UiTests
                     && System.Windows.Automation.AutomationProperties.GetName(button) == expectedTitle,
                     "About title, description, language and accessible button name are localized / " + language.CultureName);
                 var featureKeys = new[] { "AboutFeatureHashes", "AboutFeatureSignatures", "AboutFeatureMetadata", "AboutFeatureFiles", "AboutFeatureExport" };
-                var features = ((StackPanel)about.FindName("FeatureList")).Children.OfType<TextBlock>().ToArray();
+                var features = ((ItemsControl)about.FindName("FeatureList")).Items.Cast<string>().ToArray();
                 Assert.IsTrue(features.Length == featureKeys.Length && features.Zip(featureKeys).All(pair =>
-                        new TextRange(pair.First.ContentStart, pair.First.ContentEnd).Text.Trim() == "• " + strings[pair.Second])
+                        pair.First == strings[pair.Second])
                     && ((TextBlock)about.FindName("EfficiencyText")).Text == strings["AboutEfficiency"]
                     && ((TextBlock)about.FindName("AdditionalReadsText")).Text == strings["AboutAdditionalReads"]
                     && linkError.Text == strings["AboutLinkError"],
@@ -851,10 +859,18 @@ public sealed partial class UiTests
             Assert.IsTrue(scroll.ScrollableHeight > 0 && close.IsVisible
                 && close.TranslatePoint(new Point(0, close.ActualHeight), about).Y <= about.ActualHeight,
                 "About content scrolls at the minimum size while Close stays in the window");
-            close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            close.Command.Execute(null);
             DrainDispatcher();
             Assert.IsTrue(!about.IsVisible && store.SaveCount == saves,
-                "closing About leaves saved preferences unchanged");
+                "viewing About leaves saved preferences unchanged");
+
+            DialogPlacementChecks.Check(main, () =>
+            {
+                var nextOptions = new OptionsViewModel(strings, store, themes);
+                var next = new MainWindow(CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, nextOptions));
+                next.Show();
+                return next;
+            }, () => store.Saved.AboutWindow, () => store.Saved.ShortcutsWindow);
             listener.Flush();
             Assert.IsTrue(errors.ToString().Length == 0, "About produces no WPF binding errors while opening, translating and switching themes");
         }
@@ -965,7 +981,7 @@ public sealed partial class UiTests
             var input = Path.Combine(Path.GetTempPath(), "FileScope-theme-row.bin");
             vm.DropFilesCommand.Execute(new[] { input });
             PumpUntil(() => !vm.IsBusy);
-            vm.SearchText = Path.GetFileName(input);
+            FilterByText(vm, Path.GetFileName(input));
             vm.SelectedRow = vm.Rows.Single();
             options.SelectedColumn = options.Columns.Single(column => column.Id == "SHA256");
             options.MoveLastCommand.Execute(null);
@@ -974,15 +990,16 @@ public sealed partial class UiTests
             DrainDispatcher();
             var grid = (DataGrid)main.FindName("ResultsGrid");
             var statusColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Status");
-            var selector = (ComboBox)settings.FindName("ThemeSelector");
+            OptionsHeaderChecks.CheckLayout(settings, (TabItem)settings.FindName("ExportOptionsTab"));
+            var selector = OptionsHeaderChecks.From(settings).ThemeSelector;
             var columns = (ListBox)settings.FindName("ColumnList");
             var row = vm.Rows.Single();
             var result = row.Result;
             var digest = row.SHA256;
             var calls = analysis.Calls;
             var order = grid.Columns.OrderBy(column => column.DisplayIndex).Select(ColumnLayoutBehavior.GetId).ToArray();
-            var subtitle = VisualChildren(main).OfType<TextBlock>().Single(text => text.Text == strings["Subtitle"]);
-            var hint = VisualChildren(settings).OfType<TextBlock>().Single(text => text.Text == strings["HashFormatHint"]);
+            var subtitle = VisualChildren<TextBlock>(main).Single(text => text.Text == strings["Subtitle"]);
+            var hint = VisualChildren<TextBlock>(settings).Single(text => text.Text == strings["HashFormatHint"]);
             Assert.IsTrue(selector.Items.Count == 2 && ReferenceEquals(selector.SelectedItem, options.SelectedTheme)
                 && options.SelectedTheme.Value == AppTheme.Light, "the real theme selector reflects the initial application appearance");
             foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light, AppTheme.Dark })
@@ -998,8 +1015,8 @@ public sealed partial class UiTests
                 var expectedMuted = theme == AppTheme.Dark ? Color.FromRgb(0xB1, 0xB1, 0xBA) : Color.FromRgb(0x59, 0x65, 0x79);
                 var expectedBadge = theme == AppTheme.Dark ? Color.FromRgb(0xAD, 0xFE, 0xC8) : Color.FromRgb(0xDD, 0xEF, 0xE3);
                 Assert.IsTrue(options.SelectedTheme.Value == theme && themes.CurrentTheme == theme && HasNativeTheme(app, theme)
-                    && store.Saved.Theme == theme.ToString() && store.SaveCount == saves + 1,
-                    "selecting a theme in the real ComboBox applies and saves it immediately / " + theme);
+                    && store.SaveCount == saves,
+                    "selecting a theme in the real ComboBox previews it without a write / " + theme);
                 Assert.IsTrue(((SolidColorBrush)subtitle.Foreground).Color == expectedMuted
                     && ((SolidColorBrush)hint.Foreground).Color == expectedMuted,
                     "existing main and options window text updates through DynamicResource / " + theme);
@@ -1007,7 +1024,7 @@ public sealed partial class UiTests
                 // result row, but reacquire its current visual instead of inspecting
                 // a detached badge whose bindings may already be disconnected.
                 var statusContent = statusColumn.GetCellContent(row);
-                var badge = statusContent == null ? null : VisualChildren(statusContent).OfType<StatusBadge>().SingleOrDefault();
+                var badge = statusContent == null ? null : VisualChildren<StatusBadge>(statusContent).SingleOrDefault();
                 var actualBadge = (badge?.Content as Border)?.Background as SolidColorBrush;
                 var attached = badge != null && ReferenceEquals(Window.GetWindow(badge), main);
                 Assert.IsTrue(badge is { IsLoaded: true, IsVisible: true, Tone: StatusTone.Success }
@@ -1024,6 +1041,8 @@ public sealed partial class UiTests
                     && grid.Columns.OrderBy(column => column.DisplayIndex).Select(ColumnLayoutBehavior.GetId).SequenceEqual(order)
                     && grid.FrozenColumnCount == 2 && grid.EnableRowVirtualization && grid.EnableColumnVirtualization,
                     "repeated switches retain one palette, column order and grid virtualization / " + theme);
+
+                TabHeaderChecks.Check((TabItem)settings.FindName("ExportOptionsTab"));
             }
             Assert.IsTrue(analysis.Calls == calls && ReferenceEquals(row.Result, result) && row.SHA256 == digest
                 && ReferenceEquals(vm.SelectedRow, row) && vm.SearchText == Path.GetFileName(input) && vm.RowsView.Count == 1,
@@ -1033,11 +1052,14 @@ public sealed partial class UiTests
                 options.SelectedLanguage = language;
                 DrainDispatcher();
                 var expected = language.CultureName switch { "de" => "Dunkel", "zh-Hans" => "深色", _ => "Dark" };
-                Assert.IsTrue(VisualChildren(selector).OfType<TextBlock>().Any(text => text.Text == expected)
+                Assert.IsTrue(VisualChildren<TextBlock>(selector).Any(text => text.Text == expected)
                     && System.Windows.Automation.AutomationProperties.GetName(selector) == strings["Group_Theme"]
                     && themes.CurrentTheme == AppTheme.Dark && HasNativeTheme(app, AppTheme.Dark),
                     "the displayed theme label and accessible name follow the language / " + language.CultureName);
             }
+            new OptionsFooterChecks(settings).SaveAndWait();
+            Assert.IsFalse(settings.IsVisible);
+            Assert.AreEqual("Dark", store.Saved.Theme);
             using var reopened = new OptionsViewModel(strings, store, new ThemeService(app));
             var restoredWindow = new OptionsWindow(reopened);
             try
@@ -1045,7 +1067,7 @@ public sealed partial class UiTests
                 restoredWindow.Measure(new Size(730, 740));
                 restoredWindow.Arrange(new Rect(0, 0, 730, 740));
                 DrainDispatcher();
-                Assert.IsTrue(ReferenceEquals(((ComboBox)restoredWindow.FindName("ThemeSelector")).SelectedItem, reopened.SelectedTheme)
+                Assert.IsTrue(ReferenceEquals(OptionsHeaderChecks.From(restoredWindow).ThemeSelector.SelectedItem, reopened.SelectedTheme)
                     && reopened.SelectedTheme.Value == AppTheme.Dark && HasNativeTheme(app, AppTheme.Dark),
                     "a newly created options view and view model restore the saved theme");
             }
@@ -1055,7 +1077,7 @@ public sealed partial class UiTests
         }
         finally
         {
-            settings.Close();
+            if (settings.IsVisible) settings.Close();
             main.Close();
             bindingSource.Listeners.Remove(listener);
             bindingSource.Switch.Level = previousLevel;
@@ -1091,6 +1113,7 @@ public sealed partial class UiTests
             vm.InspectPeHeader = false;
             foreach (var option in vm.ChecksumOptions) option.IsSelected = false;
             vm.OnlineRevocation = false;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
             Assert.IsTrue(store.Saved.Analysis == new AnalysisPreferences { SHA256 = false, InspectCertificates = false },
                 "unchecking options persists immediately before closing the window");
         }
@@ -1108,6 +1131,7 @@ public sealed partial class UiTests
         reopened.OnlineRevocation = true;
         reopened.InspectFileProperties = true;
         reopened.InspectPeHeader = true;
+        PumpUntil(() => reopened.Options.PendingWrites.IsCompleted);
         Assert.IsTrue(store.Saved.Analysis is { MD5: true, SHA1: true, SHA256: true, SHA384: true, SHA512: true,
             InspectCertificates: true, OnlineRevocation: true, InspectFileProperties: true, InspectPeHeader: true } && reopened.CanChooseOnlineRevocation,
             "each checksum, signature and metadata checkbox can be enabled and saved");
@@ -1149,6 +1173,7 @@ public sealed partial class UiTests
                 properties.IsChecked = inspectProperties;
                 pe.IsChecked = inspectPe;
                 DrainDispatcher();
+                PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
                 Assert.IsTrue(vm.InspectFileProperties == inspectProperties && vm.InspectPeHeader == inspectPe
                     && store.Saved.Analysis?.InspectFileProperties == inspectProperties && store.Saved.Analysis.InspectPeHeader == inspectPe,
                     "actual metadata checkbox bindings update and save independent choices");
@@ -1196,6 +1221,14 @@ public sealed partial class UiTests
             PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
             Assert.IsTrue(analysis.Calls == 2 && vm.Rows.All(row => row.State == RowStatus.Completed),
                 "folder command includes subfolders and analyses only new paths");
+            var finished = vm.StatusText;
+            var progress = vm.Progress;
+            var summary = vm.LastRunSummary;
+            picker.Files = [];
+            vm.BrowseCommand.Execute(null);
+            Assert.AreEqual(finished, vm.StatusText, "Dismissing Open preserves the previous analysis summary.");
+            Assert.AreEqual(progress, vm.Progress);
+            Assert.AreSame(summary, vm.LastRunSummary);
             vm.AddFolderCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(analysis.Calls == 2 && vm.Rows.Count == 2, "adding the same folder again skips all duplicates");
@@ -1215,7 +1248,7 @@ public sealed partial class UiTests
             checkbox.IsChecked = true;
             vm.Options.SetColumnOrder(["SHA256", "Name"]);
             vm.Options.SelectedHashFormat = vm.Options.HashFormats.Single(format => format.Value == HashFormat.Base64);
-            vm.SearchText = "no-row-matches";
+            FilterByText(vm, "no-row-matches");
             Assert.IsTrue(vm.RowsView.Count == 0 && vm.ExportCommand.CanExecute(null), "filters never disable export of loaded rows");
             vm.ExportCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);
@@ -1249,6 +1282,9 @@ public sealed partial class UiTests
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(vm.HasError && File.ReadAllText(picker.Destination) == "keep existing",
                 "unsupported export extension reports an error without overwriting a file");
+            var error = vm.LastError;
+            vm.BrowseCommand.Execute(null);
+            Assert.AreEqual(error, vm.LastError, "Dismissing Open preserves the displayed diagnostic.");
             picker.Destination = first;
             vm.ExportCommand.Execute(null);
             PumpUntil(() => !vm.IsBusy);
@@ -1267,9 +1303,8 @@ public sealed partial class UiTests
         finally { optionsWindow.Close(); window.Close(); Directory.Delete(directory, recursive: true); }
     }
 
-    private static void CheckDroppedFolders(LocalizationService strings)
+    private static void CheckDroppedFolders(LocalizationService strings, string directory)
     {
-        var directory = Path.Combine(Path.GetTempPath(), "FileScope-drop-ui-" + Guid.NewGuid().ToString("N"));
         var firstRoot = Path.Combine(directory, "first");
         var nested = Path.Combine(firstRoot, "nested");
         var secondRoot = Path.Combine(directory, "second");
@@ -1297,6 +1332,7 @@ public sealed partial class UiTests
             confirmation.OnConfirm = () => Assert.IsTrue(scanner.Roots.Count == 0 && analysis.Calls == 1
                 && vm.Rows.Single() == existingRow, "folder confirmation precedes all scan, row and analysis work");
             vm.DropFilesCommand.Execute(new[] { firstRoot, direct });
+            PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(confirmation.Calls == 1 && !vm.IsBusy && scanner.Roots.Count == 0
                 && vm.Rows.Single() == existingRow && analysis.Calls == 1,
                 "declining a mixed drop leaves existing rows untouched and adds neither files nor folders");
@@ -1360,6 +1396,7 @@ public sealed partial class UiTests
             {
                 localized.Options.SelectedLanguage = language;
                 localized.DropFilesCommand.Execute(previewRoots);
+                PumpUntil(() => !localized.IsBusy);
                 Assert.IsTrue(localizedConfirmation.Title == strings["DropFoldersTitle"]
                     && !localizedConfirmation.Title.StartsWith('[')
                     && localizedConfirmation.Message.Contains(previewRoots[0], StringComparison.Ordinal)
@@ -1370,7 +1407,7 @@ public sealed partial class UiTests
                     "folder confirmation is localized and bounds the path preview / " + language.CultureName);
             }
         }
-        finally { strings.SetCulture("en"); Directory.Delete(directory, recursive: true); }
+        finally { strings.SetCulture("en"); }
     }
 
     private static void CheckFileOperationCancellation(LocalizationService strings)
@@ -1381,29 +1418,45 @@ public sealed partial class UiTests
         var analysis = new ImmediateAnalysis();
         using (var vm = CreateMainViewModel(analysis, picker, strings, CreateOptions(strings), scanner))
         {
-            vm.BrowseCommand.Execute(null);
-            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1);
-            var existingRow = vm.Rows[0];
-            vm.AddFolderCommand.Execute(null);
-            PumpUntil(() => scanner.Started.Task.IsCompleted);
-            Assert.IsTrue(vm.IsBusy && vm.IsProgressIndeterminate && vm.CancelCommand.CanExecute(null)
-                && !vm.ExportCommand.CanExecute(null) && !vm.BrowseCommand.CanExecute(null)
-                && !vm.ClearCommand.CanExecute(null),
-                "folder scanning is cancellable and disables clear and concurrent file operations");
-            vm.ClearCommand.Execute(null);
-            Assert.IsTrue(vm.IsBusy && vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
-                && vm.CancelCommand.CanExecute(null), "disabled clear leaves the scan and existing rows unchanged");
-            vm.CancelCommand.Execute(null);
-            Assert.IsTrue(vm.IsBusy && !vm.ClearCommand.CanExecute(null), "clear waits for scan cancellation to finish");
-            scanner.Release.TrySetResult();
-            PumpUntil(() => !vm.IsBusy);
-            Assert.IsTrue(vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
-                && existingRow.State == RowStatus.Completed && analysis.Calls == 1
-                && !vm.IsProgressIndeterminate && !vm.HasError && vm.ClearCommand.CanExecute(null),
-                "cancelled scan adds no results, keeps the existing row and enables clear");
-            vm.ClearCommand.Execute(null);
-            Assert.IsTrue(vm.Rows.Count == 0 && vm.ShowEmptyState && !vm.ClearCommand.CanExecute(null),
-                "clear after scan cancellation removes existing rows");
+            var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                window.Show();
+                var total = (ProgressBar)window.FindName("OperationProgress");
+                var wait = (ProgressBar)window.FindName("OperationWaitIndicator");
+                vm.BrowseCommand.Execute(null);
+                PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1);
+                var existingRow = vm.Rows[0];
+                vm.AddFolderCommand.Execute(null);
+                PumpUntil(() => scanner.Started.Task.IsCompleted);
+                Assert.AreEqual(Visibility.Hidden, total.Visibility);
+                Assert.AreEqual(Visibility.Visible, wait.Visibility);
+                Assert.IsTrue(wait.IsIndeterminate);
+                Assert.AreEqual(TaskbarItemProgressState.Indeterminate, window.TaskbarItemInfo.ProgressState);
+                Assert.IsTrue(vm.IsBusy && vm.ShowWaitIndicator && vm.CancelCommand.CanExecute(null)
+                    && !vm.ExportCommand.CanExecute(null) && !vm.BrowseCommand.CanExecute(null)
+                    && !vm.ClearCommand.CanExecute(null),
+                    "folder scanning is cancellable and disables clear and concurrent file operations");
+                vm.ClearCommand.Execute(null);
+                Assert.IsTrue(vm.IsBusy && vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
+                    && vm.CancelCommand.CanExecute(null), "disabled clear leaves the scan and existing rows unchanged");
+                vm.CancelCommand.Execute(null);
+                Assert.IsTrue(vm.IsBusy && !vm.ClearCommand.CanExecute(null), "clear waits for scan cancellation to finish");
+                scanner.Release.TrySetResult();
+                PumpUntil(() => !vm.IsBusy);
+                Assert.AreEqual(Visibility.Hidden, total.Visibility);
+                Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+                Assert.IsFalse(wait.IsIndeterminate);
+                Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
+                Assert.IsTrue(vm.Rows.Count == 1 && ReferenceEquals(vm.Rows[0], existingRow)
+                    && existingRow.State == RowStatus.Completed && analysis.Calls == 1
+                    && !vm.ShowWaitIndicator && !vm.HasError && vm.ClearCommand.CanExecute(null),
+                    "cancelled scan adds no results, keeps the existing row and enables clear");
+                vm.ClearCommand.Execute(null);
+                Assert.IsTrue(vm.Rows.Count == 0 && vm.ShowEmptyState && !vm.ClearCommand.CanExecute(null),
+                    "clear after scan cancellation removes existing rows");
+            }
+            finally { scanner.Release.TrySetResult(); window.Close(); }
         }
         var exporter = new BlockingExporter();
         var exportPicker = new TestPicker { Files = [source], Destination = Path.Combine(Path.GetTempPath(), "FileScope-operation.csv") };
@@ -1427,15 +1480,21 @@ public sealed partial class UiTests
         }
         var intakeAnalysis = new ImmediateAnalysis();
         using var intake = CreateMainViewModel(intakeAnalysis, new EmptyPicker(), strings, CreateOptions(strings));
+        FileRowViewModel[] preparedRows = [];
+        DispatcherOperation? cancel = null;
+        intake.Rows.CollectionChanged += (_, _) => cancel ??= Dispatcher.CurrentDispatcher.InvokeAsync(() =>
+        {
+            Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
+            preparedRows = intake.Rows.ToArray();
+            Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
+                "chunked intake enables cancel and disables clear");
+            intake.ClearCommand.Execute(null);
+            CollectionAssert.AreEqual(preparedRows, intake.Rows.ToArray());
+            intake.CancelCommand.Execute(null);
+        }, DispatcherPriority.Input);
         intake.DropFilesCommand.Execute(Enumerable.Range(0, 300).Select(index => source + index).ToArray());
-        Assert.IsTrue(intake.IsBusy && intake.Rows.Count is > 0 and < 300, "large intake yields while preparing rows");
-        var preparedRows = intake.Rows.ToArray();
-        Assert.IsTrue(!intake.ClearCommand.CanExecute(null) && intake.CancelCommand.CanExecute(null),
-            "chunked intake enables cancel and disables clear");
-        intake.ClearCommand.Execute(null);
-        Assert.IsTrue(intake.IsBusy && intake.Rows.SequenceEqual(preparedRows) && intake.CancelCommand.CanExecute(null),
-            "disabled clear leaves chunked intake and prepared rows unchanged");
-        intake.CancelCommand.Execute(null);
+        PumpUntil(() => cancel?.Task.IsCompleted == true);
+        cancel!.Task.GetAwaiter().GetResult();
         PumpUntil(() => !intake.IsBusy);
         Assert.IsTrue(intake.Rows.SequenceEqual(preparedRows) && intake.Rows.All(row => row.State == RowStatus.Cancelled)
             && intakeAnalysis.Calls == 0 && !intake.HasError && intake.ClearCommand.CanExecute(null),
@@ -1493,7 +1552,7 @@ public sealed partial class UiTests
         {
             void AwaitFinished(int count)
             {
-                PumpUntil(() => vm.HasError || (!vm.IsBusy && vm.Rows.Count == count
+                PumpUntil(() => vm.HasError || (!vm.IsBusy && !vm.IsFiltering && vm.Rows.Count == count
                     && vm.Rows.All(r => r.State == RowStatus.Completed)));
                 Assert.IsTrue(!vm.HasError, "file intake completes without a view error: " + vm.LastError);
             }
@@ -1509,7 +1568,7 @@ public sealed partial class UiTests
                 "multi-file drop skips repeated paths without losing new files");
 
             vm.RowsView.MoveCurrentTo(vm.Rows[0]);
-            vm.SearchText = "FileScope-intake";
+            FilterByText(vm, "FileScope-intake");
             vm.RowsView.SortDescriptions.Add(new SortDescription(
                 nameof(FileRowViewModel.FileName), ListSortDirection.Descending));
             picker.Files = [second, third];
@@ -1519,7 +1578,7 @@ public sealed partial class UiTests
                 && ((FileRowViewModel)vm.RowsView.GetItemAt(0)).FullPath == third,
                 "file picker adds files to a filtered, sorted view");
 
-            vm.SearchText = "no-file-matches-this-filter";
+            FilterByText(vm, "no-file-matches-this-filter");
             vm.DropFilesCommand.Execute(new[] { fourth });
             AwaitFinished(4);
             Assert.IsTrue(vm.RowsView.Count == 0 && vm.Rows.Single(r => r.FullPath == fourth).SHA256 == HashValue(ChecksumAlgorithm.SHA256),
@@ -1533,6 +1592,58 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.RowsView.Count == 1, "the same file can be dropped again after clear");
         }
         finally { viewNotifications.CollectionChanged -= readView; }
+    }
+
+    private static void CheckCatalogIntake(LocalizationService strings)
+    {
+        var directory = Directory.CreateTempSubdirectory("FileScope-catalog-intake-");
+        try
+        {
+            var missing = Path.Combine(directory.FullName, "missing.CAT");
+            var backup = Path.Combine(directory.FullName, "backup.cat.bak");
+            var member = Path.Combine(directory.FullName, "member.bin");
+            File.WriteAllText(member, "sample");
+
+            var picker = new TestPicker { Files = [missing, backup, member] };
+            var store = new MemoryPreferences();
+            var service = new FileScope.Core.Services.FileAnalysisService(
+                new FileScope.Core.Checksums.StreamChecksumService(new FileScope.Core.Checksums.ChecksumStrategyFactory()),
+                new FileScope.Core.Signatures.WindowsAuthenticodeInspector());
+            using var vm = CreateMainViewModel(service, picker, strings, new OptionsViewModel(strings, store, new RecordingThemeService()));
+            var window = new MainWindow(vm);
+            window.Show();
+            var check = (CheckBox)window.FindName("InspectCatalogsCheckBox");
+            Assert.IsFalse(vm.InspectCatalogs);
+            vm.InspectCertificates = false;
+            check.IsChecked = true;
+            PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
+            Assert.IsTrue(vm.CanChooseOnlineRevocation && store.Saved.Analysis!.InspectCatalogs);
+
+            vm.IntakePattern = @"\.bin$";
+            vm.BrowseCommand.Execute(null);
+            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1 && vm.Rows[0].State == RowStatus.Completed);
+            var row = vm.Rows.Single();
+            Assert.AreEqual(member, row.FullPath);
+            Assert.AreEqual(SignatureStatus.NotChecked, row.SignatureState);
+            StringAssert.Contains(row.CatalogDetails, missing);
+            Assert.DoesNotContain(backup, row.CatalogDetails);
+            vm.ClearCommand.Execute(null);
+            picker.Files = [member];
+            vm.BrowseCommand.Execute(null);
+            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 1 && vm.Rows[0].State == RowStatus.Completed);
+            Assert.IsTrue(vm.Rows[0].Result!.Catalogs!.IndexComplete);
+            Assert.IsFalse(vm.Rows[0].CatalogDetails.Contains(missing));
+
+            vm.ClearCommand.Execute(null);
+            picker.Files = [missing];
+            vm.BrowseCommand.Execute(null);
+            PumpUntil(() => !vm.IsBusy && vm.ClearCommand.CanExecute(null));
+            Assert.IsEmpty(vm.Rows);
+            vm.ClearCommand.Execute(null);
+            Assert.IsFalse(vm.ClearCommand.CanExecute(null));
+            window.Close();
+        }
+        finally { directory.Delete(true); }
     }
 
     private static void CheckIntakeFilter(LocalizationService strings)
@@ -1606,14 +1717,19 @@ public sealed partial class UiTests
 
             var direct = Path.Combine(root, "direct.dll");
             var beforeDrop = analysis.Calls;
-            vm.DropFilesCommand.Execute(new[] { root, direct, excluded });
-            PumpUntil(() => !vm.IsBusy);
-            Assert.IsTrue(!vm.HasError && confirmation.Calls == 1 && scanner.Roots.Count == 2
-                && vm.Rows.Select(row => row.FullPath).ToHashSet().SetEquals([child, direct])
-                && analysis.Calls == beforeDrop + 1,
-                "mixed folder/file drops use one intake filter and still deduplicate admitted paths");
-            Assert.IsTrue(vm.StatusText.Contains(strings.Format("IntakeExcludedSummary", 2), StringComparison.Ordinal),
-                "mixed drops report excluded direct files and discovered files together");
+            var notes = Path.Combine(nested, "notes.txt");
+            foreach (var folders in new[] { new[] { root, nested }, new[] { nested, root } })
+            {
+                scanner.Directories.Clear();
+                vm.DropFilesCommand.Execute(new[] { folders[0], folders[1], direct, excluded, notes, Path.Combine(nested, ".", "notes.txt") });
+                PumpUntil(() => !vm.IsBusy);
+                CollectionAssert.AreEquivalent(new[] { root, nested }, scanner.Directories);
+                Assert.IsTrue(!vm.HasError && vm.Rows.Select(row => row.FullPath).ToHashSet().SetEquals([child, direct])
+                    && analysis.Calls == beforeDrop + 1,
+                    "each directory is listed once, independent of the selection order");
+                Assert.Contains(strings.Format("IntakeExcludedSummary", 2), vm.StatusText,
+                    "a file excluded both directly and through a folder counts once");
+            }
 
             vm.IntakePattern = @"\.exe$";
             var existing = vm.Rows.ToArray();
@@ -1724,12 +1840,15 @@ public sealed partial class UiTests
     private static void CheckBufferedProgress(LocalizationService strings)
     {
         strings.SetCulture("en");
-        var analysis = new ControlledProgressAnalysis();
+        var releaseSecondFile = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var analysis = new ControlledProgressAnalysis(releaseSecondFile.Task);
         using var vm = CreateMainViewModel(analysis, new EmptyPicker(), strings, CreateOptions(strings));
         vm.OnlineRevocation = true;
-        vm.SignatureFilterOption = vm.SignatureFilters.Single(option => option.Value == SignatureFilter.NoSignature);
+        vm.InspectCatalogs = true;
+        vm.SignatureFilterOption = vm.SignatureFilters.Single(option =>
+            option.Value.Group is { IsCatalog: false, Status: SignatureStatus.NoEmbeddedSignature });
         vm.RowsView.SortDescriptions.Add(new SortDescription(nameof(FileRowViewModel.FileName), ListSortDirection.Ascending));
-        var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+        var window = new MainWindow(vm) { Width = 1080, ShowActivated = false, ShowInTaskbar = false };
         var wrongThread = false;
         var notifications = 0;
         var ownerThread = Environment.CurrentManagedThreadId;
@@ -1743,8 +1862,26 @@ public sealed partial class UiTests
             window.Show();
             var grid = (DataGrid)window.FindName("ResultsGrid");
             var filters = (Grid)window.FindName("FiltersPanel");
-            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), "buffer-b.bin"), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
+            var meter = (ProgressBar)window.FindName("OperationProgress");
+            var wait = (ProgressBar)window.FindName("OperationWaitIndicator");
+            var statusText = (TextBlock)window.FindName("OperationStatusText");
+            var currentFile = (TextBlock)window.FindName("OperationFileText");
+            window.UpdateLayout();
+            Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.AreEqual(0d, wait.DesiredSize.Width);
+            Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
+            var idleHeight = meter.DesiredSize.Height;
+            Assert.IsGreaterThan(0.0, idleHeight, "The idle progress row reserves its height.");
+
+            var longName = "buffer-b" + new string('x', 200) + ".bin";
+            vm.DropFilesCommand.Execute(new[] { Path.Combine(Path.GetTempPath(), longName), Path.Combine(Path.GetTempPath(), "buffer-a.bin") });
             PumpUntil(() => analysis.Started.Task.IsCompleted && vm.Rows[0].State == RowStatus.Running);
+            window.UpdateLayout();
+            Assert.AreEqual(Visibility.Visible, meter.Visibility);
+            Assert.IsFalse(meter.IsIndeterminate);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.AreEqual(idleHeight, meter.DesiredSize.Height);
             Assert.IsTrue(!filters.IsEnabled && !grid.CanUserSortColumns && !vm.ResetFiltersCommand.CanExecute(null),
                 "filter controls and sorting pause during analysis");
             Assert.IsTrue(vm.StatusText.Contains(strings["OpeningFile"], StringComparison.Ordinal),
@@ -1759,6 +1896,9 @@ public sealed partial class UiTests
             Assert.IsTrue(vm.SearchText.Length == 0 && vm.StateFilter.Value == null, "programmatic filter changes cannot force mid-batch refreshes");
             for (var i = 1; i <= 20000; i++) analysis.Progress!.Report(new AnalysisProgress(AnalysisStage.Reading, i, 40000));
             PumpUntil(() => vm.Progress > 0 && vm.Rows[0].Stage == AnalysisStage.Reading);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+            Assert.AreEqual(vm.Progress / 100, window.TaskbarItemInfo.ProgressValue, 0.00001);
             Assert.IsTrue(notifications < 100 && !wrongThread && analysis.WorkerThread != ownerThread,
                 "progress bursts coalesce into UI-thread updates while analysis runs off the dispatcher");
             Assert.IsTrue(vm.StatusText.Contains(strings["Reading"], StringComparison.Ordinal) && resets == 0,
@@ -1769,28 +1909,62 @@ public sealed partial class UiTests
             analysis.Progress.Report(new AnalysisProgress(AnalysisStage.ReadingPeHeader, 40000, 40000));
             PumpUntil(() => vm.Rows[0].Stage == AnalysisStage.ReadingPeHeader);
             Assert.IsTrue(vm.StatusText.Contains(strings["ReadingPeHeader"], StringComparison.Ordinal), "EXE headers have their own visible phase");
-            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingSignature, 40000, 40000));
-            PumpUntil(() => vm.IsCheckingSignature);
-            Assert.IsTrue(vm.IsProgressIndeterminate && vm.StatusText.Contains(strings["CheckingSignatureOnline"], StringComparison.Ordinal)
-                && vm.Rows[0].StateText == strings["CheckingSignatureOnline"],
-                "native signature checking explicitly includes online revocation without inventing network percentage progress");
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            var beforeTrust = meter.Value;
+            Assert.AreEqual(47.5d, beforeTrust, "The first of two files has reached the existing 95 % inspection milestone.");
+            foreach (var stage in new[] { AnalysisStage.CheckingSignature, AnalysisStage.CheckingCatalogs })
+            {
+                analysis.Progress.Report(new AnalysisProgress(stage, 40000, 40000));
+                PumpUntil(() => vm.Rows[0].Stage == stage);
+                window.UpdateLayout();
+                Assert.AreEqual(Visibility.Visible, wait.Visibility);
+                Assert.IsTrue(wait.IsIndeterminate);
+                Assert.AreEqual(115d, wait.ActualWidth);
+                Assert.AreEqual(8d, wait.ActualHeight);
+                var endOfText = statusText.TranslatePoint(new Point(statusText.ActualWidth, 0), window).X;
+                var left = wait.TranslatePoint(new Point(), window).X;
+                Assert.AreEqual(8d, left - endOfText, 1d, "The activity indicator immediately follows the status text.");
+                Assert.IsTrue(currentFile.TranslatePoint(new Point(), window).X >= left + wait.ActualWidth);
+                Assert.IsGreaterThan(0d, currentFile.ActualWidth);
+                Assert.AreEqual(Visibility.Visible, meter.Visibility);
+                Assert.IsFalse(meter.IsIndeterminate);
+                Assert.AreEqual(beforeTrust, meter.Value);
+                Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+                Assert.AreEqual(beforeTrust / 100, window.TaskbarItemInfo.ProgressValue, 0.00001);
+                var expected = strings[stage == AnalysisStage.CheckingSignature ? "CheckingSignatureOnline" : "CheckingCatalogsOnline"];
+                Assert.Contains(expected, vm.StatusText);
+                Assert.AreEqual(expected, vm.Rows[0].StateText);
+            }
             analysis.Release.SetResult();
+            PumpUntil(() => vm.Rows[1].State == RowStatus.Running);
+            Assert.AreEqual(AnalysisStage.OpeningFile, vm.Rows[1].Stage);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.IsFalse(wait.IsIndeterminate);
+            Assert.AreEqual(50d, meter.Value);
+            Assert.AreEqual(TaskbarItemProgressState.Normal, window.TaskbarItemInfo.ProgressState);
+            Assert.AreEqual(0.5d, window.TaskbarItemInfo.ProgressValue);
+            releaseSecondFile.SetResult();
             PumpUntil(() => !vm.IsBusy);
             Assert.IsTrue(vm.Rows.All(row => row.State == RowStatus.Completed) && vm.Progress == 100 && vm.CurrentFile.Length == 0,
                 "batch completion flushes all results and final progress immediately");
-            Assert.IsTrue(resets == 1 && vm.RowsView.Count == 2 && ReferenceEquals(vm.RowsView.GetItemAt(0), vm.Rows[1])
-                && filters.IsEnabled && grid.CanUserSortColumns,
-                "completion applies the existing filter and sort once and restores the controls");
+            Assert.AreEqual(TaskbarItemProgressState.None, window.TaskbarItemInfo.ProgressState);
+            Assert.AreEqual(1, resets, "Completion refreshes the filtered view once.");
+            Assert.AreEqual(2, vm.RowsView.Count);
+            Assert.AreSame(vm.Rows[1], vm.RowsView.GetItemAt(0), "The existing file-name sort resumes.");
+            Assert.IsTrue(filters.IsEnabled && grid.CanUserSortColumns, "Completion restores the filter and sort controls.");
             var status = vm.StatusText;
-            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.Reading, 1, 40000));
+            analysis.Progress.Report(new AnalysisProgress(AnalysisStage.CheckingCatalogs, 40000, 40000));
             DrainDispatcher();
-            Assert.IsTrue(vm.Progress == 100 && vm.StatusText == status && !vm.IsProgressIndeterminate,
+            Assert.AreEqual(Visibility.Hidden, meter.Visibility);
+            Assert.AreEqual(Visibility.Collapsed, wait.Visibility);
+            Assert.IsFalse(wait.IsIndeterminate);
+            Assert.IsTrue(vm.Progress == 100 && vm.StatusText == status && !vm.ShowWaitIndicator,
                 "late reports cannot revive a finished batch or its indeterminate indicator");
         }
-        finally { analysis.Release.TrySetResult(); window.Close(); }
+        finally { analysis.Release.TrySetResult(); releaseSecondFile.TrySetResult(); window.Close(); }
     }
 
-    private sealed class ControlledProgressAnalysis : IFileAnalysisService
+    private sealed class ControlledProgressAnalysis(Task? releaseSecondFile = null) : IFileAnalysisService
     {
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1805,6 +1979,10 @@ public sealed partial class UiTests
                 WorkerThread = Environment.CurrentManagedThreadId;
                 Started.SetResult();
                 await Release.Task.WaitAsync(cancellationToken);
+            }
+            else if (releaseSecondFile is not null)
+            {
+                await releaseSecondFile.WaitAsync(cancellationToken);
             }
             return Result(path, options);
         }
@@ -1828,7 +2006,7 @@ public sealed partial class UiTests
         PumpUntil(() => !vm.IsBusy);
         Assert.IsTrue(vm.LastRunSummary is { ProcessedFiles: 1, TotalBytes: 3, UnknownSizeFiles: 0 } && vm.Rows.Count == 4,
             "a later batch counts only newly analyzed files and excludes duplicate paths");
-        vm.SearchText = Input("clean");
+        FilterByText(vm, Input("clean"));
         vm.ReanalyseCommand.Execute(null);
         PumpUntil(() => !vm.IsBusy);
         Assert.IsTrue(vm.LastRunSummary is { ProcessedFiles: 4, TotalBytes: 9, UnknownSizeFiles: 1 },
@@ -1906,7 +2084,7 @@ public sealed partial class UiTests
             multi.SelectedSignature = multi.Signatures[0];
             DrainDispatcher();
             Assert.IsTrue(vm.DiagnosticRowCount == 3, "selecting a clean signature removes only that row from the diagnostic count");
-            vm.SearchText = Input("clean");
+            FilterByText(vm, Input("clean"));
             DrainDispatcher();
             Assert.IsTrue(vm.RowsView.Count == 1 && vm.DiagnosticRowCount == 3 && diagnostic.Visibility == Visibility.Visible,
                 "filtering diagnostic rows out does not hide their column or status hint");
@@ -2007,10 +2185,10 @@ public sealed partial class UiTests
             DrainDispatcher();
             Assert.IsTrue(vm.RowsView.Count == 1 && analysis.Calls == calls, "selecting a warning restores the row without reanalysis");
             vm.ResetFiltersCommand.Execute(null);
-            vm.SearchText = "Second publisher";
+            FilterByText(vm, "Second publisher");
             Assert.IsTrue(vm.RowsView.Count == 1, "search sees the selected certificate");
             combo.SelectedItem = row.Signatures[0];
-            DrainDispatcher();
+            PumpUntil(() => !vm.IsFiltering);
             Assert.IsTrue(vm.RowsView.Count == 0, "search refreshes after dropdown selection");
             vm.ResetFiltersCommand.Execute(null);
             combo.DataContext = vm.Rows.Single(r => !r.HasMultipleSignatures);
@@ -2048,9 +2226,9 @@ public sealed partial class UiTests
         Assert.IsTrue(vm.RowsView.Count == Enum.GetValues<SignatureStatus>().Length - 1
             && vm.RowsView.Cast<FileRowViewModel>().All(row => row.SignatureState != SignatureStatus.Valid),
             "except-valid excludes only valid and includes unsigned, unchecked, unsupported and failed signatures");
-        vm.SearchText = nameof(SignatureStatus.CheckFailed);
+        FilterByText(vm, nameof(SignatureStatus.CheckFailed));
         Assert.IsTrue(vm.RowsView.Count == 1, "except-valid combines with text search");
-        vm.SearchText = "";
+        FilterByText(vm, "");
         vm.SignatureFilterOption = vm.SignatureFilters.Single(filter => filter.Value == SignatureFilter.Attention);
         Assert.IsTrue(vm.RowsView.Count == Enum.GetValues<SignatureStatus>().Length - 3,
             "existing attention filter continues to omit unsigned and unchecked files");
@@ -2083,6 +2261,7 @@ public sealed partial class UiTests
                 window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => !window.IsVisible);
                 closed = true;
                 Assert.IsTrue(store.Saved.Window is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2,
@@ -2128,6 +2307,7 @@ public sealed partial class UiTests
                 if (minimize) window.WindowState = WindowState.Minimized;
                 DrainDispatcher();
                 window.Close();
+                PumpUntil(() => options.PendingWrites.IsCompleted);
                 closed = true;
                 Assert.IsTrue(store.Saved.OptionsWindow is { } saved && saved.Maximized == maximize
                     && Math.Abs(saved.Width - width) < 2 && Math.Abs(saved.Height - height) < 2
@@ -2155,57 +2335,97 @@ public sealed partial class UiTests
         }
     }
 
-    private static void CheckOptionsFooter(LocalizationService strings)
+    private static void CheckCancelOptions(Application app, LocalizationService strings)
     {
-        strings.SetCulture("en");
         var store = new MemoryPreferences();
-        using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
-        var window = new OptionsWindow(options) { ShowActivated = false };
+        var themes = new RecordingThemeService();
+        var options = new OptionsViewModel(strings, store, themes);
+        using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+        var main = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
 
         try
         {
-            window.Show();
-            var root = (Grid)window.Content;
-            var close = (Button)window.FindName("CloseOptionsButton");
-            var error = (TextBlock)window.FindName("SettingsErrorText");
-            var messages = (FrameworkElement)error.Parent;
-            var sizes = new[] { new Size(window.Width, window.Height), new Size(window.MinWidth, window.MinHeight) };
+            main.Show();
+            DrainDispatcher();
+            var grid = (DataGrid)main.FindName("ResultsGrid");
+            var column = grid.Columns.Single(value => ColumnLayoutBehavior.GetId(value) == "Name");
+            column.Width = new DataGridLength(274);
+            var peer = new ButtonAutomationPeer((Button)main.FindName("OptionsButton"));
+            var invoke = (IInvokeProvider)peer.GetPattern(PatternInterface.Invoke);
 
-            foreach (var size in sizes)
+            foreach (var useCancelButton in new[] { true, false })
             {
-                window.Width = size.Width;
-                window.Height = size.Height;
-
-                foreach (var culture in new[] { "de", "en", "zh-Hans" })
+                var closed = false;
+                var previewApplied = false;
+                app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
                 {
-                    strings.SetCulture(culture);
-
-                    foreach (var failSave in new[] { false, true })
+                    var dialog = app.Windows.OfType<OptionsWindow>().SingleOrDefault(window => window.IsVisible);
+                    if (dialog == null) return;
+                    try
                     {
-                        // Exercise the actual error binding through a failed save,
-                        // then clear it again on the next successful save.
-                        store.FailSave = failSave;
-                        options.PathAutoWidth = !options.PathAutoWidth;
+                        var selector = OptionsHeaderChecks.From(dialog).ThemeSelector;
+                        selector.SelectedItem = options.Themes.Single(theme => theme.Value == AppTheme.Dark);
+                        options.FitColumnsCommand.Execute(null);
                         DrainDispatcher();
-                        window.UpdateLayout();
-
-                        var closeBounds = close.TransformToAncestor(root).TransformBounds(new Rect(close.RenderSize));
-                        var messageBounds = messages.TransformToAncestor(root).TransformBounds(new Rect(messages.RenderSize));
-
-                        Assert.IsTrue(close.IsVisible && close.ActualWidth >= close.MinWidth
-                            && closeBounds.Left >= 0 && closeBounds.Right <= root.ActualWidth + 1
-                            && messageBounds.Right <= closeBounds.Left && closeBounds.Bottom <= root.ActualHeight + 1
-                            && error.IsVisible == failSave && error.Text == (failSave ? strings["SettingsSaveError"] : ""),
-                            $"options messages leave Close fully visible / {culture} / {size.Width}x{size.Height} / save error: {failSave}");
+                        previewApplied = themes.CurrentTheme == AppTheme.Dark && column.Width.IsAuto;
+                        if (useCancelButton) new OptionsFooterChecks(dialog).Cancel.Command.Execute(null);
                     }
-                }
+                    finally
+                    {
+                        if (dialog.IsVisible) dialog.Close();
+                        closed = true;
+                    }
+                }));
+
+                invoke.Invoke();
+                PumpUntil(() => closed);
+                Assert.IsTrue(previewApplied);
+                Assert.AreEqual(AppTheme.Light, themes.CurrentTheme);
+                Assert.IsTrue(column.Width.IsAbsolute);
+                Assert.AreEqual(274d, column.Width.Value);
+                Assert.AreEqual("Light", store.Saved.Theme);
             }
         }
-        finally
+        finally { main.Close(); }
+    }
+
+    private static void CheckOptionsFooter(LocalizationService strings)
+    {
+        var store = new MemoryPreferences();
+        using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
+
+        foreach (var minimum in new[] { false, true })
+        foreach (var culture in strings.Languages)
         {
-            store.FailSave = false;
-            window.Close();
-            strings.SetCulture("en");
+            strings.SetCulture(culture.CultureName);
+            var window = new OptionsWindow(options) { ShowActivated = false };
+            if (minimum) { window.Width = window.MinWidth; window.Height = window.MinHeight; }
+            try
+            {
+                window.Show();
+                var footer = new OptionsFooterChecks(window);
+                Assert.AreEqual(Visibility.Collapsed, footer.Error.Visibility);
+
+                options.PathAutoWidth = !options.PathAutoWidth;
+                store.FailSave = true;
+                footer.SaveAndWait();
+                DrainDispatcher();
+                window.UpdateLayout();
+
+                Assert.IsTrue(window.IsVisible && footer.Error.IsVisible);
+                Assert.AreEqual(strings["SettingsSaveError"], footer.Error.Text);
+                footer.CheckLayout(strings);
+
+                store.FailSave = false;
+                footer.SaveAndWait();
+                Assert.IsFalse(window.IsVisible || options.HasSettingsError);
+                Assert.AreEqual(options.PathAutoWidth, store.Saved.PathAutoWidth);
+            }
+            finally
+            {
+                store.FailSave = false;
+                if (window.IsVisible) window.Close();
+            }
         }
     }
 
@@ -2265,7 +2485,7 @@ public sealed partial class UiTests
             DrainDispatcher();
             var grid = (DataGrid)window.FindName("ResultsGrid");
             var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
-            var button = VisualChildren(grid).OfType<Button>().Single(b =>
+            var button = VisualChildren<Button>(grid).Single(b =>
                 b.Command == DataGrid.SelectAllCommand && ReferenceEquals(b.TemplatedParent, viewer));
             var binding = BindingOperations.GetBinding(button, FrameworkElement.WidthProperty)!;
             Assert.IsTrue(binding.Converter is not null && ReferenceEquals(binding.Source, grid)
@@ -2338,6 +2558,7 @@ public sealed partial class UiTests
     {
         using var vm = CreateMainViewModel(new MultipleSignatureAnalysis(), new EmptyPicker(), strings, CreateOptions(strings));
         vm.InspectCertificates = true;
+        vm.InspectCatalogs = true;
         var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
         var trace = PresentationTraceSources.DataBindingSource;
         var previousLevel = trace.Switch.Level;
@@ -2355,8 +2576,8 @@ public sealed partial class UiTests
             var first = vm.Rows.Single(row => row.FileName == "multi.exe");
             var second = vm.Rows.Single(row => row.FileName == "single.exe");
             var columns = grid.Columns.OfType<DataGridTemplateColumn>().ToArray();
-            Assert.IsTrue(columns.Length == 3 && columns.All(column => column is CellBoundTemplateColumn),
-                "all three production template columns use cell-bound presenters");
+            Assert.IsTrue(columns.Length == 4 && columns.All(column => column is CellBoundTemplateColumn),
+                "all four production template columns use cell-bound presenters");
 
             // Call the framework's generation hook without attaching its result.
             // This deliberately separates creation from attachment; a regular
@@ -2395,12 +2616,12 @@ public sealed partial class UiTests
                 "editing generation preserves the base column's fallback to the display template");
             BindingOperations.ClearBinding(editingPresenter, ContentPresenter.ContentProperty);
 
-            vm.SearchText = "no-matching-template-row";
+            FilterByText(vm, "no-matching-template-row");
             DrainDispatcher();
             Assert.IsTrue(grid.Items.Count == 0, "filtering can detach all template cells");
             vm.InspectCertificates = false;
             DrainDispatcher();
-            vm.SearchText = "";
+            FilterByText(vm, "");
             vm.InspectCertificates = true;
             DrainDispatcher();
             Assert.IsTrue(columns.All(column => DisplaysRow(column, second)) && columns.All(column => DisplaysRow(column, first)),
@@ -2419,11 +2640,13 @@ public sealed partial class UiTests
                 if (column.GetCellContent(row) is not ContentPresenter content || !ReferenceEquals(content.Content, row)) return false;
                 return ColumnLayoutBehavior.GetId(column) switch
                 {
-                    "Status" => VisualChildren(content).OfType<StatusBadge>().Any(badge =>
+                    "Status" => VisualChildren<StatusBadge>(content).Any(badge =>
                         ReferenceEquals(badge.DataContext, row) && badge.Text == row.StateText),
-                    "Signature" => VisualChildren(content).OfType<StatusBadge>().Any(badge =>
+                    "Signature" => VisualChildren<StatusBadge>(content).Any(badge =>
                         ReferenceEquals(badge.DataContext, row) && badge.Text == row.SignatureText),
-                    "SignatureChoice" => VisualChildren(content).OfType<ComboBox>().Any(box =>
+                    "Catalog" => VisualChildren<StatusBadge>(content).Select(badge => new SignatureBadgeItem(badge.Text, badge.Tone))
+                        .SequenceEqual(row.CatalogBadges),
+                    "SignatureChoice" => VisualChildren<ComboBox>(content).Any(box =>
                         ReferenceEquals(box.ItemsSource, row.Signatures) && ReferenceEquals(box.SelectedItem, row.SelectedSignature)),
                     _ => false
                 };
@@ -2476,16 +2699,6 @@ public sealed partial class UiTests
                 "both native scrollbars retain functional scroll commands after scaling");
         }
         finally { window.Close(); }
-    }
-
-    private static IEnumerable<DependencyObject> VisualChildren(DependencyObject parent)
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            yield return child;
-            foreach (var descendant in VisualChildren(child)) yield return descendant;
-        }
     }
 
     private sealed class OffsetProbe : DependencyObject
@@ -2576,17 +2789,17 @@ public sealed partial class UiTests
             }
             vm.Options.SelectedLanguage = originalLanguage;
             DrainDispatcher();
-            var selector = (ComboBox)optionsWindow.FindName("HashFormatSelector");
+            var selector = OptionsHeaderChecks.From(optionsWindow).HashFormatSelector;
             selector.SelectedIndex = vm.Options.HashFormats.ToList().FindIndex(option => option.Value == HashFormat.Base64);
             DrainDispatcher();
             var expected = Convert.ToBase64String(Convert.FromHexString(HashValue(ChecksumAlgorithm.SHA256)));
             Assert.IsTrue(vm.Rows.All(row => row.SHA256 == expected && row.Details.Contains(expected)),
                 "format dropdown updates existing grid values and details");
             Assert.IsTrue(analysis.Calls == analysisCalls, "switching format performs no new analysis");
-            vm.SearchText = expected;
+            FilterByText(vm, expected);
             Assert.IsTrue(vm.RowsView.Count == 2, "formatted digests are searchable");
             selector.SelectedIndex = vm.Options.HashFormats.ToList().FindIndex(option => option.Value == HashFormat.HexUpper);
-            DrainDispatcher();
+            PumpUntil(() => !vm.IsFiltering);
             Assert.IsTrue(vm.RowsView.Count == 0, "active filters refresh after a representation change");
             vm.ResetFiltersCommand.Execute(null);
             Assert.IsTrue(vm.Rows.Select(row => row.Result).Zip(results).All(pair => ReferenceEquals(pair.First, pair.Second)),
@@ -2622,26 +2835,9 @@ public sealed partial class UiTests
         }
     }
 
-    private static void DrainDispatcher()
-    {
-        var frame = new DispatcherFrame();
-        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-            new Action(() => frame.Continue = false));
-        Dispatcher.PushFrame(frame);
-    }
-    private static void PumpUntil(Func<bool> condition)
-    {
-        if (condition()) { DrainDispatcher(); return; }
-        var clock = Stopwatch.StartNew();
-        var frame = new DispatcherFrame();
-        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
-        timer.Tick += (_, _) => { if (condition() || clock.Elapsed > TimeSpan.FromSeconds(10)) frame.Continue = false; };
-        timer.Start();
-        try { Dispatcher.PushFrame(frame); }
-        finally { timer.Stop(); }
-        if (!condition()) throw new TimeoutException("UI check timed out.");
-        DrainDispatcher();
-    }
+    private static void DrainDispatcher() => WpfTestHost.DrainLayout();
+
+    private static void PumpUntil(Func<bool> condition) => WpfTestHost.PumpUntil(condition);
 
     private sealed class EmptyPicker : IFilePickerService
     {
@@ -2656,7 +2852,7 @@ public sealed partial class UiTests
         IFileMoveService? fileMover = null, IFileMoveReportService? moveReports = null) =>
         new(analysis, picker, strings, options, scanner ?? new FolderScanner(),
             exporter ?? new ResultExporter([new CsvExportStrategy(), new JsonExportStrategy()]), confirmation ?? new TestConfirmation(),
-            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports());
+            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 
     private sealed class RecordingFileMover : IFileMoveService
     {
@@ -2666,7 +2862,7 @@ public sealed partial class UiTests
         public int ThreadId { get; private set; }
         public Func<IReadOnlyList<string>, string, CancellationToken, IReadOnlyList<FileMoveResult>>? OnMove { get; set; }
         public IReadOnlyList<FileMoveResult> MoveToSubfolder(IReadOnlyList<string> sources, string folderName,
-            IReadOnlySet<string> listedPaths, CancellationToken cancellationToken = default)
+            IReadOnlySet<string> listedPaths, FileMoveVerification? verification, FileOperationJournal? journal, CancellationToken cancellationToken = default)
         {
             Sources = sources.ToArray();
             Folder = folderName;
@@ -2681,10 +2877,11 @@ public sealed partial class UiTests
     {
         public IReadOnlyList<FileMoveResult>? Results { get; private set; }
         public int ThreadId { get; private set; }
-        public void Show(IReadOnlyList<FileMoveResult> results)
+        public Task ShowAsync(IReadOnlyList<FileMoveResult> results, FileOperationJournal? journal = null)
         {
             Results = results;
             ThreadId = Environment.CurrentManagedThreadId;
+            return Task.CompletedTask;
         }
     }
 
@@ -2708,10 +2905,14 @@ public sealed partial class UiTests
     private sealed class RecordingFolderScanner : IFolderScanner
     {
         public List<string> Roots { get; } = [];
-        public FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default)
+        public List<string> Directories { get; } = [];
+        public FolderScanResult Scan(string folderPath, CancellationToken cancellationToken = default) =>
+            Scan(folderPath, null, cancellationToken);
+
+        public FolderScanResult Scan(string folderPath, ISet<string>? completedDirectories, CancellationToken cancellationToken)
         {
             Roots.Add(folderPath);
-            return new FolderScanner().Scan(folderPath, cancellationToken);
+            return new FolderScanner().Scan(folderPath, null, Directories.Add, completedDirectories, cancellationToken);
         }
     }
 
@@ -2811,6 +3012,7 @@ public sealed partial class UiTests
             IProgress<AnalysisProgress>? progress = null, CancellationToken cancellationToken = default)
         {
             Calls++;
+            if (Path.GetExtension(path).Equals(".bin", StringComparison.OrdinalIgnoreCase)) return Task.FromResult(Result(path, options));
             var time = new DateTimeOffset(2024, 1, 2, 3, 4, 5, TimeSpan.Zero);
             var certificate = new CertificateInfo("First publisher", "Subject", "Issuer", "01", "00FF", "00FF",
                 time.AddYears(-1), time.AddYears(1), "sha256RSA");

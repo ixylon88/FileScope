@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MenuTitle" xml:space="preserve">
+    <value>Menu</value>
+  </data>
+  <data name="OptionsTitle" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="DetailsTitle" xml:space="preserve">
+    <value>Selected file · full details / copy:</value>
+  </data>
+  <data name="DetailsHint" xml:space="preserve">
+    <value>Select a table row. The details are selectable and can be copied with Ctrl+C.</value>
+  </data>
+  <data name="OriginTitle" xml:space="preserve">
+    <value>File origin (Zone.Identifier)</value>
+  </data>
+  <data name="OriginUnreadable" xml:space="preserve">
+    <value>The origin information could not be read.</value>
+  </data>
+  <data name="OriginTooLarge" xml:space="preserve">
+    <value>The origin information exceeds the 1 MiB display limit.</value>
+  </data>
+  <data name="AboutButton" xml:space="preserve">
+    <value>About…</value>
+  </data>
+  <data name="ShortcutsButton" xml:space="preserve">
+    <value>Shortcuts…</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Group_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Group_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="AllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="Column_Status" xml:space="preserve">
+    <value>Analysis</value>
+  </data>
+  <data name="Row_Cancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="OnlineRevocation" xml:space="preserve">
+    <value>Online revocation check</value>
+  </data>
+  <data name="ShortcutsTitle" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="ShortcutsTip" xml:space="preserve">
+    <value>Show keyboard shortcuts (F1)</value>
+  </data>
+  <data name="ShortcutsHint" xml:space="preserve">
+    <value>Table shortcuts apply while the results table has keyboard focus. In text fields, the usual text shortcuts apply.</value>
+  </data>
+  <data name="FileMoveHelpHeading" xml:space="preserve">
+    <value>Moving files</value>
+  </data>
+  <data name="FileMoveLockHelp" xml:space="preserve">
+    <value>If Windows reports a file lock, the app records the affected path and continues with the next file without an automatic retry.</value>
+  </data>
+  <data name="FileMoveVolumeHelp" xml:space="preserve">
+    <value>In general, moving a file to another volume means copying it first, then removing the source. If removal fails, both copies can remain.</value>
+  </data>
+  <data name="ShortcutsGroupActions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="ShortcutsGroupNavigation" xml:space="preserve">
+    <value>Navigate the table</value>
+  </data>
+  <data name="ShortcutsGroupSelection" xml:space="preserve">
+    <value>Select and copy</value>
+  </data>
+  <data name="ShortcutsCloseHint" xml:space="preserve">
+    <value>Esc or Enter closes this overview.</value>
+  </data>
+  <data name="ShortcutCancelKeys" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="ShortcutCancelAction" xml:space="preserve">
+    <value>Cancel the current operation</value>
+  </data>
+  <data name="ShortcutHelpKeys" xml:space="preserve">
+    <value>F1</value>
+  </data>
+  <data name="ShortcutHelpAction" xml:space="preserve">
+    <value>Show this overview</value>
+  </data>
+  <data name="ShortcutTableEndsKeys" xml:space="preserve">
+    <value>Ctrl+Home / Ctrl+End</value>
+  </data>
+  <data name="ShortcutTableEndsAction" xml:space="preserve">
+    <value>First / last cell in the table</value>
+  </data>
+  <data name="ShortcutPageKeys" xml:space="preserve">
+    <value>Page Up / Page Down</value>
+  </data>
+  <data name="ShortcutPageAction" xml:space="preserve">
+    <value>Page up / down through the results</value>
+  </data>
+  <data name="ShortcutRowEndsKeys" xml:space="preserve">
+    <value>Home / End</value>
+  </data>
+  <data name="ShortcutRowEndsAction" xml:space="preserve">
+    <value>First / last cell in the current row</value>
+  </data>
+  <data name="ShortcutRowsKeys" xml:space="preserve">
+    <value>↑ / ↓</value>
+  </data>
+  <data name="ShortcutRowsAction" xml:space="preserve">
+    <value>Previous / next row</value>
+  </data>
+  <data name="ShortcutSelectAllKeys" xml:space="preserve">
+    <value>Ctrl+A</value>
+  </data>
+  <data name="ShortcutSelectAllAction" xml:space="preserve">
+    <value>Select all rows in the current view</value>
+  </data>
+  <data name="ShortcutExtendKeys" xml:space="preserve">
+    <value>Shift+↑ / Shift+↓</value>
+  </data>
+  <data name="ShortcutExtendAction" xml:space="preserve">
+    <value>Extend the row selection</value>
+  </data>
+  <data name="ShortcutCopyKeys" xml:space="preserve">
+    <value>Ctrl+C</value>
+  </data>
+  <data name="ShortcutCopyAction" xml:space="preserve">
+    <value>Copy selected rows with column headers, or selected text in the file details</value>
+  </data>
+  <data name="AllSignatures" xml:space="preserve">
+    <value>All signature results</value>
+  </data>
+  <data name="Filter_Valid" xml:space="preserve">
+    <value>Valid signatures</value>
+  </data>
+  <data name="Filter_ExceptValid" xml:space="preserve">
+    <value>All except valid signatures</value>
+  </data>
+  <data name="Filter_Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="SignatureResultsLabel" xml:space="preserve">
+    <value>Signature status</value>
+  </data>
+  <data name="SignatureSource_Embedded" xml:space="preserve">
+    <value>Embedded</value>
+  </data>
+  <data name="SignatureSource_Catalog" xml:space="preserve">
+    <value>Catalog</value>
+  </data>
+  <data name="SignatureSource_Both" xml:space="preserve">
+    <value>Both sources</value>
+  </data>
+  <data name="ScopedSignatureFilter" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="SignatureFilterLabel" xml:space="preserve">
+    <value>Embedded signature</value>
+  </data>
+  <data name="ResetFilters" xml:space="preserve">
+    <value>Reset filters</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="AboutFeatures" xml:space="preserve">
+    <value>At a glance</value>
+  </data>
+  <data name="AboutProject" xml:space="preserve">
+    <value>Project and license</value>
+  </data>
+  <data name="AboutRepository" xml:space="preserve">
+    <value>Open the FileScope repository</value>
+  </data>
+  <data name="AboutLicenseOnline" xml:space="preserve">
+    <value>MIT license (online)</value>
+  </data>
+  <data name="AboutLicenseText" xml:space="preserve">
+    <value>MIT license and copyright (offline)</value>
+  </data>
+  <data name="AboutLinkError" xml:space="preserve">
+    <value>The link could not be opened in the default browser. The full license is also available below without an internet connection.</value>
+  </data>
+  <data name="AboutCredits" xml:space="preserve">
+    <value>Developed jointly by ixylon88 and ChatGPT, with mutual code review.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Signature_NotChecked" xml:space="preserve">
+    <value>Not checked</value>
+  </data>
+  <data name="Signature_ValidOnline" xml:space="preserve">
+    <value>Valid · online revocation</value>
+  </data>
+  <data name="Signature_ValidOffline" xml:space="preserve">
+    <value>Valid · cached revocation</value>
+  </data>
+  <data name="Signature_NoEmbeddedSignature" xml:space="preserve">
+    <value>No embedded signature</value>
+  </data>
+  <data name="Signature_InvalidSignature" xml:space="preserve">
+    <value>Invalid signature / digest</value>
+  </data>
+  <data name="Signature_Untrusted" xml:space="preserve">
+    <value>Not trusted</value>
+  </data>
+  <data name="Signature_Expired" xml:space="preserve">
+    <value>Certificate time invalid</value>
+  </data>
+  <data name="Signature_Revoked" xml:space="preserve">
+    <value>Certificate revoked</value>
+  </data>
+  <data name="Signature_RevocationUnknown" xml:space="preserve">
+    <value>Revocation status unknown</value>
+  </data>
+  <data name="Signature_UnsupportedFormat" xml:space="preserve">
+    <value>Signature format unsupported</value>
+  </data>
+  <data name="Signature_UnsupportedPlatform" xml:space="preserve">
+    <value>Requires Windows</value>
+  </data>
+  <data name="Signature_CheckFailed" xml:space="preserve">
+    <value>Signature check failed</value>
+  </data>
+  <data name="NoCatalog" xml:space="preserve">
+    <value>No matching catalog found</value>
+  </data>
+  <data name="CatalogUnsigned" xml:space="preserve">
+    <value>Unsigned catalog</value>
+  </data>
+  <data name="Incomplete" xml:space="preserve">
+    <value>Catalog lookup incomplete</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>Registered catalog</value>
+  </data>
+  <data name="Loose" xml:space="preserve">
+    <value>Supplied catalog</value>
+  </data>
+  <data name="Column_Catalog" xml:space="preserve">
+    <value>Catalog signature</value>
+  </data>
+  <data name="Group_HashFormat" xml:space="preserve">
+    <value>Hash display</value>
+  </data>
+  <data name="HashFormatHint" xml:space="preserve">
+    <value>Changes the display of file hashes and certificate fingerprints without analysing files again.</value>
+  </data>
+  <data name="HashFormat_HexUpper" xml:space="preserve">
+    <value>Hex · uppercase</value>
+  </data>
+  <data name="HashFormat_HexLower" xml:space="preserve">
+    <value>Hex · lowercase</value>
+  </data>
+  <data name="HashFormat_HexColon" xml:space="preserve">
+    <value>Hex · colon-separated</value>
+  </data>
+  <data name="HashFormat_Base64" xml:space="preserve">
+    <value>Base64</value>
+  </data>
+  <data name="HashFormat_Base64Url" xml:space="preserve">
+    <value>Base64url · no padding</value>
+  </data>
+  <data name="PathAutoWidth" xml:space="preserve">
+    <value>Size the path column automatically</value>
+  </data>
+  <data name="PathAutoWidthHint" xml:space="preserve">
+    <value>Allow the full path width. When off, the column has a bounded width that you can adjust with the mouse.</value>
+  </data>
+  <data name="FilePropertiesMenu" xml:space="preserve">
+    <value>Properties</value>
+  </data>
+  <data name="ShowInExplorerMenu" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="FilePropertiesError" xml:space="preserve">
+    <value>Windows could not open the properties of “{0}”. The file may have been moved or deleted, or access may be denied.</value>
+  </data>
+  <data name="FileExplorerError" xml:space="preserve">
+    <value>Windows could not show “{0}” in Explorer. The file may have been moved or deleted, or access may be denied.</value>
+  </data>
+  <data name="SingleFileActionHint" xml:space="preserve">
+    <value>Select exactly one file for this action.</value>
+  </data>
+  <data name="ShortcutContextMenuKeys" xml:space="preserve">
+    <value>Shift+F10 / Menu key</value>
+  </data>
+  <data name="ShortcutContextMenuAction" xml:space="preserve">
+    <value>Open the row context menu</value>
+  </data>
+  <data name="SettingsSaveError" xml:space="preserve">
+    <value>The settings could not be saved.</value>
+  </data>
+  <data name="OptionsPreviewHint" xml:space="preserve">
+    <value>Changes are previewed immediately. Save keeps these changes. Cancel restores the settings from when this dialog opened.</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>Options…</value>
+  </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>Previous file operation</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>Operation started on {0:g}. Moved: {1} · Outcome unclear: {2} · Not started: {3} · Skipped: {4}. Review the unclear entries before starting another operation.</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>Move confirmed</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>Outcome unclear</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>Not started</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>Dismiss report</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>Show again next time</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>The operation journal could not be processed. Check the listed files before starting another operation.
+{0}
+{1}</value>
+  </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>Open file operations</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>Reports available: {0}. Select the operation you want to inspect.</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · Files: {1} · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>Open report</value>
+  </data>
+  <data name="Error_NotFound" xml:space="preserve">
+    <value>File not found</value>
+  </data>
+  <data name="Error_PathNotFound" xml:space="preserve">
+    <value>Path not found</value>
+  </data>
+  <data name="FactoryDefaults" xml:space="preserve">
+    <value>Factory defaults</value>
+  </data>
+  <data name="FactoryDefaultsHint" xml:space="preserve">
+    <value>Reset all user settings to their factory defaults.</value>
+  </data>
+  <data name="RestoreFactorySettings" xml:space="preserve">
+    <value>Restore factory defaults…</value>
+  </data>
+  <data name="ResetSettings" xml:space="preserve">
+    <value>Reset settings</value>
+  </data>
+  <data name="ConfirmFactoryReset" xml:space="preserve">
+    <value>Reset all saved settings for this application to their first-run values?</value>
+  </data>
+  <data name="ExplorerMenuTitle" xml:space="preserve">
+    <value>Context menu</value>
+  </data>
+  <data name="ExplorerRegisteredProgram" xml:space="preserve">
+    <value>Registered program</value>
+  </data>
+  <data name="ExplorerRegistrationUnavailable" xml:space="preserve">
+    <value>The registered command is incomplete or its program cannot be found.</value>
+  </data>
+  <data name="ExplorerUseThisCopy" xml:space="preserve">
+    <value>Use this copy for Explorer</value>
+  </data>
+  <data name="ExplorerMenuHint" xml:space="preserve">
+    <value>Show this command in File Explorer for selected files and folders in this Windows account. Choose Save to apply the change.</value>
+  </data>
+  <data name="ExplorerMenuError" xml:space="preserve">
+    <value>The Explorer context menu could not be updated. {0}</value>
+  </data>
+  <data name="ExplorerSelectionError" xml:space="preserve">
+    <value>Could not receive the Explorer selection. {0}</value>
+  </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="CrashClosing" xml:space="preserve">
+    <value>{0} encountered an error and must close. Analysis only reads your files. File operations you already confirmed may have been carried out.</value>
+  </data>
+  <data name="CrashOpenReport" xml:space="preserve">
+    <value>Open the full error report in Notepad?</value>
+  </data>
+  <data name="CrashDumpFailed" xml:space="preserve">
+    <value>The memory dump could not be completed.</value>
+  </data>
+  <data name="CrashReportFailed" xml:space="preserve">
+    <value>The error report could not be saved.</value>
+  </data>
+  <data name="CrashEditorFailed" xml:space="preserve">
+    <value>The editor could not be opened.</value>
+  </data>
+</root>

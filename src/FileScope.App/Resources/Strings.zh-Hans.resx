@@ -132,9 +132,6 @@
   <data name="Group_Certificates" xml:space="preserve">
     <value>签名与证书</value>
   </data>
-  <data name="Group_Language" xml:space="preserve">
-    <value>语言</value>
-  </data>
   <data name="AddFiles" xml:space="preserve">
     <value>添加文件…</value>
   </data>
@@ -153,9 +150,6 @@
   <data name="ClearTip" xml:space="preserve">
     <value>清空所有行和筛选条件（Ctrl+L）。如正在分析，将先取消分析。</value>
   </data>
-  <data name="Cancel" xml:space="preserve">
-    <value>取消</value>
-  </data>
   <data name="CancelTip" xml:space="preserve">
     <value>取消当前批次（Esc），保留已完成的结果。</value>
   </data>
@@ -163,16 +157,13 @@
     <value>检查嵌入式签名</value>
   </data>
   <data name="InspectCertificatesTip" xml:space="preserve">
-    <value>验证主要 Authenticode 签名并读取签名证书。不分析目录签名或 PDF 签名。</value>
-  </data>
-  <data name="OnlineRevocation" xml:space="preserve">
-    <value>在线吊销检查</value>
+    <value>验证嵌入式 Authenticode 签名及其证书。</value>
   </data>
   <data name="OnlineRevocationTip" xml:space="preserve">
     <value>允许 Windows 联系证书颁发机构获取证书链及吊销信息；否则仅使用本地缓存，并明确显示未知的吊销状态。</value>
   </data>
   <data name="CertificateScope" xml:space="preserve">
-    <value>主要 Authenticode 签名 · 默认使用本地缓存</value>
+    <value>嵌入式签名和目录匹配分别显示。吊销检查默认使用本地缓存。</value>
   </data>
   <data name="SearchLabel" xml:space="preserve">
     <value>搜索文件、校验和或证书</value>
@@ -183,23 +174,8 @@
   <data name="StateFilterLabel" xml:space="preserve">
     <value>分析状态</value>
   </data>
-  <data name="SignatureFilterLabel" xml:space="preserve">
-    <value>签名状态</value>
-  </data>
-  <data name="ResetFilters" xml:space="preserve">
-    <value>重置筛选</value>
-  </data>
   <data name="AllStates" xml:space="preserve">
     <value>全部状态</value>
-  </data>
-  <data name="AllSignatures" xml:space="preserve">
-    <value>全部签名结果</value>
-  </data>
-  <data name="Filter_Valid" xml:space="preserve">
-    <value>有效签名</value>
-  </data>
-  <data name="Filter_Attention" xml:space="preserve">
-    <value>需要关注</value>
   </data>
   <data name="ResultsLabel" xml:space="preserve">
     <value>文件分析结果</value>
@@ -216,12 +192,6 @@
   <data name="NoMatches" xml:space="preserve">
     <value>没有符合当前筛选条件的文件。</value>
   </data>
-  <data name="DetailsTitle" xml:space="preserve">
-    <value>所选文件 · 完整详情 / 复制：</value>
-  </data>
-  <data name="DetailsHint" xml:space="preserve">
-    <value>选择表格中的一行。可选择详情文本并按 Ctrl+C 复制。</value>
-  </data>
   <data name="ProgressLabel" xml:space="preserve">
     <value>分析进度</value>
   </data>
@@ -230,9 +200,6 @@
   </data>
   <data name="OpenTitle" xml:space="preserve">
     <value>选择要分析的文件</value>
-  </data>
-  <data name="AllFiles" xml:space="preserve">
-    <value>所有文件</value>
   </data>
   <data name="Ready" xml:space="preserve">
     <value>就绪 · 请选择检查项目并拖入文件。</value>
@@ -279,53 +246,14 @@
   <data name="Row_Failed" xml:space="preserve">
     <value>错误</value>
   </data>
-  <data name="Row_Cancelled" xml:space="preserve">
-    <value>已取消</value>
-  </data>
-  <data name="Signature_NotChecked" xml:space="preserve">
-    <value>未检查</value>
-  </data>
-  <data name="Signature_ValidOnline" xml:space="preserve">
-    <value>有效 · 在线吊销检查</value>
-  </data>
-  <data name="Signature_ValidOffline" xml:space="preserve">
-    <value>有效 · 缓存吊销检查</value>
-  </data>
-  <data name="Signature_NoEmbeddedSignature" xml:space="preserve">
-    <value>无嵌入式签名</value>
-  </data>
-  <data name="Signature_InvalidSignature" xml:space="preserve">
-    <value>签名或摘要无效</value>
-  </data>
-  <data name="Signature_Untrusted" xml:space="preserve">
-    <value>不受信任</value>
-  </data>
-  <data name="Signature_Expired" xml:space="preserve">
-    <value>证书有效期无效</value>
-  </data>
-  <data name="Signature_Revoked" xml:space="preserve">
-    <value>证书已吊销</value>
-  </data>
-  <data name="Signature_RevocationUnknown" xml:space="preserve">
-    <value>吊销状态未知</value>
-  </data>
-  <data name="Signature_UnsupportedFormat" xml:space="preserve">
-    <value>不支持此签名格式</value>
-  </data>
-  <data name="Signature_UnsupportedPlatform" xml:space="preserve">
-    <value>需要 Windows</value>
-  </data>
-  <data name="Signature_CheckFailed" xml:space="preserve">
-    <value>签名检查失败</value>
+  <data name="Error_SourceChanged" xml:space="preserve">
+    <value>文件自分析后已更改。请重新分析。</value>
   </data>
   <data name="Error_InvalidPath" xml:space="preserve">
     <value>文件路径无效</value>
   </data>
   <data name="Error_DirectoryNotSupported" xml:space="preserve">
     <value>请添加文件，而不是文件夹</value>
-  </data>
-  <data name="Error_NotFound" xml:space="preserve">
-    <value>找不到文件</value>
   </data>
   <data name="Error_AccessDenied" xml:space="preserve">
     <value>访问被拒绝</value>
@@ -338,9 +266,6 @@
   </data>
   <data name="Column_Name" xml:space="preserve">
     <value>文件名</value>
-  </data>
-  <data name="Column_Status" xml:space="preserve">
-    <value>分析</value>
   </data>
   <data name="Column_Size" xml:space="preserve">
     <value>大小（字节）</value>
@@ -387,15 +312,6 @@
   <data name="Column_Diagnostic" xml:space="preserve">
     <value>诊断详情</value>
   </data>
-  <data name="OptionsTitle" xml:space="preserve">
-    <value>选项</value>
-  </data>
-  <data name="Group_HashFormat" xml:space="preserve">
-    <value>哈希显示格式</value>
-  </data>
-  <data name="HashFormatHint" xml:space="preserve">
-    <value>切换文件哈希值和证书指纹的显示格式，无需重新分析文件。</value>
-  </data>
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>列顺序</value>
   </data>
@@ -420,32 +336,8 @@
   <data name="FitColumns" xml:space="preserve">
     <value>自动调整列宽</value>
   </data>
-  <data name="OptionsSavedHint" xml:space="preserve">
-    <value>更改立即生效，并会保存到下次启动。</value>
-  </data>
-  <data name="Close" xml:space="preserve">
-    <value>关闭</value>
-  </data>
   <data name="SettingsLoadError" xml:space="preserve">
     <value>无法读取已保存的选项，正在使用默认值。</value>
-  </data>
-  <data name="SettingsSaveError" xml:space="preserve">
-    <value>选项已在当前会话中生效，但无法保存到下次启动。</value>
-  </data>
-  <data name="HashFormat_HexUpper" xml:space="preserve">
-    <value>十六进制 · 大写</value>
-  </data>
-  <data name="HashFormat_HexLower" xml:space="preserve">
-    <value>十六进制 · 小写</value>
-  </data>
-  <data name="HashFormat_HexColon" xml:space="preserve">
-    <value>十六进制 · 冒号分隔</value>
-  </data>
-  <data name="HashFormat_Base64" xml:space="preserve">
-    <value>Base64</value>
-  </data>
-  <data name="HashFormat_Base64Url" xml:space="preserve">
-    <value>Base64url · 无填充</value>
   </data>
   <data name="Column_SignatureChoice" xml:space="preserve">
     <value>选择签名</value>
@@ -579,6 +471,9 @@
   <data name="ExportSourceConflict" xml:space="preserve">
     <value>请选择其他文件名：导出文件不能覆盖已分析的源文件。</value>
   </data>
+  <data name="ExportDestinationChanged" xml:space="preserve">
+    <value>导出目标已发生变化。请重新选择文件名。</value>
+  </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>正在导出结果…</value>
   </data>
@@ -605,9 +500,6 @@
   </data>
   <data name="IntakeCancelled" xml:space="preserve">
     <value>已取消添加文件。已添加的行可重新分析。</value>
-  </data>
-  <data name="Filter_ExceptValid" xml:space="preserve">
-    <value>除有效签名外的全部</value>
   </data>
   <data name="CsvDelimiterLabel" xml:space="preserve">
     <value>CSV 分隔符</value>
@@ -651,35 +543,17 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="RunSummaryUnknownSizes" xml:space="preserve">
     <value>{0:N0} 个文件的大小未知。</value>
   </data>
-  <data name="Theme_Light" xml:space="preserve">
-    <value>浅色</value>
-  </data>
-  <data name="Theme_Dark" xml:space="preserve">
-    <value>深色</value>
-  </data>
-  <data name="Group_Theme" xml:space="preserve">
-    <value>主题</value>
-  </data>
-  <data name="AboutButton" xml:space="preserve">
-    <value>关于</value>
-  </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>关于 FileScope</value>
   </data>
-  <data name="AboutVersion" xml:space="preserve">
-    <value>版本</value>
-  </data>
   <data name="AboutDescription" xml:space="preserve">
     <value>分析 Windows 文件，无需运行文件。</value>
-  </data>
-  <data name="AboutFeatures" xml:space="preserve">
-    <value>功能概览</value>
   </data>
   <data name="AboutFeatureHashes" xml:space="preserve">
     <value>计算 MD5、SHA-1、SHA-256、SHA-384 和 SHA-512 校验和。</value>
   </data>
   <data name="AboutFeatureSignatures" xml:space="preserve">
-    <value>验证嵌入式 Authenticode 签名，支持多重签名和可选的在线吊销检查。</value>
+    <value>验证嵌入式 Authenticode 签名和目录签名，并可选择联机检查证书吊销状态。</value>
   </data>
   <data name="AboutFeatureMetadata" xml:space="preserve">
     <value>读取文件大小、修改时间、版本信息以及 PE / Win16 NE 文件头。</value>
@@ -698,36 +572,6 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   </data>
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>文件头、版本和签名检查可能需要额外读取。Windows 也可能访问其他相关资源。</value>
-  </data>
-  <data name="AboutProject" xml:space="preserve">
-    <value>项目与许可证</value>
-  </data>
-  <data name="AboutRepository" xml:space="preserve">
-    <value>打开 FileScope 代码仓库</value>
-  </data>
-  <data name="AboutLicenseOnline" xml:space="preserve">
-    <value>MIT 许可证（在线）</value>
-  </data>
-  <data name="AboutLicenseText" xml:space="preserve">
-    <value>MIT 许可证与版权声明（离线）</value>
-  </data>
-  <data name="AboutLinkError" xml:space="preserve">
-    <value>无法在默认浏览器中打开链接。下方也提供完整许可证文本，无需连接互联网。</value>
-  </data>
-  <data name="AboutCredits" xml:space="preserve">
-    <value>由 ixylon88 与 ChatGPT 共同开发，并相互审查代码。</value>
-  </data>
-  <data name="FilePropertiesMenu" xml:space="preserve">
-    <value>属性</value>
-  </data>
-  <data name="ShowInExplorerMenu" xml:space="preserve">
-    <value>在文件资源管理器中显示</value>
-  </data>
-  <data name="FilePropertiesError" xml:space="preserve">
-    <value>Windows 无法打开“{0}”的属性。文件可能已被移动或删除，或者访问被拒绝。</value>
-  </data>
-  <data name="FileExplorerError" xml:space="preserve">
-    <value>Windows 无法在文件资源管理器中显示“{0}”。文件可能已被移动或删除，或者访问被拒绝。</value>
   </data>
   <data name="OpeningFile" xml:space="preserve">
     <value>正在打开文件…</value>
@@ -774,6 +618,12 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="MoveOutcome_SourceMissing" xml:space="preserve">
     <value>失败：未找到源文件</value>
   </data>
+  <data name="MoveOutcome_SourceChanged" xml:space="preserve">
+    <value>已跳过。文件自分析后已更改，请重新分析。</value>
+  </data>
+  <data name="MoveOutcome_SourceUnverified" xml:space="preserve">
+    <value>已跳过。无法确认文件仍为分析时的版本。</value>
+  </data>
   <data name="MoveOutcome_SourceLink" xml:space="preserve">
     <value>已跳过：源文件是符号链接或其他重解析点</value>
   </data>
@@ -819,38 +669,8 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>检查失败</value>
   </data>
-  <data name="PathAutoWidth" xml:space="preserve">
-    <value>自动调整路径列宽度</value>
-  </data>
-  <data name="PathAutoWidthHint" xml:space="preserve">
-    <value>启用时允许显示完整路径宽度。关闭后列宽受限，可用鼠标调整。</value>
-  </data>
-  <data name="SingleFileActionHint" xml:space="preserve">
-    <value>此操作需要仅选中一个文件。</value>
-  </data>
-  <data name="ShortcutsTitle" xml:space="preserve">
-    <value>键盘快捷键</value>
-  </data>
-  <data name="ShortcutsButton" xml:space="preserve">
-    <value>快捷键</value>
-  </data>
-  <data name="ShortcutsTip" xml:space="preserve">
-    <value>查看键盘快捷键（F1）</value>
-  </data>
-  <data name="ShortcutsHint" xml:space="preserve">
-    <value>表格快捷键在结果表格获得键盘焦点时生效。在文本框中使用常规文本快捷键。</value>
-  </data>
-  <data name="ShortcutsGroupActions" xml:space="preserve">
-    <value>操作</value>
-  </data>
-  <data name="ShortcutsGroupNavigation" xml:space="preserve">
-    <value>表格导航</value>
-  </data>
-  <data name="ShortcutsGroupSelection" xml:space="preserve">
-    <value>选择与复制</value>
-  </data>
-  <data name="ShortcutsCloseHint" xml:space="preserve">
-    <value>按 Esc 或 Enter 关闭此窗口。</value>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope 将每个文件移到同一卷上按签名状态命名的子文件夹中，并保留已有的目标文件。如果结果不明，请先检查源文件夹和目标文件夹，再重试。</value>
   </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Ctrl+O</value>
@@ -863,66 +683,6 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   </data>
   <data name="ShortcutClearAction" xml:space="preserve">
     <value>在没有任务运行时清空结果与筛选条件</value>
-  </data>
-  <data name="ShortcutCancelKeys" xml:space="preserve">
-    <value>Esc</value>
-  </data>
-  <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>取消当前操作</value>
-  </data>
-  <data name="ShortcutHelpKeys" xml:space="preserve">
-    <value>F1</value>
-  </data>
-  <data name="ShortcutHelpAction" xml:space="preserve">
-    <value>打开此快捷键列表</value>
-  </data>
-  <data name="ShortcutTableEndsKeys" xml:space="preserve">
-    <value>Ctrl+Home / Ctrl+End</value>
-  </data>
-  <data name="ShortcutTableEndsAction" xml:space="preserve">
-    <value>跳到表格的第一个/最后一个单元格</value>
-  </data>
-  <data name="ShortcutPageKeys" xml:space="preserve">
-    <value>Page Up / Page Down</value>
-  </data>
-  <data name="ShortcutPageAction" xml:space="preserve">
-    <value>向上/向下翻一页</value>
-  </data>
-  <data name="ShortcutRowEndsKeys" xml:space="preserve">
-    <value>Home / End</value>
-  </data>
-  <data name="ShortcutRowEndsAction" xml:space="preserve">
-    <value>跳到当前行的第一个/最后一个单元格</value>
-  </data>
-  <data name="ShortcutRowsKeys" xml:space="preserve">
-    <value>↑ / ↓</value>
-  </data>
-  <data name="ShortcutRowsAction" xml:space="preserve">
-    <value>上一行/下一行</value>
-  </data>
-  <data name="ShortcutSelectAllKeys" xml:space="preserve">
-    <value>Ctrl+A</value>
-  </data>
-  <data name="ShortcutSelectAllAction" xml:space="preserve">
-    <value>选中当前视图中的所有行</value>
-  </data>
-  <data name="ShortcutExtendKeys" xml:space="preserve">
-    <value>Shift+↑ / Shift+↓</value>
-  </data>
-  <data name="ShortcutExtendAction" xml:space="preserve">
-    <value>扩展行选择范围</value>
-  </data>
-  <data name="ShortcutCopyKeys" xml:space="preserve">
-    <value>Ctrl+C</value>
-  </data>
-  <data name="ShortcutCopyAction" xml:space="preserve">
-    <value>复制选中的行及列标题</value>
-  </data>
-  <data name="ShortcutContextMenuKeys" xml:space="preserve">
-    <value>Shift+F10 / 菜单键</value>
-  </data>
-  <data name="ShortcutContextMenuAction" xml:space="preserve">
-    <value>打开当前行的快捷菜单</value>
   </data>
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>文件导入（正则表达式）</value>
@@ -948,7 +708,25 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="IntakeExcludedSummary" xml:space="preserve">
     <value>导入筛选器已排除：{0}</value>
   </data>
-  <data name="MenuTitle" xml:space="preserve">
-    <value>菜单</value>
+  <data name="InspectCatalogs" xml:space="preserve">
+    <value>验证目录签名</value>
+  </data>
+  <data name="InspectCatalogsTip" xml:space="preserve">
+    <value>搜索 Windows 目录数据库，以及直接添加或在所选文件夹中找到的 .cat 文件。</value>
+  </data>
+  <data name="CheckingCatalogs" xml:space="preserve">
+    <value>正在验证目录签名…</value>
+  </data>
+  <data name="CheckingCatalogsOnline" xml:space="preserve">
+    <value>正在验证目录签名（包括联机吊销检查）…</value>
+  </data>
+  <data name="SelectionImportError" xml:space="preserve">
+    <value>无法接收在 DuplicateFinder 中选定的文件。{0}</value>
+  </data>
+  <data name="ExportTabTitle" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>在 FileScope 中检查</value>
   </data>
 </root>

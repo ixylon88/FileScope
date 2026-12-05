@@ -1,0 +1,21 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/DuplicateFinder.Core/DuplicateFinder.Core.csproj" />
+    <ProjectReference Include="../../src/FileScope.Shared/FileScope.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/loose.cat" LogicalName="DuplicateFinder.Tests.loose.cat" />
+    <Compile Include="../../src/DuplicateFinder.App/Presentation/FileSizeInput.cs" Link="App/Presentation/FileSizeInput.cs" />
+    <Compile Include="../../src/DuplicateFinder.App/Services/SettingsStore.cs" Link="App/Services/SettingsStore.cs" />
+    <Compile Include="../../src/DuplicateFinder.App/Services/SearchRootStore.cs" Link="App/Services/SearchRootStore.cs" />
+    <Compile Include="../../src/DuplicateFinder.App/Services/SettingsFileTransaction.cs" Link="App/Services/SettingsFileTransaction.cs" />
+    <Using Include="FileScope.Shared.Infrastructure" />
+    <Using Include="FileScope.Shared.Localization" />
+    <Using Include="FileScope.Shared.Presentation" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../JournalRecoveryCheck.cs" Link="JournalRecoveryCheck.cs" />
+    <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,462 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Scan" xml:space="preserve">
+    <value>Ordner durchsuchen</value>
+  </data>
+  <data name="Clean" xml:space="preserve">
+    <value>Bereinigen…</value>
+  </data>
+  <data name="Recycle" xml:space="preserve">
+    <value>In den Papierkorb…</value>
+  </data>
+  <data name="Issues" xml:space="preserve">
+    <value>Scandiagnosen</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="FilterHint" xml:space="preserve">
+    <value>Pfad, Name, SHA-256 oder Herausgeber</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priorität</value>
+  </data>
+  <data name="Variant" xml:space="preserve">
+    <value>Variante</value>
+  </data>
+  <data name="Bytes" xml:space="preserve">
+    <value>Bytes</value>
+  </data>
+  <data name="Streams" xml:space="preserve">
+    <value>Datenströme</value>
+  </data>
+  <data name="Publisher" xml:space="preserve">
+    <value>Herausgeber</value>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Diagnose</value>
+  </data>
+  <data name="Path" xml:space="preserve">
+    <value>Pfad</value>
+  </data>
+  <data name="Mark" xml:space="preserve">
+    <value>Für den Papierkorb markieren</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Suchordner</value>
+  </data>
+  <data name="PriorityHint" xml:space="preserve">
+    <value>Gib jedem Suchordner eine Aufbewahrungspriorität. Je höher die Zahl, desto eher bleiben seine Kopien erhalten. Zum Bearbeiten auf die Zahl doppelklicken. Bei verschachtelten Suchordnern gilt die Priorität des tiefsten eingetragenen Ordners.</value>
+  </data>
+  <data name="BadPriority" xml:space="preserve">
+    <value>Bitte für jede Priorität eine ganze Zahl eingeben.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Ordner hinzufügen…</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Aus Liste entfernen</value>
+  </data>
+  <data name="Hashes" xml:space="preserve">
+    <value>Prüfsummen für Dateien gleicher Größe</value>
+  </data>
+  <data name="Singles" xml:space="preserve">
+    <value>Dateien ohne bestätigtes Duplikat</value>
+  </data>
+  <data name="Duplicates" xml:space="preserve">
+    <value>Duplikatgruppen</value>
+  </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>Alle Häkchen entfernen</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>Entfernt die Häkchen auch bei ausgefilterten Dateien und in zugeklappten Gruppen.</value>
+  </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>Wirkt auf alle Duplikatgruppen, die zum aktuellen Filter passen.</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>Alle aufklappen</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>Alle zuklappen</value>
+  </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>Prüfkandidaten-Übersicht</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>Fenster nach Abschluss der Untersuchung schließen</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>Über „Prüfkandidaten-Übersicht“ im Hauptfenster kannst du diesen Bericht jederzeit wieder öffnen.</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>Dateien mit gleicher Größe werden gesucht …</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} Prüfkandidaten in {1:N0} Größengruppen</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} Prüfkandidaten in {1:N0} Größengruppen · {2:N0} bestätigte Duplikatgruppen</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>Duplikatgruppe</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} Byte</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1} ({2:N0} Byte)</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>Dateien für Prüfsummen öffnen</value>
+  </data>
+  <data name="GroupNumber" xml:space="preserve">
+    <value>Gruppe {0}</value>
+  </data>
+  <data name="Streams_Unmatched" xml:space="preserve">
+    <value>Kein bestätigtes Duplikat</value>
+  </data>
+  <data name="Streams_Identical" xml:space="preserve">
+    <value>Alle Datenströme identisch</value>
+  </data>
+  <data name="Streams_Different" xml:space="preserve">
+    <value>Hauptdatenstrom identisch · Zusatzdatenströme unterschiedlich</value>
+  </data>
+  <data name="Streams_Unknown" xml:space="preserve">
+    <value>Hauptdatenstrom identisch · Zusatzdatenströme unvollständig geprüft</value>
+  </data>
+  <data name="HardLink" xml:space="preserve">
+    <value>Hardlink · von der automatischen Bereinigung ausgenommen</value>
+  </data>
+  <data name="ScopePrompt" xml:space="preserve">
+    <value>Welche Dateien sollen in den Papierkorb verschoben werden?</value>
+  </data>
+  <data name="Visible" xml:space="preserve">
+    <value>Nur angezeigte Dateien</value>
+  </data>
+  <data name="AllScanned" xml:space="preserve">
+    <value>Alle gescannten Dateien</value>
+  </data>
+  <data name="VisibleHint" xml:space="preserve">
+    <value>Enthält auch Filtertreffer in zugeklappten Gruppen und außerhalb des sichtbaren Tabellenausschnitts.</value>
+  </data>
+  <data name="KeepHint" xml:space="preserve">
+    <value>Alle Kopien mit der höchsten Priorität ihrer vollständig identischen Variante bleiben erhalten.</value>
+  </data>
+  <data name="Counts" xml:space="preserve">
+    <value>{0:N0} bereinigbare Dateien · {1:N0} Gruppen</value>
+  </data>
+  <data name="ManualPrompt" xml:space="preserve">
+    <value>Diese {0:N0} markierten Dateien in den Papierkorb verschieben?</value>
+  </data>
+  <data name="LastCopy" xml:space="preserve">
+    <value>Diese Auswahl umfasst für {0:N0} Dateiinhalte oder Datenstromvarianten sämtliche bekannten Kopien.</value>
+  </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>Bereinigen und manuelles Verschieben verwenden ausschließlich den Windows-Papierkorb. Die Datei gilt als verschoben, sobald Windows einen Papierkorbeintrag zurückgibt. Bei unklarem Ausgang den ursprünglichen Ordner und den Papierkorb prüfen.</value>
+  </data>
+  <data name="ShortcutScanKeys" xml:space="preserve">
+    <value>F5</value>
+  </data>
+  <data name="ShortcutScanAction" xml:space="preserve">
+    <value>Startobjekte prüfen oder die eingestellten Suchordner durchsuchen</value>
+  </data>
+  <data name="ShortcutFilterAction" xml:space="preserve">
+    <value>Zum Tabellenfilter springen</value>
+  </data>
+  <data name="ShortcutMarkAction" xml:space="preserve">
+    <value>Fokussierte Gruppe auf- oder zuklappen oder das Papierkorb-Häkchen einer Datei umschalten</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>In den Papierkorb verschoben</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Übersprungen</value>
+  </data>
+  <data name="Unprocessed" xml:space="preserve">
+    <value>{0:N0} Dateien wurden nicht bearbeitet.</value>
+  </data>
+  <data name="RecycledCount" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Dateien in den Papierkorb verschoben</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>Lege unter Optionen deine Suchordner an, um die Suche zu starten.</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>{0:N0} von {1:N0} Dateien · {2:N0} markiert · {3:N0} Scandiagnosen</value>
+  </data>
+  <data name="StageOneFile" xml:space="preserve">
+    <value>{0} ({1:N0} Datei)</value>
+  </data>
+  <data name="StageFiles" xml:space="preserve">
+    <value>{0} ({1:N0} Dateien)</value>
+  </data>
+  <data name="Stage_Search" xml:space="preserve">
+    <value>Dateien suchen · {0:N0} Dateieinträge gesichtet</value>
+  </data>
+  <data name="Stage_CatalogIndex" xml:space="preserve">
+    <value>Katalogindex aufbauen</value>
+  </data>
+  <data name="Stage_Hash" xml:space="preserve">
+    <value>Prüfsummen</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>Prüfsummen gruppieren</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>Ergebnisse anzeigen</value>
+  </data>
+  <data name="Stage_Signature" xml:space="preserve">
+    <value>Signaturen prüfen</value>
+  </data>
+  <data name="Stage_Catalog" xml:space="preserve">
+    <value>Katalogzuordnung prüfen</value>
+  </data>
+  <data name="Stage_Compare" xml:space="preserve">
+    <value>Bytes vergleichen</value>
+  </data>
+  <data name="Stage_CompareStreams" xml:space="preserve">
+    <value>Zusatzdatenströme vergleichen</value>
+  </data>
+  <data name="Stage_Recycle" xml:space="preserve">
+    <value>Erneut prüfen und in den Papierkorb verschieben</value>
+  </data>
+  <data name="IntakeSize" xml:space="preserve">
+    <value>Dateigröße beim Einlesen</value>
+  </data>
+  <data name="SizeFrom" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="SizeTo" xml:space="preserve">
+    <value>Bis</value>
+  </data>
+  <data name="MinimumSizeUnit" xml:space="preserve">
+    <value>Einheit der Mindestgröße</value>
+  </data>
+  <data name="MaximumSizeUnit" xml:space="preserve">
+    <value>Einheit der Höchstgröße</value>
+  </data>
+  <data name="IntakeSizeHint" xml:space="preserve">
+    <value>Beide Grenzen sind einschließlich. Ein leeres Feld lässt die jeweilige Grenze offen. 1 kB = 1.000 Byte.</value>
+  </data>
+  <data name="BadSize" xml:space="preserve">
+    <value>Bitte eine nichtnegative Größe eingeben, die eine ganze Bytezahl ergibt und in 64 Bit passt.</value>
+  </data>
+  <data name="ReversedSizes" xml:space="preserve">
+    <value>Die Mindestgröße darf die Höchstgröße nicht überschreiten.</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Änderungsdatum</value>
+  </data>
+  <data name="SearchFolders" xml:space="preserve">
+    <value>Suchordner</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>Signaturen</value>
+  </data>
+  <data name="ShortcutFilterKeys" xml:space="preserve">
+    <value>Strg+F</value>
+  </data>
+  <data name="ShortcutMarkKeys" xml:space="preserve">
+    <value>Leertaste</value>
+  </data>
+  <data name="Stage_Metadata" xml:space="preserve">
+    <value>Gleich große Dateien prüfen</value>
+  </data>
+  <data name="ResultKind" xml:space="preserve">
+    <value>Ergebnisse</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>Über DuplicateFinder</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>Finde bytegleiche Dateien in mehreren Suchordnern und behalte die Kopien an den gewünschten Orten.</value>
+  </data>
+  <data name="AboutFolders" xml:space="preserve">
+    <value>Lege pro Suchordner eine Aufbewahrungspriorität und bei Bedarf einen Größenbereich für den Suchlauf fest.</value>
+  </data>
+  <data name="AboutComparison" xml:space="preserve">
+    <value>Vergleiche gleich große Dateien per SHA-256 und bestätige Treffer durch einen byteweisen Vergleich.</value>
+  </data>
+  <data name="AboutStreams" xml:space="preserve">
+    <value>Erkenne Unterschiede in NTFS-Zusatzdatenströmen bei identischem Hauptdatenstrom.</value>
+  </data>
+  <data name="AboutSignatures" xml:space="preserve">
+    <value>Prüfe eingebettete Authenticode-Signaturen und Windows-Katalogsignaturen bei binär bestätigten Duplikaten.</value>
+  </data>
+  <data name="AboutRecycle" xml:space="preserve">
+    <value>Verschiebe Kopien nach Ordnerpriorität oder nach bestätigter manueller Auswahl in den Papierkorb.</value>
+  </data>
+  <data name="AboutEfficiencyTitle" xml:space="preserve">
+    <value>Ein Lesedurchlauf für alle gewählten Prüfsummen</value>
+  </data>
+  <data name="AboutEfficiency" xml:space="preserve">
+    <value>Dateien mit einmaliger Größe überspringen die Prüfsummenberechnung. Bei Duplikatkandidaten entstehen alle gewählten Prüfsummen in einem gemeinsamen Lesedurchlauf.</value>
+  </data>
+  <data name="AboutAdditionalReads" xml:space="preserve">
+    <value>Binärvergleiche, Zusatzdatenströme und Signaturprüfungen können weitere Lesezugriffe erfordern.</value>
+  </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>In FileScope analysieren</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>FileScope.App.exe auswählen</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope hat die Auswahl nicht rechtzeitig übernommen. Bitte die zu dieser DuplicateFinder-Version gehörende FileScope-Version verwenden.</value>
+  </data>
+  <data name="SetFileScopePath" xml:space="preserve">
+    <value>FileScope-Pfad setzen…</value>
+  </data>
+  <data name="FileScopePathUnset" xml:space="preserve">
+    <value>Noch kein FileScope-Pfad ausgewählt.</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>In DuplicateFinder prüfen</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · mit Online-Sperrprüfung …</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>Startobjekte</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>Startobjekte prüfen</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>Dieses Fenster wurde aus dem Windows-Explorer geöffnet. „Startobjekte prüfen“ und F5 prüfen die hier aufgeführten Dateien und durchsuchen die Ordner rekursiv.</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>Gespeicherte Suchordner verwenden</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>Die gespeicherten Suchordner konnten nicht gelesen werden.</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>FileScope-Aufruf im Kontextmenü</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>Die Wiederherstellungsdatei ist beschädigt. DuplicateFinder verwendet die lesbaren Einstellungen und Suchordner. Die Wiederherstellungsdatei liegt unter {0}.</value>
+  </data>
+</root>

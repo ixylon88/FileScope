@@ -2,33 +2,28 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
 using FileScope.App.ViewModels;
-using FileScope.App.Presentation;
-using FileScope.App.Services;
 
 namespace FileScope.App;
 
 public partial class OptionsWindow : Window
 {
     private readonly OptionsViewModel _options;
-    private WindowState _lastNonMinimizedState = WindowState.Normal;
-    public OptionsWindow(OptionsViewModel options)
+    private readonly WindowPlacement _placement;
+    private bool _saving;
+
+    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ex => MessageBox.Show(this, ex.Message, Title));
+    public RelayCommand CancelCommand => field ??= new(Close);
+    internal bool ChangesSaved { get; private set; }
+    internal bool RestoredDefaults { get; private set; }
+
+    public OptionsWindow(OptionsViewModel options, ExplorerMenuRegistration? explorerMenu = null)
     {
         _options = options;
         InitializeComponent();
+        AppSettings.Open(explorerMenu, () => SaveCommand.Execute(null));
+        options.BeginEdit();
         DataContext = options;
-        var workArea = SystemParameters.WorkArea;
-        var size = WindowSize.Restore(options.OptionsWindowPreferences, Width, Height,
-            MinWidth, MinHeight, workArea.Width, workArea.Height);
-        MinWidth = size.MinWidth;
-        MinHeight = size.MinHeight;
-        Width = size.Width;
-        Height = size.Height;
-        // Keep CenterOwner from XAML. Position is not part of these preferences.
-        if (options.OptionsWindowPreferences?.Maximized == true)
-        {
-            _lastNonMinimizedState = WindowState.Maximized;
-            WindowState = WindowState.Maximized;
-        }
+        _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
         options.ColumnOrderChanged += OnColumnOrderChanged;
         options.PropertyChanged += OnOptionChanged;
         Closed += (_, _) =>
@@ -37,22 +32,27 @@ public partial class OptionsWindow : Window
             options.PropertyChanged -= OnOptionChanged;
         };
     }
-    protected override void OnStateChanged(EventArgs e)
+
+    private async Task SaveAndCloseAsync()
     {
-        base.OnStateChanged(e);
-        if (WindowState != WindowState.Minimized) _lastNonMinimizedState = WindowState;
+        var reset = AppSettings.ResetRequested;
+        _saving = true;
+        IsEnabled = false;
+        try
+        {
+            ChangesSaved = reset ? await _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
+                : await _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
+            RestoredDefaults = reset && ChangesSaved;
+        }
+        finally { _saving = false; IsEnabled = true; }
+        if (ChangesSaved) Close();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel) return;
-        var bounds = RestoreBounds;
-        var state = WindowState == WindowState.Minimized ? _lastNonMinimizedState : WindowState;
-        _options.SaveOptionsWindowPreferences(new WindowPreferences(
-            bounds.IsEmpty ? Width : bounds.Width,
-            bounds.IsEmpty ? Height : bounds.Height,
-            state == WindowState.Maximized));
+        if (_saving) e.Cancel = true;
+        if (!e.Cancel && !ChangesSaved) _options.CancelEdit(_placement.Capture(), _placement.OpeningPlacement);
     }
 
     private void OnColumnOrderChanged(object? sender, EventArgs args) => RevealSelection();

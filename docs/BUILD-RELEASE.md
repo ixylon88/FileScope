@@ -6,9 +6,7 @@
 ruft diese Skripte mit denselben Parametern wie die lokale Entwicklung
 auf. Es gibt keinen Schalter, der auf dem Build-Server andere App-Eigenschaften
 aktiviert. `build/ScriptSupport.ps1` bündelt Phasenfarben, SDK-Ausgabe,
-Exitcode-Prüfung und den Lösungsbuild. Die fünf Projekte werden beim
-Lösungsbuild seriell gebaut (`-m:1`); zusätzliche MSBuild-Arbeitsprozesse werden
-dafür weder lokal noch in CI benötigt. Die Darstellung orientiert sich an den
+Exitcode-Prüfung und den Build. Ein normaler Aufruf von `Build.ps1` baut die ganze Solution seriell (`-m:1`). Mit `-Application FileScope` oder `-Application DuplicateFinder` baut das Skript das gewählte WPF-Projekt samt Referenzen. Die Darstellung orientiert sich an den
 TinyCamServer-Skripten; Visual-Studio-Pfade, COM-Registrierung und deren
 projektspezifische Schritte werden nicht übernommen.
 
@@ -29,6 +27,14 @@ damit Hintergrundfarben nicht in die nächste Zeile weiterlaufen.
 .\Build.ps1 -Publish -Runtime win-arm64 -SelfContained
 ```
 
+Für DuplicateFinder erhalten Build, Start, Verify und Publish denselben Schalter. Die Pakete liegen je nach gewählter App unter `artifacts/publish/FileScope/` oder `artifacts/publish/DuplicateFinder/`. Darunter erhält jede Kombination aus Architektur und Bereitstellungsart ihren eigenen Ordner.
+
+```powershell
+.\Build.ps1 -Application DuplicateFinder -Run -Runtime win-x64
+.\Verify.ps1 -Application DuplicateFinder -Runtime win-x64
+.\Build.ps1 -Application DuplicateFinder -Publish -Runtime win-arm64 -SelfContained
+```
+
 `-NoColor` bzw. die Umgebungsvariable `NO_COLOR` deaktiviert die Farben der
 Skriptmeldungen. Externe Programme steuern ihre eigene Ausgabe. `-Verbosity`
 regelt die .NET-Ausführlichkeit. Alle Meldungen behalten lesbare Phasennamen;
@@ -39,8 +45,8 @@ vorher relativ zum aufrufenden Verzeichnis aufgelöst.
 
 ## MSTest in Visual Studio und Konsole
 
-Die Solution enthält `FileScope.Core.Tests`, `FileScope.Presentation.Tests` und
-`FileScope.Ui.Tests`. Alle verwenden `MSTest.Sdk`; dessen Version und der
+Die Solution enthält `FileScope.Core.Tests`, `FileScope.Presentation.Tests`,
+`FileScope.Ui.Tests`, `DuplicateFinder.Tests` und `DuplicateFinder.Ui.Tests`. Alle verwenden `MSTest.Sdk`; dessen Version und der
 Test-Runner `Microsoft.Testing.Platform` sind in `global.json` festgelegt.
 Das SDK liefert Framework, Adapter und Runner. Das Erweiterungsprofil bleibt
 bei `None`; nur die Ausgabe von TRX-Berichten wird zusätzlich aktiviert.
@@ -71,10 +77,7 @@ dotnet test --project tests/FileScope.Ui.Tests/FileScope.Ui.Tests.csproj --filte
 dotnet test --project tests/FileScope.Core.Tests/FileScope.Core.Tests.csproj -c Release --runtime win-arm64 -p:Platform=Arm64
 ```
 
-`Verify.ps1` ergänzt die PowerShell-Skripttests und den Lösungsbuild. Anschließend
-startet es die drei festen Testprojekte mit `dotnet test`. `-SkipBuild` lässt
-nur den vorangestellten Lösungsbuild aus; die Testaufrufe bauen weiterhin ihre
-Projekte und Referenzen. `-SkipUi` überspringt die WPF-Gruppe. Ohne expliziten
+`Verify.ps1` führt zuerst die gemeinsamen Skriptprüfungen aus. Standardmäßig baut es die Solution und startet die fünf Testprojekte mit `dotnet test`. Bei Auswahl einer App baut es deren Projekt samt Referenzen und prüft in beiden Fällen FileScope.Core und die gemeinsame Präsentation. Dazu kommen die Präsentations- und WPF-Tests der gewählten App sowie für DuplicateFinder dessen eigene Core-Tests. `-SkipBuild` überspringt den vorangestellten Build. Die Testaufrufe bauen weiterhin ihre Projekte und Referenzen. `-SkipUi` überspringt die jeweils ausgewählten WPF-Tests. Ohne expliziten
 Windows-RID laufen unter Linux die Core- und Präsentationstests; ein vollständiger
 Solution-Testlauf einschließlich WPF benötigt Windows.
 
@@ -245,7 +248,7 @@ Microsoft-Referenzen:
   Runtime derselben Architektur. Die Runtime-Auswahl beim Start kann auf einen
   neueren installierten Patch weiterrollen. Ein identisches App-Paket garantiert
   daher nicht auf allen Rechnern einen identischen WPF-Runtime-Stand.
-- Alle vier Publish-Varianten erhalten eigene Ausgabeordner. Vor einem Publish
+- Jede Anwendung erhält eigene Ausgabeordner für ihre vier Publish-Varianten. Vor einem Publish
   wird nur dessen eigener Ordner geleert; übrige Varianten bleiben erhalten.
 - Beim Lösungsbuild wählt der Skriptparameter `-Runtime` ausschließlich die
   passende `Platform` (x64, Arm64 oder x86). Ein `--runtime` am Lösungsbuild
@@ -300,8 +303,7 @@ oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 Erst nach erfolgreichem Verify veröffentlicht `Build.ps1` nacheinander
 framework-dependent und self-contained. Die Upload-Schritte archivieren jeweils
 den vollständigen Publish-Ordner einschließlich Lizenz und Sprachressourcen.
-Die vier Artefakte heißen `FileScope-<Runtime>-framework-dependent` bzw.
-`FileScope-<Runtime>-self-contained` und bleiben 14 Tage verfügbar. Ein fehlender
+Pro App entstehen vier Artefakte. Ihre Namen beginnen mit `FileScope-` oder `DuplicateFinder-`, gefolgt von Runtime und Bereitstellungsart. Sie bleiben 14 Tage verfügbar. Ein fehlender
 Publish-Ordner ist ein Fehler. Die Freigabe der ZIPs erfolgt über den
 [Release-Workflow](#tagbasierte-releases).
 
@@ -320,6 +322,12 @@ und Breiten getrennt; abweichende Breiten enthalten Spalten-ID und Breitenmodus.
 GitHub-Referenzen:
 [Runner-Auswahl](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job),
 [SDK aus global.json](https://github.com/actions/setup-dotnet#using-the-global-json-file-input).
+
+### Absturzdiagnose für CI und Vorabversionen
+
+Der reguläre CI-Lauf aktiviert die MSBuild-Eigenschaft `FileScopeCrashDiagnostics` für Debug und Release. Beim wiederverwendeten Release-Workflow entscheidet der geprüfte Tag. Ein Vorab-Tag wie `v1.2.3-rc.1` aktiviert die Diagnose, ein endgültiger Tag wie `v1.2.3` schaltet sie aus. Ohne die Eigenschaft verwendet der Compiler ebenfalls die einfache Fehlermeldung. In den Diagnose-Builds sind die Debugsymbole eingebettet.
+
+Der Windows-Prüflauf löst über einen ausschließlich im Test geladenen .NET-Start-Hook echte unbehandelte Ausnahmen auf dem UI-Thread und einem Hintergrundthread beider Anwendungen aus. Er prüft den Dialog, den Fehler-Exitcode und bei aktiver Diagnose die Zuordnung zwischen Textbericht und Minidump. Dazu sucht er die gemeldete Windows-Thread-ID in der Threadliste des Dumps und liest die gespeicherten Stackdaten und den Registerkontext vollständig. Ein vorhandener Ausnahme-Datenstrom muss denselben Thread nennen. Der reguläre CI-Lauf baut zusätzlich beide Apps mit deaktivierter Diagnose in ein separates Verzeichnis und prüft, dass der Dump-Schreiber im ausgelieferten Programmcode fehlt.
 
 ## Tagbasierte Releases
 

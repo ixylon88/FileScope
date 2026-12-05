@@ -1,16 +1,20 @@
-using FileScope.App.Localization;
 using FileScope.App.Presentation;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
 using FileScope.Core.Models;
 using FileScope.Core.Export;
+using FileScope.Core.Signatures;
 using FileScope.Core.Files;
 
 namespace FileScope.Presentation.Tests;
 
 [TestClass]
-public sealed class PresentationTests
+public sealed partial class PresentationTests
 {
+    [AssemblyInitialize]
+    public static void InitializeResources(TestContext _) =>
+        LocalizationService.Instance.UseApplicationResources(typeof(PresentationTests).Assembly, "FileScope.App.Resources.Strings");
+
     [TestInitialize]
     public void Initialize()
     {
@@ -25,6 +29,135 @@ public sealed class PresentationTests
 
     [TestCleanup]
     public void Cleanup() => LocalizationService.Instance.SetCulture("en");
+
+    [TestMethod]
+    [TestCategory("Shared")]
+    public void BothAppsOfferOneExactFilterPerDisplayedCode()
+    {
+        var strings = LocalizationService.Instance;
+        var options = SignatureFilter.Options(strings);
+        var exact = options.Where(option => option.Value.Group.HasValue).ToArray();
+        Assert.HasCount(36, options);
+        Assert.HasCount(10, options.Where(option => !option.Value.Group.HasValue).ToArray());
+        CollectionAssert.AreEqual(Enumerable.Range(0, 12).Concat(Enumerable.Range(0x10, 14)).ToArray(),
+            exact.Select(option => (int)option.Value.Group!.Value.Code).ToArray());
+
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            CollectionAssert.AllItemsAreUnique(options.Select(option => option.Label).ToArray());
+            Assert.IsTrue(options.All(option => !option.Label.Contains('[')));
+
+            foreach (var status in Enum.GetValues<SignatureStatus>())
+            foreach (var mode in Enum.GetValues<RevocationMode>())
+            {
+                var trust = new SignatureResult(status, mode);
+                var catalog = CatalogPresentation.From(new([new("one.cat", "member", false, trust)], [], true));
+                var matches = exact.Where(option => option.Value.Matches(status, mode, catalog)).ToArray();
+                Assert.HasCount(2, matches);
+                var embedded = SignatureGroup.From(status, mode)!.Value;
+
+                Assert.AreEqual(embedded.Format(strings), matches[0].Label);
+                Assert.AreEqual(embedded.Code + 0x10, catalog.Groups.Single().Code);
+                Assert.AreEqual(matches[1].Label, catalog.Badges(strings).Single().Text);
+                Assert.AreEqual(embedded.Tone, catalog.Badges(strings).Single().Tone);
+            }
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Shared")]
+    [DataRow(SignatureStatus.NoEmbeddedSignature, SignatureStatus.Valid, false, true, false, false)]
+    [DataRow(SignatureStatus.Valid, SignatureStatus.Revoked, true, false, false, true)]
+    [DataRow(SignatureStatus.Revoked, SignatureStatus.Valid, false, true, true, false)]
+    [DataRow(SignatureStatus.Expired, SignatureStatus.Untrusted, false, false, true, true)]
+    [DataRow(SignatureStatus.NotChecked, SignatureStatus.NoEmbeddedSignature, false, false, false, false)]
+    public void GenericSignatureFiltersRespectTheirSource(SignatureStatus embedded, SignatureStatus member,
+        bool embeddedValid, bool catalogValid, bool embeddedAttention, bool catalogAttention)
+    {
+        var mode = RevocationMode.OfflineCache;
+        var catalog = CatalogPresentation.From(new([new("pack.cat", "member", true, new(member, mode))], [], true));
+
+        Check(SignatureSource.Embedded, embeddedValid, embeddedAttention);
+        Check(SignatureSource.Catalog, catalogValid, catalogAttention);
+        Check(SignatureSource.Both, embeddedValid || catalogValid, embeddedAttention || catalogAttention);
+
+        void Check(SignatureSource source, bool valid, bool attention)
+        {
+            bool Matches(SignatureFilterKind kind) => SignatureFilter.For(kind, source).Matches(embedded, mode, catalog);
+            Assert.IsTrue(Matches(SignatureFilterKind.All));
+            Assert.AreEqual(valid, Matches(SignatureFilterKind.Valid));
+            Assert.AreEqual(!valid, Matches(SignatureFilterKind.ExceptValid));
+            Assert.AreEqual(attention, Matches(SignatureFilterKind.Attention));
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Shared")]
+    public void CatalogBadgesPreservePartialEvidenceAndDistinguishUnsearchedFromNoMatch()
+    {
+        var valid = new CatalogMatch("a.cat", "member", false, new(SignatureStatus.Valid, RevocationMode.Online));
+        var revoked = valid with { Path = "b.cat", Trust = new(SignatureStatus.Revoked, RevocationMode.OfflineCache) };
+
+        Check(null, false, false, 0x10);
+        Check(new([], [], true), false, false, 0x1C);
+        Check(new([], [], false), false, true, 0x1D);
+        Check(new([], ["member lookup failed"], true), false, true, 0x1D);
+        Check(new([], [], true) { IndexIssues = ["index read failed"] }, false, true, 0x1D);
+        Check(new([revoked, valid, valid with { Path = "c.cat" }], ["unreadable member"], true), true, true, 0x11, 0x17, 0x1D);
+
+        static void Check(CatalogLookup? lookup, bool valid, bool attention, params byte[] codes)
+        {
+            var catalog = CatalogPresentation.From(lookup);
+            CollectionAssert.AreEqual(codes, catalog.Groups.Select(group => group.Code).ToArray());
+
+            var exact = SignatureFilter.Options(LocalizationService.Instance).Select(option => option.Value)
+                .Where(filter => filter.Group is { IsCatalog: true } && Matches(filter));
+            CollectionAssert.AreEqual(codes, exact.Select(filter => filter.Group!.Value.Code).ToArray());
+
+            foreach (var source in new[] { SignatureSource.Catalog, SignatureSource.Both })
+            {
+                Assert.AreEqual(valid, Matches(SignatureFilter.For(SignatureFilterKind.Valid, source)));
+                Assert.AreEqual(!valid, Matches(SignatureFilter.For(SignatureFilterKind.ExceptValid, source)));
+                Assert.AreEqual(attention, Matches(SignatureFilter.For(SignatureFilterKind.Attention, source)));
+            }
+
+            bool Matches(SignatureFilter filter) => filter.Matches(SignatureStatus.NotChecked, RevocationMode.OfflineCache, catalog);
+        }
+    }
+
+    [TestMethod]
+    public void CatalogDetailsDoNotChangeTheEmbeddedFilterOrMoveGroup()
+    {
+        var strings = LocalizationService.Instance;
+        var row = new FileRowViewModel("member.bin", strings);
+        var embedded = new SignatureResult(SignatureStatus.NoEmbeddedSignature, RevocationMode.OfflineCache);
+        var valid = new SignatureResult(SignatureStatus.Valid, RevocationMode.Online, NativeStatusCode: 0);
+        var catalog = new CatalogMatch("pack.cat", "MEMBER", false, valid);
+        var lookup = new CatalogLookup([catalog], [], false) { IndexIssues = ["missing.cat"] };
+        row.Complete(new(row.FullPath, 42, null, new Dictionary<ChecksumAlgorithm, string>(), embedded) { Catalogs = lookup });
+        var field = ColumnOption.CreateDefaults(strings).Single(option => option.Id == "Catalog");
+
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            Assert.AreEqual(SignatureStatus.NoEmbeddedSignature, SignatureMoveSelection.GetStatus([row]));
+            Assert.IsFalse(SignatureFilter.Valid.Matches(row.SignatureState, row.SignatureMode));
+            StringAssert.StartsWith(row.SignatureText, "3 | ");
+            StringAssert.StartsWith(row.CatalogText, "11 | ");
+            StringAssert.Contains(row.CatalogText, strings["Incomplete"]);
+            StringAssert.Contains(row.Diagnostic, strings["Incomplete"]);
+            foreach (var value in new[] { "pack.cat", "MEMBER", "0x00000000", "missing.cat", strings["Loose"] })
+            {
+                Assert.IsTrue(row.Matches(value));
+                StringAssert.Contains(row.Details, value);
+                StringAssert.Contains(field.GetExportValue(row), value);
+            }
+            Assert.AreEqual("1C | " + strings["NoCatalog"], CatalogPresentation.Summary(new([], [], true), strings));
+            Assert.AreEqual("10 | " + strings["Signature_NotChecked"], CatalogPresentation.Summary(null, strings));
+            Assert.AreEqual("13 | " + strings["CatalogUnsigned"], CatalogPresentation.Summary(new([catalog with { Trust = embedded }], [], true), strings));
+        }
+    }
 
     [TestMethod]
     public void MovePresentation()
@@ -92,7 +225,7 @@ public sealed class PresentationTests
             Assert.IsTrue(report.All(result => text.Contains(result.SourcePath) && text.Contains(result.DestinationPath!)
                     && text.Contains(strings["MoveOutcome_" + result.Outcome])) && text.Contains("custom error"),
                 "the move report includes every localized outcome, both paths and failure details / " + culture);
-            Assert.IsTrue(FileMoveReport.Summary(report, strings) == strings.Format("MoveReportSummary", 9, 1, 2, 6),
+            Assert.IsTrue(FileMoveReport.Summary(report, strings) == strings.Format("MoveReportSummary", 11, 1, 2, 8),
                 "the move summary distinguishes success, errors and skipped or cancelled files / " + culture);
         }
         strings.SetCulture("en");
@@ -143,8 +276,9 @@ public sealed class PresentationTests
             {
                 strings.SetCulture(culture);
                 var phases = Enum.GetValues<AnalysisStage>().Select(stage => AnalysisStageText.Format(stage, RevocationMode.OfflineCache, strings)).ToArray();
-                Assert.IsTrue(phases.Distinct().Count() == 5 && phases.All(value => value.Length > 0)
-                    && AnalysisStageText.Format(AnalysisStage.CheckingSignature, RevocationMode.Online, strings) != phases[(int)AnalysisStage.CheckingSignature],
+                Assert.IsTrue(phases.Distinct().Count() == Enum.GetValues<AnalysisStage>().Length && phases.All(value => value.Length > 0)
+                    && AnalysisStageText.Format(AnalysisStage.CheckingSignature, RevocationMode.Online, strings) != phases[(int)AnalysisStage.CheckingSignature]
+                    && AnalysisStageText.Format(AnalysisStage.CheckingCatalogs, RevocationMode.Online, strings) != phases[(int)AnalysisStage.CheckingCatalogs],
                     "all phases are distinct and online revocation has an explicit label / " + culture);
             }
         }
@@ -202,6 +336,7 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
+    [TestCategory("Shared")]
     [DataRow("", "", "", "", "")]
     [DataRow("00FF", "00ff", "00:FF", "AP8=", "AP8")]
     [DataRow("FF", "ff", "FF", "/w==", "_w")]
@@ -217,6 +352,39 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
+    [TestCategory("Shared")]
+    public void FileHashDisplayReusesCanonicalSnapshotsAndNormalizesOtherInputs()
+    {
+        var values = new Dictionary<ChecksumAlgorithm, string>
+        {
+            [ChecksumAlgorithm.MD5] = "00FF",
+            [ChecksumAlgorithm.SHA256] = "FBFF"
+        };
+        var snapshot = values.AsReadOnly();
+        Assert.AreSame(snapshot, DigestFormatter.FormatAll(snapshot, HashFormat.HexUpper));
+
+        var encoded = DigestFormatter.FormatAll(snapshot, HashFormat.Base64Url);
+        Assert.AreEqual("AP8", encoded[ChecksumAlgorithm.MD5]);
+        Assert.AreEqual("-_8", encoded[ChecksumAlgorithm.SHA256]);
+        Assert.AreEqual("FBFF", snapshot[ChecksumAlgorithm.SHA256]);
+        Assert.IsEmpty(DigestFormatter.FormatAll(null, HashFormat.Base64));
+
+        var row = new FileHashDisplay(snapshot, HashFormat.Base64Url);
+        var capturedForSearch = row;
+        Assert.IsTrue(capturedForSearch.Matches("-_8"));
+        Assert.AreSame(capturedForSearch.Formatted, row.Formatted);
+
+        var custom = new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA1] = "AaFf" };
+        var display = DigestFormatter.FormatAll(custom, HashFormat.HexUpper);
+        Assert.AreEqual("AaFf", custom[ChecksumAlgorithm.SHA1]);
+        Assert.AreEqual("AAFF", display[ChecksumAlgorithm.SHA1]);
+
+        custom[ChecksumAlgorithm.SHA1] = "ABC";
+        Assert.ThrowsExactly<FormatException>(() => DigestFormatter.FormatAll(custom.AsReadOnly(), HashFormat.HexUpper));
+    }
+
+    [TestMethod]
+    [TestCategory("Shared")]
     [DataRow(16)]
     [DataRow(20)]
     [DataRow(32)]
@@ -228,6 +396,28 @@ public sealed class PresentationTests
         var base64 = DigestFormatter.Format(hex, HashFormat.Base64);
 
         Assert.AreEqual(hex, Convert.ToHexString(Convert.FromBase64String(base64)));
+    }
+
+    [TestMethod]
+    public void FileAndCertificateHashesMatchCanonicalHexAndTheDisplayedEncoding()
+    {
+        var row = new FileRowViewModel("sample.bin", LocalizationService.Instance);
+        var certificate = new CertificateInfo("Publisher", "", "", "", "00FACE", "DEADBEFF", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(1), "");
+        var result = new FileAnalysisResult("sample.bin", 3, null,
+            new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA256] = DigestSearchChecks.Hex },
+            new SignatureResult(SignatureStatus.Valid, RevocationMode.OfflineCache, certificate, 0));
+        row.Complete(result);
+
+        DigestSearchChecks.CheckFileHash(row.SetHashFormat, row.Matches);
+
+        row.SetHashFormat(HashFormat.Base64);
+        Assert.IsTrue(row.Matches("00face") && row.Matches("deadbeff"));
+        Assert.IsTrue(row.Matches("APrO") && row.Matches("3q2+/w=="));
+        Assert.IsFalse(row.Matches("apro") || row.Matches("3Q2+/w=="));
+        Assert.IsTrue(row.Matches("PUBLISHER"));
+
+        row.Reset();
+        Assert.IsFalse(row.Matches("8f01cfea") || row.Matches("APrO"));
     }
 
     [TestMethod]
@@ -279,16 +469,32 @@ public sealed class PresentationTests
             PeHeader = new(new PeHeaderInfo(0x014c, "i386", "PE32", ManagedPlatform.Prefer32Bit))
         };
         row.Complete(result);
-        foreach (var value in new[] { "Example description", "Deutsch", "Application", "1.2.3.4", "Example product",
-            "2.3.4-beta", "Example company", "original.exe", "internal", "Copyright sample", "Trademark sample", "Comment sample",
-            "i386 (0x014C)", "PE32", "AnyCPU" })
-            Assert.IsTrue(row.Matches(value) && row.Details.Contains(value), "metadata is included in search and details / " + value);
+        var columns = ColumnOption.CreateDefaults(strings).ToDictionary(column => column.Id);
         foreach (var language in strings.Languages)
         {
-            strings.SetCulture(language.CultureName); row.RefreshLanguage();
-            Assert.IsTrue(row.ManagedPlatformText == strings["ManagedPlatform_Prefer32Bit"] && !row.ManagedPlatformText.StartsWith('['),
-                "platform annotation translates / " + language.CultureName);
+            strings.SetCulture(language.CultureName);
+            row.RefreshLanguage();
+            var details = row.Details;
+            (string Id, string Expected)[] fields =
+            [
+                ("FileDescription", "Example description"), ("FileLanguage", "Deutsch"), ("FileType", "Application"),
+                ("FileVersion", "1.2.3.4"), ("ProductName", "Example product"), ("ProductVersion", "2.3.4-beta"),
+                ("CompanyName", "Example company"), ("OriginalFilename", "original.exe"), ("InternalName", "internal"),
+                ("Copyright", "Copyright sample"), ("Trademarks", "Trademark sample"), ("Comments", "Comment sample"),
+                ("PeMachine", "i386 (0x014C)"), ("PeFormat", "PE32"), ("ManagedPlatform", strings["ManagedPlatform_Prefer32Bit"])
+            ];
+
+            foreach (var (id, expected) in fields)
+            {
+                var column = columns[id];
+                Assert.IsFalse(expected.StartsWith('['));
+                Assert.AreEqual(strings["Column_" + id], column.Label);
+                Assert.AreEqual(expected, column.GetExportValue(row));
+                StringAssert.Contains(details, $"{column.Label}: {expected}");
+                Assert.IsTrue(row.Matches(expected), $"Search finds {id} in {language.CultureName}.");
+            }
         }
+
         row.SetHashFormat(HashFormat.Base64);
         Assert.IsTrue(row.SHA256 == "AP8=" && ReferenceEquals(row.Result, result) && row.FileVersion == "1.2.3.4"
             && row.PeMachine == "i386 (0x014C)", "hash format does not modify version or machine values");
@@ -408,9 +614,13 @@ public sealed class PresentationTests
             "all signatures are selectable, including repeated certificates and failed entries");
         Assert.IsTrue(row.SigningTime == firstDate && row.SigningTimeText.Contains("verified") && row.Publisher == "First publisher",
             "primary timestamp and certificate belong to the same signature");
+        Assert.Contains("First publisher", row.Details);
+        var primaryLabel = row.Signatures[0].Label;
         var changes = 0;
         row.SignatureSelectionChanged += (_, _) => changes++;
         row.SetHashFormat(HashFormat.Base64);
+        Assert.AreSame(primaryLabel, row.SignatureChoiceText);
+        Assert.Contains("SHA256: AP8=", row.Details);
         row.SelectedSignature = row.Signatures[1];
         Assert.IsTrue(changes == 1 && row.SignatureState == SignatureStatus.Untrusted && row.NativeCode == "0x800B0109"
             && row.SignatureText == "5 | " + strings["Signature_Untrusted"]
@@ -437,6 +647,7 @@ public sealed class PresentationTests
         foreach (var language in strings.Languages)
         {
             strings.SetCulture(language.CultureName);
+            Assert.StartsWith(strings.Format("SignatureChoice", 3), row.SelectedSignature.Label);
             row.RefreshLanguage();
             Assert.IsTrue(row.SelectedSignature.Label.StartsWith(strings.Format("SignatureChoice", 3), StringComparison.CurrentCulture)
                 && !row.SigningTimeText.Contains('['), "signature labels and timestamp status translate / " + language.CultureName);
@@ -452,7 +663,33 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
-    public void OptionsWindowPreferences()
+    public void FailedSettingsSerializationPreservesTheLastSavedFile()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        var path = Path.Combine(directory.FullName, "preferences", "settings.json");
+        var store = new PreferencesStore(path);
+        var saved = new UserPreferences { Theme = "Dark", Window = new(900, 700, false) };
+
+        try
+        {
+            store.Save(saved);
+            var original = File.ReadAllBytes(path);
+
+            var invalid = saved with { Window = new(double.NaN, 700, false) };
+            Assert.ThrowsExactly<ArgumentException>(() => store.Save(invalid));
+
+            CollectionAssert.AreEqual(original, File.ReadAllBytes(path));
+            Assert.AreEqual(saved, store.Load());
+            CollectionAssert.AreEqual(new[] { path }, Directory.GetFiles(Path.GetDirectoryName(path)!));
+
+            store.Save(saved with { Theme = "Light" });
+            Assert.AreEqual("Light", store.Load().Theme);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [TestMethod]
+    public async Task OptionsWindowPreferences()
     {
         var strings = LocalizationService.Instance;
         var directory = Path.Combine(Path.GetTempPath(), "FileScope-options-window-" + Guid.NewGuid().ToString("N"));
@@ -468,6 +705,7 @@ public sealed class PresentationTests
             options.SaveOptionsWindowPreferences(settings);
             options.SelectedCsvDelimiter = options.CsvDelimiters.Single(option => option.Value == CsvDelimiter.Comma);
             options.SaveWindowPreferences(main);
+            await options.PendingWrites;
             Assert.IsTrue(store.Load().OptionsWindow == settings && store.Load().Window == main,
                 "options size/state survives other saves without changing main window geometry");
             foreach (var invalid in new[] { new WindowPreferences(double.NaN, 800, false), new(-1, 800, false), new(800, double.PositiveInfinity, false), new(800, 0, false) })
@@ -482,6 +720,7 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
+    [TestCategory("Shared")]
     public void WindowSizes()
     {
         static WindowSize Restore(WindowPreferences? saved, double width = 1920, double height = 1040) =>
@@ -497,7 +736,7 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
-    public void Options()
+    public async Task Options()
     {
         var strings = LocalizationService.Instance;
         strings.SetCulture("en");
@@ -510,11 +749,13 @@ public sealed class PresentationTests
             Assert.IsTrue(options.AnalysisPreferences == new AnalysisPreferences(), "missing checkbox settings retain first-run defaults");
             Assert.IsTrue(options.PathAutoWidth && options.Columns[^1].Id == "Path", "old settings default to automatic width and a final path column");
             options.PathAutoWidth = false;
+            await options.PendingWrites;
             Assert.IsTrue(!store.Load().PathAutoWidth, "turning off automatic path width persists an explicit false");
             Assert.IsTrue(options.SelectedCsvDelimiter.Value == CsvDelimiter.Semicolon, "old settings default to semicolon CSV");
             options.SelectedCsvDelimiter = options.CsvDelimiters.Single(option => option.Value == CsvDelimiter.Comma);
             Assert.IsTrue(options.Columns.All(column => column.IsExportSelected), "older preferences select all export columns initially");
             options.ClearExportColumnsCommand.Execute(null);
+            await options.PendingWrites;
             Assert.IsTrue(!options.HasExportColumns && store.Load().ExportColumns is { Length: 0 }, "explicit empty export selection is saved");
             using (var emptyExport = new OptionsViewModel(strings, store, new RecordingThemeService()))
                 Assert.IsTrue(!emptyExport.HasExportColumns, "an empty export selection survives a restart");
@@ -525,7 +766,7 @@ public sealed class PresentationTests
                 InspectCertificates = false, OnlineRevocation = true, InspectFileProperties = true, InspectPeHeader = true
             };
             options.SaveAnalysisPreferences(selection);
-            Assert.IsTrue(options.Columns.Count == 39 && options.Columns.Select(column => column.Id).Distinct().Count() == 39,
+            Assert.IsTrue(options.Columns.Count == 40 && options.Columns.Select(column => column.Id).Distinct().Count() == 40,
                 "all columns have unique persistent IDs");
             Assert.IsTrue(options.Columns.Take(3).Select(column => column.Id).SequenceEqual(["Name", "Status", "Diagnostic"]),
                 "default column order puts diagnostics immediately after analysis status");
@@ -540,7 +781,7 @@ public sealed class PresentationTests
             options.MoveDownCommand.Execute(null);
             Assert.IsTrue(options.Columns[^1] == selected, "up/down preserve a valid permutation");
             options.SetColumnOrder(["Issuer", "SHA512", "Issuer", "missing-column"]);
-            Assert.IsTrue(options.Columns[0].Id == "Issuer" && options.Columns[1].Id == "SHA512" && options.Columns.Count == 39,
+            Assert.IsTrue(options.Columns[0].Id == "Issuer" && options.Columns[1].Id == "SHA512" && options.Columns.Count == 40,
                 "restore ignores duplicates/unknown IDs and appends missing columns");
             var widthRevision = options.WidthRevision;
             var formatChanges = 0;
@@ -561,6 +802,7 @@ public sealed class PresentationTests
             options.SelectedHashFormat = options.HashFormats.Single(format => format.Value == HashFormat.Base64Url);
             options.SelectedLanguage = options.Languages.Single(language => language.CultureName == "en");
             options.SelectedLanguage = options.Languages.Single(language => language.CultureName == "de");
+            await options.PendingWrites;
             Assert.IsTrue(store.Load().Window == window, "changing UI options preserves saved window size/state");
             Assert.IsTrue(store.Load().Language == "de" && store.Load().HashFormat == nameof(HashFormat.Base64Url),
                 "saving window state preserves language and hash format");
@@ -579,11 +821,13 @@ public sealed class PresentationTests
                 Assert.IsTrue(reopened.WindowPreferences == window, "normal size and maximized state survive a restart");
                 Assert.IsTrue(!reopened.PathAutoWidth, "bounded path width survives restart and unrelated preference saves");
                 reopened.PathAutoWidth = true;
+                await reopened.PendingWrites;
                 Assert.IsTrue(store.Load().PathAutoWidth, "automatic path width can be re-enabled and saved");
                 Assert.IsTrue(reopened.Columns.Select(column => column.Id).SequenceEqual(savedOrder), "column order survives a restart");
                 Assert.IsTrue(reopened.SelectedLanguage.CultureName == "de" && reopened.SelectedHashFormat.Value == HashFormat.Base64Url,
                     "language and hash format survive a restart");
                 reopened.ResetOrderCommand.Execute(null);
+                await reopened.PendingWrites;
                 Assert.IsTrue(reopened.Columns.Count(column => column.IsExportSelected) == 3, "resetting column order retains export selection");
                 Assert.IsTrue(reopened.Columns.Select(column => column.Id).SequenceEqual(ColumnOption.CreateDefaults(strings).Select(column => column.Id)),
                     "reset restores the entire default order");
@@ -591,6 +835,7 @@ public sealed class PresentationTests
             Assert.IsTrue(!Directory.EnumerateFiles(directory, "*.tmp").Any(), "settings save leaves no temporary files");
             var none = new AnalysisPreferences { SHA256 = false, InspectCertificates = false };
             options.SaveAnalysisPreferences(none);
+            await options.PendingWrites;
             using (var reopened = new OptionsViewModel(strings, store, new RecordingThemeService()))
                 Assert.IsTrue(reopened.AnalysisPreferences == none && reopened.WindowPreferences == window
                     && reopened.SelectedLanguage.CultureName == "de" && reopened.SelectedHashFormat.Value == HashFormat.Base64Url,
@@ -603,10 +848,10 @@ public sealed class PresentationTests
                 Assert.IsTrue(legacy.PathAutoWidth, "JSON without PathAutoWidth explicitly defaults to automatic sizing");
             File.WriteAllText(path, "{ invalid JSON");
             using (var fallback = new OptionsViewModel(strings, store, new RecordingThemeService()))
-                Assert.IsTrue(fallback.HasSettingsError && fallback.Columns.Count == 39, "corrupt settings fall back without blocking the app");
+                Assert.IsTrue(fallback.HasSettingsError && fallback.Columns.Count == 40, "corrupt settings fall back without blocking the app");
             store.Save(new UserPreferences { Language = "invalid", HashFormat = "999", CsvDelimiter = "999", ColumnOrder = ["SHA256", "SHA256"] });
             using (var normalized = new OptionsViewModel(strings, store, new RecordingThemeService()))
-                Assert.IsTrue(normalized.SelectedHashFormat.Value == HashFormat.HexUpper && normalized.Columns.Count == 39
+                Assert.IsTrue(normalized.SelectedHashFormat.Value == HashFormat.HexUpper && normalized.Columns.Count == 40
                     && normalized.SelectedCsvDelimiter.Value == CsvDelimiter.Semicolon
                     && normalized.AnalysisPreferences == new AnalysisPreferences(),
                     "invalid saved enum and duplicate columns are normalized");
@@ -616,7 +861,8 @@ public sealed class PresentationTests
                 Assert.IsTrue(normalized.Columns.Single(column => column.IsExportSelected).Id == "Name",
                     "unknown/duplicate export IDs do not enable unintended fields");
                 normalized.SelectAllExportColumnsCommand.Execute(null);
-                Assert.IsTrue(store.Load().ExportColumns?.Length == 39, "select all saves every supported export field");
+                await normalized.PendingWrites;
+                Assert.IsTrue(store.Load().ExportColumns?.Length == 40, "select all saves every supported export field");
             }
             var previousOrder = ColumnOption.CreateDefaults(strings).Select(column => column.Id)
                 .Where(id => id != "Diagnostic").Append("Diagnostic").ToArray();
@@ -626,6 +872,7 @@ public sealed class PresentationTests
                 Assert.IsTrue(previous.Columns.Select(column => column.Id).SequenceEqual(previousOrder),
                     "a saved column order is retained when the defaults change");
                 previous.ResetOrderCommand.Execute(null);
+                await previous.PendingWrites;
                 Assert.IsTrue(previous.Columns.Take(3).Select(column => column.Id).SequenceEqual(["Name", "Status", "Diagnostic"])
                     && store.Load().ColumnOrder?.Take(3).SequenceEqual(["Name", "Status", "Diagnostic"]) == true,
                     "resetting an older column order applies and saves the new diagnostic position");
@@ -634,10 +881,37 @@ public sealed class PresentationTests
             var moved = failing.Columns[^1];
             failing.SelectedColumn = moved;
             failing.MoveFirstCommand.Execute(null);
+            await failing.PendingWrites;
             Assert.IsTrue(failing.HasSettingsError && failing.Columns[0] == moved, "save failures keep options usable in memory");
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); strings.SetCulture("en"); }
     }
+
+    [TestMethod]
+    public void ModificationTimeShowsUtcSecondsInTheTableDetailsAndExport()
+    {
+        var strings = LocalizationService.Instance;
+        var row = new FileRowViewModel("sample.bin", strings);
+        var column = ColumnOption.CreateDefaults(strings).Single(option => option.Id == "Modified");
+        Assert.AreEqual("", row.ModifiedText);
+
+        var modified = new DateTimeOffset(2026, 2, 4, 0, 42, 7, TimeSpan.FromHours(2));
+        var utc = modified.UtcDateTime;
+        row.Complete(new FileAnalysisResult(row.FullPath, 1, modified,
+            new Dictionary<ChecksumAlgorithm, string>(), SignatureResult.NotChecked));
+
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            var expected = $"{utc.ToString("d", strings.Culture)} {utc.ToString("T", strings.Culture)} UTC";
+
+            Assert.Contains(":42:07", row.ModifiedText);
+            Assert.AreEqual(expected, row.ModifiedText);
+            Assert.Contains(expected, row.Details);
+            Assert.AreEqual(expected, ResultExportProjection.Capture([row], [column]).Rows[0][0]);
+        }
+    }
+
     [TestMethod]
     public void ExportProjection()
     {
@@ -655,7 +929,7 @@ public sealed class PresentationTests
         failed.Complete(FileAnalysisResult.Failure(failed.FullPath, AnalysisError.NotFound, "missing fixture"));
         var all = ResultExportProjection.Capture([row, failed], columns);
         var ids = columns.Select(column => column.Id).ToList();
-        Assert.IsTrue(all.Columns.Count == 39 && all.Rows.Count == 2 && all.Rows.All(values => values.Count == 39),
+        Assert.IsTrue(all.Columns.Count == 40 && all.Rows.Count == 2 && all.Rows.All(values => values.Count == 40),
             "every registered column can export completed and failed rows");
         Assert.IsTrue(all.Rows[0][ids.IndexOf("SHA256")] == "AP8=" && all.Rows[0][ids.IndexOf("FileVersion")] == "01.02.003"
             && all.Rows[0][ids.IndexOf("PeMachine")] == "AMD64 (x64) (0x8664)"
@@ -686,7 +960,31 @@ public sealed class PresentationTests
     }
 
     [TestMethod]
-    public void ThemePreferences()
+    public async Task DeferredExportRetainsRowsColumnsAndLanguageAndHonorsCancellation()
+    {
+        var strings = LocalizationService.Instance;
+        strings.SetCulture("en");
+        var columns = ColumnOption.CreateDefaults(strings);
+        var row = new FileRowViewModel("Archiv.bin", strings, HashFormat.Base64);
+        row.Complete(new FileAnalysisResult(row.FullPath, 15, null,
+            new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA256] = "00FF" }, SignatureResult.NotChecked));
+        var expected = ResultExportProjection.Capture([row], columns);
+        var format = ResultExportProjection.Prepare([row], columns);
+        try
+        {
+            row.Reset();
+            strings.SetCulture("de");
+            foreach (var column in columns) column.IsExportSelected = false;
+            var result = await Task.Run(() => format(CancellationToken.None));
+            CollectionAssert.AreEqual(expected.Columns.ToArray(), result.Columns.ToArray());
+            CollectionAssert.AreEqual(expected.Rows[0].ToArray(), result.Rows[0].ToArray());
+            Assert.ThrowsExactly<OperationCanceledException>(() => format(new CancellationToken(true)));
+        }
+        finally { strings.SetCulture("en"); }
+    }
+
+    [TestMethod]
+    public async Task ThemePreferences()
     {
         var strings = LocalizationService.Instance;
         strings.SetCulture("en");
@@ -722,6 +1020,7 @@ public sealed class PresentationTests
                 && fallbackStore.SaveCount == 0, "missing or invalid saved themes use the current appearance / " + invalid);
         }
         options.SelectedTheme = options.Themes.Single(theme => theme.Value == AppTheme.Light);
+        await options.PendingWrites;
         Assert.IsTrue(service.CurrentTheme == AppTheme.Light && store.Saved.Theme == "Light" && store.SaveCount == 1,
             "changing only the theme applies and saves it immediately");
         Assert.IsTrue(store.Saved.Language == original.Language && store.Saved.HashFormat == original.HashFormat
@@ -752,11 +1051,13 @@ public sealed class PresentationTests
             "a failed application does not publish or persist a theme that was not applied");
         store.FailWrites = true;
         options.SelectedTheme = options.Themes.Single(theme => theme.Value == AppTheme.Dark);
+        await options.PendingWrites;
         Assert.IsTrue(service.CurrentTheme == AppTheme.Dark && options.SelectedTheme.Value == AppTheme.Dark
             && options.HasSettingsError && store.Saved.Theme == "Light",
             "a settings write failure retains the live theme and reports the unsaved preference");
         store.FailWrites = false;
         options.SelectedTheme = options.Themes.Single(theme => theme.Value == AppTheme.Light);
+        await options.PendingWrites;
         Assert.IsTrue(!options.HasSettingsError && store.Saved.Theme == "Light" && service.CurrentTheme == AppTheme.Light,
             "a later successful theme save clears the settings error");
         applyCount = service.ApplyCount;
@@ -779,9 +1080,13 @@ public sealed class PresentationTests
             try
             {
                 var disk = new PreferencesStore(Path.Combine(directory, "settings.json"));
+                await options.PendingWrites;
                 disk.Save(store.Saved);
                 using (var first = new OptionsViewModel(strings, disk, new RecordingThemeService()))
+                {
                     first.SelectedTheme = first.Themes.Single(theme => theme.Value == AppTheme.Dark);
+                    await first.PendingWrites;
+                }
                 var restartService = new RecordingThemeService();
                 using var restarted = new OptionsViewModel(strings, disk, restartService);
                 Assert.IsTrue(restarted.SelectedTheme.Value == AppTheme.Dark && restartService.CurrentTheme == AppTheme.Dark
@@ -792,6 +1097,118 @@ public sealed class PresentationTests
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
         }
         finally { strings.SetCulture("en"); }
+    }
+
+    [TestMethod]
+    public async Task OptionsPreviewRollsBackEveryFieldAndKeepsIndependentWrites()
+    {
+        var strings = LocalizationService.Instance;
+        var store = new ThemePreferencesStore(new UserPreferences { Language = "en", Theme = "Light" });
+        var themes = new RecordingThemeService();
+        using var options = new OptionsViewModel(strings, store, themes);
+        var originalOrder = options.Columns.Select(column => column.Id).ToArray();
+        var originalSelection = options.SelectedColumn;
+
+        options.BeginEdit();
+        options.SelectedLanguage = options.Languages.Single(value => value.CultureName == "de");
+        options.SelectedTheme = options.Themes.Single(value => value.Value == AppTheme.Dark);
+        options.SelectedHashFormat = options.HashFormats.Single(value => value.Value == HashFormat.Base64);
+        options.SelectedCsvDelimiter = options.CsvDelimiters.Single(value => value.Value == CsvDelimiter.Comma);
+        options.PathAutoWidth = false;
+        options.SelectedColumn = options.Columns[^1];
+        options.MoveFirstCommand.Execute(null);
+        options.ClearExportColumnsCommand.Execute(null);
+        Assert.AreEqual(0, store.SaveCount);
+        Assert.AreEqual(("de", AppTheme.Dark), (strings.Culture.Name, themes.CurrentTheme));
+        Assert.IsFalse(options.HasExportColumns);
+
+        var analysis = options.AnalysisPreferences with { MD5 = true, SHA256 = false };
+        var main = new WindowPreferences(920, 680, true);
+        options.SaveAnalysisPreferences(analysis);
+        options.SaveWindowPreferences(main);
+        await options.PendingWrites;
+        Assert.AreEqual(("en", "Light", "HexUpper", "Semicolon", true),
+            (store.Saved.Language, store.Saved.Theme, store.Saved.HashFormat, store.Saved.CsvDelimiter, store.Saved.PathAutoWidth));
+        CollectionAssert.AreEqual(originalOrder, store.Saved.ColumnOrder);
+        CollectionAssert.AreEqual(originalOrder, store.Saved.ExportColumns);
+
+        var placement = new WindowPreferences(740, 640, false);
+        options.CancelEdit(placement);
+        Assert.AreEqual(("en", AppTheme.Light), (strings.Culture.Name, themes.CurrentTheme));
+        Assert.AreEqual((HashFormat.HexUpper, CsvDelimiter.Semicolon, true),
+            (options.SelectedHashFormat.Value, options.SelectedCsvDelimiter.Value, options.PathAutoWidth));
+        Assert.AreSame(originalSelection, options.SelectedColumn);
+        CollectionAssert.AreEqual(originalOrder, options.Columns.Select(column => column.Id).ToArray());
+        Assert.IsTrue(options.Columns.All(column => column.IsExportSelected));
+        await options.PendingWrites;
+        Assert.AreEqual((main, placement, analysis), (store.Saved.Window, store.Saved.OptionsWindow, store.Saved.Analysis));
+
+        var saves = store.SaveCount;
+        options.BeginEdit();
+        options.CancelEdit(placement);
+        Assert.AreEqual(saves, store.SaveCount);
+    }
+
+    [TestMethod]
+    public async Task FailedOptionsSaveCanBeRetriedOrDiscarded()
+    {
+        var strings = LocalizationService.Instance;
+        var store = new ThemePreferencesStore(new UserPreferences { Language = "en", Theme = "Light" });
+        var themes = new RecordingThemeService();
+        using var options = new OptionsViewModel(strings, store, themes);
+        var placement = new WindowPreferences(760, 660, false);
+
+        options.BeginEdit();
+        options.SelectedTheme = options.Themes.Single(value => value.Value == AppTheme.Dark);
+        options.ClearExportColumnsCommand.Execute(null);
+        store.FailWrites = true;
+        Assert.IsFalse(await options.TryCommitEditAsync(placement));
+        Assert.IsTrue(options.HasSettingsError);
+        Assert.AreEqual((AppTheme.Dark, "Light", 0), (themes.CurrentTheme, store.Saved.Theme, store.SaveCount));
+
+        store.FailWrites = false;
+        Assert.IsTrue(await options.TryCommitEditAsync(placement));
+        Assert.IsFalse(options.HasSettingsError);
+        Assert.AreEqual(("Dark", 1, placement), (store.Saved.Theme, store.SaveCount, store.Saved.OptionsWindow));
+        Assert.IsNotNull(store.Saved.ExportColumns);
+        Assert.IsEmpty(store.Saved.ExportColumns);
+
+        options.BeginEdit();
+        options.SelectedTheme = options.Themes.Single(value => value.Value == AppTheme.Light);
+        options.SelectAllExportColumnsCommand.Execute(null);
+        store.FailWrites = true;
+        Assert.IsFalse(await options.TryCommitEditAsync(placement));
+        options.CancelEdit(placement);
+        Assert.AreEqual(AppTheme.Dark, themes.CurrentTheme);
+        Assert.IsFalse(options.HasExportColumns);
+        Assert.AreEqual("Dark", store.Saved.Theme);
+    }
+
+    [TestMethod]
+    public async Task FactoryResetReplacesOldSettingsWithFirstRunValuesOnDisk()
+    {
+        var strings = LocalizationService.Instance;
+        var directory = Directory.CreateTempSubdirectory("FileScope-defaults-");
+        var path = Path.Combine(directory.FullName, "settings.json");
+        try
+        {
+            var store = new PreferencesStore(path);
+            File.WriteAllText(path, """{"Theme":"Dark","Language":"de","HashFormat":"Base64","ExportColumns":[],"Obsolete":"old"}""");
+            using var options = new OptionsViewModel(strings, store, new RecordingThemeService());
+            options.BeginEdit();
+            Assert.IsTrue(await options.TryRestoreDefaultsAsync());
+            Assert.AreEqual(new UserPreferences(), store.Load());
+            Assert.DoesNotContain("Obsolete", File.ReadAllText(path));
+
+            using var restarted = new OptionsViewModel(strings, store, new RecordingThemeService());
+            Assert.AreEqual(strings.DefaultLanguage, restarted.SelectedLanguage.CultureName);
+            Assert.AreEqual(AppTheme.Light, restarted.SelectedTheme.Value);
+            Assert.AreEqual(HashFormat.HexUpper, restarted.SelectedHashFormat.Value);
+            Assert.AreEqual(CsvDelimiter.Semicolon, restarted.SelectedCsvDelimiter.Value);
+            Assert.IsTrue(restarted.Columns.All(column => column.IsExportSelected));
+            Assert.AreEqual(new AnalysisPreferences(), restarted.AnalysisPreferences);
+        }
+        finally { directory.Delete(true); }
     }
 
     private sealed class ThemePreferencesStore(UserPreferences initial) : IPreferencesStore

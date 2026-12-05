@@ -132,9 +132,6 @@
   <data name="Group_Certificates" xml:space="preserve">
     <value>Signatures &amp; certificates</value>
   </data>
-  <data name="Group_Language" xml:space="preserve">
-    <value>Language</value>
-  </data>
   <data name="AddFiles" xml:space="preserve">
     <value>Add files…</value>
   </data>
@@ -153,9 +150,6 @@
   <data name="ClearTip" xml:space="preserve">
     <value>Clear all rows and filters (Ctrl+L). A running analysis is cancelled first.</value>
   </data>
-  <data name="Cancel" xml:space="preserve">
-    <value>Cancel</value>
-  </data>
   <data name="CancelTip" xml:space="preserve">
     <value>Cancel the current batch (Esc). Finished results remain available.</value>
   </data>
@@ -163,16 +157,13 @@
     <value>Inspect embedded signatures</value>
   </data>
   <data name="InspectCertificatesTip" xml:space="preserve">
-    <value>Verify the primary Authenticode signature and read its signer certificate. No catalog or PDF-signature analysis.</value>
-  </data>
-  <data name="OnlineRevocation" xml:space="preserve">
-    <value>Online revocation check</value>
+    <value>Check embedded Authenticode signatures and their certificates.</value>
   </data>
   <data name="OnlineRevocationTip" xml:space="preserve">
     <value>Allow Windows to contact certificate authorities for chain and revocation information. Otherwise only local/cached information is used; unknown revocation status is reported explicitly.</value>
   </data>
   <data name="CertificateScope" xml:space="preserve">
-    <value>Primary Authenticode signature · local cache by default</value>
+    <value>Embedded and catalog results are shown separately. Revocation checks use the local cache by default.</value>
   </data>
   <data name="SearchLabel" xml:space="preserve">
     <value>Search files, checksums or certificates</value>
@@ -183,23 +174,8 @@
   <data name="StateFilterLabel" xml:space="preserve">
     <value>Analysis status</value>
   </data>
-  <data name="SignatureFilterLabel" xml:space="preserve">
-    <value>Signature status</value>
-  </data>
-  <data name="ResetFilters" xml:space="preserve">
-    <value>Reset filters</value>
-  </data>
   <data name="AllStates" xml:space="preserve">
     <value>All statuses</value>
-  </data>
-  <data name="AllSignatures" xml:space="preserve">
-    <value>All signature results</value>
-  </data>
-  <data name="Filter_Valid" xml:space="preserve">
-    <value>Valid signatures</value>
-  </data>
-  <data name="Filter_Attention" xml:space="preserve">
-    <value>Needs attention</value>
   </data>
   <data name="ResultsLabel" xml:space="preserve">
     <value>File analysis results</value>
@@ -216,12 +192,6 @@
   <data name="NoMatches" xml:space="preserve">
     <value>No files match the current filters.</value>
   </data>
-  <data name="DetailsTitle" xml:space="preserve">
-    <value>Selected file · full details / copy:</value>
-  </data>
-  <data name="DetailsHint" xml:space="preserve">
-    <value>Select a table row. The details are selectable and can be copied with Ctrl+C.</value>
-  </data>
   <data name="ProgressLabel" xml:space="preserve">
     <value>Analysis progress</value>
   </data>
@@ -230,9 +200,6 @@
   </data>
   <data name="OpenTitle" xml:space="preserve">
     <value>Select files to analyse</value>
-  </data>
-  <data name="AllFiles" xml:space="preserve">
-    <value>All files</value>
   </data>
   <data name="Ready" xml:space="preserve">
     <value>Ready · choose checks and drop files.</value>
@@ -279,53 +246,14 @@
   <data name="Row_Failed" xml:space="preserve">
     <value>Error</value>
   </data>
-  <data name="Row_Cancelled" xml:space="preserve">
-    <value>Cancelled</value>
-  </data>
-  <data name="Signature_NotChecked" xml:space="preserve">
-    <value>Not checked</value>
-  </data>
-  <data name="Signature_ValidOnline" xml:space="preserve">
-    <value>Valid · online revocation</value>
-  </data>
-  <data name="Signature_ValidOffline" xml:space="preserve">
-    <value>Valid · cached revocation</value>
-  </data>
-  <data name="Signature_NoEmbeddedSignature" xml:space="preserve">
-    <value>No embedded signature</value>
-  </data>
-  <data name="Signature_InvalidSignature" xml:space="preserve">
-    <value>Invalid signature / digest</value>
-  </data>
-  <data name="Signature_Untrusted" xml:space="preserve">
-    <value>Not trusted</value>
-  </data>
-  <data name="Signature_Expired" xml:space="preserve">
-    <value>Certificate time invalid</value>
-  </data>
-  <data name="Signature_Revoked" xml:space="preserve">
-    <value>Certificate revoked</value>
-  </data>
-  <data name="Signature_RevocationUnknown" xml:space="preserve">
-    <value>Revocation status unknown</value>
-  </data>
-  <data name="Signature_UnsupportedFormat" xml:space="preserve">
-    <value>Signature format unsupported</value>
-  </data>
-  <data name="Signature_UnsupportedPlatform" xml:space="preserve">
-    <value>Requires Windows</value>
-  </data>
-  <data name="Signature_CheckFailed" xml:space="preserve">
-    <value>Signature check failed</value>
+  <data name="Error_SourceChanged" xml:space="preserve">
+    <value>The file has changed since analysis. Analyse it again.</value>
   </data>
   <data name="Error_InvalidPath" xml:space="preserve">
     <value>Invalid file path</value>
   </data>
   <data name="Error_DirectoryNotSupported" xml:space="preserve">
     <value>Please add files, not folders</value>
-  </data>
-  <data name="Error_NotFound" xml:space="preserve">
-    <value>File not found</value>
   </data>
   <data name="Error_AccessDenied" xml:space="preserve">
     <value>Access denied</value>
@@ -338,9 +266,6 @@
   </data>
   <data name="Column_Name" xml:space="preserve">
     <value>File name</value>
-  </data>
-  <data name="Column_Status" xml:space="preserve">
-    <value>Analysis</value>
   </data>
   <data name="Column_Size" xml:space="preserve">
     <value>Size (bytes)</value>
@@ -387,15 +312,6 @@
   <data name="Column_Diagnostic" xml:space="preserve">
     <value>Diagnostic details</value>
   </data>
-  <data name="OptionsTitle" xml:space="preserve">
-    <value>Options</value>
-  </data>
-  <data name="Group_HashFormat" xml:space="preserve">
-    <value>Hash display</value>
-  </data>
-  <data name="HashFormatHint" xml:space="preserve">
-    <value>Changes the display of file hashes and certificate fingerprints without analysing files again.</value>
-  </data>
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>Column order</value>
   </data>
@@ -420,32 +336,8 @@
   <data name="FitColumns" xml:space="preserve">
     <value>Fit column widths</value>
   </data>
-  <data name="OptionsSavedHint" xml:space="preserve">
-    <value>Changes apply immediately and are saved for the next start.</value>
-  </data>
-  <data name="Close" xml:space="preserve">
-    <value>Close</value>
-  </data>
   <data name="SettingsLoadError" xml:space="preserve">
     <value>Saved options could not be read. Default options are being used.</value>
-  </data>
-  <data name="SettingsSaveError" xml:space="preserve">
-    <value>Options apply to this session, but could not be saved for the next start.</value>
-  </data>
-  <data name="HashFormat_HexUpper" xml:space="preserve">
-    <value>Hex · uppercase</value>
-  </data>
-  <data name="HashFormat_HexLower" xml:space="preserve">
-    <value>Hex · lowercase</value>
-  </data>
-  <data name="HashFormat_HexColon" xml:space="preserve">
-    <value>Hex · colon-separated</value>
-  </data>
-  <data name="HashFormat_Base64" xml:space="preserve">
-    <value>Base64</value>
-  </data>
-  <data name="HashFormat_Base64Url" xml:space="preserve">
-    <value>Base64url · no padding</value>
   </data>
   <data name="Column_SignatureChoice" xml:space="preserve">
     <value>Signature selection</value>
@@ -565,7 +457,7 @@
     <value>Skipped: {0} unreadable folders and {1} directory links.</value>
   </data>
   <data name="ExportResults" xml:space="preserve">
-    <value>Export...</value>
+    <value>Export…</value>
   </data>
   <data name="ExportTitle" xml:space="preserve">
     <value>Export results</value>
@@ -578,6 +470,9 @@
   </data>
   <data name="ExportSourceConflict" xml:space="preserve">
     <value>Choose a different filename: an analyzed source file cannot be overwritten by an export.</value>
+  </data>
+  <data name="ExportDestinationChanged" xml:space="preserve">
+    <value>The export destination has changed. Choose a filename again.</value>
   </data>
   <data name="ExportingResults" xml:space="preserve">
     <value>Exporting results…</value>
@@ -605,9 +500,6 @@
   </data>
   <data name="IntakeCancelled" xml:space="preserve">
     <value>Adding files cancelled. Added rows can be reanalysed.</value>
-  </data>
-  <data name="Filter_ExceptValid" xml:space="preserve">
-    <value>All except valid signatures</value>
   </data>
   <data name="CsvDelimiterLabel" xml:space="preserve">
     <value>CSV delimiter</value>
@@ -651,35 +543,17 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="RunSummaryUnknownSizes" xml:space="preserve">
     <value>Unknown size for {0:N0} file(s).</value>
   </data>
-  <data name="Theme_Light" xml:space="preserve">
-    <value>Light</value>
-  </data>
-  <data name="Theme_Dark" xml:space="preserve">
-    <value>Dark</value>
-  </data>
-  <data name="Group_Theme" xml:space="preserve">
-    <value>Theme</value>
-  </data>
-  <data name="AboutButton" xml:space="preserve">
-    <value>About</value>
-  </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>About FileScope</value>
   </data>
-  <data name="AboutVersion" xml:space="preserve">
-    <value>Version</value>
-  </data>
   <data name="AboutDescription" xml:space="preserve">
     <value>Inspect Windows files without running them.</value>
-  </data>
-  <data name="AboutFeatures" xml:space="preserve">
-    <value>At a glance</value>
   </data>
   <data name="AboutFeatureHashes" xml:space="preserve">
     <value>Calculate MD5, SHA-1, SHA-256, SHA-384 and SHA-512 checksums.</value>
   </data>
   <data name="AboutFeatureSignatures" xml:space="preserve">
-    <value>Verify embedded Authenticode signatures, including multiple signatures and optional online revocation checks.</value>
+    <value>Verify embedded Authenticode signatures and catalog signatures with optional online revocation checks.</value>
   </data>
   <data name="AboutFeatureMetadata" xml:space="preserve">
     <value>Inspect file size, modification time, version information and PE / Win16 NE headers.</value>
@@ -698,36 +572,6 @@ Continue? Choosing “No” cancels the entire drop.</value>
   </data>
   <data name="AboutAdditionalReads" xml:space="preserve">
     <value>Header, version and signature inspections can require additional reads. Windows may also access supplementary resources.</value>
-  </data>
-  <data name="AboutProject" xml:space="preserve">
-    <value>Project and license</value>
-  </data>
-  <data name="AboutRepository" xml:space="preserve">
-    <value>Open the FileScope repository</value>
-  </data>
-  <data name="AboutLicenseOnline" xml:space="preserve">
-    <value>MIT license (online)</value>
-  </data>
-  <data name="AboutLicenseText" xml:space="preserve">
-    <value>MIT license and copyright (offline)</value>
-  </data>
-  <data name="AboutLinkError" xml:space="preserve">
-    <value>The link could not be opened in the default browser. The full license is also available below without an internet connection.</value>
-  </data>
-  <data name="AboutCredits" xml:space="preserve">
-    <value>Developed jointly by ixylon88 and ChatGPT, with mutual code review.</value>
-  </data>
-  <data name="FilePropertiesMenu" xml:space="preserve">
-    <value>Properties</value>
-  </data>
-  <data name="ShowInExplorerMenu" xml:space="preserve">
-    <value>Show in Explorer</value>
-  </data>
-  <data name="FilePropertiesError" xml:space="preserve">
-    <value>Windows could not open the properties of “{0}”. The file may have been moved or deleted, or access may be denied.</value>
-  </data>
-  <data name="FileExplorerError" xml:space="preserve">
-    <value>Windows could not show “{0}” in Explorer. The file may have been moved or deleted, or access may be denied.</value>
   </data>
   <data name="OpeningFile" xml:space="preserve">
     <value>Opening file…</value>
@@ -774,6 +618,12 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="MoveOutcome_SourceMissing" xml:space="preserve">
     <value>Failed: source was not found</value>
   </data>
+  <data name="MoveOutcome_SourceChanged" xml:space="preserve">
+    <value>Skipped because the file has changed since analysis. Analyse it again.</value>
+  </data>
+  <data name="MoveOutcome_SourceUnverified" xml:space="preserve">
+    <value>Skipped because the analysed file version could not be verified.</value>
+  </data>
   <data name="MoveOutcome_SourceLink" xml:space="preserve">
     <value>Skipped: source is a symbolic link or another reparse point</value>
   </data>
@@ -819,38 +669,8 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="MoveFolder_CheckFailed" xml:space="preserve">
     <value>failed</value>
   </data>
-  <data name="PathAutoWidth" xml:space="preserve">
-    <value>Size the path column automatically</value>
-  </data>
-  <data name="PathAutoWidthHint" xml:space="preserve">
-    <value>Allow the full path width. When off, the column has a bounded width that you can adjust with the mouse.</value>
-  </data>
-  <data name="SingleFileActionHint" xml:space="preserve">
-    <value>Select exactly one file for this action.</value>
-  </data>
-  <data name="ShortcutsTitle" xml:space="preserve">
-    <value>Keyboard shortcuts</value>
-  </data>
-  <data name="ShortcutsButton" xml:space="preserve">
-    <value>Shortcuts</value>
-  </data>
-  <data name="ShortcutsTip" xml:space="preserve">
-    <value>Show keyboard shortcuts (F1)</value>
-  </data>
-  <data name="ShortcutsHint" xml:space="preserve">
-    <value>Table shortcuts apply while the results table has keyboard focus. In text fields, the usual text shortcuts apply.</value>
-  </data>
-  <data name="ShortcutsGroupActions" xml:space="preserve">
-    <value>Actions</value>
-  </data>
-  <data name="ShortcutsGroupNavigation" xml:space="preserve">
-    <value>Navigate the table</value>
-  </data>
-  <data name="ShortcutsGroupSelection" xml:space="preserve">
-    <value>Select and copy</value>
-  </data>
-  <data name="ShortcutsCloseHint" xml:space="preserve">
-    <value>Esc or Enter closes this overview.</value>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>FileScope moves each file into a status subfolder on the same volume. An existing destination file is kept. If the outcome is unclear, check both folders before trying again.</value>
   </data>
   <data name="ShortcutOpenKeys" xml:space="preserve">
     <value>Ctrl+O</value>
@@ -863,66 +683,6 @@ Continue? Choosing “No” cancels the entire drop.</value>
   </data>
   <data name="ShortcutClearAction" xml:space="preserve">
     <value>Clear results and filters when idle</value>
-  </data>
-  <data name="ShortcutCancelKeys" xml:space="preserve">
-    <value>Esc</value>
-  </data>
-  <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>Cancel the current operation</value>
-  </data>
-  <data name="ShortcutHelpKeys" xml:space="preserve">
-    <value>F1</value>
-  </data>
-  <data name="ShortcutHelpAction" xml:space="preserve">
-    <value>Show this overview</value>
-  </data>
-  <data name="ShortcutTableEndsKeys" xml:space="preserve">
-    <value>Ctrl+Home / Ctrl+End</value>
-  </data>
-  <data name="ShortcutTableEndsAction" xml:space="preserve">
-    <value>First / last cell in the table</value>
-  </data>
-  <data name="ShortcutPageKeys" xml:space="preserve">
-    <value>Page Up / Page Down</value>
-  </data>
-  <data name="ShortcutPageAction" xml:space="preserve">
-    <value>One visible page up / down</value>
-  </data>
-  <data name="ShortcutRowEndsKeys" xml:space="preserve">
-    <value>Home / End</value>
-  </data>
-  <data name="ShortcutRowEndsAction" xml:space="preserve">
-    <value>First / last cell in the current row</value>
-  </data>
-  <data name="ShortcutRowsKeys" xml:space="preserve">
-    <value>↑ / ↓</value>
-  </data>
-  <data name="ShortcutRowsAction" xml:space="preserve">
-    <value>Previous / next row</value>
-  </data>
-  <data name="ShortcutSelectAllKeys" xml:space="preserve">
-    <value>Ctrl+A</value>
-  </data>
-  <data name="ShortcutSelectAllAction" xml:space="preserve">
-    <value>Select all rows in the current view</value>
-  </data>
-  <data name="ShortcutExtendKeys" xml:space="preserve">
-    <value>Shift+↑ / Shift+↓</value>
-  </data>
-  <data name="ShortcutExtendAction" xml:space="preserve">
-    <value>Extend the row selection</value>
-  </data>
-  <data name="ShortcutCopyKeys" xml:space="preserve">
-    <value>Ctrl+C</value>
-  </data>
-  <data name="ShortcutCopyAction" xml:space="preserve">
-    <value>Copy selected rows including column headers</value>
-  </data>
-  <data name="ShortcutContextMenuKeys" xml:space="preserve">
-    <value>Shift+F10 / Menu key</value>
-  </data>
-  <data name="ShortcutContextMenuAction" xml:space="preserve">
-    <value>Open the row context menu</value>
   </data>
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>File intake (Regex)</value>
@@ -948,7 +708,25 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="IntakeExcludedSummary" xml:space="preserve">
     <value>Excluded by intake filter: {0}</value>
   </data>
-  <data name="MenuTitle" xml:space="preserve">
-    <value>Menu</value>
+  <data name="InspectCatalogs" xml:space="preserve">
+    <value>Check catalog signatures</value>
+  </data>
+  <data name="InspectCatalogsTip" xml:space="preserve">
+    <value>Search the Windows catalog database and .cat files added directly or found in added folders.</value>
+  </data>
+  <data name="CheckingCatalogs" xml:space="preserve">
+    <value>Checking catalogs…</value>
+  </data>
+  <data name="CheckingCatalogsOnline" xml:space="preserve">
+    <value>Checking catalogs (including online revocation)…</value>
+  </data>
+  <data name="SelectionImportError" xml:space="preserve">
+    <value>Could not receive the selected files from DuplicateFinder. {0}</value>
+  </data>
+  <data name="ExportTabTitle" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>Check in FileScope</value>
   </data>
 </root>

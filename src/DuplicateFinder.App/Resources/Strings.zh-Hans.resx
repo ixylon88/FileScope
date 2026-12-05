@@ -1,0 +1,462 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Scan" xml:space="preserve">
+    <value>扫描文件夹</value>
+  </data>
+  <data name="Clean" xml:space="preserve">
+    <value>清理…</value>
+  </data>
+  <data name="Recycle" xml:space="preserve">
+    <value>移到回收站…</value>
+  </data>
+  <data name="Issues" xml:space="preserve">
+    <value>扫描诊断</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+  </data>
+  <data name="FilterHint" xml:space="preserve">
+    <value>路径、名称、SHA-256 或发布者</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>优先级</value>
+  </data>
+  <data name="Variant" xml:space="preserve">
+    <value>变体</value>
+  </data>
+  <data name="Bytes" xml:space="preserve">
+    <value>字节</value>
+  </data>
+  <data name="Streams" xml:space="preserve">
+    <value>数据流</value>
+  </data>
+  <data name="Publisher" xml:space="preserve">
+    <value>发布者</value>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>诊断</value>
+  </data>
+  <data name="Path" xml:space="preserve">
+    <value>路径</value>
+  </data>
+  <data name="Mark" xml:space="preserve">
+    <value>勾选以移到回收站</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>搜索文件夹</value>
+  </data>
+  <data name="PriorityHint" xml:space="preserve">
+    <value>为每个搜索文件夹设置保留优先级。数值越高，越优先保留。双击数值即可编辑。搜索文件夹嵌套时，文件使用包含它的最深一级已选文件夹的优先级。</value>
+  </data>
+  <data name="BadPriority" xml:space="preserve">
+    <value>请为每个优先级输入一个整数。</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>添加文件夹…</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>从列表移除</value>
+  </data>
+  <data name="Hashes" xml:space="preserve">
+    <value>相同大小文件的校验和</value>
+  </data>
+  <data name="Singles" xml:space="preserve">
+    <value>没有已确认副本的文件</value>
+  </data>
+  <data name="Duplicates" xml:space="preserve">
+    <value>重复文件组</value>
+  </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>取消勾选所有文件</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>同时取消勾选被筛选隐藏的文件和已折叠组中的文件。</value>
+  </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>仅对符合当前筛选条件的重复文件组生效。</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>全部展开</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>全部折叠</value>
+  </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>候选文件概览</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>扫描完成后关闭此窗口</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>随时可从主窗口的“候选文件概览”重新打开本次扫描的报告。</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>正在查找大小相同的文件…</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} 个候选文件，按精确大小分为 {1:N0} 组</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} 个候选文件，按精确大小分为 {1:N0} 组 · 已确认 {2:N0} 组重复文件</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>重复文件组</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} 字节</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1}（{2:N0} 字节）</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>打开文件以计算校验和</value>
+  </data>
+  <data name="GroupNumber" xml:space="preserve">
+    <value>第 {0} 组</value>
+  </data>
+  <data name="Streams_Unmatched" xml:space="preserve">
+    <value>无已确认的副本</value>
+  </data>
+  <data name="Streams_Identical" xml:space="preserve">
+    <value>所有数据流均相同</value>
+  </data>
+  <data name="Streams_Different" xml:space="preserve">
+    <value>主数据流相同 · 命名数据流不同</value>
+  </data>
+  <data name="Streams_Unknown" xml:space="preserve">
+    <value>主数据流相同 · 命名数据流检查不完整</value>
+  </data>
+  <data name="HardLink" xml:space="preserve">
+    <value>硬链接 · 自动清理时跳过</value>
+  </data>
+  <data name="ScopePrompt" xml:space="preserve">
+    <value>要将哪些文件移到回收站？</value>
+  </data>
+  <data name="Visible" xml:space="preserve">
+    <value>仅筛选结果中的文件</value>
+  </data>
+  <data name="AllScanned" xml:space="preserve">
+    <value>所有已扫描的文件</value>
+  </data>
+  <data name="VisibleHint" xml:space="preserve">
+    <value>包括折叠组内以及屏幕以外符合筛选条件的文件。</value>
+  </data>
+  <data name="KeepHint" xml:space="preserve">
+    <value>每个内容完全相同的变体中，优先级最高的所有副本都会保留。</value>
+  </data>
+  <data name="Counts" xml:space="preserve">
+    <value>{0:N0} 个可清理文件 · {1:N0} 个组</value>
+  </data>
+  <data name="ManualPrompt" xml:space="preserve">
+    <value>将这 {0:N0} 个已勾选的文件移到回收站？</value>
+  </data>
+  <data name="LastCopy" xml:space="preserve">
+    <value>对于 {0:N0} 项文件内容或数据流变体，已选中全部已知副本。</value>
+  </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>自动清理和手动移除都只使用 Windows 回收站。Windows 返回回收站项目后，才会将文件标记为已移动。如果结果不明，请检查原文件夹和回收站。</value>
+  </data>
+  <data name="ShortcutScanKeys" xml:space="preserve">
+    <value>F5</value>
+  </data>
+  <data name="ShortcutScanAction" xml:space="preserve">
+    <value>检查启动项或扫描已设置的搜索文件夹</value>
+  </data>
+  <data name="ShortcutFilterAction" xml:space="preserve">
+    <value>将焦点移到表格筛选框</value>
+  </data>
+  <data name="ShortcutMarkAction" xml:space="preserve">
+    <value>展开或折叠当前组，或切换文件的回收站复选框</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>已移到回收站</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="Unprocessed" xml:space="preserve">
+    <value>{0:N0} 个文件未处理。</value>
+  </data>
+  <data name="RecycledCount" xml:space="preserve">
+    <value>已将 {1:N0} 个文件中的 {0:N0} 个移到回收站</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>请先在选项中添加搜索文件夹，再开始扫描。</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>显示 {1:N0} 个文件中的 {0:N0} 个 · 已勾选 {2:N0} 个 · {3:N0} 条扫描诊断</value>
+  </data>
+  <data name="StageOneFile" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
+  <data name="StageFiles" xml:space="preserve">
+    <value>{0}（{1:N0} 个文件）</value>
+  </data>
+  <data name="Stage_Search" xml:space="preserve">
+    <value>查找文件 · 已查看 {0:N0} 个文件条目</value>
+  </data>
+  <data name="Stage_CatalogIndex" xml:space="preserve">
+    <value>建立签名目录索引</value>
+  </data>
+  <data name="Stage_Hash" xml:space="preserve">
+    <value>计算校验和</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>正在按校验和分组</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>正在显示结果</value>
+  </data>
+  <data name="Stage_Signature" xml:space="preserve">
+    <value>检查签名</value>
+  </data>
+  <data name="Stage_Catalog" xml:space="preserve">
+    <value>检查文件的目录签名归属</value>
+  </data>
+  <data name="Stage_Compare" xml:space="preserve">
+    <value>逐字节比较</value>
+  </data>
+  <data name="Stage_CompareStreams" xml:space="preserve">
+    <value>逐字节比较备用数据流</value>
+  </data>
+  <data name="Stage_Recycle" xml:space="preserve">
+    <value>重新验证并移到回收站</value>
+  </data>
+  <data name="IntakeSize" xml:space="preserve">
+    <value>扫描时的文件大小</value>
+  </data>
+  <data name="SizeFrom" xml:space="preserve">
+    <value>从</value>
+  </data>
+  <data name="SizeTo" xml:space="preserve">
+    <value>到</value>
+  </data>
+  <data name="MinimumSizeUnit" xml:space="preserve">
+    <value>最小文件大小的单位</value>
+  </data>
+  <data name="MaximumSizeUnit" xml:space="preserve">
+    <value>最大文件大小的单位</value>
+  </data>
+  <data name="IntakeSizeHint" xml:space="preserve">
+    <value>包含上下限。相应字段留空表示不设下限或上限。1 kB = 1,000 字节。</value>
+  </data>
+  <data name="BadSize" xml:space="preserve">
+    <value>请输入非负数，换算后须为整数字节且在 64 位有符号整数范围内。</value>
+  </data>
+  <data name="ReversedSizes" xml:space="preserve">
+    <value>最小文件大小不能大于最大文件大小。</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>修改时间</value>
+  </data>
+  <data name="SearchFolders" xml:space="preserve">
+    <value>搜索文件夹</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>签名</value>
+  </data>
+  <data name="ShortcutFilterKeys" xml:space="preserve">
+    <value>Ctrl+F</value>
+  </data>
+  <data name="ShortcutMarkKeys" xml:space="preserve">
+    <value>空格</value>
+  </data>
+  <data name="Stage_Metadata" xml:space="preserve">
+    <value>正在检查大小相同的文件</value>
+  </data>
+  <data name="ResultKind" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>关于 DuplicateFinder</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>跨多个搜索文件夹查找内容逐字节相同的文件，并按需保留副本。</value>
+  </data>
+  <data name="AboutFolders" xml:space="preserve">
+    <value>为每个搜索文件夹设置保留优先级，也可按文件大小限定搜索范围。</value>
+  </data>
+  <data name="AboutComparison" xml:space="preserve">
+    <value>先用 SHA-256 比较大小相同的文件，再逐字节确认是否相同。</value>
+  </data>
+  <data name="AboutStreams" xml:space="preserve">
+    <value>当主数据流相同时，仍可识别 NTFS 备用数据流的差异。</value>
+  </data>
+  <data name="AboutSignatures" xml:space="preserve">
+    <value>对经逐字节比较确认的重复文件，验证其嵌入式 Authenticode 签名和 Windows 目录签名。</value>
+  </data>
+  <data name="AboutRecycle" xml:space="preserve">
+    <value>按文件夹优先级将副本移到回收站，也可手动勾选并确认。</value>
+  </data>
+  <data name="AboutEfficiencyTitle" xml:space="preserve">
+    <value>一次读取即可计算所有选定的校验和</value>
+  </data>
+  <data name="AboutEfficiency" xml:space="preserve">
+    <value>大小唯一的文件无需计算校验和。对于可能重复的文件，一次读取即可计算所有选定的校验和。</value>
+  </data>
+  <data name="AboutAdditionalReads" xml:space="preserve">
+    <value>逐字节比较、备用数据流比较和签名验证可能需要再次读取。</value>
+  </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>在 FileScope 中分析</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>选择 FileScope.App.exe</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope 未能及时接收所选文件。请使用与此版本 DuplicateFinder 配套的 FileScope 版本。</value>
+  </data>
+  <data name="SetFileScopePath" xml:space="preserve">
+    <value>设置 FileScope 路径…</value>
+  </data>
+  <data name="FileScopePathUnset" xml:space="preserve">
+    <value>尚未选择 FileScope 路径。</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>在 DuplicateFinder 中检查</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · 含联机吊销检查…</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>启动项</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>检查启动项</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>此窗口从文件资源管理器打开。单击“检查启动项”或按 F5 可检查下列文件并递归搜索下列文件夹。</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>使用已保存的搜索文件夹</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>无法读取已保存的搜索文件夹。</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>从上下文菜单打开 FileScope</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>恢复文件已损坏。DuplicateFinder 正在使用可读取的设置和搜索文件夹。恢复文件位于 {0}。</value>
+  </data>
+</root>

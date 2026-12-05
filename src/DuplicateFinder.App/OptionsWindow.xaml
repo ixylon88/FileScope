@@ -1,0 +1,115 @@
+<Window x:Class="DuplicateFinder.App.OptionsWindow" x:Name="WindowRoot"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:DuplicateFinder.App.Localization"
+        xmlns:shared="clr-namespace:FileScope.Shared.Controls;assembly=FileScope.Shared"
+        Title="{loc:Loc OptionsTitle}" Style="{StaticResource AppWindowStyle}"
+        Width="730" Height="740" MinWidth="640" MinHeight="600" WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip" ShowInTaskbar="False">
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <shared:OptionsHeader x:Name="DisplayOptions">
+      <shared:OptionsHeader.ThemeSelector>
+        <ComboBox AutomationProperties.AutomationId="Themes" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    AutomationProperties.Name="{loc:Loc Group_Theme}" />
+      </shared:OptionsHeader.ThemeSelector>
+      <shared:OptionsHeader.HashFormatSelector>
+        <ComboBox AutomationProperties.AutomationId="HashFormats" DisplayMemberPath="Label" SelectedValuePath="Value"
+                    AutomationProperties.Name="{loc:Loc Group_HashFormat}" />
+      </shared:OptionsHeader.HashFormatSelector>
+      <shared:OptionsHeader.LanguageSelector>
+        <ComboBox AutomationProperties.AutomationId="Languages" DisplayMemberPath="NativeName" SelectedValuePath="CultureName"
+                    AutomationProperties.Name="{loc:Loc Group_Language}" />
+      </shared:OptionsHeader.LanguageSelector>
+    </shared:OptionsHeader>
+
+    <TabControl Grid.Row="1">
+      <TabItem x:Name="SearchTab" Header="{loc:Loc SearchFolders}">
+        <Grid Margin="12">
+          <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+          <Grid x:Name="SavedFoldersPanel">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{loc:Loc PriorityHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid x:Name="RootsGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" SelectionMode="Extended" HorizontalScrollBarVisibility="Visible"
+                      AutomationProperties.Name="{loc:Loc SearchFolders}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="{loc:Loc Folder}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" IsReadOnly="True" />
+                <DataGridTextColumn Header="{loc:Loc Priority}" Binding="{Binding Priority, UpdateSourceTrigger=PropertyChanged}" Width="120" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <WrapPanel Grid.Row="2" Margin="0,8,0,6">
+              <Button Content="{loc:Loc Add}" Command="{Binding AddFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+              <Button Content="{loc:Loc Remove}" Command="{Binding RemoveFoldersCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+            </WrapPanel>
+          </Grid>
+          <Grid x:Name="StartupItemsPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{loc:Loc StartupItemsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <DataGrid x:Name="StartupItemsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" HorizontalScrollBarVisibility="Visible"
+                      AutomationProperties.Name="{loc:Loc StartupItems}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="{loc:Loc Path}" Binding="{Binding Path, Mode=OneWay}" Width="Auto" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <Button x:Name="UseSavedFoldersButton" Grid.Row="2" Margin="0,8,0,6" HorizontalAlignment="Left"
+                    Content="{loc:Loc UseSavedFolders}" Command="{Binding UseSavedFoldersCommand, ElementName=WindowRoot}"
+                    Style="{StaticResource BandButton}" />
+          </Grid>
+          <StackPanel Grid.Row="1">
+            <TextBlock Text="{loc:Loc IntakeSize}" Style="{StaticResource GroupHeading}" Margin="0,0,0,5" />
+            <WrapPanel>
+              <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                <Label Content="{loc:Loc SizeFrom}" Target="{Binding ElementName=MinimumSize}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="MinimumSize" Width="90" VerticalContentAlignment="Center" />
+                <ComboBox x:Name="MinimumUnit" MinWidth="65" Margin="4,0,0,0" DisplayMemberPath="Value" SelectedValuePath="Key"
+                          IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="{loc:Loc MinimumSizeUnit}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <Label Content="{loc:Loc SizeTo}" Target="{Binding ElementName=MaximumSize}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="MaximumSize" Width="90" VerticalContentAlignment="Center" />
+                <ComboBox x:Name="MaximumUnit" MinWidth="65" Margin="4,0,0,0" DisplayMemberPath="Value" SelectedValuePath="Key"
+                          IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="{loc:Loc MaximumSizeUnit}" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock Text="{loc:Loc IntakeSizeHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Grid>
+      </TabItem>
+      <TabItem Header="{loc:Loc Column_Status}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="12">
+            <TextBlock Text="{loc:Loc Hashes}" Style="{StaticResource GroupHeading}" />
+            <WrapPanel x:Name="HashOptions" />
+            <CheckBox x:Name="AutoPathWidth" Content="{loc:Loc PathAutoWidth}" ToolTip="{loc:Loc PathAutoWidthHint}" Margin="0,12,0,0" />
+            <Separator Margin="0,16" />
+            <TextBlock Text="{loc:Loc Signatures}" Style="{StaticResource GroupHeading}" />
+            <CheckBox x:Name="Embedded" Content="{loc:Loc SignatureFilterLabel}" Margin="0,0,0,8" />
+            <CheckBox x:Name="Catalogs" Content="{loc:Loc Column_Catalog}" Margin="0,0,0,8" />
+            <CheckBox x:Name="Online" Content="{loc:Loc OnlineRevocation}" />
+            <Separator Margin="0,16" />
+            <TextBlock x:Name="FileScopeContextHeading" Text="{loc:Loc FileScopeContextHeading}" Style="{StaticResource GroupHeading}" />
+            <Button x:Name="ChooseFileScopeButton" Content="{loc:Loc SetFileScopePath}" HorizontalAlignment="Left"
+                    Command="{Binding ChooseFileScopeCommand, ElementName=WindowRoot}" Style="{StaticResource BandButton}" />
+            <TextBlock x:Name="FileScopePathText" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
+        <shared:ApplicationSettingsPanel x:Name="AppSettings" />
+      </TabItem>
+    </TabControl>
+
+    <shared:OptionsFooterHost x:Name="DialogFooter" Grid.Row="2"
+                              CancelCommand="{Binding CloseCommand, ElementName=WindowRoot}"
+                              SaveCommand="{Binding SaveCommand, ElementName=WindowRoot}" />
+  </Grid>
+</Window>

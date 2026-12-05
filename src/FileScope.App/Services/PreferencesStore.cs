@@ -13,10 +13,10 @@ public sealed record UserPreferences
     public string? CsvDelimiter { get; init; }
     public WindowPreferences? Window { get; init; }
     public WindowPreferences? OptionsWindow { get; init; }
+    public WindowPreferences? AboutWindow { get; init; }
+    public WindowPreferences? ShortcutsWindow { get; init; }
     public AnalysisPreferences? Analysis { get; init; }
 }
-
-public sealed record WindowPreferences(double Width, double Height, bool Maximized);
 
 // Defaults apply only when settings/individual fields have not been saved yet.
 // Explicit false values, including all checks disabled, must survive a restart.
@@ -28,6 +28,7 @@ public sealed record AnalysisPreferences
     public bool SHA384 { get; init; }
     public bool SHA512 { get; init; }
     public bool InspectCertificates { get; init; } = true;
+    public bool InspectCatalogs { get; init; }
     public bool OnlineRevocation { get; init; }
     public bool InspectFileProperties { get; init; }
     public bool InspectPeHeader { get; init; }
@@ -37,6 +38,7 @@ public interface IPreferencesStore
 {
     UserPreferences Load();
     void Save(UserPreferences preferences);
+    void SaveChanges(UserPreferences previous, UserPreferences next) => Save(next);
 }
 
 public sealed class PreferencesStore(string path) : IPreferencesStore
@@ -44,27 +46,16 @@ public sealed class PreferencesStore(string path) : IPreferencesStore
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FileScope", "settings.json");
 
-    public UserPreferences Load() => File.Exists(path)
-        ? JsonSerializer.Deserialize<UserPreferences>(File.ReadAllText(path)) ?? new()
-        : new();
-
-    public void Save(UserPreferences preferences)
+    public UserPreferences Load()
     {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".settings-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(preferences, SerializationOptions));
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            try { File.Delete(temporary); }
-            catch (IOException) { /* A cleanup failure must not replace the original error. */ }
-            catch (UnauthorizedAccessException) { }
-        }
+        var document = JsonSettingsFile.ReadObject(path, ignoreInvalidDocument: false);
+        return document == null ? new() : JsonSettingsFile.ReadSettings<UserPreferences>(document, nameof(UserPreferences.Analysis));
     }
+
+    public void Save(UserPreferences preferences) => JsonSettingsFile.Save(path, preferences, SerializationOptions);
+
+    public void SaveChanges(UserPreferences previous, UserPreferences next) =>
+        JsonSettingsFile.SaveChanges(path, previous, next, SerializationOptions, nameof(UserPreferences.Analysis));
 
     private static JsonSerializerOptions SerializationOptions => field ??= new JsonSerializerOptions { WriteIndented = true };
 }

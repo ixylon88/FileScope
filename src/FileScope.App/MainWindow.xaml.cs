@@ -1,10 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using FileScope.App.Behaviors;
-using FileScope.App.Presentation;
-using FileScope.App.Services;
 using FileScope.App.ViewModels;
 
 namespace FileScope.App;
@@ -12,49 +9,32 @@ namespace FileScope.App;
 public partial class MainWindow : Window
 {
     private readonly OptionsViewModel _options;
-    private WindowState _lastNonMinimizedState = WindowState.Normal;
+    private readonly WindowPlacement _placement;
+    private readonly ExplorerMenuRegistration? _explorerMenu;
 
-    public MainWindow(MainViewModel viewModel)
+    public RelayCommand OptionsCommand => field ??= new(OpenOptions);
+    public RelayCommand AboutCommand => field ??= new(OpenAbout);
+
+    public MainWindow(MainViewModel viewModel, ExplorerMenuRegistration? explorerMenu = null)
     {
-        InitializeComponent();
         _options = viewModel.Options;
-        DataContext = viewModel;
-        var workArea = SystemParameters.WorkArea; // Always the primary monitor.
-        var size = WindowSize.Restore(_options.WindowPreferences, Width, Height,
-            MinWidth, MinHeight, workArea.Width, workArea.Height);
-        MinWidth = size.MinWidth;
-        MinHeight = size.MinHeight;
-        Width = size.Width;
-        Height = size.Height;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = workArea.Left + (workArea.Width - Width) / 2;
-        Top = workArea.Top + (workArea.Height - Height) / 2;
-        if (_options.WindowPreferences?.Maximized == true)
-        {
-            _lastNonMinimizedState = WindowState.Maximized;
-            WindowState = WindowState.Maximized;
-        }
-        Closed += (_, _) => viewModel.Dispose();
-    }
+        _explorerMenu = explorerMenu;
 
-    protected override void OnStateChanged(EventArgs e)
-    {
-        base.OnStateChanged(e);
-        if (WindowState != WindowState.Minimized) _lastNonMinimizedState = WindowState;
+        InitializeComponent();
+        ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
+        DataContext = viewModel;
+        _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);
+        Closed += (_, _) => viewModel.Dispose();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel) return;
-        // RestoreBounds retains the normal size while maximized/minimized.
-        // It is empty if a window is closed before it has ever been shown.
-        var bounds = RestoreBounds;
-        var state = WindowState == WindowState.Minimized ? _lastNonMinimizedState : WindowState;
-        _options.SaveWindowPreferences(new WindowPreferences(
-            bounds.IsEmpty ? Width : bounds.Width,
-            bounds.IsEmpty ? Height : bounds.Height,
-            state == WindowState.Maximized));
+        _placement.SaveBeforeClosing(e, () =>
+        {
+            _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
+            return _options.PendingWrites;
+        });
     }
 
     private void OnResultsGridLoaded(object sender, RoutedEventArgs args) => DataGridScrollFix.Apply(ResultsGrid);
@@ -67,12 +47,7 @@ public partial class MainWindow : Window
 
     private void OnResultsContextMenuOpening(object sender, ContextMenuEventArgs args)
     {
-        if (args.OriginalSource is DependencyObject source
-            && ItemsControl.ContainerFromElement(ResultsGrid, source) is DataGridRow { IsSelected: false } row)
-        {
-            ResultsGrid.UnselectAll();
-            row.IsSelected = true;
-        }
+        FileRowContextMenu.SelectTargetRow(ResultsGrid, (DataGridRow)sender);
         UpdateSelectedRows();
     }
 
@@ -82,18 +57,25 @@ public partial class MainWindow : Window
             viewModel.SetSelectedRows(ResultsGrid.SelectedItems.Cast<FileRowViewModel>());
     }
 
-    private void OpenOptions(object sender, RoutedEventArgs args)
+    private void OpenOptions()
     {
-        if (DataContext is MainViewModel viewModel)
-            new OptionsWindow(viewModel.Options) { Owner = this }.ShowDialog();
+        var restoreWidths = ColumnLayoutBehavior.CaptureWidths(ResultsGrid);
+        var dialog = new OptionsWindow(_options, _explorerMenu) { Owner = this };
+        dialog.ShowDialog();
+        if (dialog.RestoredDefaults) _placement.RestoreDefaults();
+        if (!dialog.ChangesSaved) restoreWidths();
     }
 
-    private void OpenAbout(object sender, RoutedEventArgs args) => new AboutWindow { Owner = this }.ShowDialog();
+    private ShortcutsDialog CreateShortcutsDialog() =>
+        WindowPlacement.RememberDialogSize(ShortcutsWindow.Create(height: 760),
+            _options.ShortcutsWindowPreferences, _options.SaveShortcutsWindowPreferences);
 
-    private void OpenShortcuts(object sender, ExecutedRoutedEventArgs args)
+    private void OpenAbout()
     {
-        args.Handled = true;
-        new ShortcutsWindow { Owner = this }.ShowDialog();
+        var dialog = WindowPlacement.RememberDialogSize(AboutWindow.Create(height: 720),
+            _options.AboutWindowPreferences, _options.SaveAboutWindowPreferences);
+        dialog.Owner = this;
+        dialog.ShowDialog();
     }
 
 }

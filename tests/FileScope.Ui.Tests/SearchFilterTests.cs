@@ -1,0 +1,113 @@
+using System.Collections.Specialized;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using FileScope.App;
+using FileScope.App.ViewModels;
+using FileScope.Core.Models;
+
+namespace FileScope.Ui.Tests;
+
+public sealed partial class UiTests
+{
+    [TestMethod]
+    public Task SearchKeepsTypedSpacesWithoutRefilteringTheSameQuery() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        using var options = CreateOptions(strings);
+        using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+        var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            var match = Path.Combine(Path.GetTempPath(), "filter-needle.bin");
+            vm.DropFilesCommand.Execute(new[] { match, Path.Combine(Path.GetTempPath(), "other.bin") });
+            PumpUntil(() => !vm.IsBusy && vm.Rows.Count == 2);
+
+            var panel = (Grid)window.FindName("FiltersPanel");
+            var editor = VisualTreeQueries.VisualChildren<TextBox>(panel).Single(box =>
+                box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == nameof(vm.SearchText));
+            var resets = 0;
+            ((INotifyCollectionChanged)vm.RowsView).CollectionChanged += (_, e) =>
+            {
+                if (e.Action == NotifyCollectionChangedAction.Reset) resets++;
+            };
+            editor.Text = "fi";
+            editor.Text = "filter";
+            editor.Text = "  filter-needle  ";
+            Assert.AreEqual("  filter-needle  ", vm.SearchText);
+            Assert.AreEqual(0, resets);
+            PumpUntil(() => !vm.IsFiltering);
+            Assert.AreEqual(1, resets);
+            Assert.AreEqual(1, vm.RowsView.Count);
+            Assert.AreEqual(match, ((FileRowViewModel)vm.RowsView.GetItemAt(0)).FullPath);
+
+            editor.Text = "filter-needle";
+            PumpUntil(() => vm.SearchText == "filter-needle");
+            Assert.IsFalse(vm.IsFiltering);
+            Assert.AreEqual(1, resets);
+
+            editor.Text = "  ";
+            PumpUntil(() => vm.SearchText == "  " && vm.RowsView.Count == 2);
+            Assert.AreEqual(2, resets);
+            editor.Text = "filter-needle";
+            PumpUntil(() => vm.RowsView.Count == 1);
+            vm.ResetFiltersCommand.Execute(null);
+            PumpUntil(() => editor.Text.Length == 0 && vm.RowsView.Count == 2);
+        }
+        finally { window.Close(); }
+    });
+
+    [TestMethod]
+    public Task TypingDuringAFilterOverFiftyThousandRowsPublishesOnlyTheLastQuery() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, CreateOptions(strings));
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var gated = new PausedResultHashes(dispatcher, entered, release);
+        var sample = Result(@"C:\filter-test\sample.bin", new AnalysisOptions([ChecksumAlgorithm.SHA256], false));
+        const int count = 50_000;
+        for (var i = 0; i < count; i++)
+        {
+            var row = new FileRowViewModel($@"C:\filter-test\row-{i:D5}.bin", strings);
+            row.Complete(sample with { FullPath = row.FullPath, Checksums = i == 0 ? gated : sample.Checksums });
+            vm.Rows.Add(row);
+        }
+        var updates = new List<int>();
+        ((INotifyCollectionChanged)vm.RowsView).CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Reset) updates.Add(vm.RowsView.Count);
+        };
+        var watch = new Stopwatch();
+        vm.SearchText = "row-49999";
+        try
+        {
+            PumpUntil(() => entered.IsSet);
+            Assert.IsFalse(gated.ReadOnDispatcher);
+            var input = dispatcher.InvokeAsync(() =>
+            {
+                watch.Start();
+                vm.SearchText = "absent-from-all-results";
+            }, DispatcherPriority.Input);
+            PumpUntil(() => input.Task.IsCompleted);
+            Assert.AreEqual("absent-from-all-results", vm.SearchText);
+            Assert.IsTrue(vm.IsFiltering);
+            Assert.IsEmpty(updates);
+        }
+        finally { release.Set(); }
+
+        PumpUntil(() => !vm.IsFiltering);
+        Console.WriteLine($"FileScope filter: {count} rows, no matches, {watch.ElapsedMilliseconds} ms after the last edit (includes debounce).");
+        Assert.AreEqual(0, updates.Single());
+        Assert.IsTrue(vm.ShowNoMatches);
+        FilterByText(vm, "row-49999");
+        Assert.AreSame(vm.Rows[^1], vm.RowsView.GetItemAt(0));
+    });
+
+    private static void FilterByText(MainViewModel vm, string query)
+    {
+        vm.SearchText = query;
+        PumpUntil(() => !vm.IsFiltering);
+    }
+}

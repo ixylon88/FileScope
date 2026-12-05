@@ -1,3 +1,9 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using FileScope.TestSupport;
+
 namespace FileScope.Ui.Tests;
 
 [TestClass]
@@ -36,6 +42,10 @@ public sealed partial class UiTests
         WpfTestHost.RunAsync(CheckThemeSwitching);
 
     [TestMethod]
+    public Task CancellingOptionsRestoresManualWidthsAndLiveSettings() =>
+        WpfTestHost.RunAsync(CheckCancelOptions);
+
+    [TestMethod]
     public Task CheckboxPersistence() =>
         WpfTestHost.RunAsync((app, strings) => CheckCheckboxPersistence(strings));
 
@@ -48,8 +58,18 @@ public sealed partial class UiTests
         WpfTestHost.RunAsync((app, strings) => CheckFolderAndExport(strings));
 
     [TestMethod]
-    public Task DroppedFolders() =>
-        WpfTestHost.RunAsync((app, strings) => CheckDroppedFolders(strings));
+    public async Task DroppedFolders()
+    {
+        var root = Directory.CreateTempSubdirectory("FileScope-drop-ui-").FullName;
+        try
+        {
+            await WpfTestHost.RunAsync((app, strings) => CheckDroppedFolders(strings, root));
+        }
+        finally
+        {
+            await TestDirectory.DeleteAsync(root);
+        }
+    }
 
     [TestMethod]
     public Task FileOperationCancellation() =>
@@ -58,6 +78,9 @@ public sealed partial class UiTests
     [TestMethod]
     public Task FileIntake() =>
         WpfTestHost.RunAsync((app, strings) => CheckFileIntake(strings));
+
+    [TestMethod]
+    public Task CatalogIntake() => WpfTestHost.RunAsync((app, strings) => CheckCatalogIntake(strings));
 
     [TestMethod]
     public Task IntakeFilter() =>
@@ -98,6 +121,20 @@ public sealed partial class UiTests
     [TestMethod]
     public Task OptionsFooter() =>
         WpfTestHost.RunAsync((app, strings) => CheckOptionsFooter(strings));
+
+    [TestMethod]
+    public Task OptionsFooterOpensAsStandaloneXaml() => WpfTestHost.RunAsync((_, _) =>
+    {
+        // Load the original markup directly, without a host control or generated code-behind.
+        using var source = typeof(UiTests).Assembly.GetManifestResourceStream("OptionsFooter.xaml");
+        Assert.IsNotNull(source);
+        var panel = (DockPanel)XamlReader.Load(source);
+
+        Assert.AreEqual(typeof(DockPanel), panel.GetType());
+        Assert.IsTrue(((Button)panel.FindName("CancelButton")).IsCancel);
+        Assert.IsTrue(((Button)panel.FindName("SaveButton")).IsDefault);
+        Assert.AreEqual(Visibility.Collapsed, ((TextBlock)panel.FindName("ErrorMessage")).Visibility);
+    });
 
     [TestMethod]
     [DataRow(0)]

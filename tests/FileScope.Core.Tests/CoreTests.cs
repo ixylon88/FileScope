@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.ObjectModel;
 using System.Formats.Asn1;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -12,11 +13,12 @@ using FileScope.Core.Services;
 using FileScope.Core.Signatures;
 using FileScope.Core.Files;
 using FileScope.Core.Export;
+using FileScope.TestSupport;
 
 namespace FileScope.Core.Tests;
 
 [TestClass]
-public sealed class CoreTests
+public sealed partial class CoreTests
 {
     private static readonly Dictionary<ChecksumAlgorithm, string> KnownDigests = new()
     {
@@ -28,24 +30,179 @@ public sealed class CoreTests
     };
 
     private string _directory = null!;
-    private string _plainFile = null!;
 
     public TestContext TestContext { get; set; } = null!;
 
     [TestInitialize]
-    public void Initialize()
-    {
-        _directory = Path.Combine(Path.GetTempPath(), "FileScope-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_directory);
-
-        _plainFile = Path.Combine(_directory, "Prüfung 中文 ' sample.bin");
-        File.WriteAllText(_plainFile, "abc", new UTF8Encoding(false));
-    }
+    public void Initialize() => _directory = Directory.CreateTempSubdirectory("FileScope-tests-").FullName;
 
     [TestCleanup]
-    public void Cleanup()
+    public Task Cleanup() => Directory.Exists(_directory)
+        ? TestDirectory.DeleteAsync(_directory)
+        : Task.CompletedTask;
+
+    private string CreatePlainFile()
     {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        var path = Path.Combine(_directory, "Prüfung 中文 ' sample.bin");
+        File.WriteAllText(path, "abc", new UTF8Encoding(false));
+        return path;
+    }
+
+    [TestMethod]
+    public void CaseOnlyDirectoryMatchesRequireTheSameKnownIdentity()
+    {
+        var first = new WindowsFileIdentity(1, Guid.NewGuid());
+        var other = new WindowsFileIdentity(1, Guid.NewGuid());
+        var reads = new List<string>();
+        var comparer = new FileSystemPathComparer(path =>
+        {
+            reads.Add(path);
+            return path switch { "Photos" or "PHOTOS" => first, "photos" => other, _ => null };
+        });
+
+        Assert.IsTrue(comparer.Equals("Photos", "Photos"));
+        Assert.IsFalse(comparer.Equals("Photos", "Photos-old"));
+        Assert.IsEmpty(reads);
+
+        Assert.IsTrue(comparer.Equals("Photos", "PHOTOS"));
+        Assert.IsFalse(comparer.Equals("Photos", "photos"));
+        Assert.IsFalse(comparer.Equals("Photos", "pHoToS"));
+        Assert.IsTrue(comparer.Equals("PHOTOS", "Photos"));
+        Assert.HasCount(4, reads);
+        CollectionAssert.AllItemsAreUnique(reads);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void FileNamesFollowTheContainingDirectoryEvenWhenHardLinksShareAnId(bool sensitive)
+    {
+        var root = Path.GetFullPath("case-test");
+        var parent = Path.Combine(root, "Names");
+        var directories = new List<string>();
+        var comparer = new FileSystemPathComparer(_ => throw new InvalidOperationException("Directory rules suffice."), directory =>
+        {
+            directories.Add(directory);
+            return directory == root || sensitive;
+        });
+        Assert.AreEqual(!sensitive, comparer.Equals(Path.Combine(parent, "Sample"), Path.Combine(parent, "sample")));
+        Assert.AreEqual(!sensitive, comparer.Equals(Path.Combine(parent, "Other"), Path.Combine(parent, "OTHER")));
+        Assert.IsFalse(comparer.Equals(Path.Combine(parent, "same"), Path.Combine(root, "names", "same")));
+        CollectionAssert.AreEqual(new[] { parent, root }, directories);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task FixtureCleanupWaitsForASharingViolation(bool keepLocked)
+    {
+        var path = CreatePlainFile();
+        Task cleanup;
+
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            cleanup = Cleanup();
+            Assert.IsFalse(cleanup.IsCompleted, "Cleanup must wait while the file denies deletion.");
+
+            if (keepLocked)
+            {
+                var error = await Assert.ThrowsExactlyAsync<IOException>(() => cleanup);
+                Assert.AreEqual(unchecked((int)0x80070020), error.HResult);
+                return;
+            }
+        }
+
+        await cleanup;
+        Assert.IsFalse(Directory.Exists(_directory));
+    }
+
+    [TestMethod]
+    public async Task OptionalCatalogFailuresPreserveCompletedHashes()
+    {
+        var path = CreatePlainFile();
+        var analyzer = new FileAnalysisService(new StreamChecksumService(new ChecksumStrategyFactory()), new StubSignatures());
+        var uncheckedResult = await analyzer.AnalyzeAsync(path, new AnalysisOptions([ChecksumAlgorithm.SHA256], false));
+        Assert.IsNull(uncheckedResult.Catalogs);
+
+        var progress = new RecordedAnalysisProgress();
+        var missing = Path.Combine(_directory, "missing.cat");
+        var options = new AnalysisOptions([ChecksumAlgorithm.SHA256], false, catalogs: new CatalogSearch([missing]));
+        var result = await analyzer.AnalyzeAsync(path, options, progress);
+
+        Assert.IsTrue(result.Succeeded);
+        Assert.AreEqual(KnownDigests[ChecksumAlgorithm.SHA256], result.Checksums[ChecksumAlgorithm.SHA256]);
+        Assert.AreEqual(SignatureStatus.NotChecked, result.Signature.Status);
+        Assert.AreEqual(AnalysisStage.CheckingCatalogs, progress.Values.Last().Stage);
+        Assert.IsNotNull(result.Catalogs);
+        Assert.IsFalse(result.Catalogs.IndexComplete);
+        if (OperatingSystem.IsWindows()) Assert.IsTrue(result.Catalogs.IndexIssues.Single().Contains(missing));
+        else Assert.IsNotEmpty(result.Catalogs.Issues);
+    }
+
+    [TestMethod]
+    [DataRow(RevocationMode.OfflineCache)]
+    [DataRow(RevocationMode.Online)]
+    public async Task FileScopeFindsOnlyTheSuppliedCatalogMember(RevocationMode mode)
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows catalog provider.");
+        var member = Path.Combine(_directory, "member.txt");
+        var catalog = Path.Combine(_directory, "loose.cat");
+        using (var source = typeof(CoreTests).Assembly.GetManifestResourceStream("FileScope.Core.Tests.loose.cat"))
+        using (var target = File.Create(catalog))
+        {
+            Assert.IsNotNull(source);
+            source.CopyTo(target);
+        }
+
+        var bytes = "DuplicateFinder catalog membership regression fixture."u8.ToArray();
+        await File.WriteAllBytesAsync(member, bytes);
+        var analyzer = new FileAnalysisService(new StreamChecksumService(new ChecksumStrategyFactory()), new StubSignatures());
+        var options = new AnalysisOptions([ChecksumAlgorithm.SHA256], false, mode, catalogs: new CatalogSearch([catalog]));
+        var original = await analyzer.AnalyzeAsync(member, options);
+        Assert.IsNotNull(original.Catalogs);
+        Assert.IsTrue(original.Catalogs.IndexComplete);
+        Assert.IsEmpty(original.Catalogs.Issues);
+
+        // Windows can return multiple member tags from the same V2 catalog.
+        var sha256 = original.Checksums[ChecksumAlgorithm.SHA256];
+        var match = original.Catalogs.Matches.SingleOrDefault(m =>
+            string.Equals(m.Path, catalog, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(m.Member, sha256, StringComparison.OrdinalIgnoreCase));
+        Assert.IsNotNull(match, $"Missing SHA-256 catalog member {sha256}. " +
+            $"Returned tags: {string.Join(", ", original.Catalogs.Matches.Select(m => m.Member))}");
+        Assert.IsFalse(match.Registered);
+        Assert.AreEqual(mode, match.Trust.RevocationMode);
+        Assert.AreNotEqual(SignatureStatus.Valid, match.Trust.Status);
+        Assert.AreEqual(SignatureStatus.NotChecked, original.Signature.Status);
+
+        bytes[^1] ^= 1;
+        await File.WriteAllBytesAsync(member, bytes);
+        var changed = await analyzer.AnalyzeAsync(member, options);
+        Assert.IsNotNull(changed.Catalogs);
+        Assert.IsTrue(changed.Catalogs.IndexComplete);
+        Assert.IsEmpty(changed.Catalogs.Matches.Where(m =>
+            string.Equals(m.Path, catalog, StringComparison.OrdinalIgnoreCase)));
+        Assert.IsEmpty(changed.Catalogs.Issues);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void CatalogInspectionRestoresTheBorrowedHandlePosition()
+    {
+        using var file = File.OpenRead(CreatePlainFile());
+        file.Position = 1;
+        var handle = file.SafeFileHandle;
+
+        var search = new CatalogSearch([]);
+        var lookup = search.Inspect(file, RevocationMode.OfflineCache, CancellationToken.None);
+        Assert.IsEmpty(lookup.Issues);
+
+        // Reusing the handle here avoids the synchronization performed by FileStream.SafeFileHandle.
+        Assert.IsTrue(FilePointerTestNative.SetFilePointerEx(handle, 0, out var nativePosition, 1));
+        Assert.AreEqual(1L, nativePosition);
+        Assert.AreEqual(1L, file.Position);
+        Assert.AreEqual('b', file.ReadByte());
     }
 
     [TestMethod]
@@ -81,7 +238,8 @@ public sealed class CoreTests
         using var stream = new CountingStream(Encoding.ASCII.GetBytes("abc"));
 
         var result = await checksumService.ComputeAsync(stream, []);
-        Assert.AreEqual(0, result.Count, "no algorithms / no hashes");
+        Assert.AreSame(ReadOnlyDictionary<ChecksumAlgorithm, string>.Empty, result);
+        Assert.AreSame(result, FileAnalysisResult.Failure("missing", AnalysisError.NotFound, null).Checksums);
         Assert.AreEqual(0L, stream.BytesRead, "no algorithms / no data read");
     }
 
@@ -170,7 +328,7 @@ public sealed class CoreTests
     [TestMethod]
     public async Task AnalysisPipelineKeepsResultsAndReportsFileErrors()
     {
-        var path = _plainFile;
+        var path = CreatePlainFile();
         var algorithms = Enum.GetValues<ChecksumAlgorithm>();
         var checksumService = new StreamChecksumService(new ChecksumStrategyFactory());
         var snapshot = new AnalysisOptions([ChecksumAlgorithm.SHA256], false);
@@ -225,21 +383,26 @@ public sealed class CoreTests
         if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Windows file sharing is required.");
 
         var analyzer = new FileAnalysisService(new StreamChecksumService(new ChecksumStrategyFactory()), new StubSignatures());
-        using var locked = new FileStream(_plainFile, FileMode.Open, FileAccess.Read, FileShare.None);
+        var path = CreatePlainFile();
+        using var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
 
         Assert.AreEqual(AnalysisError.ReadFailure,
-            (await analyzer.AnalyzeAsync(_plainFile, new AnalysisOptions([ChecksumAlgorithm.SHA256], false))).Error,
+            (await analyzer.AnalyzeAsync(path, new AnalysisOptions([ChecksumAlgorithm.SHA256], false))).Error,
             "locked file is reported as a read failure");
     }
 
     [TestMethod]
-    public async Task UnsignedPeHasNoEmbeddedSignature()
+    [DataRow(RevocationMode.OfflineCache)]
+    [DataRow(RevocationMode.Online)]
+    public async Task UnsignedPeHasNoEmbeddedSignature(RevocationMode mode)
     {
         if (!OperatingSystem.IsWindows()) Assert.Inconclusive("Native Authenticode requires Windows.");
 
         var nativeAnalyzer = new FileAnalysisService(new StreamChecksumService(new ChecksumStrategyFactory()), new WindowsAuthenticodeInspector());
         var unsigned = await nativeAnalyzer.AnalyzeAsync(typeof(FileAnalysisService).Assembly.Location,
-            new AnalysisOptions([], true));
+            new AnalysisOptions([], true, mode));
+
+        Assert.AreEqual(mode, unsigned.Signature.RevocationMode);
         Assert.AreEqual(SignatureStatus.NoEmbeddedSignature, unsigned.Signature.Status, "unsigned PE / native WinVerifyTrust");
         Assert.IsTrue(unsigned.Signature.Certificate is null, "unsigned PE has no signer metadata");
         Assert.AreEqual(0, unsigned.Signature.Signatures.Count, "unsigned PE has no selectable signature");
@@ -278,9 +441,10 @@ public sealed class CoreTests
     {
         if (OperatingSystem.IsWindows()) Assert.Inconclusive("This test covers the non-Windows result.");
 
-        using var file = File.OpenRead(_plainFile);
+        var path = CreatePlainFile();
+        using var file = File.OpenRead(path);
         Assert.AreEqual(SignatureStatus.UnsupportedPlatform,
-            new WindowsAuthenticodeInspector().Inspect(file, _plainFile, RevocationMode.OfflineCache).Status);
+            new WindowsAuthenticodeInspector().Inspect(file, path, RevocationMode.OfflineCache).Status);
     }
 
     [TestMethod]
@@ -298,7 +462,7 @@ public sealed class CoreTests
         var baseline = System.Diagnostics.FileVersionInfo.GetVersionInfo(nePath);
         Assert.AreEqual("1.2.3.4", baseline.FileVersion, "generated NE fixture contains readable VERSIONINFO");
 
-        CheckVersionHandles([_plainFile, nePath, typeof(FileAnalysisService).Assembly.Location,
+        CheckVersionHandles([CreatePlainFile(), nePath, typeof(FileAnalysisService).Assembly.Location,
             typeof(object).Assembly.Location, Path.Combine(Environment.SystemDirectory, "kernel32.dll")]);
     }
 
@@ -414,6 +578,22 @@ public sealed class CoreTests
             Assert.Fail("Expected regex timeout.");
         }
         catch (RegexMatchTimeoutException) { Console.WriteLine("excessive backtracking times out without returning a partial selection"); }
+    }
+
+    [TestMethod]
+    public void CancellingAtTheLastDirectoryEntryLeavesTheFolderAvailableForRetry()
+    {
+        var path = CreatePlainFile();
+        var scanner = new FolderScanner();
+        var completed = new HashSet<string>();
+        using var stop = new CancellationTokenSource();
+
+        Assert.ThrowsExactly<OperationCanceledException>(() =>
+            scanner.Scan(_directory, _ => { stop.Cancel(); return true; }, null, completed, stop.Token));
+        Assert.IsEmpty(completed);
+        var retried = scanner.Scan(_directory, null, null, completed, CancellationToken.None);
+        CollectionAssert.AreEqual(new[] { path }, retried.Files.ToArray());
+        Assert.Contains(_directory, completed);
     }
 
     [TestMethod]
@@ -614,6 +794,48 @@ public sealed class CoreTests
                 "moving a hardlink renames that path while its other name remains available");
         }
         else Console.WriteLine("SKIP move hardlink fixture: " + Marshal.GetLastWin32Error());
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ASharingViolationKeepsBothStreamsAndAllowsAnExplicitMoveRetry()
+    {
+        var locked = Path.Combine(_directory, "locked.bin");
+        var ready = Path.Combine(_directory, "ready.bin");
+        byte[] lockedNote = [0, 255, 1];
+        byte[] readyNote = [0, 254, 2];
+        File.WriteAllText(locked, "locked content");
+        File.WriteAllBytes(locked + ":note", lockedNote);
+        File.WriteAllText(ready, "ready content");
+        File.WriteAllBytes(ready + ":note", readyNote);
+
+        var mover = new FileMoveService();
+        var listed = new HashSet<string>();
+        var journalDirectory = Path.Combine(_directory, "journal");
+        var lockedTarget = Path.Combine(_directory, "moved", "locked.bin");
+        var readyTarget = Path.Combine(_directory, "moved", "ready.bin");
+
+        using (File.OpenRead(locked)) // A reader permits reads but denies renaming the file.
+        using (var journal = new FileOperationJournal(journalDirectory))
+        {
+            var results = mover.MoveToSubfolder([locked, ready], "moved", listed, journal);
+            CollectionAssert.AreEqual(new[] { FileMoveOutcome.Failed, FileMoveOutcome.Moved },
+                results.Select(result => result.Outcome).ToArray());
+            Assert.AreEqual("locked content", File.ReadAllText(locked));
+            CollectionAssert.AreEqual(lockedNote, File.ReadAllBytes(locked + ":note"));
+            Assert.IsFalse(File.Exists(lockedTarget));
+        }
+
+        Assert.IsFalse(File.Exists(ready));
+        Assert.AreEqual("ready content", File.ReadAllText(readyTarget));
+        CollectionAssert.AreEqual(readyNote, File.ReadAllBytes(readyTarget + ":note"));
+
+        using var retry = new FileOperationJournal(journalDirectory);
+        var result = mover.MoveToSubfolder([locked], "moved", listed, retry).Single();
+        Assert.AreEqual(FileMoveOutcome.Moved, result.Outcome, result.Detail);
+        Assert.IsFalse(File.Exists(locked));
+        Assert.AreEqual("locked content", File.ReadAllText(lockedTarget));
+        CollectionAssert.AreEqual(lockedNote, File.ReadAllBytes(lockedTarget + ":note"));
     }
 
     private sealed class CancelAfterFirstList(string[] values, CancellationTokenSource cancellation) : IReadOnlyList<string>
@@ -1006,7 +1228,7 @@ public sealed class CoreTests
     [TestMethod]
     public void FileProperties()
     {
-        var plainFile = _plainFile;
+        var plainFile = CreatePlainFile();
 
         var native = typeof(FilePropertiesInspector).GetNestedType("Native", BindingFlags.NonPublic)!;
         var shellInfo = native.GetNestedType("ShellFileInfo", BindingFlags.NonPublic)!;
@@ -1056,7 +1278,7 @@ public sealed class CoreTests
                 // Deliberately diverge the raw pointer. The inspector's SafeFileHandle getter
                 // synchronizes it to FileStream.Position before the version API is called.
                 var nativeBeforeBorrow = position == 7 ? Math.Min(19, bytes.Length) : position;
-                Assert.IsTrue(VersionTestNative.SetFilePointerEx(handle, nativeBeforeBorrow, out _, 0),
+                Assert.IsTrue(FilePointerTestNative.SetFilePointerEx(handle, nativeBeforeBorrow, out _, 0),
                     "set native version-test position / " + context);
                 var missingPath = Path.Combine(directory, "does-not-exist" + Path.GetExtension(path));
                 var actual = new FilePropertiesInspector().Inspect(file, missingPath);
@@ -1072,7 +1294,7 @@ public sealed class CoreTests
                 Assert.IsTrue(actual.Info == expected, "handle version fields match FileVersionInfo / " + context);
                 // Query the cached handle: accessing file.SafeFileHandle here would normalize
                 // the pointer again and could hide a broken restoration in the inspector.
-                Assert.IsTrue(VersionTestNative.SetFilePointerEx(handle, 0, out var after, 1),
+                Assert.IsTrue(FilePointerTestNative.SetFilePointerEx(handle, 0, out var after, 1),
                     "query native version-test position / " + context);
                 Assert.AreEqual(position, after, "version inspection restores the synchronized native file pointer / " + context);
                 Assert.IsTrue(file.CanRead && file.Position == position,
@@ -1119,7 +1341,7 @@ public sealed class CoreTests
         return image;
     }
 
-    private static class VersionTestNative
+    private static class FilePointerTestNative
     {
 #pragma warning disable SYSLIB1054 // Test harness has no unsafe source-generated interop configuration.
         [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
@@ -1133,7 +1355,7 @@ public sealed class CoreTests
     [TestMethod]
     public async Task MetadataPipelineAsync()
     {
-        var path = _plainFile;
+        var path = CreatePlainFile();
         var checksums = new StreamChecksumService(new ChecksumStrategyFactory());
 
         foreach (var flags in new[] { (false, false), (true, false), (false, true), (true, true) })
@@ -1336,6 +1558,7 @@ public sealed class CoreTests
         public FileStream? File { get; private set; }
         public SignatureResult Inspect(FileStream file, string fullPath, RevocationMode mode, CancellationToken cancellationToken = default)
         {
+            Assert.IsFalse(file.CanWrite, "FileScope signature inspection must receive a read-only source stream.");
             File = file;
             Calls++;
             SawReadableHandle = file.CanRead && !file.SafeFileHandle.IsInvalid && file.Position == 0;

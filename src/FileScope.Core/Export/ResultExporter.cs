@@ -22,17 +22,28 @@ public sealed class ResultExporter(IEnumerable<IResultExportStrategy> strategies
         }
         cancellationToken.ThrowIfCancellationRequested();
         var destination = Path.GetFullPath(path);
+        var original = options.AllowOverwrite
+            ? options.ApprovedVersion ?? await ExportDestinationVersion.CaptureAsync(destination, cancellationToken).ConfigureAwait(false)
+            : null;
+        var sources = options.SourcePaths.ToArray();
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".filescope-export-{Guid.NewGuid():N}.tmp");
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         try
         {
-            // Both strategies replace an existing destination only after success.
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (stream.ConfigureAwait(false))
             {
                 await strategy.WriteAsync(stream, table, options, cancellationToken).ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: true);
+            var replacing = original != null;
+            ExportSourceGuard.Check(destination, sources, replacing, cancellationToken);
+            if (replacing && original != await ExportDestinationVersion.CaptureAsync(destination, cancellationToken).ConfigureAwait(false))
+                throw new ExportDestinationChangedException(destination);
+            cancellationToken.ThrowIfCancellationRequested();
+            try { File.Move(temporary, destination, overwrite: replacing); }
+            catch (IOException ex) when (!replacing && File.Exists(destination))
+            { throw new ExportDestinationChangedException(destination, ex); }
         }
         finally
         {

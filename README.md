@@ -6,7 +6,7 @@ FileScope ist eine Windows-App, die Prüfsummen, digitale Signaturen und technis
 
 - **Einzelne Dateien oder ganze Ordner analysieren:** Dateien und Ordner per Drag-and-drop hinzufügen oder auswählen; Ordner werden einschließlich Unterordnern eingelesen. Ein optionaler Regex-Aufnahmefilter begrenzt die Analyse auf passende Dateinamen oder Endungen.
 - **Prüfsummen berechnen:** MD5, SHA-1, SHA-256, SHA-384 und SHA-512 frei auswählen und gemeinsam berechnen.
-- **Digitale Signaturen prüfen:** Eingebettete Authenticode-Signaturen einschließlich Mehrfachsignaturen prüfen, optional mit <u>Online-Sperrprüfung</u> der Zertifikate; Unterzeichner, Zertifikatsdaten und Zeitstempel anzeigen.
+- **Digitale Signaturen prüfen:** Eingebettete Authenticode-Signaturen einschließlich Mehrfachsignaturen und auf Wunsch Katalogsignaturen prüfen, optional mit <u>Online-Sperrprüfung</u> der Zertifikate; Unterzeichner, Zertifikatsdaten und Zeitstempel anzeigen.
 - **Programmdateien einordnen:** Versions- und Herstellerangaben, Architektur und .NET-Plattform auslesen; auch ältere NE-/Win16-EXE und -DLL erkennen.
 - **Ergebnisse gezielt auswerten:** Über alle Angaben suchen, nach Analyse- und Signaturstatus filtern, sortieren und Details kopieren.
 - **Ergebnisse weiterverwenden:** Vorhandene Analysewerte mit frei wählbaren Feldern als CSV oder JSON exportieren, ohne die Quelldateien erneut zu analysieren.
@@ -15,7 +15,9 @@ FileScope ist eine Windows-App, die Prüfsummen, digitale Signaturen und technis
 
 Die Quelldateien werden zur Analyse ausschließlich gelesen; untersuchte Programme werden dabei nicht ausgeführt. Nur die ausdrücklich gewählte Kontextmenü-Aktion zum Verschieben ändert Dateipfade.
 
-Die App basiert auf WPF und .NET 10. Die Projektmappe enthält **zwei Produktionsprojekte und drei MSTest-Projekte**. Der vollständige Quelltext liegt bei. Microsoft-Analyzer und MSTest werden für Entwicklung und Tests verwendet; die App benötigt keine zusätzlichen Bibliothekspakete zur Laufzeit.
+Die App basiert auf WPF und .NET 10. Die Projektmappe enthält **vier Produktionsprojekte und fünf MSTest-Projekte**. Der vollständige Quelltext liegt bei. Microsoft-Analyzer und MSTest werden für Entwicklung und Tests verwendet; die App benötigt keine zusätzlichen Bibliothekspakete zur Laufzeit.
+
+Für den Vergleich mehrerer Suchordner enthält die Projektmappe außerdem **DuplicateFinder**. Die zweite Windows-App findet bytegleiche Kopien, berücksichtigt NTFS-Zusatzdatenströme und kann Kopien anhand von Ordnerprioritäten in den Papierkorb verschieben. [DuplicateFinder starten und bedienen](docs/DUPLICATEFINDER.md)
 
 ## Effiziente Dateianalyse – ein Lesedurchlauf für alle Prüfsummen
 
@@ -67,20 +69,18 @@ Die App normal ohne Administratorrechte starten. Windows kann Drag-and-drop aus 
 
 ### VS-Code-Workspace-Tasks
 
-`FileScope.code-workspace` öffnen. Unter **Terminal → Task ausführen** stehen folgende Aufgaben:
+In `FileScope.code-workspace` unter **Terminal → Task ausführen** nach `Solution:`, `FileScope:` oder `DuplicateFinder:` suchen. **Strg+Umschalt+B** baut die gesamte Solution. Der Standard-Testtask **Solution: Verify** (`.\Verify.ps1`) prüft beide Anwendungen. **FileScope: Verify** und **DuplicateFinder: Verify** prüfen die gewählte App samt ihren Abhängigkeiten.
 
-| Task | Skriptaufruf |
-| --- | --- |
-| `FileScope: Build (Release)` | `Build.ps1 -Configuration Release`; Standard-Build mit Ctrl+Shift+B |
-| `FileScope: Publish (win-x64)` | `Build.ps1 -Configuration Release -Publish -Runtime win-x64` |
-| `FileScope: Publish (win-arm64)` | `Build.ps1 -Configuration Release -Publish -Runtime win-arm64` |
-| `FileScope: Publish self-contained (win-x64)` | `Build.ps1 -Configuration Release -Publish -SelfContained -Runtime win-x64` |
-| `FileScope: Publish self-contained (win-arm64)` | `Build.ps1 -Configuration Release -Publish -SelfContained -Runtime win-arm64` |
-| `FileScope: Verify` | `Verify.ps1`; prüft mit der Architektur des aktuellen SDK-Hosts |
-| `FileScope: Verify (win-x64)` | `Verify.ps1 -Runtime win-x64`; führt die Tests als Windows-x64-Prozesse aus |
-| `FileScope: Verify (win-arm64)` | `Verify.ps1 -Runtime win-arm64`; benötigt Windows ARM64 und dessen passende .NET-Desktop-Runtime |
+| Task hinter dem App-Namen | `FileScope:` | `DuplicateFinder:` |
+| --- | --- | --- |
+| `Build (Release)` | `.\Build.ps1` | `.\Build.ps1 -Application DuplicateFinder` |
+| `Run (win-x64)` | — | `.\Build.ps1 -Application DuplicateFinder -Run -Runtime win-x64` |
+| `Verify` | `.\Verify.ps1 -Application FileScope` | `.\Verify.ps1 -Application DuplicateFinder` |
+| `Verify (win-x64)` | `.\Verify.ps1 -Application FileScope -Runtime win-x64` | `.\Verify.ps1 -Application DuplicateFinder -Runtime win-x64` |
+| `Publish (win-x64)` | `.\Build.ps1 -Publish -Runtime win-x64` | `.\Build.ps1 -Application DuplicateFinder -Publish -Runtime win-x64` |
+| `Publish self-contained (win-x64)` | `.\Build.ps1 -Publish -Runtime win-x64 -SelfContained` | `.\Build.ps1 -Application DuplicateFinder -Publish -Runtime win-x64 -SelfContained` |
 
-Die Tasks starten `powershell.exe` ohne Profil und verwenden den benannten Workspace-Ordner als Arbeitsverzeichnis. Auch Pfade mit Leerzeichen funktionieren, da Argumente getrennt übergeben werden. Das ausgewählte SDK muss über `dotnet` im `PATH` des VS-Code-Prozesses erreichbar sein. Die Skripte sind auch für PowerShell 7 vorgesehen. Gemeinsame Hilfsfunktionen in `build/ScriptSupport.ps1` verwenden die ANSI-Farben aus `build/colored_console.ps1`: Phasen blau, Erfolg grün und Fehler rot. Ein Reset vor jedem Zeilenumbruch verhindert, dass insbesondere die Hintergrundfarbe in die nächste Zeile weiterläuft. `-NoColor` oder `NO_COLOR` schaltet die eigene Farbausgabe ab; die Textkennzeichnungen bleiben erhalten. SDK-Informationen, Befehle und Gesamtdauer erscheinen lokal und in CI gleich; native Fehlercodes führen zum Abbruch.
+Jede Aufgabe mit `win-x64` im Namen gibt es auch für `win-arm64`. Die Tasks starten Windows PowerShell im Repository. Für den Aufruf im Terminal eignet sich auch PowerShell 7. Das SDK aus `global.json` muss über `dotnet` erreichbar sein. Mit `-NoColor` oder `NO_COLOR` lassen sich die Skriptfarben abschalten.
 
 ### GitHub-CI
 
@@ -89,10 +89,7 @@ Er kann außerdem unter **Actions → CI → Run workflow** manuell gestartet we
 `Verify.ps1` läuft auf Windows x64 und Windows ARM64, jeweils einschließlich der
 nativen Prüfungen und WPF-Tests. Das SDK stammt aus `global.json`.
 
-Nach erfolgreicher Prüfung baut `Build.ps1` beide Auslieferungsvarianten je
-Architektur. Die vier ZIP-Downloads liegen als **Artifacts** beim Workflow-Lauf
-und werden 14 Tage aufbewahrt. Dies sind CI-Pakete; tagbasierte GitHub-Releases
-folgen separat. Details stehen in [`docs/BUILD-RELEASE.md`](docs/BUILD-RELEASE.md).
+Nach erfolgreicher Prüfung baut `Build.ps1` beide Anwendungen für x64 und ARM64, jeweils mit und ohne Runtime. Die acht ZIP-Downloads liegen 14 Tage lang als **Artifacts** beim Workflow-Lauf. [Build und Release-Plan](docs/BUILD-RELEASE.md)
 
 ### Windows-Ausgabe mit und ohne Runtime
 
@@ -103,11 +100,11 @@ folgen separat. Details stehen in [`docs/BUILD-RELEASE.md`](docs/BUILD-RELEASE.m
 .\Build.ps1 -Publish -Runtime win-arm64 -SelfContained
 ```
 
-Die Ausgabe liegt unter `artifacts/publish/<Runtime>` bzw. `artifacts/publish/<Runtime>_self-contained`. Vor jedem Publish wird ausschließlich dieser Ausgabeordner geleert. Den **gesamten** Ordner weitergeben, einschließlich `de` und `zh-Hans`; diese enthalten die Sprachressourcen. Ohne `-SelfContained` wird explizit framework-dependent veröffentlicht: Auf dem Zielrechner muss die passende **.NET 10 Desktop Runtime** installiert sein. Mit `-SelfContained` ist sie enthalten. Beide Varianten werden nicht getrimmt.
+Beide Apps veröffentlichen nach `artifacts/publish/<Produkt>/<Runtime>/`. Ohne `-Application` entsteht zum Beispiel `artifacts/publish/FileScope/win-x64/`, mit `-Application DuplicateFinder` entsprechend `artifacts/publish/DuplicateFinder/win-x64/`. Mit `-SelfContained` heißt der letzte Ordner etwa `win-x64_self-contained`. Vor jedem Publish wird ausschließlich dieser Ausgabeordner geleert. Den **gesamten** Ordner weitergeben, einschließlich `de` und `zh-Hans`; diese enthalten die Sprachressourcen. Ohne `-SelfContained` wird explizit framework-dependent veröffentlicht: Auf dem Zielrechner muss die passende **.NET 10 Desktop Runtime** installiert sein. Mit `-SelfContained` ist sie enthalten. Beide Varianten werden nicht getrimmt.
 
 Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt wird der vom festgelegten SDK bekannte Runtime-Patchstand. Das ist keine Suche nach einer beliebigen neuesten Online-Version. Ein SDK-Update wird bewusst in `global.json` vorgenommen und anschließend geprüft. Die Build-Dokumentation erläutert SDK und Runtime, die [tagbasierten Releases](docs/BUILD-RELEASE.md#tagbasierte-releases) und das geplante WiX-Setup.
 
-`Build.ps1 -Publish -Runtime win-arm64` kann auch auf Windows x64 bauen. Zum **Ausführen** wird dagegen ein passendes Windows-System benötigt. `-Run` startet nach einem Publish ausdrücklich die erzeugte `FileScope.App.exe`; ohne Publish startet es den normalen Build. Beim Lösungsbuild übersetzt das Skript `-Runtime` ausschließlich in die passende `Platform`; `dotnet build FileScope.sln` erhält keinen RID. Die Plattform trennt die normalen Ausgabeordner, zum Beispiel `src/FileScope.App/bin/Arm64/Release/net10.0-windows`. `-Run` verwendet dieselbe Plattform ohne RID und findet dadurch genau diesen Build. Erst die gezielten Projektaufrufe für Publish und architekturspezifische Tests erhalten `--runtime`. Ohne `-Runtime` verwendet Verify beim Lösungsbuild `Any CPU`.
+`Build.ps1 -Publish -Runtime win-arm64` kann auch auf Windows x64 bauen. Zum **Ausführen** wird dagegen ein passendes Windows-System benötigt. `-Run` startet nach einem Publish die erzeugte `FileScope.App.exe` bzw. `DuplicateFinder.App.exe`. Beim normalen Build startet es die gewählte Anwendung aus ihrem Build-Ordner. Beim Lösungsbuild übersetzt das Skript `-Runtime` ausschließlich in die passende `Platform`; `dotnet build FileScope.sln` erhält keinen RID. Die Plattform trennt die normalen Ausgabeordner, zum Beispiel `src/FileScope.App/bin/Arm64/Release/net10.0-windows`. `-Run` verwendet dieselbe Plattform ohne RID und findet dadurch genau diesen Build. Erst die gezielten Projektaufrufe für Publish und architekturspezifische Tests erhalten `--runtime`. Ohne `-Runtime` verwendet Verify beim Lösungsbuild `Any CPU`.
 
 **Plattformunterstützung**: Windows x64 und Windows ARM64. Die ARM64-Version wurde unter Windows 11 in Parallels Desktop erfolgreich getestet. Weitere Zielarchitekturen können über den Runtime-Parameter gewählt werden.
 
@@ -124,15 +121,18 @@ Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt
 | CSV-Trennzeichen | Im selben Reiter Semikolon oder Komma wählen. Standard ist Semikolon; die Auswahl wird gespeichert und bleibt beim Sprachwechsel erhalten. |
 | Prüfoptionen | MD5, SHA-1, SHA-256, SHA-384 und SHA-512 separat auswählen. Beim ersten Start: SHA-256 und Signaturprüfung. Danach wird die gespeicherte Auswahl aller Prüf-Häkchen wiederhergestellt. |
 | Sichtbare Spalten | Hashspalten folgen sofort ihren Häkchen. Die Signatur- und Zertifikatsspalten folgen gemeinsam der Signaturprüfung. Dateieigenschaften und PE-Spalten folgen ihren jeweiligen Häkchen. Ausblenden behält bestehende Ergebnisse; neu gewählte Werte lassen sich mit „Alle neu prüfen“ berechnen. |
+| Änderungsdatum | Tabelle, Dateidetails und Export zeigen die letzte Änderung in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. |
 | Verarbeitung | Ein Dateistream, ein gemeinsamer Lesedurchlauf für alle gewählten Hashes; Dateien werden nacheinander im Hintergrund bearbeitet. |
 | Zertifikate | Von Windows gemeldete primäre und zusätzliche eingebettete Authenticode-Signaturen jeweils prüfen; Unterzeichner, Inhaber, Aussteller, Seriennummer, Gültigkeitsdaten und Fingerabdrücke der gewählten Signatur anzeigen. |
 | Signaturauswahl | Sobald mindestens eine geladene Datei mehrere Signaturen hat, erscheint eine Auswahlspalte pro Zeile. Die Einträge nennen Signaturnummer, Unterzeichner und Dateisignatur-Hashalgorithmus. Auch dasselbe Zertifikat kann mehrfach vorkommen. Status, Zertifikatsdaten, Datum, Details, Suche und Sortierung folgen der Auswahl; keine erneute Analyse. Bei einzelnen Signaturen ist die Auswahl deaktiviert. |
 | Signaturzeitstempel | Authenticode-Gegensignatur oder RFC-3161-Zeitstempel in UTC. Fehlende, nicht auslesbare und nicht bestätigte Zeitstempel sind ausdrücklich beschriftet. |
 | Dateimetadaten | Zwei unabhängig gespeicherte Häkchen: „Dateieigenschaften“ und „PE-Header / Plattform“. Anfangs beide aus. Versionsfelder und Windows-Dateityp beziehungsweise PE-Maschinentyp, PE-Format und .NET-Plattform ermitteln. |
+| Katalogsignaturen prüfen | Bezieht registrierte Windows-Kataloge und mitgegebene <code>.cat</code>-Dateien ein. Die eigene Spalte zeigt den Prüfstatus, die Dateidetails nennen Katalogpfad, Mitglied und Herausgeber. Anfangs ausgeschaltet. |
 | Online-Sperrprüfung | Optional. Ohne Häkchen werden ausschließlich lokale/zwischengespeicherte Ketten- und Sperrinformationen verwendet. |
 | Alle neu prüfen | Alle geladenen Dateien mit der aktuellen Auswahl erneut verarbeiten, einschließlich ausgefilterter Dateien. Vorherige Ergebnisse dieser Dateien werden dabei ersetzt. |
 | Suche | Textsuche über Pfad, Größe, Datum, Hashwerte, Status, Zertifikatsangaben, Dateieigenschaften, PE-Angaben und Diagnose, ohne Groß-/Kleinschreibung. |
 | Filter | Textsuche, Analysestatus und Signaturstatus werden mit UND verknüpft. |
+| Windows-Explorer | Unter **Optionen → Einstellungen → Kontextmenü** aktiviert jede App ihren eigenen Befehl für das aktuelle Windows-Konto. Der Reiter zeigt den registrierten Programmpfad und kennzeichnet fehlende oder unvollständige Zuordnungen. **Diese Programmkopie für den Explorer verwenden** wählt die gerade laufende Kopie. **Speichern** übernimmt die Zuordnung. Ein eigener STA-Thread übernimmt die Explorer-Auswahl. **In FileScope prüfen** öffnet sie in einem neuen Fenster. FileScope ermittelt im Hintergrund, welche Startobjekte Ordner sind, und fragt vor der rekursiven Analyse nach. Namen, die sich nur in der Großschreibung unterscheiden, folgen der Einstellung ihres jeweiligen Verzeichnisses. Auch das Zurücksetzen auf Werkseinstellungen entfernt ihn. Unter Windows 11 steht er im klassischen Menü unter **Weitere Optionen anzeigen**. |
 | Dateikontextmenü | Rechtsklick auf eine Ergebniszeile: „Eigenschaften“ öffnet den Windows-Dateidialog, „Im Explorer anzeigen“ öffnet den übergeordneten Ordner und markiert genau diese Datei. Diese beiden Aktionen sind nur bei genau einer markierten Datei und ohne laufenden Job aktiviert. Über die Menütaste / Umschalt+F10 ist das Menü ebenfalls erreichbar. |
 | Dateien verschieben | Markierte Zeilen mit demselben abgeschlossenen Signatur-Prüfergebnis: Kontextmenü → „Markierte Dateien nach … verschieben“. Jede Datei wird in einen kurzen, lokalisierten Unterordner ihres eigenen übergeordneten Ordners verschoben. Vorhandene Ziele werden übersprungen. Ein Abschlussbericht nennt jedes Ergebnis. |
 | Alles außer gültigen Signaturen | Blendet ausschließlich den Status „gültig“ aus. Enthält auch unsignierte, ungeprüfte, nicht unterstützte und fehlgeschlagene Prüfungen. Bei mehreren Signaturen gilt die aktuelle Auswahl in der Zeile. „Prüfbedarf“ behält seine bisherige engere Bedeutung ohne unsignierte/ungeprüfte Dateien. |
@@ -140,13 +140,14 @@ Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt
 | Statusfelder | Verarbeitungs- und Signaturstatus verwenden dieselbe abgerundete `StatusBadge`-Komponente. Grün: fertig/gültig; Blau: Verarbeitung läuft; Gelb: abgebrochen oder Warnfall; Rot: Fehler/ungültige Prüfung; Grau: wartend, nicht geprüft oder keine eingebettete Signatur. Die übersetzte Beschriftung und der vollständige Tooltip bleiben maßgeblich. |
 | Tabelle | Schreibgeschützt und horizontal scrollbar. Zeilen ohne wechselnde Hintergrundfarben mit den nativen WPF-Tabellenvorlagen. Die ersten zwei Spalten der gewählten Reihenfolge bleiben links stehen. |
 | Scrollbalken | Beide Richtungen sind doppelt so dick, einschließlich Schieber und Maus-Trefffläche. Die nativen Fluent-Vorlagen werden nur quer zur Scrollrichtung skaliert: 24 statt 12 geräteunabhängige Pixel. Gilt auch für Listen, Detailfeld und Menüband. |
-| Spaltenreihenfolge | Zahnrad → Optionen: Alle 39 Spalten per Auf/Ab, ganz nach oben/unten oder Zurücksetzen anordnen, auch ausgeblendete Spalten. Verschieben der Tabellenüberschriften synchronisiert diese Liste. |
+| Spaltenreihenfolge | Zahnrad → Optionen: Alle 40 Spalten per Auf/Ab, ganz nach oben/unten oder Zurücksetzen anordnen, auch ausgeblendete Spalten. Verschieben der Tabellenüberschriften synchronisiert diese Liste. |
 | Spaltenbreiten | Automatisch nach Überschrift und sichtbarem Inhalt, mit Begrenzungen für die normalen Spalten. Der Pfad steht standardmäßig zuletzt und darf automatisch seine volle Inhaltsbreite nutzen. Unter Optionen → Spaltenreihenfolge lässt sich seine Automatik abschalten: dann startet er begrenzt breit und lässt sich manuell anpassen. |
-| Hashdarstellung | Unter Optionen: Hex groß, Hex klein, Hex mit Doppelpunkten, Base64 oder Base64url ohne Padding. Datei-Hashes und Zertifikatsfingerabdrücke wechseln sofort, auch in Details, Suche und Kopierausgabe. Keine erneute Dateianalyse. |
+| Hashdarstellung | Unter Optionen: Hex groß, Hex klein, Hex mit Doppelpunkten, Base64 oder Base64url ohne Padding. Datei-Hashes und Zertifikatsfingerabdrücke wechseln sofort, auch in Details und Kopierausgabe. Die Suche findet Hex-Werte ohne Trennzeichen in jeder Darstellung sowie Ausschnitte des angezeigten Werts. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung. Der Wechsel erfordert keine erneute Dateianalyse. |
 | Kopieren | Zeilen auswählen und Ctrl+C verwenden. Bei genau einer markierten Datei zeigt der Detailkopf nach „Kopieren:“ mit Abstand den vollständigen Pfad; der Detailtext ist markierbar. Bei keiner oder mehreren markierten Dateien bleiben Pfad und Detailtext leer. |
 | Tastaturnavigation in der Tabelle | **Strg+Pos1 / Strg+Ende** springen zur ersten bzw. letzten Tabellenzelle. **BildAuf / BildAb** bewegen sich um eine sichtbare Tabellenseite nach oben bzw. unten. Pos1 / Ende allein wechseln innerhalb der aktuellen Zeile zur ersten bzw. letzten Spalte. Die Ergebnisliste muss den Tastaturfokus haben. |
 | Abbrechen | Esc oder „Abbrechen“. Fertige Ergebnisse bleiben erhalten, noch offene Zeilen werden als abgebrochen markiert. |
 | Leeren / Clear | Ctrl+L oder „Leeren“. Entfernt alle Zeilen und Ansichtsfilter, sobald kein Vorgang mehr läuft. Der Aufnahmefilter bleibt erhalten. Während der Verarbeitung deaktiviert; bei Bedarf zuerst abbrechen und das Ende abwarten. |
+| Optionsdialog | Änderungen erscheinen sofort in der Vorschau. **Speichern** übernimmt die Auswahl. Beide Apps schreiben Optionen, Häkchen und Fenstergrößen im Hintergrund. Das Hauptfenster wartet beim Schließen auf ausstehende Schreibvorgänge. **Abbrechen**, **Esc** und das Fensterkreuz stellen den Stand beim Öffnen wieder her, einschließlich zuvor von Hand eingestellter Spaltenbreiten. |
 | Sprachen | Im Optionsfenster: Englisch, Deutsch, vereinfachtes Chinesisch. Umschalten ohne Neustart, auch bei bestehenden Ergebnissen und laufender Verarbeitung. |
 | Fenster | Normale Breite/Höhe und Maximierungszustand werden beim Schließen gespeichert. Ein minimiert geschlossenes Fenster merkt sich den letzten normalen/maximierten Zustand. Neustart zentriert auf dem Primärmonitor; zu große Maße werden auf dessen Arbeitsfläche begrenzt. |
 | Design | Hell/Dunkel unter **Optionen → Design** umschalten; die Auswahl wird gespeichert. Native Fluent-Controls ohne eigene Vorlagen für Zeilen/Zellen. |
@@ -175,6 +176,24 @@ Kurz erklärt: `\.` steht für einen echten Punkt, `$` für das Ende und `^` fü
 
 Ein ungültiges Muster wird direkt am Feld gemeldet; die Dateiaufnahme bleibt bis zur Korrektur gesperrt. Dauert eine Prüfung zu lange, wird die neue Aufnahme abgebrochen, ohne einen Teil ihrer Treffer hinzuzufügen. Bereits vorhandene Ergebnisse bleiben erhalten. Nach einer erfolgreichen Aufnahme nennt die Statusleiste auch die Zahl der durch den Filter ausgeschlossenen Kandidaten.
 
+### Wenn eine App unerwartet beendet wird
+
+Reguläre CI-Builds (auch in der Konfiguration `Release`) und Vorabversionen wie `v1.2.3-rc.1` schreiben bei einer unbehandelten Ausnahme einen Textbericht und einen Windows-Minidump. FileScope verwendet `%LOCALAPPDATA%\FileScope\CrashReports`, DuplicateFinder `%LOCALAPPDATA%\DuplicateFinder\CrashReports`. Bei einem Speicherfehler versucht die App denselben Unterordner unter `%TEMP%`. Passt der Textbericht noch an den ersten Ort, der Dump aber nur an den zweiten, nennt der Dialog beide Pfade. Die Dateien bleiben lokal und können Dateipfade enthalten.
+
+**Den ersten Dump lesen**
+
+1. Öffne im Fehlerdialog den Textbericht. Unter der App-Version und der Windows-Thread-ID stehen die Ausnahme, ihre inneren Ausnahmen und der .NET-Aufrufstapel. Oft zeigt bereits der erste Eintrag aus FileScope oder DuplicateFinder, welche Funktion beteiligt war.
+2. Öffne die im Dialog genannte `.dmp` in WinDbg mit **Strg+D**. Kopiere aus dem Textbericht den Befehl hinter `WinDbg:` in das Befehlsfenster. Er zeigt den nativen Aufrufstapel genau des gemeldeten Threads. Mit `~` kannst du dir auch die anderen Threads anzeigen lassen.
+3. Vergleiche beide Ansichten. Der Dump hält den Prozess während der Fehlerbehandlung fest. Der Thread kann dort bereits auf den Dump-Schreiber warten. Der .NET-Aufrufstapel im Textbericht beschreibt, wo die Ausnahme ausgelöst wurde. Für die spätere Auswertung lohnt es sich, beide Dateien und das verwendete CI-Paket zusammen aufzubewahren.
+
+[WinDbg-Dokumentation zu Dump-Dateien](https://learn.microsoft.com/windows-hardware/drivers/debugger/opening-a-crash-dump-file-using-windbg) · [Thread-IDs](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/thread-syntax) · [Aufrufstapel](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/k--kb--kc--kd--kp--kp--kv--display-stack-backtrace-)
+
+Bei endgültigen Releases wie `v1.2.3` und standardmäßig bei lokalen Builds erscheint nur die Fehlermeldung. Bei der Untersuchung lesen beide Apps die Dateien. Zum Zeitpunkt eines Absturzes können bereits bestätigte Verschiebe- oder Papierkorbaktionen teilweise ausgeführt und ungespeicherte Ergebnisse verloren sein.
+
+### Wenn das Fenster nicht mehr reagiert
+
+Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf den betroffenen Prozess klicken (`FileScope.App.exe` oder `DuplicateFinder.App.exe`) und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
+
 ## Funktionen im Detail
 
 ### Startanzeige
@@ -185,38 +204,64 @@ Ein langsamer erster Start kann unter anderem vom Laden der Runtime und der Asse
 
 ### Dateien im Explorer untersuchen
 
-Das Kontextmenü einer Ergebniszeile verwendet die nativen Fluent-Menüs und folgt dem gewählten Design und der Sprache. „Verschieben“ steht, sofern verfügbar, als erster Eintrag über einer Trennlinie. „Eigenschaften“ und „Im Explorer anzeigen“ sind nur bei genau einer markierten Datei aktiviert: Sie zeigen deren Windows-Eigenschaften bzw. springen direkt zum richtigen Ordner und markieren die Datei. Die Aktion startet die untersuchte Datei nicht. Freie Tabellenflächen und Spaltenüberschriften haben kein Dateimenü.
+Das Kontextmenü einer Ergebniszeile verwendet die nativen Fluent-Menüs und folgt dem gewählten Design und der Sprache. In beiden Apps hebt die Akzentfarbe den Menüeintrag unter dem Mauszeiger oder Tastaturfokus hervor. „Verschieben“ steht, sofern verfügbar, als erster Eintrag über einer Trennlinie. „Eigenschaften“ und „Im Explorer anzeigen“ sind nur bei genau einer markierten Datei aktiviert: Sie zeigen deren Windows-Eigenschaften bzw. springen direkt zum richtigen Ordner und markieren die Datei. Die Aktion startet die untersuchte Datei nicht. Freie Tabellenflächen und Spaltenüberschriften haben kein Dateimenü.
 
 Wurde eine Datei inzwischen verschoben oder gelöscht oder verweigert Windows die Aktion, erscheint ein eigener Hinweis mit dem Pfad unter dem Analysestatus. Analyseergebnisse und Durchlaufstatistik bleiben erhalten. Ein erfolgreicher erneuter Aufruf oder „Leeren“ entfernt diesen Hinweis. Die Explorer-Anfrage läuft im Hintergrund; eine noch laufende Anfrage kann nicht doppelt gestartet werden. Windows darf für diese ausdrücklich angeforderten Shell-Aktionen eigene zusätzliche Dateizugriffe durchführen.
 
+### Signaturstatus filtern
+
+Im Dropdown **Signaturstatus** von FileScope und DuplicateFinder gibt es zehn Sammelfilter. Mit **Alle Signaturergebnisse** schränkt der Signaturstatus die Tabelle nicht ein. Für **Gültige Signaturen**, **Alles außer gültigen Signaturen** und **Prüfbedarf** stehen jeweils **Eingebettet**, **Katalog** und **Beide Quellen** zur Wahl. In FileScope zählt die in der Zeile ausgewählte eingebettete Signatur, in DuplicateFinder die primäre.
+
+| Sammelfilter | Wann eine Datei erscheint |
+| --- | --- |
+| Gültige Signaturen | Mindestens ein Ergebnis der gewählten Quelle ist gültig. Bei „Beide Quellen“ genügt ein gültiger Nachweis aus einer der beiden Quellen. |
+| Alles außer gültigen Signaturen | Für die gewählte Quelle liegt kein gültiger Nachweis vor. Hier erscheinen auch ungeprüfte Dateien. |
+| Prüfbedarf | Mindestens ein Ergebnis der gewählten Quelle ist gelb oder rot. Dazu zählt auch eine unvollständige Katalogsuche. |
+
+Die **26 Einzelcodes** entsprechen den farbigen Statusanzeigen in der Tabelle. Jeder unterschiedliche Katalogcode erscheint einmal pro Datei. So kann eine Datei sowohl `11` (gültiger Treffer) als auch `1D` (Suche unvollständig) tragen. Beide Einzelcodes finden die Datei. Die Details nennen weiterhin jeden Katalogpfad und jedes Mitglied. Alle Filter verwenden die vorliegenden Analyseergebnisse.
+
+Die Hexcodes gelten in allen drei Sprachen und erscheinen auch in der Kopierausgabe sowie in den Signatur- und Katalogfeldern des FileScope-Exports. Der native Rückgabecode steht separat unter „Windows-Vertrauenscode“. Die Zielordner in der Tabelle richten sich nach dem eingebetteten Code.
+
+| Eingebettet | Katalog | Farbe | Signaturstatus | Zielordner Deutsch | Englisch | 简体中文 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `0` | `10` | Grau | Nicht geprüft | — | — | — |
+| `1` | `11` | Grün | Gültig · Online-Sperrprüfung | `gueltig` | `valid` | `有效` |
+| `2` | `12` | Grün | Gültig · Sperrprüfung aus Cache | `gueltig` | `valid` | `有效` |
+| `3` | `13` | Grau | Datei bzw. gefundener Katalog ohne eigene Signatur | `ohnesig` | `unsigned` | `未签名` |
+| `4` | `14` | Rot | Ungültige Signatur / Prüfsumme | `unguelt` | `invalid` | `无效` |
+| `5` | `15` | Gelb | Nicht vertrauenswürdig | `unvertr` | `untrust` | `不受信任` |
+| `6` | `16` | Rot | Zertifikatszeitraum ungültig | `abgelauf` | `expired` | `已过期` |
+| `7` | `17` | Rot | Zertifikat gesperrt | `widerruf` | `revoked` | `已吊销` |
+| `8` | `18` | Gelb | Sperrstatus unbekannt | `unklar` | `unknown` | `吊销未知` |
+| `9` | `19` | Gelb | Signaturformat nicht unterstützt | `format` | `format` | `不支持格式` |
+| `A` | `1A` | Gelb | Windows erforderlich | `system` | `platform` | `不支持平台` |
+| `B` | `1B` | Rot | Signaturprüfung fehlgeschlagen | `fehler` | `failed` | `检查失败` |
+| — | `1C` | Grau | Suche abgeschlossen, kein passender Katalog gefunden | — | — | — |
+| — | `1D` | Gelb | Katalogsuche unvollständig | — | — | — |
+
 ### Dateien nach Signaturergebnis verschieben
 
-Eine oder mehrere Ergebniszeilen markieren und das Kontextmenü öffnen. Der erste Menüeintrag und seine Trennlinie sind nur vorhanden, wenn alle markierten Zeilen eine abgeschlossene Analyse und **dasselbe angezeigte Signaturergebnis** besitzen. Bei mehreren Signaturen zählt die aktuelle Signaturauswahl jeder Zeile. „Gültig (online)“ und „Gültig (offline)“ bilden getrennte Gruppen. Gemischte, ungeprüfte, wartende, abgebrochene oder insgesamt fehlgeschlagene Analysen bieten die Aktion nicht an. Ein Rechtsklick auf eine noch nicht markierte Zeile wählt diese allein aus; innerhalb einer bestehenden Mehrfachauswahl bleibt die Auswahl erhalten.
-
-Der Signaturstatus beginnt mit einem **festen einstelligen Hexcode von `0` bis `B`**, zum Beispiel `1 | Gültig · Online-Sperrprüfung` oder `2 | Gültig · Sperrprüfung aus Cache`. Die elf Signaturzustände ergeben durch die getrennten gültigen Online-/Cache-Ergebnisse zwölf Anzeigegruppen. Der Code bleibt in allen Sprachen gleich und erscheint auch in Details, Kopierausgabe, Suche und im Signaturfeld des CSV-/JSON-Exports. Dies sind FileScope-Gruppencodes; der ursprüngliche Windows-Rückgabecode bleibt separat in „Windows-Vertrauenscode“ erhalten.
-
-**Gleiche Codes von `1` bis `B` bedeuten dieselbe Verschiebegruppe.** Dafür müssen alle markierten Analysen abgeschlossen sein und FileScope muss sich im Leerlauf befinden. Verschiedene Codes werden nicht gemeinsam verschoben; `0` bedeutet „nicht geprüft“ und bietet kein Verschieben an. Die Farbe zeigt nur eine gröbere Bewertung. Die beiden grünen Gruppen `1` und `2` verwenden zwar denselben Zielordner, bleiben aber getrennte Verschiebegruppen.
+Eine oder mehrere Ergebniszeilen markieren und das Kontextmenü öffnen. Der erste Menüeintrag und seine Trennlinie sind nur vorhanden, wenn alle markierten Zeilen eine abgeschlossene Analyse und **denselben eingebetteten Signaturcode von `1` bis `B`** besitzen. Bei mehreren Signaturen zählt die aktuelle Signaturauswahl jeder Zeile. „Gültig (online)“ und „Gültig (offline)“ bilden getrennte Gruppen. Gemischte, ungeprüfte, wartende, abgebrochene oder insgesamt fehlgeschlagene Analysen bieten die Aktion nicht an. Ein Rechtsklick auf eine noch nicht markierte Zeile wählt diese allein aus; innerhalb einer bestehenden Mehrfachauswahl bleibt die Auswahl erhalten.
 
 Jede Datei kommt in einen Unterordner **ihres bisherigen direkten Elternordners**, etwa `C:\Pruefung\Unterordner\datei.exe` → `C:\Pruefung\Unterordner\widerruf\datei.exe`. Gleichnamige Dateien aus verschiedenen Ordnern bleiben damit getrennt. Die App-Sprache beim Start der Aktion bestimmt den Namen; jeder Name umfasst höchstens acht Zeichen. Das ist eine Begrenzung der Ordnernamen, keine Zusage zum DOS-8.3-Format.
 
-| Code | Farbe | Signaturstatus | Zielordner Deutsch | Englisch | 简体中文 |
-| --- | --- | --- | --- | --- | --- |
-| `0` | Grau | Nicht geprüft | — | — | — |
-| `1` | Grün | Gültig · Online-Sperrprüfung | `gueltig` | `valid` | `有效` |
-| `2` | Grün | Gültig · Sperrprüfung aus Cache | `gueltig` | `valid` | `有效` |
-| `3` | Grau | Keine eingebettete Signatur | `ohnesig` | `unsigned` | `未签名` |
-| `4` | Rot | Ungültige Signatur / Prüfsumme | `unguelt` | `invalid` | `无效` |
-| `5` | Gelb | Nicht vertrauenswürdig | `unvertr` | `untrust` | `不受信任` |
-| `6` | Rot | Zertifikatszeitraum ungültig | `abgelauf` | `expired` | `已过期` |
-| `7` | Rot | Zertifikat gesperrt | `widerruf` | `revoked` | `已吊销` |
-| `8` | Gelb | Sperrstatus unbekannt | `unklar` | `unknown` | `吊销未知` |
-| `9` | Gelb | Signaturformat nicht unterstützt | `format` | `format` | `不支持格式` |
-| `A` | Gelb | Windows erforderlich | `system` | `platform` | `不支持平台` |
-| `B` | Rot | Signaturprüfung fehlgeschlagen | `fehler` | `failed` | `检查失败` |
+**Vorhandene Ziele werden niemals überschrieben.** Auch ein Zielpfad, der bereits als andere Ergebniszeile geladen ist, bleibt reserviert. FileScope erkennt den Statusordner in jeder unterstützten App-Sprache. Nach einem Wechsel von Englisch auf Deutsch bleibt etwa eine unsignierte Datei in `unsigned` und wird beim erneuten Verschieben als bereits einsortiert gemeldet. Symbolische Dateilinks und andere Datei-Reparse-Points werden mit Hinweis übersprungen, ebenso verlinkte Zielordner. Ein gewöhnlicher Hardlink wird als einzelner Pfad verschoben; seine anderen Namen bleiben erhalten.
 
-**Vorhandene Ziele werden niemals überschrieben.** Auch ein Zielpfad, der bereits als andere Ergebniszeile geladen ist, bleibt reserviert. Dateien, die bereits unmittelbar im passenden Unterordner liegen, werden übersprungen; es entstehen keine wiederholten Status-Unterordner. Symbolische Dateilinks und andere Datei-Reparse-Points werden mit Hinweis übersprungen, ebenso verlinkte Zielordner. Ein gewöhnlicher Hardlink wird als einzelner Pfad verschoben; seine anderen Namen bleiben erhalten.
+Vor dem Verschieben vergleicht FileScope die Dateikennung und die Änderungsdaten mit der Signaturprüfung. Über denselben Windows-Handle benennt es die bestätigte Datei um. Bei einer ersetzten oder geänderten Datei verwirft die Ergebniszeile die bisherigen Analysewerte und zeigt einen Hinweis zur erneuten Analyse. Fehlen verlässliche Identitätsdaten, überspringt FileScope die Datei.
 
 Die Aktion läuft im Hintergrund und lässt sich zwischen Dateien abbrechen. Bereits ausgeführte Verschiebungen bleiben bestehen; es gibt kein automatisches Zurückverschieben. Erfolgreiche Zeilen erhalten sofort nach Abschluss des Vorgangs den neuen Pfad, behalten aber Analysewerte und ausgewählte Signatur. Explorer, Details, Suche und CSV/JSON-Export verwenden anschließend diesen Pfad. Zugriffsfehler betreffen nur die jeweilige Datei. Der skalierbare Abschlussdialog enthält Anzahl, Erfolge, übersprungene bzw. abgebrochene Einträge und Fehler mit Quell-/Zielpfaden; sein Text lässt sich markieren und kopieren. Dafür werden die Quelldateien nicht neu analysiert.
+
+#### Dateisperren und Volumegrenzen
+
+Ein Virenscanner oder Editor kann das Lesen einer Datei erlauben und zugleich das Umbenennen sperren. Meldet Windows einen Zugriffskonflikt, vermerkt FileScope den betroffenen Pfad und fährt ohne eigene Wartefrist oder automatische Wiederholung mit der nächsten Datei fort. Die Dauer des Windows-Aufrufs selbst kann variieren. Ein verweigerter Lesezugriff erscheint als Analysefehler. Fehlt die Bestätigung nach einem Verschiebeversuch, steht im Bericht **Ausgang unklar**. Vor einem neuen Versuch Quell- und Zielordner prüfen. [Windows-Freigaberegeln](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew)
+
+Beim Verschieben in den Status-Unterordner erhält dieselbe Datei auf demselben **Volume** einen neuen Pfad. Im normalen Betrieb wird für diesen Namenswechsel kein Dateiinhalt kopiert. Bei einem Wechsel auf ein anderes Volume, etwa zwischen zwei Partitionen derselben Festplatte, kopiert Windows im Regelfall die Datei und löscht anschließend die Quelle. Scheitert dieser zweite Schritt, können zwei vollständige Kopien bestehen bleiben. FileScope bietet für seine Statusordner kein Ziel auf einem anderen Volume an. [Umbenennen innerhalb eines Volumes](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) · [Volumewechsel mit File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move#remarks)
+
+**Atomar** beschreibt eine einzelne, unteilbare Änderung. **Dauerhaft** beschreibt, ob das Ergebnis nach einem Stromausfall erhalten bleibt. **Eine Transaktion über den ganzen Stapel** würde alle Dateien gemeinsam übernehmen oder alle Änderungen zurücknehmen. FileScope protokolliert und bestätigt jede Datei einzeln. Der normale Namenswechsel liefert keine pauschale Zusage „nach Stromausfall immer genau A oder B“ für NTFS, ReFS und exFAT. NTFS protokolliert Änderungen an Metadaten, übliches exFAT führt kein solches Journal. [Transaktionseigenschaften](https://learn.microsoft.com/windows/win32/cossdk/acid-properties) · [Dateisystemvergleich](https://learn.microsoft.com/windows/win32/fileio/filesystem-functionality-comparison#journaling-and-change-log)
+
+### Nach einem unterbrochenen Verschiebevorgang
+
+Liegen mehrere offene Aufträge vor, zeigt FileScope beim nächsten Start eine gemeinsame Ablage mit Startzeit, Dateianzahl und erstem Quellpfad. Ein einzelner Bericht öffnet sich direkt. Jeder Bericht zeigt die ursprünglichen Pfade, die vorgesehenen Ziele und den letzten bestätigten Stand. **Ausgang unklar** bedeutet, dass die App den Vorgang angekündigt hat, aber keine Bestätigung speichern konnte. Vor einer neuen Verschiebung bitte Quell- und Zielordner prüfen. Auch am ursprünglichen Pfad kann inzwischen eine andere Datei liegen. **Beim nächsten Start wieder anzeigen** hebt den Bericht auf. **Bericht quittieren** entfernt nur diesen Bericht. Ein neuer Auftrag erfordert eine neue Auswahl.
 
 ### Über FileScope
 
@@ -226,19 +271,31 @@ Repository und Online-Lizenz werden erst beim Anklicken im Standardbrowser geöf
 
 ### Tastenkürzel
 
-Der Knopf **Tastenkürzel** unter „Über“ im aufklappbaren Menü sowie **F1** öffnen dieselbe kleine Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Sie gruppiert zwölf Einträge in Aktionen, Tabellennavigation und Auswahl/Kopieren. Tastenkombinationen stehen in abgesetzten Feldern neben ihrer Erklärung. Die Liste lässt sich bei einem kleinen Fenster scrollen; der Schließen-Knopf bleibt erreichbar. Die Übersicht folgt Sprache und Design, auch während sie geöffnet ist, und verändert keine Einstellungen.
+Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Der aufklappbare Abschnitt **Dateien verschieben** erklärt das jeweilige Ziel, Dateisperren und Volumegrenzen. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
-Enthalten sind **Strg+O**, **Strg+L**, **Esc**, **F1**, **Strg+Pos1 / Strg+Ende**, **BildAuf / BildAb**, **Pos1 / Ende**, **Pfeil auf/ab**, **Umschalt+Pfeil auf/ab**, **Strg+A**, **Strg+C** sowie **Umschalt+F10 / Menütaste**. Tabellenkürzel beziehen sich auf die aktuelle gefilterte Ansicht und setzen den Tastaturfokus in der Ergebnisliste voraus. In Textfeldern gelten die üblichen Textkürzel. „Leeren“ ist während laufender Jobs deaktiviert; Esc schließt in der Übersicht zunächst den Dialog.
+Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
+
+| Tastenkürzel | Funktion |
+| --- | --- |
+| **Strg+Pos1 / Strg+Ende** | Zur ersten oder letzten Zelle der Tabelle springen. |
+| **BildAuf / BildAb** | In der Ergebnisliste nach oben oder unten blättern. |
+| **Pos1 / Ende** | Zur ersten oder letzten Zelle der aktuellen Zeile springen. |
+| **Pfeil auf/ab** | Zur vorherigen oder nächsten Zeile wechseln. |
+| **Umschalt+Pfeil auf/ab** | Die Zeilenauswahl erweitern oder verkleinern. |
+| **Strg+A** | Alle Zeilen der aktuellen gefilterten Ansicht auswählen. |
+| **Strg+C** | Die ausgewählten Zeilen mit Spaltenüberschriften kopieren. |
+
+In Textfeldern gelten die üblichen Textkürzel. So kopiert **Strg+C** in den Dateidetails den markierten Text. FileScope ergänzt **Strg+O** zum Öffnen, **Strg+L** zum Leeren und **Umschalt+F10 / Menütaste** für das Kontextmenü. Während eines Jobs ist „Leeren“ gesperrt und **Esc** bricht den Job ab. [Bedienung von DuplicateFinder](docs/DUPLICATEFINDER.md#ergebnisse-und-bedienung)
 
 ### Helles und dunkles Design
 
-Unter **Optionen → Design** lässt sich während der Sitzung zwischen Hell und Dunkel wechseln. Die geöffneten Fenster, Hinweisfarben und Status-Badges passen sich an. Die Auswahl wird sofort gespeichert und beim nächsten Start wiederhergestellt; Analyseergebnisse, Filter und Spaltenreihenfolge bleiben erhalten. Fehlt in älteren Einstellungen ein gültiger Designwert, bleibt das aktuelle Anwendungsdesign erhalten, beim regulären Start standardmäßig Hell.
+Unter **Optionen → Design** lässt sich während der Sitzung zwischen Hell und Dunkel wechseln. Die geöffneten Fenster, Hinweisfarben und Status-Badges passen sich an. Nach **Speichern** startet FileScope wieder im gewählten Design. Die Vorschau erhält Analyseergebnisse, Filter und Spaltenreihenfolge. Fehlt in älteren Einstellungen ein gültiger Designwert, bleibt das aktuelle Anwendungsdesign erhalten, beim regulären Start standardmäßig Hell.
 
 ### Ordnersuche und Export
 
 Die Ordnersuche berücksichtigt auch versteckte Dateien. Verzeichnisverknüpfungen (Junctions und symbolische Links) innerhalb des ausgewählten Ordners werden übersprungen, damit keine Schleifen entstehen. Nicht lesbare Unterordner werden gemeldet; lesbare Geschwisterordner werden weiter durchsucht. Bereits vorhandene Pfade werden nicht erneut analysiert. „Abbrechen“ beendet die Suche ohne neue Zeilen; beim späteren Hinzufügen oder Analysieren bleiben bereits hinzugefügte Zeilen erhalten und können mit „Alle neu prüfen“ verarbeitet werden. „Leeren“ ist erst nach Abschluss oder beendetem Abbruch verfügbar und entfernt dann alle Zeilen.
 
-Beim Ablegen von Ordnern zeigt eine MessageBox vor Beginn der Suche deren Anzahl und bis zu fünf Pfade an. „Ja“ bestätigt die rekursive Auswertung aller abgelegten Ordner, „Nein“ verwirft den gesamten Drop einschließlich direkt mit abgelegter Dateien. Reine Datei-Drops benötigen keine Rückfrage. Mehrfach abgelegte oder überlappende Pfade erzeugen keine doppelten Ergebniszeilen.
+Beim Ablegen von Ordnern zeigt eine MessageBox vor Beginn der Suche deren Anzahl und bis zu fünf Pfade an. „Ja“ bestätigt die rekursive Auswertung aller abgelegten Ordner, „Nein“ verwirft den gesamten Drop einschließlich direkt mit abgelegter Dateien. Reine Datei-Drops benötigen keine Rückfrage. Bei überlappenden Suchordnern listet FileScope jeden vollständig gelesenen Teilbaum einmal auf. Eine Datei, die auch einzeln ausgewählt wurde, zählt beim Namensfilter nur einmal.
 
 #### Symbolische Links, Junctions und Hardlinks
 
@@ -251,13 +308,23 @@ Beim Ablegen von Ordnern zeigt eine MessageBox vor Beginn der Suche deren Anzahl
 
 Unter Windows können Hardlinks keine Verzeichnisse referenzieren und daher keine rekursiven Verzeichnisschleifen erzeugen. Der Windows-Komponentenspeicher `WinSxS` verwendet viele solcher Dateiverknüpfungen. Beim Einlesen verschiedener Hardlink-Pfade kann FileScope denselben Dateiinhalt mehrfach lesen; die Größen dieser Zeilen dürfen deshalb nicht als tatsächlich zusätzlich belegter Speicherplatz interpretiert werden. Siehe [Microsoft: Hardlinks und Junctions](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions) und [Windows-Komponentenspeicher](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/manage-the-component-store).
 
+#### Dateiherkunft aus Zone.Identifier
+
+Ist genau eine Datei ausgewählt und ihr Detailfeld aufgeklappt, lesen FileScope und DuplicateFinder den benannten Datenstrom `Zone.Identifier` im Hintergrund. Der Hauptdatenstrom wird dafür nicht erneut geöffnet. Die Angaben stehen im kopierbaren Detailtext. Beim erneuten Aufklappen liest die App den aktuellen Stand.
+
+Zuerst erscheinen `ReferrerUrl` und `HostUrl`, danach vorhandene Angaben zu `ZoneId`, `HostIpAddress`, `LastWriterPackageFamilyName` und `AppDefinedZoneId`. Weitere und mehrfach vorhandene Felder bleiben sichtbar. `ReferrerUrl` kann auch auf ein lokales Quellarchiv verweisen. Die Angaben stammen vom schreibenden Programm. [Microsoft zu Downloadquellen](https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/hunting-tip-of-the-month-browser-downloads/220454) · [Microsoft zum Format](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/mt243886(v=vs.85))
+
+Fehlt der Strom, entfällt der Herkunftsblock. Bei einem Lesefehler oder einem Strom größer als 1 MiB erscheint ein Hinweis. Die Größenbegrenzung gilt für die Textanzeige.
+
 #### Diagnosedetails
 
 Die Spalte **Diagnose** steht standardmäßig direkt hinter **Analyse**. Sie ist ausgeblendet, solange keine geladene Zeile Diagnosedetails enthält, und erscheint bei der ersten Diagnose automatisch. Maßgeblich sind die Diagnosen aller geladenen Zeilen, einschließlich ausgefilterter Zeilen und der jeweils ausgewählten Signatur. Die Statusleiste ergänzt die Anzahl betroffener Zeilen und bricht längere Meldungen um, damit der Hinweis sichtbar bleibt. Eine erneute Prüfung ohne Diagnosen oder „Leeren“ entfernt Spalte und Hinweis wieder. Gespeicherte Spaltenpositionen bleiben erhalten; **Optionen → Spaltenreihenfolge → Reihenfolge zurücksetzen** übernimmt die neue Standardposition. CSV-/JSON-Exportauswahl und Diagnosewerte bleiben von der automatischen Sichtbarkeit unabhängig.
 
 #### Durchlaufstatistik
 
-Die laufende Statusanzeige wird höchstens alle 100 ms aus einem Puffer aktualisiert. Sie nennt die aktuelle Datei und die Phase: Datei öffnen, gemeinsame Prüfsummenberechnung, Dateieigenschaften, EXE-Header oder Signaturprüfung. Bei aktivierter Online-Sperrprüfung nennt die Signaturphase diese ausdrücklich. Windows liefert innerhalb dieses nativen Aufrufs keinen zuverlässigen Prozentwert oder getrennte OCSP-/CRL-Fortschrittsmeldungen; der Balken ist dann unbestimmt. Sehr kurze Phasen dürfen zwischen zwei Anzeigezeitpunkten liegen und werden nicht nachträglich abgespielt.
+Die laufende Statusanzeige wird höchstens alle 100 ms aktualisiert. Sie nennt die aktuelle Datei und den Prüfschritt. Bei der eingebetteten Signatur und der Katalogsignatur zeigt ein kleiner, durchlaufender Balken direkt hinter dem Statustext die Wartezeit auf die Windows-Prüfung an. Das gilt für die Cacheprüfung und für die Online-Sperrprüfung. Der große Balken und das Taskleistensymbol zeigen währenddessen weiter den berechneten Gesamtfortschritt des Analysestapels. Sehr kurze Schritte können zwischen zwei Anzeigezeitpunkten liegen.
+
+Ist die gerade geprüfte Datei ausgewählt, zeigt ihr aufgeklappter Detailbereich ebenfalls den aktuellen Prüfschritt. Auch bei der Ordnersuche, beim Vorbereiten der Dateiliste, beim Export und beim Verschieben ist die kleine Warteanzeige sichtbar. Bei diesen Vorgängen läuft die Anzeige im Taskleistensymbol ebenfalls durch. Nach Abschluss oder Abbruch verschwinden die Anzeigen.
 
 Filter und Sortierung pausieren während eines Jobs; die bestehende Auswahl bleibt erhalten und wird am Ende erneut angewendet. Abschluss und Abbruch übernehmen alle bis dahin fertigen Ergebnisse sofort, ohne auf den nächsten Anzeigetakt zu warten. Alle gewählten Hashes bleiben Teil desselben Lesedurchlaufs; pro Datenblock werden sie nacheinander berechnet, weshalb die Anzeige sie als eine Phase zusammenfasst.
 
@@ -286,9 +353,9 @@ Die native Tabellen-Navigation ist unter [Microsoft: Tastatur- und Mausverhalten
 
 Der vorgeschlagene Dateiname enthält die UTC-Zeit beim Öffnen des Speichern-Dialogs, beispielsweise `FileScope_2026-11-08T16-25-13Z.csv` beziehungsweise `.json`. `Z` kennzeichnet UTC; die Uhrzeit verwendet Bindestriche, weil Doppelpunkte in Windows-Dateinamen nicht zulässig sind. Das Format bleibt bei jedem Sprachwechsel gleich. Der Vorschlag kann im Dialog geändert werden.
 
-Der Exportdialog bietet CSV (`*.csv`, Standard) und JSON (`*.json`) als Dateitypen an. Ohne eingegebene Endung ergänzt der Dialog die Endung des gewählten Dateityps. Eine explizite Endung `.csv` oder `.json` bestimmt das Format, unabhängig von Groß-/Kleinschreibung. Andere Endungen werden mit einem Hinweis abgewiesen. Die Überschreibabfrage gilt für den tatsächlich zurückgegebenen Dateinamen; danach wird nichts umbenannt. Eine geladene Quelldatei darf nicht als Exportziel verwendet werden. Zunächst wird eine temporäre Datei im Zielordner geschrieben; erst nach erfolgreichem Abschluss ersetzt sie die Zieldatei. Abbruch und Schreibfehler erhalten eine schon vorhandene Exportdatei.
+Der Exportdialog bietet CSV (`*.csv`, Standard) und JSON (`*.json`) als Dateitypen an. Ohne eingegebene Endung ergänzt der Dialog die Endung des gewählten Dateityps. Eine explizite Endung `.csv` oder `.json` bestimmt das Format, unabhängig von Groß-/Kleinschreibung. Andere Endungen werden mit einem Hinweis abgewiesen. Die Überschreibabfrage gilt für den tatsächlich zurückgegebenen Dateinamen; danach wird nichts umbenannt. FileScope schützt geladene Quelldateien auch dann, wenn der Zielpfad über eine Verzeichnisverknüpfung oder einen NTFS-Hardlink auf sie verweist. Erst nach erfolgreichem Schreiben übernimmt FileScope den fertigen Bericht aus der temporären Datei im Zielordner. Legt ein anderer Prozess die neu gewählte Zieldatei an oder bearbeitet er den zum Überschreiben freigegebenen Bericht während des Exports, bricht FileScope den Export mit einem Hinweis ab. Auch bei Abbruch oder Schreibfehlern bleibt ein vorhandener Bericht erhalten.
 
-Alle **39 Felder** des Spaltenkatalogs sind auswählbar, auch PE-Maschinentyp, PE-Format und .NET-Plattform. Beim ersten Start sind alle Exportfelder gewählt. Die Auswahl wird als `ExportColumns` mit stabilen Spalten-IDs in der vorhandenen `settings.json` gespeichert; eine vollständig leere Auswahl bleibt leer und deaktiviert den Exportknopf. Reihenfolge, Sprache und Hashformat folgen den aktuellen Optionen. Pro Datei werden die Daten der jeweils ausgewählten Signatur exportiert. Es werden alle geladenen Zeilen in der Reihenfolge des Hinzufügens ausgegeben; Tabellenfilter und die Sortierung der Ansicht ändern diese Auswahl nicht. Fehlende Messergebnisse bleiben leer, Status und Diagnose bleiben erhalten.
+Alle **40 Felder** des Spaltenkatalogs sind auswählbar, auch PE-Maschinentyp, PE-Format und .NET-Plattform. Beim ersten Start sind alle Exportfelder gewählt. Die Auswahl wird als `ExportColumns` mit stabilen Spalten-IDs in der vorhandenen `settings.json` gespeichert; eine vollständig leere Auswahl bleibt leer und deaktiviert den Exportknopf. Reihenfolge, Sprache und Hashformat folgen den aktuellen Optionen. Pro Datei werden die Daten der jeweils ausgewählten Signatur exportiert. Es werden alle geladenen Zeilen in der Reihenfolge des Hinzufügens ausgegeben; Tabellenfilter und die Sortierung der Ansicht ändern diese Auswahl nicht. Fehlende Messergebnisse bleiben leer, Status und Diagnose bleiben erhalten.
 
 Das CSV-Format verwendet **UTF-8 mit BOM**, standardmäßig **Semikolon** als Trennzeichen und CRLF als Zeilenenden. Unter Optionen → Exportieren lässt sich auch Komma wählen. `CsvDelimiter` wird in `settings.json` gespeichert; ältere Einstellungen ohne dieses Feld verwenden Semikolon. Die Wahl wird vor dem Export zusammen mit den Daten festgehalten, sodass ein späterer Optionswechsel eine laufende Ausgabe nicht verändert. Alle Felder stehen in doppelten Anführungszeichen; enthaltene Anführungszeichen werden verdoppelt. Zeilenumbrüche, Umlaute, chinesische Zeichen und Hashwerte bleiben erhalten.
 
@@ -329,7 +396,11 @@ Mit `WinVerifyTrust` prüft Windows die Integrität der signierten Inhalte und d
 - **Keine eingebettete Signatur** und **Signaturformat nicht unterstützt** bleiben getrennte Ergebnisse.
 - Fehlerhafte, nicht vertrauenswürdige, gesperrte und zeitlich ungültige Zertifikate erhalten getrennte Statuswerte. Der originale Windows-Rückgabecode wird als Hexwert angezeigt.
 
-Der Umfang sind **die primäre und alle zusätzlichen eingebetteten Authenticode-Signaturen, die Windows über `WINTRUST_SIGNATURE_SETTINGS` meldet**. Jede wird separat geprüft, auch wenn die primäre Prüfung fehlschlägt. Text und Farbe des Signaturstatus folgen der ausgewählten Signatur. Die Tabelle zeigt deren Prüfstatus, kein pauschales „alle Signaturen gültig“. Zertifikate aus der Vertrauenskette und Zeitstempel-Unterzeichner werden nicht als zusätzliche Dateisignaturen angeboten. Separate `.cat`-Zuordnungen, Signaturen innerhalb von Archiven, PDF-/Office-Signaturen sowie der Import eigenständiger CER/PFX-Zertifikate sind nicht implementiert. Hashwerte können unabhängig davon für beliebige lesbare Dateien berechnet werden. „Keine eingebettete Signatur“ bedeutet deshalb nicht, dass eine Datei niemals anderweitig signiert ist.
+Der Umfang sind **die primäre und alle zusätzlichen eingebetteten Authenticode-Signaturen, die Windows über `WINTRUST_SIGNATURE_SETTINGS` meldet**. Jede wird separat geprüft, auch wenn die primäre Prüfung fehlschlägt. Text und Farbe des Signaturstatus folgen der ausgewählten Signatur. Die Tabelle zeigt deren Prüfstatus, kein pauschales „alle Signaturen gültig“. Zertifikate aus der Vertrauenskette und Zeitstempel-Unterzeichner werden nicht als zusätzliche Dateisignaturen angeboten. Signaturen innerhalb von Archiven, PDF-/Office-Signaturen sowie der Import eigenständiger CER/PFX-Zertifikate liegen außerhalb dieser Prüfung. Hashwerte können unabhängig davon für beliebige lesbare Dateien berechnet werden. „Keine eingebettete Signatur“ bedeutet deshalb nicht, dass eine Datei niemals anderweitig signiert ist.
+
+**Katalogsignaturen.** Das Häkchen „Katalogsignaturen prüfen“ durchsucht die registrierten Windows-Kataloge und die `.cat`-Dateien, die du direkt oder über einen Ordner hinzugefügt hast. Der Dateinamenfilter darf beispielsweise nur DLLs aufnehmen. Mitgegebene Kataloge können diese DLLs trotzdem beschreiben. Kommt ein Katalog später hinzu, berücksichtigt „Alle neu prüfen“ ihn auch für bereits geladene Dateien. „Leeren“ verwirft die mitgegebenen Katalogpfade.
+
+Die Spalte **Katalogsignatur** zeigt das Ergebnis der Mitgliedsprüfung. In den Dateidetails und im auswählbaren Exportfeld stehen Quelle, Katalogpfad, Mitgliedskennung sowie verfügbare Unterzeichner- und Vertrauensangaben. Ein Katalog kann einen Mitgliedseintrag enthalten und selbst unsigniert sein. Eine unvollständige Suche ist eigens gekennzeichnet, auch neben einem Treffer. Für eine DLL können daher nebeneinander `3 | Keine eingebettete Signatur` und eine gültige Katalogsignatur stehen. Filter und Verschiebegruppe beziehen sich auf die eingebettete Signatur. [Microsoft Learn zur Katalogprüfung](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)
 
 **Zum Datum:** „Gültig ab“ ist der Gültigkeitsbeginn des Zertifikats. Ein X.509-Zertifikat enthält kein allgemeines separates Feld für das Datum seiner eigenen Unterzeichnung. Die Spalte zeigt stattdessen die Zeit aus dem Zeitstempel der Dateisignatur: ältere PKCS#9-Gegensignaturen oder RFC-3161-Token. Ein Zeitstempel bestätigt bei erfolgreicher Prüfung, dass die Signatur zu dieser Zeit bereits vorlag; er ist nicht zwingend der exakte Moment der ursprünglichen Unterzeichnung. Selbst angegebene `signingTime`-Attribute des Dateisignierers, die aktuelle Uhrzeit und der Gültigkeitsbeginn werden nicht als Ersatz verwendet.
 
@@ -356,6 +427,7 @@ Automatisierte Tests und Logging erfüllen unterschiedliche Aufgaben: Tests prü
 | Projekt / Komponente | Aufgabe |
 | --- | --- |
 | `FileScope.App` | WPF-Fenster, gruppiertes Menüband aus nativen Controls, DataGrid, ViewModels, Commands, Lokalisierung, Dateiauswahldialog und Drag-and-drop-Behavior. |
+| `FileScope.Shared` | Gemeinsame Signaturcodes, Tabellenfilter, Katalogdarstellung und Übersetzungen. Die Windows-Ausgabe enthält zusätzlich Fluent-Stile, Farbpaletten, Statusfelder, die aufklappbaren Dateidetails und die Dialoge für Programminformationen und Tastenkürzel. |
 | `FileScope.Core` | Geschäftslogik: Modelle, Analysevertrag, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
 | `MainViewModel` | Koordiniert Benutzeraktionen, Status und gefilterte Ergebnisansicht. Berechnet selbst keine Hashwerte. |
 | `FileAnalysisService` | Orchestriert Dateizugriff, Prüfsummen, optionale Metadatenprüfer und Signaturstrategie. Liefert typisierte Resultate ohne UI-Texte zurück. |
@@ -367,12 +439,12 @@ Automatisierte Tests und Logging erfüllen unterschiedliche Aufgaben: Tests prü
 | `FileDropBehavior` | Übersetzt Drag-and-drop-Ereignisse in ein ViewModel-Command. Auch über Textfeldern und Tabelle wirksam. |
 | `OptionsViewModel` / `OptionsWindow` | Lokalisierte Optionen, vollständige Spaltenreihenfolge und Command-basierte Verschiebung. |
 | `AboutWindow` / `IExternalLinkService` | Reine Programminformationen, Version aus der App-Assembly und eingebetteter Lizenztext. Ein kleiner austauschbarer Dienst öffnet HTTPS-Projektlinks; UI-Prüfungen ersetzen ihn, ohne einen Browser zu starten. |
-| `ShortcutsWindow` | Lokalisierte, reine Informationsansicht für vorhandene Tastenkürzel. Knopf und F1 verwenden denselben WPF-Befehl `ApplicationCommands.Help`; kein zusätzliches ViewModel und keine neuen Dienste. |
+| `ShortcutsDialog` | Gemeinsame lokalisierte Übersicht und Bindung an `ApplicationCommands.Help` für Knopf und F1. Jede App ergänzt ihre eigenen Aktionen. Beide Ergebnistabellen verwenden denselben WPF-Stil für Zeilenauswahl und Kopieren mit Spaltenüberschriften. |
 | `IThemeService` / `ThemeService` | WPF-unabhängiger Vertrag für das Design; die konkrete Implementierung koordiniert die Farbpalette mit dem nativen Fluent-`ThemeMode`. |
 | `IFileMoveService` / `FileMoveService` | Verschiebt Dateien ohne Überschreiben und liefert pro Datei ein sprachneutrales Ergebnis; keine WPF-Abhängigkeit. |
 | `SignatureMoveSelection` / `FileMoveReport` | Prüfen die Signaturgruppe und formatieren Zielnamen sowie Bericht in der gewählten Sprache. |
 | `SignatureGroup` | Gemeinsame, WPF-unabhängige Zuordnung für feste Statuscodes, lokalisierte Anzeige und Verschiebegruppen; unterscheidet gültige Online-/Cache-Ergebnisse. |
-| `IFileMoveReportService` / `FileMoveReportWindow` | Kleine Grenze zum modalen Abschlussdialog, im UI-Test durch einen aufzeichnenden Dienst ersetzbar. |
+| `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.Shared` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
 | `IFileShellService` / `FileShellService` | Öffnet auf ausdrücklichen Benutzerwunsch Windows-Dateieigenschaften oder markiert die Datei im Explorer. UI-Prüfungen ersetzen den Dienst, ohne Shell-Fenster zu starten. |
 | `ColumnLayoutBehavior` | Überträgt stabile Spalten-IDs auf die `DisplayIndex`-Werte und synchronisiert manuelles Verschieben zurück; koordiniert die begrenzte automatische Breitenmessung. |
 | `StatusBadge` / `StatusToneConverter` | Wiederverwendbares UI-Element mit Text und Farbrolle. Eine zentrale Zuordnung übersetzt Verarbeitungs- und Signaturzustände in diese Rollen; Rundung, Abstände und Palette sind im gemeinsamen Control definiert. |
@@ -381,7 +453,13 @@ Automatisierte Tests und Logging erfüllen unterschiedliche Aufgaben: Tests prü
 | `BindingProxy` | Liefert den Fenster-DataContext an DataGrid-Spalten, die selbst keinen DataContext erben. Damit bleibt die Sichtbarkeit per Binding an die Prüfoptionen gekoppelt. |
 | `CellBoundTemplateColumn` | Bindet den Inhalt der drei Vorlagenspalten ausdrücklich an den `DataContext` der jeweiligen Zelle. Die Bindung benötigt dadurch keine Suche nach einem übergeordneten Element und folgt dem Zeilenwechsel beim Recycling. Native Templates, Sortierung und Kopierbindungen bleiben erhalten. |
 
+Bei `AboutWindow.Create(width: 800, height: 640)` und `ShortcutsWindow.Create(height: 600)` lässt sich die Startgröße pro Aufruf in WPF-Einheiten wählen. Ohne gespeicherte Nutzergröße gilt pro Maß die Vorgabe am Aufruf, bei ausgelassenen Maßen der XAML-Standard. Sobald der Nutzer einen Dialog in der Größe ändert oder maximiert, hat seine Einstellung beim nächsten Öffnen Vorrang. Beide Apps speichern „Über“ und „Tastenkürzel“ getrennt. Die Fenster berücksichtigen ihre Mindestgröße und den verfügbaren Arbeitsbereich.
+
+Für die gemeinsame Startgröße von „Über“ und die Startgröße jedes Optionsfensters sind `Width` und `Height` am jeweiligen Wurzelelement `Window` maßgeblich. [Über](src/FileScope.Shared/Dialogs/AboutDialog.xaml) · [Optionen in FileScope](src/FileScope.App/OptionsWindow.xaml) · [Optionen in DuplicateFinder](src/DuplicateFinder.App/OptionsWindow.xaml)
+
 MVVM trennt View, ViewModel und Domänenmodelle. Code-behind beschränkt sich auf Darstellungsaufgaben: Fensterlebenszyklus einschließlich Größenwiederherstellung, Öffnen der Options- und Infodialoge, Anzeige fester Programminformationen und Sichtbarhalten der ausgewählten Listenzeile. Der Infodialog benötigt dafür kein zusätzliches ViewModel; Browseraufrufe liegen hinter `IExternalLinkService`. `INotifyPropertyChanged` sowie `ICollectionView` aktualisieren und filtern die Darstellung.
+
+In FileScope und DuplicateFinder binden Aktionsschaltflächen an `ICommand`. `CanExecute` steuert die Verfügbarkeit eines Befehls auch für zugehörige Tastenkürzel. Beide Apps verwenden die gemeinsamen Klassen `RelayCommand` und `AsyncRelayCommand` sowie vorhandene WPF-Befehle wie `ApplicationCommands.Help`. Befehle für das Öffnen und Schließen eines Dialogs können im Fenster liegen. Auswahlwechsel und Fensterereignisse bleiben bei den zuständigen WPF-Steuerelementen.
 
 Das Menüband ist eine gruppierte native WPF-Befehlsleiste im Fluent-Stil, **kein zusätzlicher Ribbon-Control-Anbieter**. Der WPF-Tabellentyp heißt `DataGrid`; `DataGridView` gehört zu Windows Forms.
 
@@ -401,21 +479,23 @@ Mehrfach abgelegte **normalisierte Pfade** werden unter Windows ohne Beachtung d
 
 ### Prüfoptionen und Einstellungen
 
-Die gewählten Prüfoptionen gelten als unveränderlicher Schnappschuss für einen Durchlauf. Ein späterer Sprach- oder Hashformatwechsel verändert keine Analysewerte. Die fünf Hash-Häkchen, Signaturprüfung, Online-Sperrprüfung, Dateieigenschaften und PE-Header werden bei jeder Änderung zusammen mit Sprache, Design, Hashformat, Spaltenreihenfolge, Fenstergröße und Maximierungszustand in `%LOCALAPPDATA%\FileScope\settings.json` gespeichert. Ergebnisse und manuell veränderte Breiten gelten nur für die laufende Sitzung. Ungültige Einstellungen fallen auf Standardwerte zurück; Schreibfehler werden im Optionsfenster angezeigt, ohne die Dateianalyse zu blockieren.
+Die gewählten Prüfoptionen gelten als unveränderlicher Schnappschuss für einen Durchlauf. Ein späterer Sprach- oder Hashformatwechsel verändert keine Analysewerte. Die Auswahl im Hauptfenster (fünf Hash-Häkchen, eingebettete Signaturprüfung, Katalogprüfung, Online-Sperrprüfung, Dateieigenschaften und PE-Header) wird bei jeder Änderung gespeichert. Im Optionsdialog schreibt erst **Speichern** die dort gewählten Werte für Sprache, Design, Hashformat, Pfadbreite, Spaltenreihenfolge und Export in `%LOCALAPPDATA%\FileScope\settings.json`. Ergebnisse und manuell veränderte Breiten gelten nur für die laufende Sitzung. Bei einem unlesbaren Einzelwert gilt der Standardwert für diese Einstellung. Das gilt auch für jedes Häkchen unter `Analysis`. Beim nächsten Speichern bleiben die übrigen Werte, zusätzliche JSON-Felder und unabhängige Änderungen aus anderen Fenstern erhalten. Schreibfehler werden im Optionsfenster angezeigt.
 
-Auch eine vollständig abgewählte Prüfauswahl wird gespeichert. Die Online-Sperrprüfung behält ihren gewählten Wert, wenn sie durch abgeschaltete Signaturprüfung ausgegraut ist; sie wird erst bei aktivierter Signaturprüfung verwendet. „Leeren“ setzt die Prüf-Häkchen nicht zurück.
+Auch eine vollständig abgewählte Prüfauswahl wird gespeichert. Die Online-Sperrprüfung lässt sich wählen, sobald die eingebettete Signaturprüfung oder die Katalogprüfung aktiv ist. Sind beide abgeschaltet, bleibt die Einstellung gespeichert. „Leeren“ setzt die Prüf-Häkchen nicht zurück.
 
 Im Code liegen die Bindungswerte in `MainViewModel`: `ChecksumOptions[*].IsSelected`, `InspectCertificates`, `OnlineRevocation`, `InspectFileProperties` und `InspectPeHeader`. Die Startwerte sind zentral in `AnalysisPreferences` in `Services/PreferencesStore.cs` definiert. Ältere Einstellungen ohne den Abschnitt `Analysis` verwenden die bisherigen Standards. Fehlende neue Metadaten-Häkchen sind ausgeschaltet; alle bisherigen Einstellungen bleiben erhalten. `OptionsViewModel` speichert alle Bereiche gemeinsam, damit eine Änderung der Prüf-Häkchen keine anderen Einstellungen überschreibt.
 
+Unter **Optionen → Einstellungen → Werkseinstellungen** setzt **Werkseinstellungen wiederherstellen…** nach einer Rückfrage die Einstellungen von FileScope auf die Werte des ersten Starts zurück. Das umfasst auch die Prüfoptionen, die Spalten- und Exportauswahl und alle gespeicherten Fenstergrößen. Nach erfolgreichem Zurücksetzen schließt sich das Optionsfenster.
+
 #### Fenstergröße der Optionen
 
-Das Optionsfenster speichert seine normale Breite/Höhe und den Maximierungszustand beim Schließen separat unter `OptionsWindow` in `settings.json`. Beim erneuten Öffnen (auch nach einem Programmneustart) werden diese Werte wiederhergestellt. Minimiertes Schließen erhält die letzte normale bzw. maximierte Ansicht. Ältere Einstellungen verwenden weiterhin die Standardgröße; die Größe wird wie beim Hauptfenster auf die verfügbare primäre Arbeitsfläche begrenzt. Die Position bleibt auf das Besitzerfenster zentriert.
+Das Optionsfenster speichert seine normale Breite/Höhe und den Maximierungszustand auch beim Abbrechen separat unter `OptionsWindow` in `settings.json`. Beim erneuten Öffnen (auch nach einem Programmneustart) werden diese Werte wiederhergestellt. Minimiertes Schließen erhält die letzte normale bzw. maximierte Ansicht. Ältere Einstellungen verwenden weiterhin die Standardgröße; die Größe wird wie beim Hauptfenster auf die verfügbare primäre Arbeitsfläche begrenzt. Die Position bleibt auf das Besitzerfenster zentriert.
 
 #### Theme-Umschaltung
 
 `IThemeService` und `AppTheme` liegen getrennt von der WPF-Implementierung. Dadurch können die Präsentationstests `OptionsViewModel` mit einem kontrollierten Testdienst ausführen, ohne WPF einzubinden. `ThemeService` ersetzt auf dem UI-Dispatcher ausschließlich die eigene Palette und aktualisiert zugleich `Application.ThemeMode`; die übrigen Ressourcen bleiben erhalten. Auch beim ersten Einsatz ohne Palette werden beide Teile synchronisiert. Ein erneuter Aufruf mit demselben bereits initialisierten Design erzeugt keine neuen Ressourcen.
 
-Die beiden XAML-Paletten stellen dieselben Ressourcenschlüssel bereit. `DynamicResource` aktualisiert bestehende Text- und Badge-Farben beim Austausch. `OptionsViewModel` wendet eine neue Auswahl zuerst an und speichert sie danach gemeinsam mit den übrigen Einstellungen. Scheitert das Anwenden, bleiben Auswahl und gespeicherter Wert erhalten. Scheitert nur das Speichern, bleibt das neue Design in der Sitzung aktiv und das Optionsfenster zeigt den Speicherfehler.
+Die beiden XAML-Paletten stellen dieselben Ressourcenschlüssel bereit. `DynamicResource` aktualisiert bestehende Text- und Badge-Farben beim Austausch. Beim Öffnen merkt sich `OptionsViewModel` die Auswahl. Der Dialog wendet das gewählte Design sofort an. Scheitert das Speichern, bleibt der Dialog mit der Vorschau und einem Fehlerhinweis geöffnet. Man kann **Speichern** erneut versuchen oder **Abbrechen** wählen.
 
 ### Tabellendarstellung
 
@@ -433,7 +513,7 @@ Beim horizontalen Scrollen kann WPF für `CellsPanelHorizontalOffset` einen geri
 
 ### Ordnersuche und Exportstrategien
 
-Die Exportarchitektur verwendet **Strategy**: `ResultExporter` implementiert `IResultExporter`, wählt die registrierte `IResultExportStrategy` anhand des Formats und übernimmt temporäre Datei, atomaren Austausch, Abbruch und Aufräumen. `CsvExportStrategy` und `JsonExportStrategy` schreiben nur in den bereitgestellten Stream. Die Strategien werden in `App.OnStartup` zusammengestellt. `ResultExportTable` enthält stabile IDs, übersetzte Überschriften und Werte, ohne WPF-Abhängigkeit; `ResultExportProjection` erstellt die Momentaufnahme vor dem Hintergrundexport. Neue Exportfelder werden im zentralen Katalog `ColumnOption.CreateDefaults` ergänzt. Die Ordnersuche liegt getrennt in `IFolderScanner` / `FolderScanner`.
+Die Exportarchitektur verwendet **Strategy**: `ResultExporter` implementiert `IResultExporter`, wählt die registrierte `IResultExportStrategy` anhand des Formats und übernimmt temporäre Datei, atomaren Austausch, Abbruch und Aufräumen. `CsvExportStrategy` und `JsonExportStrategy` schreiben nur in den bereitgestellten Stream. Die Strategien werden in `App.OnStartup` zusammengestellt. `ResultExportTable` enthält stabile IDs, übersetzte Überschriften und Werte, ohne WPF-Abhängigkeit. `ResultExportProjection` erfasst Zeilenzustand, Spalten und Sprache beim Start. Formatierung und Schreiben laufen im Hintergrund. Neue Exportfelder werden im zentralen Katalog `ColumnOption.CreateDefaults` ergänzt. Die Ordnersuche liegt getrennt in `IFolderScanner` / `FolderScanner`.
 
 ### Verschieben und Abschlussbericht
 
@@ -442,6 +522,10 @@ Die Exportarchitektur verwendet **Strategy**: `ResultExporter` implementiert `IR
 `SignatureGroup.From` bildet den angezeigten Signaturstatus und den Prüfmodus auf eine gemeinsame Gruppe ab. Sowohl `FileRowViewModel.SignatureText` als auch `SignatureMoveSelection` verwenden diese Zuordnung. Nur bei gültigen Signaturen gehört der Online-/Cache-Modus zur Gruppengleichheit; andere Ergebnisse werden unabhängig vom Modus gruppiert. Die Codes sind ausdrücklich zugewiesen und hängen weder von der Reihenfolge des Core-Enums noch von einem nativen Fehlercode ab. Unbekannte Werte erhalten keine Gruppe und bieten kein Verschieben an.
 
 Nach der Rückkehr aktualisiert `FileRowViewModel.Relocate` ausschließlich den Pfad der Zeile und ihres Analyseergebnisses. Hashes und Signaturauswahl bleiben erhalten; die Pfadmenge zur Duplikaterkennung wird mitgeführt. `IFileMoveReportService` öffnet den Bericht erst nach Ende des Jobs auf dem UI-Thread. Die kleine Informationsansicht braucht kein eigenes ViewModel: `FileMoveReport` formatiert ihre unveränderlichen Ergebnisse, während Sprache und Fluent-Design auch im geöffneten Dialog umschaltbar bleiben. Die konkreten Dienste werden wie die bestehenden Abhängigkeiten in `App.OnStartup` zusammengestellt.
+
+Beide Anwendungen verwenden ein gemeinsames Vorgangsjournal aus `FileScope.Core`. Vor der ersten Verschiebung übernimmt der jeweilige Dienst die Auswahl in eine eigene Liste. Aus ihr schreibt er die Quellpfade ins Journal und arbeitet sie in derselben Reihenfolge ab. Bei der automatischen Bereinigung hält DuplicateFinder in dieser Liste auch die vorgesehenen Vergleichsdateien fest. Unmittelbar vor dem Dateisystem- oder Papierkorbaufruf schreibt sie den aktuellen Eintrag und nach der Rückkehr das Ergebnis. Jede dieser Schreiboperationen leert auch den Dateipuffer. Bei einem Schreibfehler stoppt der Stapel vor der nächsten Datei. FileScope speichert pro bearbeiteter Datei auch den Ergebniscode und den vom Verschiebedienst gemeldeten Zielpfad. Beim Wiederöffnen erscheint der Grund in der aktuellen Sprache. Bei älteren übersprungenen Einträgen zeigt der Bericht den gespeicherten Quellpfad. Eine unvollständige letzte Zeile lässt die früheren Einträge gültig.
+
+Jeder Auftrag hat eine eigene Datei unter `%LOCALAPPDATA%\FileScope\Operations` beziehungsweise `%LOCALAPPDATA%\DuplicateFinder\Operations`. Ein exklusiver Lese- oder Schreibzugriff schützt aktive Aufträge und bereits geöffnete Berichte vor anderen Instanzen. Suchen, Hashen und Vergleichen benötigen kein Journal.
 
 ### Programmheader
 
@@ -454,11 +538,13 @@ Die Windows-Anbindung besteht aus C#-Deklarationen und Aufrufen nativer Systemfu
 | Aufgabe | Windows-API / Systembibliothek | Zuständige Klasse |
 | --- | --- | --- |
 | Eingebettete Signaturen prüfen | `WinVerifyTrust` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
+| Katalogzuordnungen finden und prüfen | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` und `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
 | Unterzeichner, Zertifikate und Zeitstempelattribute aus dem Prüfzustand lesen | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
 | Versionsressourcen vom offenen Handle lesen und Felder abfragen | `GetFileVersionInfoByHandle`, `VerQueryValueW` in `version.dll` | `WindowsFileVersionReader` |
-| Sprachname, Dateizeiger und Freigabe des Versionspuffers | `VerLanguageNameW`, `SetFilePointerEx`, `LocalFree` in `kernel32.dll` | `WindowsFileVersionReader` |
+| Sprachname abfragen und Versionspuffer freigeben | `VerLanguageNameW`, `LocalFree` in `kernel32.dll` | `WindowsFileVersionReader` |
+| Nativen Dateizeiger bei Versions- und Katalogprüfungen sichern und zurücksetzen | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
 | Registrierte Bezeichnung einer Dateiendung abfragen | `SHGetFileInfoW` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FilePropertiesInspector` |
-| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in der WPF-App |
+| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` im WPF-Teil von `FileScope.Shared`, für beide Apps |
 
 Die meisten Importe verwenden `LibraryImport` mit zur Übersetzungszeit erzeugtem Marshalling-Code. `SHGetFileInfoW` verwendet bewusst `DllImport`, weil `SHFILEINFOW` die beiden Zeichenfelder direkt in der Struktur enthält und deren `ByValTStr`-Marshalling hier nicht vom Quellcodegenerator unterstützt wird. `GetFileVersionInfoByHandle` wird einmalig mit `NativeLibrary.TryLoad` / `TryGetExport` aufgelöst und als Delegate zwischengespeichert; so bleibt ein fehlender Export als Kompatibilitätsfall behandelbar.
 
@@ -530,7 +616,7 @@ Icon und Splash lassen sich aus derselben Vorlage erneuern:
 
 ### Sprachressourcen
 
-Alle Oberflächentexte stehen in `src/FileScope.App/Resources`:
+Gemeinsame Beschriftungen wie **Speichern**, **Abbrechen** und die Designauswahl stehen in `src/FileScope.Shared/Resources`. Die Texte für das jeweilige Produkt liegen in `src/FileScope.App/Resources` und `src/DuplicateFinder.App/Resources`. So kann beispielsweise der gemeinsame Über-Dialog für jede App eine eigene Funktionsbeschreibung anzeigen.
 
 | Datei | Sprache |
 | --- | --- |
@@ -571,11 +657,7 @@ Ergänzend strukturieren **MVVM** als Architekturmuster und **Dependency Injecti
 .\Verify.ps1 -Runtime win-arm64
 ```
 
-`Verify.ps1` prüft die PowerShell-Skripte, baut die Projektmappe und startet die
-festen MSTest-Projekte für Core, Präsentation und unter Windows WPF. Die drei
-Aufrufe sind Alternativen; ARM64-Tests benötigen Windows ARM64. TRX-Berichte
-bleiben unter `artifacts/test-results/<Lauf-ID>` erhalten und stehen in der CI
-auch bei fehlgeschlagenen Tests als Artefakte bereit.
+Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle fünf MSTest-Projekte. Mit `-Application FileScope` laufen die drei FileScope-Testprojekte, mit `-Application DuplicateFinder` die beiden DuplicateFinder-Testprojekte. Die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
 
 In **Visual Studio** lassen sich dieselben C#-Tests im **Test-Explorer** einzeln
 ausführen und debuggen. Auf Windows können alle C#-Tests auch direkt gestartet
@@ -611,14 +693,14 @@ Aktueller Ausführungsstand:
 
 | Gruppe | Testfälle und aktueller Ausführungsstand |
 | --- | --- |
-| PowerShell-Skripte | **61 Prüfbedingungen unter Linux bestanden**; unter anderem VS-Code-Aufgaben, Plattformen, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen. |
-| Core | **27 Testfälle: 24 bestanden, 3 übersprungen**; zwei benötigen optionale Beispieldateien, einer prüft ausdrücklich das Verhalten außerhalb von Windows. Enthält Hashes, Dateisuche und -verschieben, Filter, Exporte sowie PE-/NE- und native Metadatenprüfungen. |
-| Präsentation, Einstellungen und Ressourcen | **33 Testfälle unter Linux bestanden**; Formatierung, Übersetzungen, Statusgruppen, Fortschritt, Exportprojektion und gespeicherte Einstellungen sowie **11** zusätzliche Konsistenzprüfungen. |
-| WPF / UI / MVVM | **35 Testfälle bestanden**, einschließlich zweier Prüfungen für STA-Dispatcher, Fluent-Design und Aufräumen nach Fehlern. Auch die Scrollbar-Hit-Tests und das Beenden des Testhosts sind bestätigt. |
+| PowerShell-Skripte | **94 Prüfbedingungen unter Linux bestanden**, darunter VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen. |
+| Core | **69 Fälle** für Änderungen am freigegebenen Exportziel, das Verschieben geprüfter Dateiversionen, die Unterscheidung von Verzeichnissen mit abweichender Groß- und Kleinschreibung, den Schutz geladener Quellen und zwischenzeitlich belegter Exportziele, das Vorgangsjournal, Prüfsummen, Dateisuche, Exporte, PE/NE, Metadaten und Signaturen. Die Verschiebetests beenden den Prozess unmittelbar vor oder nach dem Verschieben einer Datei. Weitere Fälle prüfen widersprüchliche Journaleinträge, eine inzwischen belegte Zieldatei und den Erhalt von NTFS-Zusatzdatenströmen beim erneuten Verschieben einer zuvor gesperrten Datei. Geprüft werden auch die Zuordnung der Hashalgorithmen bei Signaturen und Katalogen, die Katalogsuche, das Wiederherstellen des Dateizeigers, der Erhalt der Prüfsummen bei Katalogfehlern und das Aufräumen bei vorübergehenden und anhaltenden Windows-Dateisperren. |
+| Präsentation, Einstellungen und Ressourcen | **62 Fälle**, darunter die Statusordner nach einem Sprachwechsel, der verzögert formatierte Export nach einem Sprachwechsel, der Neustart nach einem ungültigen Einzelwert und Änderungen aus zwei Fenstern, die Übergabe großer Dateiauswahlen zwischen beiden Apps, die bedarfsgerechte Darstellung und Suche von Prüfsummen und Zertifikatsfingerabdrücken, Optionsvorschau, Rücknahme und Schreibfehler sowie die Filter für beide Signaturquellen und ihre Hexcodes in drei Sprachen, Katalogdetails in Suche und Export, Detailtexte beim Phasenwechsel und 15 Konsistenzprüfungen einschließlich der XAML-Textschlüssel und Button-Commands beider Anwendungen. |
+| WPF / UI / MVVM | **65 Fälle** für das Öffnen eines Ordnerbaums mit verzögertem Verzeichniszugriff und echten SHA-256-Ergebnissen in der Tabelle, das Scrollen mit offenem Signaturhinweis, die Texteingabe während einer Suche über 50.000 Zeilen, den wieder geöffneten Verschiebebericht, die erneute Analyse einer ersetzten Datei, das Schließen bei ausstehenden Speichervorgängen, zwei gleichzeitige Explorer-Aufrufe bei offenem Fenster, den Abbruch bei langsamer Ordnererkennung, die Explorer-Mehrfachauswahl, die Kontextmenü-Einstellungen, den Export bei ausgeblendeten Quellzeilen und verknüpften Ordnern, Wiederanlaufberichte bei mehreren gleichzeitig geöffneten Instanzen, Oberfläche und Bedienabläufe, einschließlich Katalog-Badges, eigenständig ladbarer Optionsfußzeile, Abbrechen mit manuellen Spaltenbreiten, Katalogauswahl mit aktivem Einlesefilter, Leerzeichen im Tabellenfilter, der Detailanzeige während einer laufenden Analyse, des Signaturwechsels in einer gefilterten Tabellenzeile und großer Mehrfachauswahlen beim Verschieben. Ein Test mit 1.500 Dateizeilen prüft Mausrad und Scrollbalken beim Auf- und Zuklappen von Menü und Dateidetails. |
+| DuplicateFinder / Core und Windows-Integration | **120 Fälle** für ausgetauschte Referenzkopien, gemischte Explorer-Auswahlen in beiden Reihenfolgen, die Dateierkennung vor einer manuellen Papierkorbaktion, Einstellungen nach einem Neustart, leere NTFS-Dateien mit unterschiedlichen Herkunftsdaten, verschachtelte Ordnerprioritäten, beschädigte und gesperrte Wiederherstellungsdateien, gezielte Explorer-Suchläufe, die Online-Sperrprüfung, den Fortschritt bei Bytevergleichen und Abbrüchen in Haupt- und Zusatzdatenströmen, die Kandidatenzahl über verschiedene Dateigrößen, Prüfsummenaufrufe bei bytegenau gleicher Größe, Änderungen vor dem Lesen, die Verzeichnisauflistung ohne Einzeldateizugriffe, gesperrte Größenkandidaten, die sichere manuelle Auswahl von Einzeldateien, beschädigte Hash-Auswahlen, Migration und Speicherung der Suchordner, den Erhalt der priorisierten Kopien bei hartem Prozessabbruch, die Journalpflicht vor dem Papierkorbaufruf, unbestätigte Übergaben, Größenvorauswahl beim Auflisten, überlappende Suchordner, Suchläufe mit ausschließlich einmaligen Dateigrößen, Fortschritt der Dateisuche, Hash-Vorauswahl, ausgefallene Vergleichsdateien, Bereinigung bestätigter Kopien bei unlesbaren NTFS-Zusatzdatenströmen, Katalogzuordnung, Dateisperren und Abbruch bei der letzten Prüfung vor der Übergabe an den Papierkorb. Die Windows-Tests tauschen eine Datei am ausgewählten Pfad aus und prüfen, dass die höher priorisierte Kopie auch dann geschützt bleibt, wenn ein zweiter Auftrag sie gleichzeitig verschieben will. |
+| DuplicateFinder / WPF | **84 Fälle** für das Entprellen und Abbrechen laufender Tabellenfilter, die Warnung vor der letzten bekannten Kopie, die gezielte Aktualisierung der Ergebnistabelle nach Papierkorbaktionen, den Hintergrundaufbau der Prüfkandidaten-Übersicht, den Abbruch während der Vorbereitung, das Schließen bei gesperrter Einstellungsdatei, die Hardlink-Prüfung beim Aufklappen der Dateidetails einschließlich des erneuten Versuchs nach einem Lesefehler, den Hinweis auf beschädigte Wiederherstellungsdateien, die Explorer-Optionen, das Wiederholen einer Auswahl, die Wiederherstellung der minimierten Prüfkandidaten-Übersicht bei mehrfachem Klicken, Schließen und Scanende, die Übersicht während und nach dem Scan, das gespeicherte Schließverhalten, die Statuscodes im Debug-Build in drei Sprachen, den Fortschritt der Prüfsummen-, Signatur- und Katalogphasen, einen Abbruch zwischen Scanende und Tabellenaktualisierung, das Bearbeiten der Suchordner aus mehreren Fenstern, den Wechsel von Explorer-Startobjekten zu gespeicherten Suchordnern bei gleichzeitigen Änderungen und Lesefehlern, das Öffnen und Quittieren von Wiederanlaufberichten bei mehreren Instanzen, das Scrollen durch teilweise aufgeklappte Gruppen, die gezeichnete Pfeilrichtung beim Aufklappen von unten nach oben, die Pfeilposition bei breiten Spalten, die Ausrichtung der Dateizeilen nach Papierkorbaktionen und erneutem Scan bei aktivem Duplikatfilter, die Anordnung der Aktionen im einklappbaren Menü, das Auf- und Zuklappen gefilterter Duplikatgruppen auch außerhalb des Bildschirms, die Leertaste in Gruppenkopf und Dateizelle, Dateipfade in wiederverwendeten Tabellenzeilen, den Bericht nach teilweise ausgeführter Bereinigung, das Entfernen aller Häkchen bei aktiver Filterung, Markierungen und manuelle Auswahl von Einzeldateien, gefilterte Bereinigungspläne, Erhalt der Tabellenansicht bei Abbruch und Papierkorbfehlern, bedarfsgerechte Hashdarstellung, Dateidetails bei Format- und Sprachwechsel, Katalog-Badges und Diagnosefilter, Commands, Darstellungsoptionen, erneutes Speichern oder Abbrechen nach einem Schreibfehler, Fensterzustand, Designertexte, geteilte Dialoge, Tastaturauswahl und Kopieren sowie das Dateikontextmenü mit Papierkorbbestätigung und lange Pfadlisten im Berichtsdialog. |
 
-Die unveränderten Core- und UI-Testgruppen sind in der CI auf **Windows x64 und
-ARM64** bestätigt. Der Windows-/CI-Lauf mit den erweiterten Ressourcen- und
-Skriptprüfungen steht noch aus. Insgesamt sind **95 C#-Testfälle** vorhanden.
+Die Suite umfasst **400 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **403**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

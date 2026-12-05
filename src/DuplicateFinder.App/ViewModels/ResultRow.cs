@@ -1,0 +1,143 @@
+using DuplicateFinder.Core.Models;
+using FileScope.Core.Models;
+
+namespace DuplicateFinder.App.ViewModels;
+
+public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat.HexUpper) : ObservableObject, IDeferredFileDetails
+{
+    private static LocalizationService Strings => LocalizationService.Instance;
+    private FileHashDisplay _hashes = new(file.Hashes, hashFormat);
+    private LocalizedTextCache _details;
+    private Task? _hardLinkCheck;
+
+    public FoundFile File { get; } = file;
+    internal int ScanIndex { get; set; }
+    internal Action<bool>? MarkChanged { get; set; }
+    public bool Marked
+    {
+        get;
+        set { if (SetProperty(ref field, value)) MarkChanged?.Invoke(value); }
+    }
+    internal RecycleResult? RecycleFailure
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            _details.Clear();
+
+            OnPropertyChanged(nameof(Diagnostic));
+            OnPropertyChanged(nameof(Details));
+        }
+    }
+
+    public string? Diagnostic => FormatDiagnostic(RecycleFailure, Strings);
+
+    internal string? FormatDiagnostic(RecycleResult? failure, LocalizationService strings)
+    {
+        var error = failure != null
+            ? FileDiagnosticText.Format(failure.NotFound, failure.Reason, strings)
+            : FileDiagnosticText.Format(File.NotFound, File.Diagnostic, strings);
+        var catalog = CatalogPresentation.IncompleteDiagnostic(File.Catalogs, strings);
+        if (catalog is null) return error;
+
+        return error is null ? catalog : $"{error} — {catalog}";
+    }
+
+    public ResultGroup? Group
+    {
+        get;
+        internal set
+        {
+            if (field == value) return;
+            field = value;
+            _details.Clear();
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CurrentGroup));
+            OnPropertyChanged(nameof(Streams));
+            OnPropertyChanged(nameof(Details));
+        }
+    }
+
+    public int CurrentGroup => Group?.Number ?? 0;
+    public string Streams => Strings["Streams_" + (CurrentGroup == 0 ? StreamComparison.Unmatched : File.Streams)];
+    public StatusTone SignatureTone => SignatureGroup.ToneFor(File.Embedded.Status);
+    public string Signature => FormatSignature(Strings);
+    internal string FormatSignature(LocalizationService strings) =>
+        SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(strings) ?? strings["Signature_CheckFailed"];
+    public string Sha256 => _hashes.Formatted.GetValueOrDefault(ChecksumAlgorithm.SHA256, "");
+    public string ModifiedText => Strings.FormatModificationTime(File.ModifiedUtc);
+    public CatalogPresentation CatalogResult { get; } = CatalogPresentation.From(file.Catalogs);
+    public IEnumerable<SignatureBadgeItem> CatalogBadges => CatalogResult.Badges(Strings);
+    public string Catalog => CatalogResult.Summary(Strings);
+
+    public string Details => _details[Strings.Culture] ??= BuildDetails();
+
+    public Task LoadDetailsAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (File.NeedsHardLinkCheck && (_hardLinkCheck == null || _hardLinkCheck.IsCompleted))
+            _hardLinkCheck = CheckHardLinkAsync();
+        return _hardLinkCheck?.WaitAsync(token) ?? Task.CompletedTask;
+    }
+
+    private async Task CheckHardLinkAsync()
+    {
+        // The worker belongs to this row even when the user selects another row before it finishes.
+        if (!await Task.Run(File.CheckHardLinkForDetails).ConfigureAwait(true)) return;
+        _details.Clear();
+        OnPropertyChanged(nameof(Details));
+    }
+
+    private string BuildDetails()
+    {
+        var lines = new List<string> { File.Path, $"{Strings["Folder"]} · {File.Root.Path} ({File.Root.Priority})" };
+        if (File.ModifiedUtc.HasValue) lines.Add($"{Strings["Modified"]} · {ModifiedText}");
+        lines.Add($"{Streams} · {Strings["Variant"]} {File.Variant}");
+        lines.Add($"{Strings["SignatureFilterLabel"]} · {Signature}");
+
+        if (File.IsHardLink) lines.Add(Strings["HardLink"]);
+        if (FileDiagnosticText.Format(File.NotFound, File.Diagnostic, Strings, File.Path) is { } scanError) lines.Add(scanError);
+        if (RecycleFailure is { } failure && FileDiagnosticText.Format(failure.NotFound, failure.Reason, Strings, File.Path) is { } recycleError)
+            lines.Add(recycleError);
+        if (File.Embedded.Diagnostic != null) lines.Add(File.Embedded.Diagnostic);
+        lines.AddRange(File.Embedded.Signatures.Select(FormatSigner));
+
+        lines.Add($"{Strings["Column_Catalog"]} · {Catalog}");
+        if (File.Catalogs is { } lookup) lines.AddRange(CatalogPresentation.Details(lookup, Strings));
+
+        lines.AddRange(_hashes.Formatted.Select(pair => $"{pair.Key}  {pair.Value}"));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private string FormatSigner(EmbeddedSignature signer)
+    {
+        var status = SignatureGroup.From(signer.Status, File.Embedded.RevocationMode)?.Format(Strings);
+        var thumbprint = DigestFormatter.Format(signer.Certificate?.ThumbprintSha256, _hashes.Format);
+        return $"{signer.Index} · {status} · {signer.Certificate?.Publisher} · {thumbprint}";
+    }
+
+    internal void SetHashFormat(HashFormat format)
+    {
+        if (_hashes.Format == format) return;
+        _hashes = new(File.Hashes, format);
+        if (File.Hashes.Count == 0 && File.Embedded.Signatures.Count == 0) return;
+
+        _details.Clear();
+
+        OnPropertyChanged(nameof(Sha256));
+        OnPropertyChanged(nameof(Details));
+    }
+
+    // A running filter can outlive a recycle result or a change of hash format.
+    internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes);
+    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes);
+
+    internal void Relocalize()
+    {
+        _details.Clear();
+        OnPropertyChanged(string.Empty);
+    }
+}

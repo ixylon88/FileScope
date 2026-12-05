@@ -1,0 +1,214 @@
+<Window x:Class="DuplicateFinder.App.MainWindow" x:Name="WindowRoot" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:DuplicateFinder.App.Localization"
+        xmlns:shared="clr-namespace:FileScope.Shared.Controls;assembly=FileScope.Shared"
+        Icon="Resources/DuplicateFinder.ico" Title="DuplicateFinder" Width="1160" Height="770" MinWidth="700" MinHeight="460"
+        Style="{StaticResource AppWindowStyle}" PreviewKeyDown="WindowKeyDown">
+  <Window.Resources>
+    <shared:FileRowContextMenu x:Key="FileMenu">
+      <shared:FileRowContextMenu.LeadingAction>
+        <MenuItem Header="{loc:Loc Recycle}" Icon="{shared:ShellMenuIcon Recycler}" Command="{Binding RecycleCommand}" />
+      </shared:FileRowContextMenu.LeadingAction>
+      <MenuItem Header="{loc:Loc AnalyzeInFileScope}" Icon="{Binding FileScopeMenuIcon}" Command="{Binding AnalyzeInFileScopeCommand}" />
+    </shared:FileRowContextMenu>
+    <!-- Fluent's SystemAccentColor is itself a dynamic reference. Ask Windows for the Color directly. -->
+    <SolidColorBrush x:Key="MarkedRowBackground" Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.24" />
+    <Style x:Key="FileCells" TargetType="DataGridCellsPanel">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Marked}" Value="True">
+          <Setter Property="Background" Value="{StaticResource MarkedRowBackground}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="BandDivider" TargetType="Border">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Margin" Value="6,0,14,6" />
+      <Setter Property="Background" Value="{DynamicResource LineBrush}" />
+    </Style>
+  </Window.Resources>
+  <Grid Margin="18,14,18,10">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <Border x:Name="MenuFrame" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12" Margin="0,0,0,10">
+      <Expander x:Name="MenuExpander" Template="{StaticResource ImmediateDownExpanderTemplate}" Header="{loc:Loc MenuTitle}"
+                IsExpanded="True" HorizontalContentAlignment="Stretch" Padding="14,8">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <Grid Margin="0,6,0,0" MinWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+            <Grid.Resources>
+              <Style TargetType="Button" BasedOn="{StaticResource BandButton}">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+              </Style>
+            </Grid.Resources>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="ScanButton" Command="{Binding ScanCommand, ElementName=WindowRoot}" Content="{loc:Loc Scan}" />
+                <Button x:Name="CancelButton" Command="{Binding CancelCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" />
+              </StackPanel>
+              <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
+
+              <Border Style="{StaticResource BandDivider}" />
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" />
+                <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" />
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Border Style="{StaticResource BandDivider}" />
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="ExpandAllGroupsButton" Command="{Binding ExpandAllGroupsCommand}" Content="{loc:Loc ExpandAllGroups}"
+                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
+                <Button x:Name="CollapseAllGroupsButton" Command="{Binding CollapseAllGroupsCommand}" Content="{loc:Loc CollapseAllGroups}"
+                        ToolTip="{loc:Loc DuplicateGroupActionsTip}" />
+              </StackPanel>
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
+                        ToolTip="{loc:Loc ClearMarksTip}" />
+                <Button x:Name="CandidateOverviewButton" Command="{Binding CandidateOverviewCommand, ElementName=WindowRoot}"
+                        Content="{loc:Loc CandidateOverview}" />
+              </StackPanel>
+              <Border Style="{StaticResource BandDivider}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Grid.Column="2" HorizontalAlignment="Right">
+              <Button x:Name="OptionsButton" Command="{Binding OptionsCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc Options}"
+                      ContentTemplate="{StaticResource OptionsButtonContent}" />
+              <StackPanel Orientation="Vertical">
+                <Button x:Name="AboutButton" Command="{Binding AboutCommand, ElementName=WindowRoot}" AutomationProperties.Name="{loc:Loc AboutButton}"
+                        ContentTemplate="{StaticResource AboutButtonContent}" />
+                <Button x:Name="ShortcutsButton" Command="ApplicationCommands.Help"
+                        ToolTip="{loc:Loc ShortcutsTip}" AutomationProperties.Name="{loc:Loc ShortcutsTitle}"
+                        ContentTemplate="{StaticResource ShortcutsButtonContent}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </Expander>
+    </Border>
+
+    <Grid x:Name="FiltersPanel" Grid.Row="1" Margin="0,0,0,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" /><ColumnDefinition Width="1*" MaxWidth="174" />
+        <ColumnDefinition Width="1.5*" MaxWidth="280" /><ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="{loc:Loc Filter}" Style="{StaticResource FieldLabel}" />
+        <TextBox x:Name="FilterBox" Style="{StaticResource ResultFilterTextBox}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                 ToolTip="{loc:Loc FilterHint}" AutomationProperties.Name="{loc:Loc Filter}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,12,0">
+        <TextBlock Text="{loc:Loc ResultKind}" Style="{StaticResource FieldLabel}" />
+        <ComboBox x:Name="KindBox" Style="{StaticResource ResultFilterComboBox}" ItemsSource="{Binding ResultKinds}" DisplayMemberPath="Label"
+                  SelectedValuePath="Value" SelectedValue="{Binding SelectedKind}" AutomationProperties.Name="{loc:Loc ResultKind}" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Margin="0,0,12,0">
+        <TextBlock Text="{loc:Loc SignatureResultsLabel}" Style="{StaticResource FieldLabel}" />
+        <ComboBox x:Name="SignatureBox" Style="{StaticResource ResultFilterComboBox}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                  ItemsSource="{Binding SignatureFilters}" SelectedValue="{Binding SelectedSignature}"
+                  ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{loc:Loc SignatureResultsLabel}" />
+      </StackPanel>
+      <Button x:Name="ResetFiltersButton" Command="{Binding ResetFiltersCommand}" Grid.Column="3" Content="{loc:Loc ResetFilters}"
+              Style="{StaticResource ResetFiltersButtonStyle}" />
+    </Grid>
+
+    <Border x:Name="ResultsFrame" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+      <!-- Keep the unused native row header from indenting the name cell when WPF reuses a file row. -->
+      <DataGrid x:Name="Files" Style="{StaticResource ResultsGridStyle}" BorderThickness="0" GridLinesVisibility="Horizontal" ItemsSource="{Binding View}" AutoGenerateColumns="False"
+                CanUserSortColumns="False" IsSynchronizedWithCurrentItem="False" SelectionChanged="FileSelectionChanged"
+                HeadersVisibility="Column" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                ScrollViewer.CanContentScroll="True">
+        <DataGrid.Resources>
+          <ResourceDictionary Source="/DuplicateFinder.App;component/Presentation/FileGroups.xaml" />
+        </DataGrid.Resources>
+        <DataGrid.GroupStyle><StaticResource ResourceKey="FileGroupStyle" /></DataGrid.GroupStyle>
+        <DataGrid.RowStyle>
+          <Style TargetType="DataGridRow" BasedOn="{StaticResource DefaultDataGridRowStyle}">
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="RowClick" />
+            <EventSetter Event="ContextMenuOpening" Handler="FileMenuOpening" />
+            <Setter Property="ContextMenu" Value="{StaticResource FileMenu}" />
+            <!-- The Fluent row border paints its own transparent background. The cells panel draws the mark behind the cells. -->
+            <Setter Property="ItemsPanel">
+              <Setter.Value>
+                <ItemsPanelTemplate>
+                  <DataGridCellsPanel Style="{StaticResource FileCells}" />
+                </ItemsPanelTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </DataGrid.RowStyle>
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="{loc:Loc Name}" Width="232" ClipboardContentBinding="{Binding File.Name, Mode=OneWay}">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <DockPanel Margin="9,0,0,0">
+                  <CheckBox MinWidth="32" VerticalAlignment="Center" IsChecked="{Binding Marked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            IsEnabled="{Binding DataContext.CanMark, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
+                            ToolTip="{loc:Loc Mark}" AutomationProperties.Name="{loc:Loc Mark}" />
+                  <TextBlock Text="{Binding File.Name, Mode=OneWay}" Style="{StaticResource GridText}" />
+                </DockPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="{loc:Loc Priority}" Binding="{Binding File.Root.Priority, Mode=OneWay}" Width="75" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn Header="{loc:Loc Variant}" Binding="{Binding File.Variant, Mode=OneWay}" Width="65" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn Header="{loc:Loc Bytes}" Binding="{Binding File.Size, Mode=OneWay}" Width="92" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn Header="{loc:Loc Modified}" Binding="{Binding ModifiedText, Mode=OneWay}" Width="Auto" MinWidth="145"
+                              ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn Header="{loc:Loc Streams}" Binding="{Binding Streams, Mode=OneWay}" Width="240" ElementStyle="{StaticResource GridText}"/>
+          <shared:CellBoundTemplateColumn Header="{loc:Loc SignatureFilterLabel}" Width="Auto" MinWidth="160" MaxWidth="360" ClipboardContentBinding="{Binding Signature}">
+            <shared:CellBoundTemplateColumn.CellTemplate>
+              <DataTemplate><shared:StatusBadge Text="{Binding Signature}" Tone="{Binding SignatureTone}" /></DataTemplate>
+            </shared:CellBoundTemplateColumn.CellTemplate>
+          </shared:CellBoundTemplateColumn>
+          <shared:CellBoundTemplateColumn Header="{loc:Loc Column_Catalog}" CellTemplate="{StaticResource CatalogCellTemplate}"
+                                          ClipboardContentBinding="{Binding Catalog, Mode=OneWay}" Width="Auto" MinWidth="160" MaxWidth="360" />
+          <DataGridTextColumn Header="{loc:Loc Publisher}" Binding="{Binding File.Embedded.Certificate.Publisher, Mode=OneWay}" Width="155" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn Header="SHA-256" Binding="{Binding Sha256, Mode=OneWay}" Width="172" ElementStyle="{StaticResource HashText}"/>
+          <DataGridTextColumn Header="{loc:Loc Diagnostics}" Binding="{Binding Diagnostic, Mode=OneWay}" Width="180" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn x:Name="PathColumn" Header="{loc:Loc Path}" Binding="{Binding File.Path, Mode=OneWay}" Width="Auto" ElementStyle="{StaticResource GridText}"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+
+    <shared:SelectedFileDetails x:Name="DetailsPanel" Grid.Row="3" Margin="0,8,0,0"
+                                FilePath="{Binding File.Path, Mode=OneWay, TargetNullValue='', FallbackValue=''}"
+                                DetailsText="{Binding Details, Mode=OneWay, TargetNullValue='', FallbackValue=''}">
+      <shared:SelectedFileDetails.Style>
+        <Style TargetType="{x:Type shared:SelectedFileDetails}">
+          <Setter Property="DataContext" Value="{x:Null}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding SelectedItems.Count, ElementName=Files}" Value="1">
+              <Setter Property="DataContext" Value="{Binding SelectedItem, ElementName=Files}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </shared:SelectedFileDetails.Style>
+    </shared:SelectedFileDetails>
+    <DockPanel Grid.Row="4" Margin="0,9,0,0">
+      <shared:JobProgressBar x:Name="Meter" DockPanel.Dock="Left" Width="115" Height="8" Margin="0,0,12,0">
+        <shared:JobProgressBar.Style>
+          <Style TargetType="ProgressBar" BasedOn="{StaticResource JobProgressBarStyle}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsBusy}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </shared:JobProgressBar.Style>
+      </shared:JobProgressBar>
+      <TextBlock x:Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+        <TextBlock.ToolTip><ToolTip x:Name="StatusTip" /></TextBlock.ToolTip>
+      </TextBlock>
+    </DockPanel>
+    <StackPanel Grid.Row="5">
+      <TextBlock x:Name="SettingsRecoveryText" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,6,0,0" />
+      <TextBlock x:Name="FileActionErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                 Visibility="Collapsed" TextWrapping="Wrap" Margin="0,6,0,0" />
+    </StackPanel>
+  </Grid>
+</Window>

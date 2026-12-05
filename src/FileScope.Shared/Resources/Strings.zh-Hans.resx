@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MenuTitle" xml:space="preserve">
+    <value>菜单</value>
+  </data>
+  <data name="OptionsTitle" xml:space="preserve">
+    <value>选项</value>
+  </data>
+  <data name="DetailsTitle" xml:space="preserve">
+    <value>所选文件 · 完整详情 / 复制：</value>
+  </data>
+  <data name="DetailsHint" xml:space="preserve">
+    <value>选择表格中的一行。可选择详情文本并按 Ctrl+C 复制。</value>
+  </data>
+  <data name="OriginTitle" xml:space="preserve">
+    <value>文件来源 (Zone.Identifier)</value>
+  </data>
+  <data name="OriginUnreadable" xml:space="preserve">
+    <value>无法读取来源信息。</value>
+  </data>
+  <data name="OriginTooLarge" xml:space="preserve">
+    <value>来源信息超出 1 MiB 的显示上限。</value>
+  </data>
+  <data name="AboutButton" xml:space="preserve">
+    <value>关于…</value>
+  </data>
+  <data name="ShortcutsButton" xml:space="preserve">
+    <value>快捷键…</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Group_Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Group_Theme" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="AllFiles" xml:space="preserve">
+    <value>所有文件</value>
+  </data>
+  <data name="Column_Status" xml:space="preserve">
+    <value>分析</value>
+  </data>
+  <data name="Row_Cancelled" xml:space="preserve">
+    <value>已取消</value>
+  </data>
+  <data name="OnlineRevocation" xml:space="preserve">
+    <value>在线吊销检查</value>
+  </data>
+  <data name="ShortcutsTitle" xml:space="preserve">
+    <value>键盘快捷键</value>
+  </data>
+  <data name="ShortcutsTip" xml:space="preserve">
+    <value>查看键盘快捷键（F1）</value>
+  </data>
+  <data name="ShortcutsHint" xml:space="preserve">
+    <value>表格快捷键在结果表格获得键盘焦点时生效。在文本框中使用常规文本快捷键。</value>
+  </data>
+  <data name="FileMoveHelpHeading" xml:space="preserve">
+    <value>移动文件</value>
+  </data>
+  <data name="FileMoveLockHelp" xml:space="preserve">
+    <value>如果 Windows 报告文件被占用，应用会记录该路径并继续处理下一个文件，不会自动重试。</value>
+  </data>
+  <data name="FileMoveVolumeHelp" xml:space="preserve">
+    <value>一般来说，跨卷移动时，Windows 会先复制文件，再删除源文件。如果删除失败，两份文件都可能保留。</value>
+  </data>
+  <data name="ShortcutsGroupActions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="ShortcutsGroupNavigation" xml:space="preserve">
+    <value>表格导航</value>
+  </data>
+  <data name="ShortcutsGroupSelection" xml:space="preserve">
+    <value>选择与复制</value>
+  </data>
+  <data name="ShortcutsCloseHint" xml:space="preserve">
+    <value>按 Esc 或 Enter 关闭此窗口。</value>
+  </data>
+  <data name="ShortcutCancelKeys" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="ShortcutCancelAction" xml:space="preserve">
+    <value>取消当前操作</value>
+  </data>
+  <data name="ShortcutHelpKeys" xml:space="preserve">
+    <value>F1</value>
+  </data>
+  <data name="ShortcutHelpAction" xml:space="preserve">
+    <value>打开此快捷键列表</value>
+  </data>
+  <data name="ShortcutTableEndsKeys" xml:space="preserve">
+    <value>Ctrl+Home / Ctrl+End</value>
+  </data>
+  <data name="ShortcutTableEndsAction" xml:space="preserve">
+    <value>跳到表格的第一个/最后一个单元格</value>
+  </data>
+  <data name="ShortcutPageKeys" xml:space="preserve">
+    <value>Page Up / Page Down</value>
+  </data>
+  <data name="ShortcutPageAction" xml:space="preserve">
+    <value>在结果列表中向上或向下翻页</value>
+  </data>
+  <data name="ShortcutRowEndsKeys" xml:space="preserve">
+    <value>Home / End</value>
+  </data>
+  <data name="ShortcutRowEndsAction" xml:space="preserve">
+    <value>跳到当前行的第一个/最后一个单元格</value>
+  </data>
+  <data name="ShortcutRowsKeys" xml:space="preserve">
+    <value>↑ / ↓</value>
+  </data>
+  <data name="ShortcutRowsAction" xml:space="preserve">
+    <value>上一行/下一行</value>
+  </data>
+  <data name="ShortcutSelectAllKeys" xml:space="preserve">
+    <value>Ctrl+A</value>
+  </data>
+  <data name="ShortcutSelectAllAction" xml:space="preserve">
+    <value>选中当前视图中的所有行</value>
+  </data>
+  <data name="ShortcutExtendKeys" xml:space="preserve">
+    <value>Shift+↑ / Shift+↓</value>
+  </data>
+  <data name="ShortcutExtendAction" xml:space="preserve">
+    <value>扩展行选择范围</value>
+  </data>
+  <data name="ShortcutCopyKeys" xml:space="preserve">
+    <value>Ctrl+C</value>
+  </data>
+  <data name="ShortcutCopyAction" xml:space="preserve">
+    <value>复制选中的行及列标题，或复制文件详情中选中的文本</value>
+  </data>
+  <data name="AllSignatures" xml:space="preserve">
+    <value>全部签名结果</value>
+  </data>
+  <data name="Filter_Valid" xml:space="preserve">
+    <value>有效签名</value>
+  </data>
+  <data name="Filter_ExceptValid" xml:space="preserve">
+    <value>除有效签名外的全部</value>
+  </data>
+  <data name="Filter_Attention" xml:space="preserve">
+    <value>需要关注</value>
+  </data>
+  <data name="SignatureResultsLabel" xml:space="preserve">
+    <value>签名状态</value>
+  </data>
+  <data name="SignatureSource_Embedded" xml:space="preserve">
+    <value>嵌入式</value>
+  </data>
+  <data name="SignatureSource_Catalog" xml:space="preserve">
+    <value>目录文件</value>
+  </data>
+  <data name="SignatureSource_Both" xml:space="preserve">
+    <value>两种来源</value>
+  </data>
+  <data name="ScopedSignatureFilter" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="SignatureFilterLabel" xml:space="preserve">
+    <value>嵌入式签名</value>
+  </data>
+  <data name="ResetFilters" xml:space="preserve">
+    <value>重置筛选</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="AboutFeatures" xml:space="preserve">
+    <value>功能概览</value>
+  </data>
+  <data name="AboutProject" xml:space="preserve">
+    <value>项目与许可证</value>
+  </data>
+  <data name="AboutRepository" xml:space="preserve">
+    <value>打开 FileScope 代码仓库</value>
+  </data>
+  <data name="AboutLicenseOnline" xml:space="preserve">
+    <value>MIT 许可证（在线）</value>
+  </data>
+  <data name="AboutLicenseText" xml:space="preserve">
+    <value>MIT 许可证与版权声明（离线）</value>
+  </data>
+  <data name="AboutLinkError" xml:space="preserve">
+    <value>无法在默认浏览器中打开链接。下方也提供完整许可证文本，无需连接互联网。</value>
+  </data>
+  <data name="AboutCredits" xml:space="preserve">
+    <value>由 ixylon88 与 ChatGPT 共同开发，并相互审查代码。</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Signature_NotChecked" xml:space="preserve">
+    <value>未检查</value>
+  </data>
+  <data name="Signature_ValidOnline" xml:space="preserve">
+    <value>有效 · 在线吊销检查</value>
+  </data>
+  <data name="Signature_ValidOffline" xml:space="preserve">
+    <value>有效 · 缓存吊销检查</value>
+  </data>
+  <data name="Signature_NoEmbeddedSignature" xml:space="preserve">
+    <value>无嵌入式签名</value>
+  </data>
+  <data name="Signature_InvalidSignature" xml:space="preserve">
+    <value>签名或摘要无效</value>
+  </data>
+  <data name="Signature_Untrusted" xml:space="preserve">
+    <value>不受信任</value>
+  </data>
+  <data name="Signature_Expired" xml:space="preserve">
+    <value>证书有效期无效</value>
+  </data>
+  <data name="Signature_Revoked" xml:space="preserve">
+    <value>证书已吊销</value>
+  </data>
+  <data name="Signature_RevocationUnknown" xml:space="preserve">
+    <value>吊销状态未知</value>
+  </data>
+  <data name="Signature_UnsupportedFormat" xml:space="preserve">
+    <value>不支持此签名格式</value>
+  </data>
+  <data name="Signature_UnsupportedPlatform" xml:space="preserve">
+    <value>需要 Windows</value>
+  </data>
+  <data name="Signature_CheckFailed" xml:space="preserve">
+    <value>签名检查失败</value>
+  </data>
+  <data name="NoCatalog" xml:space="preserve">
+    <value>未找到匹配的目录</value>
+  </data>
+  <data name="CatalogUnsigned" xml:space="preserve">
+    <value>目录未签名</value>
+  </data>
+  <data name="Incomplete" xml:space="preserve">
+    <value>目录搜索不完整</value>
+  </data>
+  <data name="Registered" xml:space="preserve">
+    <value>已注册的目录</value>
+  </data>
+  <data name="Loose" xml:space="preserve">
+    <value>随附的目录文件</value>
+  </data>
+  <data name="Column_Catalog" xml:space="preserve">
+    <value>目录签名</value>
+  </data>
+  <data name="Group_HashFormat" xml:space="preserve">
+    <value>哈希显示格式</value>
+  </data>
+  <data name="HashFormatHint" xml:space="preserve">
+    <value>切换文件哈希值和证书指纹的显示格式，无需重新分析文件。</value>
+  </data>
+  <data name="HashFormat_HexUpper" xml:space="preserve">
+    <value>十六进制 · 大写</value>
+  </data>
+  <data name="HashFormat_HexLower" xml:space="preserve">
+    <value>十六进制 · 小写</value>
+  </data>
+  <data name="HashFormat_HexColon" xml:space="preserve">
+    <value>十六进制 · 冒号分隔</value>
+  </data>
+  <data name="HashFormat_Base64" xml:space="preserve">
+    <value>Base64</value>
+  </data>
+  <data name="HashFormat_Base64Url" xml:space="preserve">
+    <value>Base64url · 无填充</value>
+  </data>
+  <data name="PathAutoWidth" xml:space="preserve">
+    <value>自动调整路径列宽度</value>
+  </data>
+  <data name="PathAutoWidthHint" xml:space="preserve">
+    <value>启用时允许显示完整路径宽度。关闭后列宽受限，可用鼠标调整。</value>
+  </data>
+  <data name="FilePropertiesMenu" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="ShowInExplorerMenu" xml:space="preserve">
+    <value>在文件资源管理器中显示</value>
+  </data>
+  <data name="FilePropertiesError" xml:space="preserve">
+    <value>Windows 无法打开“{0}”的属性。文件可能已被移动或删除，或者访问被拒绝。</value>
+  </data>
+  <data name="FileExplorerError" xml:space="preserve">
+    <value>Windows 无法在文件资源管理器中显示“{0}”。文件可能已被移动或删除，或者访问被拒绝。</value>
+  </data>
+  <data name="SingleFileActionHint" xml:space="preserve">
+    <value>此操作需要仅选中一个文件。</value>
+  </data>
+  <data name="ShortcutContextMenuKeys" xml:space="preserve">
+    <value>Shift+F10 / 菜单键</value>
+  </data>
+  <data name="ShortcutContextMenuAction" xml:space="preserve">
+    <value>打开当前行的快捷菜单</value>
+  </data>
+  <data name="SettingsSaveError" xml:space="preserve">
+    <value>无法保存设置。</value>
+  </data>
+  <data name="OptionsPreviewHint" xml:space="preserve">
+    <value>设置更改后会立即显示预览效果。选择“保存”以保留更改。选择“取消”将恢复打开此窗口时的设置。</value>
+  </data>
+  <data name="Options" xml:space="preserve">
+    <value>选项…</value>
+  </data>
+  <data name="JournalTitle" xml:space="preserve">
+    <value>上次文件操作</value>
+  </data>
+  <data name="JournalSummary" xml:space="preserve">
+    <value>操作开始于 {0:g}。已移动 {1} 项，结果不明 {2} 项，尚未开始 {3} 项，已跳过 {4} 项。请在开始新操作前检查结果不明的文件。</value>
+  </data>
+  <data name="JournalMoved" xml:space="preserve">
+    <value>已确认移动</value>
+  </data>
+  <data name="JournalUnconfirmed" xml:space="preserve">
+    <value>结果不明</value>
+  </data>
+  <data name="JournalPending" xml:space="preserve">
+    <value>尚未开始</value>
+  </data>
+  <data name="JournalSkipped" xml:space="preserve">
+    <value>已跳过</value>
+  </data>
+  <data name="JournalAcknowledge" xml:space="preserve">
+    <value>确认已阅</value>
+  </data>
+  <data name="JournalLater" xml:space="preserve">
+    <value>下次启动时再次显示</value>
+  </data>
+  <data name="JournalError" xml:space="preserve">
+    <value>无法处理操作日志。请在开始新操作之前检查相关文件。
+{0}
+{1}</value>
+  </data>
+  <data name="JournalInbox" xml:space="preserve">
+    <value>待查看的文件操作</value>
+  </data>
+  <data name="JournalInboxHint" xml:space="preserve">
+    <value>有 {0} 份待查看的报告。请选择要查看的操作。</value>
+  </data>
+  <data name="JournalInboxEntry" xml:space="preserve">
+    <value>{0:g} · 共 {1} 个文件 · {2}</value>
+  </data>
+  <data name="JournalOpen" xml:space="preserve">
+    <value>打开报告</value>
+  </data>
+  <data name="Error_NotFound" xml:space="preserve">
+    <value>找不到文件</value>
+  </data>
+  <data name="Error_PathNotFound" xml:space="preserve">
+    <value>找不到路径</value>
+  </data>
+  <data name="FactoryDefaults" xml:space="preserve">
+    <value>恢复默认设置</value>
+  </data>
+  <data name="FactoryDefaultsHint" xml:space="preserve">
+    <value>将所有用户设置恢复为出厂默认值。</value>
+  </data>
+  <data name="RestoreFactorySettings" xml:space="preserve">
+    <value>恢复默认设置…</value>
+  </data>
+  <data name="ResetSettings" xml:space="preserve">
+    <value>重置设置</value>
+  </data>
+  <data name="ConfirmFactoryReset" xml:space="preserve">
+    <value>要将此应用的所有已保存设置恢复为首次启动时的默认值吗？</value>
+  </data>
+  <data name="ExplorerMenuTitle" xml:space="preserve">
+    <value>上下文菜单</value>
+  </data>
+  <data name="ExplorerRegisteredProgram" xml:space="preserve">
+    <value>已注册的程序</value>
+  </data>
+  <data name="ExplorerRegistrationUnavailable" xml:space="preserve">
+    <value>注册的命令不完整或找不到程序。</value>
+  </data>
+  <data name="ExplorerUseThisCopy" xml:space="preserve">
+    <value>在资源管理器中使用此程序副本</value>
+  </data>
+  <data name="ExplorerMenuHint" xml:space="preserve">
+    <value>在此 Windows 用户账户的文件资源管理器中，为选中的文件和文件夹显示此命令。单击“保存”以应用更改。</value>
+  </data>
+  <data name="ExplorerMenuError" xml:space="preserve">
+    <value>无法更新文件资源管理器的上下文菜单。{0}</value>
+  </data>
+  <data name="ExplorerSelectionError" xml:space="preserve">
+    <value>无法接收文件资源管理器中的选择。{0}</value>
+  </data>
+  <data name="SettingsTabTitle" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="CrashClosing" xml:space="preserve">
+    <value>{0} 遇到错误，必须关闭。分析只读取文件。已经确认的文件操作可能已执行。</value>
+  </data>
+  <data name="CrashOpenReport" xml:space="preserve">
+    <value>是否在记事本中打开完整的错误报告？</value>
+  </data>
+  <data name="CrashDumpFailed" xml:space="preserve">
+    <value>未能完成内存转储。</value>
+  </data>
+  <data name="CrashReportFailed" xml:space="preserve">
+    <value>无法保存错误报告。</value>
+  </data>
+  <data name="CrashEditorFailed" xml:space="preserve">
+    <value>无法打开记事本。</value>
+  </data>
+</root>

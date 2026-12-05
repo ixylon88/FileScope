@@ -1,0 +1,462 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Scan" xml:space="preserve">
+    <value>Scan folders</value>
+  </data>
+  <data name="Clean" xml:space="preserve">
+    <value>Clean up…</value>
+  </data>
+  <data name="Recycle" xml:space="preserve">
+    <value>Move to Recycle Bin…</value>
+  </data>
+  <data name="Issues" xml:space="preserve">
+    <value>Scan diagnostics</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filter</value>
+  </data>
+  <data name="FilterHint" xml:space="preserve">
+    <value>Path, name, SHA-256 or publisher</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Priority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="Variant" xml:space="preserve">
+    <value>Variant</value>
+  </data>
+  <data name="Bytes" xml:space="preserve">
+    <value>Bytes</value>
+  </data>
+  <data name="Streams" xml:space="preserve">
+    <value>Data streams</value>
+  </data>
+  <data name="Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="Diagnostics" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Path" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="Mark" xml:space="preserve">
+    <value>Select for recycling</value>
+  </data>
+  <data name="Folder" xml:space="preserve">
+    <value>Search folder</value>
+  </data>
+  <data name="PriorityHint" xml:space="preserve">
+    <value>Set a retention priority for each search folder. A higher number keeps its copies first. Double-click a priority to edit it. For nested search folders, the deepest selected folder sets the priority.</value>
+  </data>
+  <data name="BadPriority" xml:space="preserve">
+    <value>Enter an integer for each priority.</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Add folders…</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove from list</value>
+  </data>
+  <data name="Hashes" xml:space="preserve">
+    <value>Checksums for files of matching size</value>
+  </data>
+  <data name="Singles" xml:space="preserve">
+    <value>Files without a confirmed duplicate</value>
+  </data>
+  <data name="Duplicates" xml:space="preserve">
+    <value>Duplicate groups</value>
+  </data>
+  <data name="ClearMarks" xml:space="preserve">
+    <value>Uncheck all files</value>
+  </data>
+  <data name="ClearMarksTip" xml:space="preserve">
+    <value>Also clears checkboxes for filtered-out files and files in collapsed groups.</value>
+  </data>
+  <data name="DuplicateGroupActionsTip" xml:space="preserve">
+    <value>Applies to duplicate groups that match the current filter.</value>
+  </data>
+  <data name="ExpandAllGroups" xml:space="preserve">
+    <value>Expand all</value>
+  </data>
+  <data name="CollapseAllGroups" xml:space="preserve">
+    <value>Collapse all</value>
+  </data>
+  <data name="CandidateOverview" xml:space="preserve">
+    <value>Candidate overview</value>
+  </data>
+  <data name="CandidateAutoClose" xml:space="preserve">
+    <value>Close this window when the scan finishes</value>
+  </data>
+  <data name="CandidateReopenHint" xml:space="preserve">
+    <value>You can reopen this scan’s report at any time using Candidate overview in the main window.</value>
+  </data>
+  <data name="CandidateWaiting" xml:space="preserve">
+    <value>Searching for files of the same size…</value>
+  </data>
+  <data name="CandidateSummary" xml:space="preserve">
+    <value>{0:N0} candidates in {1:N0} exact-size groups</value>
+  </data>
+  <data name="CandidateFinishedSummary" xml:space="preserve">
+    <value>{0:N0} candidates in {1:N0} exact-size groups · {2:N0} confirmed duplicate groups</value>
+  </data>
+  <data name="ConfirmedGroup" xml:space="preserve">
+    <value>Duplicate group</value>
+  </data>
+  <data name="GroupExactBytes" xml:space="preserve">
+    <value>{0:N0} bytes</value>
+  </data>
+  <data name="GroupFileSize" xml:space="preserve">
+    <value>{0:0.##} {1} ({2:N0} bytes)</value>
+  </data>
+  <data name="Stage_OpenHashCandidate" xml:space="preserve">
+    <value>Opening files for checksums</value>
+  </data>
+  <data name="GroupNumber" xml:space="preserve">
+    <value>Group {0}</value>
+  </data>
+  <data name="Streams_Unmatched" xml:space="preserve">
+    <value>No confirmed duplicate</value>
+  </data>
+  <data name="Streams_Identical" xml:space="preserve">
+    <value>All data streams identical</value>
+  </data>
+  <data name="Streams_Different" xml:space="preserve">
+    <value>Main stream identical · named streams differ</value>
+  </data>
+  <data name="Streams_Unknown" xml:space="preserve">
+    <value>Main stream identical · named streams incompletely checked</value>
+  </data>
+  <data name="HardLink" xml:space="preserve">
+    <value>Hard link · excluded from automatic cleanup</value>
+  </data>
+  <data name="ScopePrompt" xml:space="preserve">
+    <value>Which files should be moved to the Recycle Bin?</value>
+  </data>
+  <data name="Visible" xml:space="preserve">
+    <value>Only displayed files</value>
+  </data>
+  <data name="AllScanned" xml:space="preserve">
+    <value>All scanned files</value>
+  </data>
+  <data name="VisibleHint" xml:space="preserve">
+    <value>Includes filter matches in collapsed groups and outside the viewport.</value>
+  </data>
+  <data name="KeepHint" xml:space="preserve">
+    <value>Every copy with the highest priority in its identical variant stays in place.</value>
+  </data>
+  <data name="Counts" xml:space="preserve">
+    <value>{0:N0} eligible files · {1:N0} groups</value>
+  </data>
+  <data name="ManualPrompt" xml:space="preserve">
+    <value>Move these {0:N0} selected files to the Recycle Bin?</value>
+  </data>
+  <data name="LastCopy" xml:space="preserve">
+    <value>This selection includes all known copies of {0:N0} contents or stream variants.</value>
+  </data>
+  <data name="FileMoveDestinationHelp" xml:space="preserve">
+    <value>Both cleanup and manual recycling use only the Windows Recycle Bin. A move is confirmed when Windows returns a Recycle Bin item. If the outcome is unclear, check the original folder and the Recycle Bin.</value>
+  </data>
+  <data name="ShortcutScanKeys" xml:space="preserve">
+    <value>F5</value>
+  </data>
+  <data name="ShortcutScanAction" xml:space="preserve">
+    <value>Scan the startup items or the configured search folders</value>
+  </data>
+  <data name="ShortcutFilterAction" xml:space="preserve">
+    <value>Focus the table filter</value>
+  </data>
+  <data name="ShortcutMarkAction" xml:space="preserve">
+    <value>Expand or collapse the focused group, or toggle the Recycle Bin check mark on a file</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>Recycled</value>
+  </data>
+  <data name="Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="Unprocessed" xml:space="preserve">
+    <value>{0:N0} files were not processed.</value>
+  </data>
+  <data name="RecycledCount" xml:space="preserve">
+    <value>{0:N0} of {1:N0} files moved to the Recycle Bin</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>Add your search folders under Options to start a scan.</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>{0:N0} of {1:N0} files · {2:N0} selected · {3:N0} scan diagnostics</value>
+  </data>
+  <data name="StageOneFile" xml:space="preserve">
+    <value>{0} ({1:N0} file)</value>
+  </data>
+  <data name="StageFiles" xml:space="preserve">
+    <value>{0} ({1:N0} files)</value>
+  </data>
+  <data name="Stage_Search" xml:space="preserve">
+    <value>Finding files · {0:N0} file entries seen</value>
+  </data>
+  <data name="Stage_CatalogIndex" xml:space="preserve">
+    <value>Building the catalog index</value>
+  </data>
+  <data name="Stage_Hash" xml:space="preserve">
+    <value>Checksums</value>
+  </data>
+  <data name="Stage_GroupHashes" xml:space="preserve">
+    <value>Grouping checksums</value>
+  </data>
+  <data name="Stage_DisplayResults" xml:space="preserve">
+    <value>Displaying results</value>
+  </data>
+  <data name="Stage_Signature" xml:space="preserve">
+    <value>Checking signatures</value>
+  </data>
+  <data name="Stage_Catalog" xml:space="preserve">
+    <value>Checking catalog membership</value>
+  </data>
+  <data name="Stage_Compare" xml:space="preserve">
+    <value>Comparing bytes</value>
+  </data>
+  <data name="Stage_CompareStreams" xml:space="preserve">
+    <value>Comparing named streams</value>
+  </data>
+  <data name="Stage_Recycle" xml:space="preserve">
+    <value>Verifying and recycling</value>
+  </data>
+  <data name="IntakeSize" xml:space="preserve">
+    <value>File size when scanning</value>
+  </data>
+  <data name="SizeFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="SizeTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="MinimumSizeUnit" xml:space="preserve">
+    <value>Minimum file size unit</value>
+  </data>
+  <data name="MaximumSizeUnit" xml:space="preserve">
+    <value>Maximum file size unit</value>
+  </data>
+  <data name="IntakeSizeHint" xml:space="preserve">
+    <value>Both limits are inclusive. Leave either field empty for an open limit. 1 kB = 1,000 bytes.</value>
+  </data>
+  <data name="BadSize" xml:space="preserve">
+    <value>Enter a non-negative size that converts to a whole number of bytes and fits in 64 bits.</value>
+  </data>
+  <data name="ReversedSizes" xml:space="preserve">
+    <value>The minimum size must be less than or equal to the maximum.</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Date modified</value>
+  </data>
+  <data name="SearchFolders" xml:space="preserve">
+    <value>Search folders</value>
+  </data>
+  <data name="Signatures" xml:space="preserve">
+    <value>Signatures</value>
+  </data>
+  <data name="ShortcutFilterKeys" xml:space="preserve">
+    <value>Ctrl+F</value>
+  </data>
+  <data name="ShortcutMarkKeys" xml:space="preserve">
+    <value>Space</value>
+  </data>
+  <data name="Stage_Metadata" xml:space="preserve">
+    <value>Checking files of equal size</value>
+  </data>
+  <data name="ResultKind" xml:space="preserve">
+    <value>Results</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>About DuplicateFinder</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>Find byte-identical files across search folders and keep the copies that matter to you.</value>
+  </data>
+  <data name="AboutFolders" xml:space="preserve">
+    <value>Set a retention priority for each search folder and an optional range of file sizes.</value>
+  </data>
+  <data name="AboutComparison" xml:space="preserve">
+    <value>Compare files of the same size by SHA-256, then confirm matches byte for byte.</value>
+  </data>
+  <data name="AboutStreams" xml:space="preserve">
+    <value>See when files with the same main data stream have different NTFS alternate data streams.</value>
+  </data>
+  <data name="AboutSignatures" xml:space="preserve">
+    <value>Check embedded Authenticode and Windows catalog signatures for byte-confirmed duplicates.</value>
+  </data>
+  <data name="AboutRecycle" xml:space="preserve">
+    <value>Move copies to the Recycle Bin by folder priority or confirm a manual selection.</value>
+  </data>
+  <data name="AboutEfficiencyTitle" xml:space="preserve">
+    <value>One read pass for all selected checksums</value>
+  </data>
+  <data name="AboutEfficiency" xml:space="preserve">
+    <value>Files with a unique size skip checksum calculation. For duplicate candidates, all selected checksums share one read pass.</value>
+  </data>
+  <data name="AboutAdditionalReads" xml:space="preserve">
+    <value>Byte comparisons, alternate data streams and signature checks can require further reads.</value>
+  </data>
+  <data name="AnalyzeInFileScope" xml:space="preserve">
+    <value>Analyze in FileScope</value>
+  </data>
+  <data name="ChooseFileScope" xml:space="preserve">
+    <value>Select FileScope.App.exe</value>
+  </data>
+  <data name="FileScopeTransferTimeout" xml:space="preserve">
+    <value>FileScope did not accept the selection in time. Use the FileScope version supplied with this version of DuplicateFinder.</value>
+  </data>
+  <data name="SetFileScopePath" xml:space="preserve">
+    <value>Set FileScope path…</value>
+  </data>
+  <data name="FileScopePathUnset" xml:space="preserve">
+    <value>No FileScope path selected.</value>
+  </data>
+  <data name="ExplorerVerb" xml:space="preserve">
+    <value>Check in DuplicateFinder</value>
+  </data>
+  <data name="StageOnlineRevocation" xml:space="preserve">
+    <value>{0} · including online revocation check…</value>
+  </data>
+  <data name="StartupItems" xml:space="preserve">
+    <value>Startup items</value>
+  </data>
+  <data name="ScanStartupItems" xml:space="preserve">
+    <value>Scan startup items</value>
+  </data>
+  <data name="StartupItemsHint" xml:space="preserve">
+    <value>This window was opened from File Explorer. Use “Scan startup items” or F5 to check the files below and search the listed folders recursively.</value>
+  </data>
+  <data name="UseSavedFolders" xml:space="preserve">
+    <value>Use saved search folders</value>
+  </data>
+  <data name="SavedFoldersReadError" xml:space="preserve">
+    <value>The saved search folders could not be read.</value>
+  </data>
+  <data name="FileScopeContextHeading" xml:space="preserve">
+    <value>Open FileScope from the context menu</value>
+  </data>
+  <data name="DamagedSettingsBackup" xml:space="preserve">
+    <value>The recovery file is damaged. DuplicateFinder is using the readable settings and search folders. The recovery file is at {0}.</value>
+  </data>
+</root>

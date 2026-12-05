@@ -1,39 +1,32 @@
-<Window x:Class="FileScope.App.OptionsWindow"
+<Window x:Class="FileScope.App.OptionsWindow" x:Name="WindowRoot"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:loc="clr-namespace:FileScope.App.Localization"
+        xmlns:loc="clr-namespace:FileScope.App"
+        xmlns:shared="clr-namespace:FileScope.Shared.Controls;assembly=FileScope.Shared"
         Title="{loc:Loc OptionsTitle}" Width="730" Height="740" MinWidth="640" MinHeight="600"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
         Style="{StaticResource AppWindowStyle}" Language="{Binding UiLanguage, Mode=OneWay, ConverterCulture=en-US}">
   <Grid Margin="24">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-      <RowDefinition Height="*" /><RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <TextBlock Text="{loc:Loc OptionsTitle}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,18" />
-    <StackPanel Orientation="Vertical" HorizontalAlignment="Right">
-        <TextBlock Text="{loc:Loc Group_Theme}" Style="{StaticResource FieldLabel}" Margin="0,10,0,5" />  
-        <ComboBox x:Name="ThemeSelector" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" DisplayMemberPath="Label"
-                  MinHeight="34" MinWidth="100" AutomationProperties.Name="{loc:Loc Group_Theme}" />
-    </StackPanel>
-    <Grid Grid.Row="1" Margin="0,0,0,18">
-      <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-      <StackPanel Grid.Column="1" Margin="16,0,0,0">
-        <StackPanel Orientation="Horizontal">
-          <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xF2B7;" FontSize="16" Margin="0,0,8,0" Style="{StaticResource FieldLabel}" />
-          <TextBlock Text="{loc:Loc Group_Language}" Style="{StaticResource FieldLabel}" />
-        </StackPanel>
-        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" DisplayMemberPath="NativeName"
-                  MinHeight="34" AutomationProperties.Name="{loc:Loc Group_Language}" />
-      </StackPanel>
-      <StackPanel Grid.Column="0">
-        <TextBlock Text="{loc:Loc Group_HashFormat}" Style="{StaticResource FieldLabel}" />
-        <ComboBox x:Name="HashFormatSelector" ItemsSource="{Binding HashFormats}" SelectedItem="{Binding SelectedHashFormat}"
-                  DisplayMemberPath="Label" MinHeight="34" AutomationProperties.Name="{loc:Loc Group_HashFormat}" />
-      </StackPanel>
-    </Grid>
-    <TextBlock Grid.Row="2" Text="{loc:Loc HashFormatHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,16" />
-    <TabControl Grid.Row="3">
+
+    <shared:OptionsHeader x:Name="DisplayOptions">
+      <shared:OptionsHeader.ThemeSelector>
+        <ComboBox AutomationProperties.AutomationId="ThemeSelector" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                    DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Group_Theme}" />
+      </shared:OptionsHeader.ThemeSelector>
+      <shared:OptionsHeader.HashFormatSelector>
+        <ComboBox AutomationProperties.AutomationId="HashFormatSelector" ItemsSource="{Binding HashFormats}" SelectedItem="{Binding SelectedHashFormat}"
+                    DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Group_HashFormat}" />
+      </shared:OptionsHeader.HashFormatSelector>
+      <shared:OptionsHeader.LanguageSelector>
+        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}"
+                    DisplayMemberPath="NativeName" AutomationProperties.Name="{loc:Loc Group_Language}" />
+      </shared:OptionsHeader.LanguageSelector>
+    </shared:OptionsHeader>
+
+    <TabControl Grid.Row="1">
       <TabItem Header="{loc:Loc ColumnOrderTitle}">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -59,7 +52,7 @@
           </WrapPanel>
         </Grid>
       </TabItem>
-      <TabItem x:Name="ExportOptionsTab" Header="{loc:Loc ExportResults}">
+      <TabItem x:Name="ExportOptionsTab" Header="{loc:Loc ExportTabTitle}">
         <Grid Margin="12">
           <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
           <TextBlock Text="{loc:Loc ExportColumnsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
@@ -87,16 +80,13 @@
           </WrapPanel>
         </Grid>
       </TabItem>
+      <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
+        <shared:ApplicationSettingsPanel x:Name="AppSettings" />
+      </TabItem>
     </TabControl>
-    <DockPanel Grid.Row="4" Margin="0,14,0,0">
-      <!-- Reserve the button width first; messages wrap within the remaining space. -->
-      <Button x:Name="CloseOptionsButton" DockPanel.Dock="Right" Content="{loc:Loc Close}" IsCancel="True"
-              VerticalAlignment="Bottom" MinWidth="100" Margin="16,0,0,0" Padding="16,8" />
-      <StackPanel VerticalAlignment="Bottom">
-        <TextBlock Text="{loc:Loc OptionsSavedHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
-        <TextBlock x:Name="SettingsErrorText" Text="{Binding SettingsError}" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0"
-                   Visibility="{Binding HasSettingsError, Converter={StaticResource BoolToVisibility}}" />
-      </StackPanel>
-    </DockPanel>
+
+    <shared:OptionsFooterHost x:Name="DialogFooter" Grid.Row="2" ErrorText="{Binding SettingsError}"
+                              CancelCommand="{Binding CancelCommand, ElementName=WindowRoot}"
+                              SaveCommand="{Binding SaveCommand, ElementName=WindowRoot}" />
   </Grid>
 </Window>

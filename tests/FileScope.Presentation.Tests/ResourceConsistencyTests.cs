@@ -4,8 +4,6 @@ using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using FileScope.App.Localization;
-using FileScope.App.Presentation;
 using FileScope.App.ViewModels;
 using FileScope.Core.Models;
 
@@ -18,46 +16,87 @@ namespace FileScope.Presentation.Tests;
 [TestClass]
 public sealed partial class ResourceConsistencyTests
 {
+    private const string Shared = "FileScope.Shared";
+    private const string FileScopeApp = "FileScope.App";
+    private const string DuplicateFinderApp = "DuplicateFinder.App";
+
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XNamespace Wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace Behaviors = "clr-namespace:FileScope.App.Behaviors";
 
     [TestMethod]
-    [DataRow("en")]
-    [DataRow("de")]
-    [DataRow("zh-Hans")]
-    public void TranslationsHaveMatchingKeysAndPlaceholders(string culture)
+    public void FileScopeTranslations() => CheckTranslations(FileScopeApp);
+
+    [TestMethod, TestCategory("DuplicateFinder")]
+    public void DuplicateFinderTranslations() => CheckTranslations(DuplicateFinderApp);
+
+    [TestMethod, TestCategory("Shared")]
+    public void SharedTranslations() => CheckTranslations(Shared);
+
+    private static void CheckTranslations(string catalog)
     {
-        var baseline = ReadStrings("en");
-        var translated = ReadStrings(culture);
+        var baseline = ReadStrings(catalog, "en");
+        Assert.IsNotEmpty(baseline, $"{catalog}: empty neutral resource set.");
 
-        Assert.IsTrue(baseline.Count > 0, "The neutral resource set must not be empty.");
-        AssertSameKeys(baseline.Keys, translated.Keys, culture);
-
-        foreach (var (key, value) in translated)
+        foreach (var language in LocalizationService.Instance.Languages)
         {
-            Assert.IsFalse(string.IsNullOrWhiteSpace(value), $"{culture}/{key}: empty translation.");
+            var translated = ReadStrings(catalog, language.CultureName);
+            var context = $"{catalog}/{language.CultureName}";
+            AssertSameKeys(baseline.Keys, translated.Keys, context);
 
-            var expected = Placeholders(baseline[key]);
-            var actual = Placeholders(value);
-            CollectionAssert.AreEqual(expected, actual, $"{culture}/{key}: format placeholders differ.");
+            foreach (var (key, value) in translated)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(value), $"{context}/{key}: empty translation.");
+
+                CollectionAssert.AreEqual(Placeholders(baseline[key]), Placeholders(value),
+                    $"{context}/{key}: format placeholders differ.");
+            }
         }
     }
 
     [TestMethod]
-    public void XamlLocalizationKeysExist()
-    {
-        var strings = ReadStrings("en");
+    public void FileScopeXamlLocalizationKeysExist() => CheckXamlKeys(FileScopeApp, "Source.Xaml.FileScope.");
 
-        foreach (var (name, document) in ReadXaml())
+    [TestMethod, TestCategory("DuplicateFinder")]
+    public void DuplicateFinderXamlLocalizationKeysExist() => CheckXamlKeys(DuplicateFinderApp, "DuplicateFinder.Xaml.");
+
+    private static void CheckXamlKeys(string application, string xamlPrefix)
+    {
+        var keys = ApplicationKeys(application);
+
+        foreach (var (name, document) in ReadXaml(xamlPrefix).Concat(ReadXaml("Source.Xaml.Shared.")))
         {
             foreach (var attribute in document.Descendants().Attributes())
             {
                 foreach (Match match in LocalizationReference().Matches(attribute.Value))
                 {
                     string key = match.Groups[1].Value;
-                    Assert.IsTrue(strings.ContainsKey(key), $"{name}: unknown localization key {key}.");
+                    Assert.Contains(key, keys, $"{application}/{name}: unknown localization key {key}.");
                 }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void FileScopeButtonsUseCommands() => CheckButtonCommands("Source.Xaml.FileScope.");
+
+    [TestMethod, TestCategory("DuplicateFinder")]
+    public void DuplicateFinderButtonsUseCommands() => CheckButtonCommands("DuplicateFinder.Xaml.");
+
+    [TestMethod, TestCategory("Shared")]
+    public void SharedButtonsUseCommands() => CheckButtonCommands("Source.Xaml.Shared.");
+
+    private static void CheckButtonCommands(string prefix)
+    {
+        foreach (var (name, document) in ReadXaml(prefix))
+        {
+            foreach (var button in document.Descendants(Wpf + "Button"))
+            {
+                var label = (string?)button.Attribute(Xaml + "Name") ?? (string?)button.Attribute("Content");
+                Assert.IsFalse(string.IsNullOrWhiteSpace((string?)button.Attribute("Command")),
+                    $"{name} / {label}: bind the action to a command.");
+                Assert.IsFalse(button.Attributes().Any(a => a.Name.LocalName is "Click" or "Button.Click"),
+                    $"{name} / {label}: a second click handler can execute the action twice.");
             }
         }
     }
@@ -65,7 +104,7 @@ public sealed partial class ResourceConsistencyTests
     [TestMethod]
     public void ModelLabelsExist()
     {
-        var strings = ReadStrings("en");
+        var available = ApplicationKeys(FileScopeApp);
         var hashIds = Enum.GetNames<ChecksumAlgorithm>().ToHashSet(StringComparer.Ordinal);
         var keys = Enum.GetNames<RowStatus>().Select(value => "Row_" + value)
             .Concat(Enum.GetNames<HashFormat>().Select(value => "HashFormat_" + value))
@@ -78,10 +117,10 @@ public sealed partial class ResourceConsistencyTests
                 .Where(column => !hashIds.Contains(column.Id)).Select(column => "Column_" + column.Id));
 
         foreach (string key in keys)
-            Assert.IsTrue(strings.ContainsKey(key), $"Missing model label: {key}.");
+            Assert.Contains(key, available, $"Missing model label: {key}.");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Shared")]
     public void ThemePalettesHaveMatchingKeys()
     {
         var light = PaletteKeys(ReadXamlFile("LightThemePalette.xaml"));
@@ -90,19 +129,21 @@ public sealed partial class ResourceConsistencyTests
         AssertSameKeys(light, dark, "Light / Dark palettes");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Shared")]
     public void DynamicResourcesExistInBothPalettes()
     {
-        // These brushes are supplied by WPF's Fluent theme, not by our palettes.
+        // WPF's Fluent theme supplies these resources.
         string[] fluentKeys =
         [
             "SystemFillColorAttentionBrush", "SystemFillColorCriticalBrush",
-            "TextOnAccentFillColorSelectedTextBrush"
+            "TextOnAccentFillColorSelectedTextBrush", "DataGridHeaderBackgroundPointerOver",
+            "DefaultControlFocusVisualStyle", "DefaultExpanderToggleButtonDownStyle",
+            "ExpanderContentBackground", "ExpanderHeaderBorderPointerOverBrush"
         ];
         var light = PaletteKeys(ReadXamlFile("LightThemePalette.xaml"));
         var dark = PaletteKeys(ReadXamlFile("DarkThemePalette.xaml"));
 
-        foreach (var (name, document) in ReadXaml())
+        foreach (var (name, document) in ReadXaml().Concat(ReadXaml("DuplicateFinder.Xaml.")))
         {
             foreach (var attribute in document.Descendants().Attributes())
             {
@@ -158,13 +199,29 @@ public sealed partial class ResourceConsistencyTests
         }
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Shared")]
     public void SharedStylesKeepNativeControlTemplates()
     {
         var controls = ReadXamlFile("Controls.xaml");
 
-        Assert.IsFalse(controls.Descendants(Wpf + "ControlTemplate").Any(),
-            "Shared styles must preserve WPF's native control templates.");
+        var template = controls.Descendants(Wpf + "ControlTemplate").Single();
+        Assert.AreSame(controls.Root, template.Parent);
+        Assert.AreEqual("ImmediateDownExpanderTemplate", (string?)template.Attribute(Xaml + "Key"));
+        Assert.AreEqual("Expander", (string?)template.Attribute("TargetType"));
+        Assert.IsFalse(controls.Descendants(Wpf + "Setter").Any(setter => (string?)setter.Attribute("Property") == "Template"),
+            "Views opt in to the immediate expander. Shared styles must keep the native templates.");
+
+        var tab = controls.Descendants(Wpf + "Style").Single(style => (string?)style.Attribute(Xaml + "Key") == "TabItemStyle");
+        var hover = tab.Descendants(Wpf + "MultiTrigger").Single();
+        var conditions = hover.Descendants(Wpf + "Condition")
+            .ToDictionary(condition => (string)condition.Attribute("Property")!, condition => (string)condition.Attribute("Value")!);
+
+        Assert.AreEqual("True", conditions["IsMouseOver"]);
+        Assert.AreEqual("True", conditions["IsEnabled"]);
+        Assert.AreEqual("False", conditions["IsSelected"], "The selected tab keeps its accent under the pointer.");
+
+        var background = hover.Elements(Wpf + "Setter").Single(setter => (string?)setter.Attribute("Property") == "Background");
+        Assert.AreEqual("{DynamicResource DataGridHeaderBackgroundPointerOver}", (string?)background.Attribute("Value"));
     }
 
     [TestMethod]
@@ -188,17 +245,30 @@ public sealed partial class ResourceConsistencyTests
         Assert.AreEqual(256u, BinaryPrimitives.ReadUInt32BigEndian(header.Slice(20, 4)), "Splash height.");
     }
 
-    private static Dictionary<string, string> ReadStrings(string culture)
+    private static HashSet<string> ApplicationKeys(string application)
     {
-        var manager = new ResourceManager("FileScope.App.Resources.Strings", typeof(LocalizationService).Assembly);
+        var keys = ReadStrings(application, "en").Keys.ToHashSet(StringComparer.Ordinal);
+        foreach (var key in ReadStrings(Shared, "en").Keys)
+            Assert.IsTrue(keys.Add(key), $"{application} also defines the shared key {key}.");
+
+        return keys;
+    }
+
+    private static Dictionary<string, string> ReadStrings(string catalog, string culture)
+    {
+        var assembly = catalog == Shared ? typeof(LocalizationService).Assembly : typeof(ResourceConsistencyTests).Assembly;
+        var manager = new ResourceManager(catalog + ".Resources.Strings", assembly);
         var resourceCulture = culture == "en" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(culture);
 
         // No parent fallback: a missing translation must not pass as English.
         using var resources = manager.GetResourceSet(resourceCulture, createIfNotExists: true, tryParents: false);
-        Assert.IsNotNull(resources, $"Missing resource set: {culture}.");
+        Assert.IsNotNull(resources, $"Missing resource set: {catalog}/{culture}.");
 
-        return resources.Cast<DictionaryEntry>().ToDictionary(entry => (string)entry.Key,
-            entry => (string)entry.Value!, StringComparer.Ordinal);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (DictionaryEntry entry in resources)
+            values.Add((string)entry.Key, (string)entry.Value!);
+
+        return values;
     }
 
     private static string[] Placeholders(string value) =>
@@ -226,10 +296,10 @@ public sealed partial class ResourceConsistencyTests
         .Where(element => element.Name.LocalName is "DataGridTextColumn" or "DataGridTemplateColumn" or "CellBoundTemplateColumn")
         .ToArray();
 
-    private static IEnumerable<(string Name, XDocument Document)> ReadXaml()
+    private static IEnumerable<(string Name, XDocument Document)> ReadXaml(string prefix = "Source.Xaml.")
     {
         string[] names = typeof(ResourceConsistencyTests).Assembly.GetManifestResourceNames()
-            .Where(name => name.StartsWith("Source.Xaml.", StringComparison.Ordinal)).ToArray();
+            .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
 
         Assert.IsTrue(names.Length > 0, "XAML sources must be embedded in the test assembly.");
 
@@ -253,7 +323,7 @@ public sealed partial class ResourceConsistencyTests
     [GeneratedRegex(@"\{\d+[^}]*\}", RegexOptions.CultureInvariant)]
     private static partial Regex FormatPlaceholder();
 
-    [GeneratedRegex(@"\{loc:Loc\s+([A-Za-z_]\w*)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:\{loc:Loc\s+|\{Binding\s+Strings\[)([A-Za-z_]\w*)", RegexOptions.CultureInvariant)]
     private static partial Regex LocalizationReference();
 
     [GeneratedRegex(@"\{DynamicResource\s+([A-Za-z_]\w*)\s*\}", RegexOptions.CultureInvariant)]

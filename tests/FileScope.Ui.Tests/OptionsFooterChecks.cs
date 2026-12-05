@@ -1,0 +1,90 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace FileScope.Ui.Tests;
+
+internal sealed class OptionsFooterChecks(Window window)
+{
+    private readonly FrameworkElement _footer = (FrameworkElement)((OptionsFooterHost)window.FindName("DialogFooter")).Child;
+
+    public Button Cancel => (Button)_footer.FindName("CancelButton");
+    public Button Save => (Button)_footer.FindName("SaveButton");
+    public TextBlock Error => (TextBlock)_footer.FindName("ErrorMessage");
+
+    public void SaveAndWait()
+    {
+        Save.Command.Execute(null);
+        WpfTestHost.PumpUntil(() => window.IsEnabled);
+    }
+
+    public void RequestReset(bool confirm)
+    {
+        var tab = (TabItem)window.FindName("SettingsTab");
+        var tabs = (TabControl)ItemsControl.ItemsControlFromItemContainer(tab);
+        Assert.HasCount(3, tabs.Items);
+        Assert.AreSame(tab, tabs.Items[2]);
+        Assert.AreEqual(LocalizationService.Instance["SettingsTabTitle"], tab.Header);
+        tabs.SelectedItem = tab;
+        window.UpdateLayout();
+        var panel = (ApplicationSettingsPanel)tab.Content;
+        var groups = (StackPanel)panel.FindName("SettingsGroups");
+        var explorer = (TextBlock)panel.FindName("ExplorerHeading");
+        var defaults = (TextBlock)panel.FindName("DefaultsHeading");
+        var divider = groups.Children.OfType<Separator>().Single();
+        Assert.AreEqual(LocalizationService.Instance["ExplorerMenuTitle"], explorer.Text);
+        Assert.AreEqual(LocalizationService.Instance["FactoryDefaults"], defaults.Text);
+        Assert.AreSame(explorer.Style, defaults.Style);
+        Assert.IsTrue(groups.Children.IndexOf(explorer) < groups.Children.IndexOf(divider));
+        Assert.IsTrue(groups.Children.IndexOf(divider) < groups.Children.IndexOf(defaults));
+        var button = (Button)panel.FindName("ResetSettingsButton");
+        var hint = (TextBlock)panel.FindName("ResetSettingsHint");
+        Assert.AreEqual(LocalizationService.Instance["FactoryDefaultsHint"], hint.Text);
+        Assert.IsTrue(button.IsVisible && hint.IsVisible && hint.TranslatePoint(new Point(), button).Y >= button.ActualHeight);
+        var inspect = window.Dispatcher.InvokeAsync(() =>
+        {
+            var dialog = window.OwnedWindows.OfType<ReportDialog>().Single();
+            try
+            {
+                Assert.IsTrue(((Button)dialog.FindName("CloseButton")).IsDefault);
+                (confirm ? dialog.ConfirmCommand : dialog.CloseCommand).Execute(null);
+            }
+            finally { if (dialog.IsVisible) dialog.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        try { button.Command.Execute(null); }
+        finally { inspect.Abort(); }
+        inspect.Task.GetAwaiter().GetResult();
+        WpfTestHost.PumpUntil(() => window.IsEnabled);
+    }
+
+    public void CheckLayout(LocalizationService strings)
+    {
+        var hint = (TextBlock)_footer.FindName("PreviewHint");
+        Assert.AreEqual(strings["OptionsPreviewHint"], hint.Text);
+        Assert.AreEqual(strings["Cancel"], Cancel.Content);
+        Assert.AreEqual(strings["Save"], Save.Content);
+        Assert.IsTrue(Cancel.IsCancel && Save.IsDefault);
+
+        Assert.AreEqual(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(Error));
+        var critical = (SolidColorBrush)Error.FindResource("SystemFillColorCriticalBrush");
+        Assert.AreEqual(critical.Color, ((SolidColorBrush)Error.Foreground).Color);
+
+        var root = (FrameworkElement)window.Content;
+        Rect Bounds(FrameworkElement element) => element.TransformToAncestor(root).TransformBounds(new Rect(element.RenderSize));
+        var cancel = Bounds(Cancel);
+        var save = Bounds(Save);
+
+        Assert.IsTrue(Bounds(hint).Right + 15 <= cancel.Left);
+        Assert.AreEqual(8.0, save.Left - cancel.Right, 1.0);
+        Assert.AreEqual(cancel.Bottom, save.Bottom, 1.0);
+        Assert.AreEqual(root.ActualWidth, save.Right, 1.0);
+        Assert.IsTrue(save.Bottom <= root.ActualHeight + 1);
+        if (Error.IsVisible)
+        {
+            Assert.IsTrue(Bounds(hint).Bottom <= Bounds(Error).Top);
+            Assert.IsTrue(Bounds(Error).Right + 15 <= cancel.Left);
+        }
+    }
+}

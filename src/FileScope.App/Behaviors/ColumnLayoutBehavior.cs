@@ -37,6 +37,18 @@ public static class ColumnLayoutBehavior
     private static void OnFitRequested(DependencyObject target, DependencyPropertyChangedEventArgs args) =>
         (target.GetValue(ControllerProperty) as Controller)?.RequestFit();
 
+    internal static Action CaptureWidths(DataGrid grid)
+    {
+        var widths = grid.Columns.Select(column => (Column: column, Width: column.Width)).ToArray();
+        return () =>
+        {
+            // A language or hash-format rollback can queue one final fit for the next layout pass.
+            grid.GetBindingExpression(FitRevisionProperty)?.UpdateTarget();
+            (grid.GetValue(ControllerProperty) as Controller)?.CancelFit();
+            foreach (var (column, width) in widths) column.Width = width;
+        };
+    }
+
     private sealed class Controller : IDisposable
     {
         private readonly DataGrid _grid;
@@ -73,6 +85,10 @@ public static class ColumnLayoutBehavior
             _options.ColumnOrderChanged -= OnOrderChanged;
             _options.PropertyChanged -= OnOptionChanged;
             _grid.ColumnReordered -= OnColumnReordered;
+            CancelFit();
+        }
+        public void CancelFit()
+        {
             _pendingFit?.Abort();
             _pendingFit = null;
         }
@@ -83,11 +99,7 @@ public static class ColumnLayoutBehavior
         private void ApplyPathWidth()
         {
             var column = _grid.Columns.FirstOrDefault(column => GetId(column) == "Path");
-            if (column is null) return;
-            // A long path can use its full width at the end of the table. When moved
-            // near the front, the optional bounded mode leaves room for other columns.
-            column.MaxWidth = _options.PathAutoWidth ? double.PositiveInfinity : 600;
-            column.Width = _options.PathAutoWidth ? DataGridLength.Auto : new DataGridLength(320);
+            if (column is not null) PathColumnWidth.Apply(column, _options.PathAutoWidth);
         }
         private void OnOrderChanged(object? sender, EventArgs args) => ApplyOrder();
         private void ApplyOrder()
