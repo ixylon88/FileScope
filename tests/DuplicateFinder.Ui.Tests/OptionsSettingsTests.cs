@@ -29,6 +29,36 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task SavingOptionsKeepsTheDarkFolderTableVisible(bool fromExplorer) => WpfTestHost.RunAsync((app, _) =>
+    {
+        var theme = new ThemeService(app);
+        theme.Apply(AppTheme.Dark);
+        var preferences = new Preferences { Theme = AppTheme.Dark, Roots = [new SearchRoot(_settingsFolder, 4)] };
+        Store.Save(preferences);
+        var scanner = new FinishingScanner();
+        var window = ShowResults(new ResultsViewModel(), theme, preferences, scanner: scanner);
+        if (fromExplorer)
+        {
+            var scan = window.ScanExplorerSelectionAsync([Path.Combine(_settingsFolder, "selected.bin")]);
+            scanner.Finished.SetResult(new([], []));
+            WpfTestHost.PumpUntil(() => scan.IsCompleted);
+            scan.GetAwaiter().GetResult();
+        }
+
+        InOptions(window, dialog =>
+        {
+            var grid = (DataGrid)dialog.FindName(fromExplorer ? "StartupItemsGrid" : "RootsGrid");
+            ((TextBox)dialog.FindName("MinimumSize")).Text = "1";
+            SettingsWriteChecks.SaveOptionsWhileLocked(dialog, grid, Path.Combine(_settingsFolder, "settings.json"));
+        });
+        var saved = Store.Load();
+        Assert.AreEqual(1L, saved.SizeRange.MinimumBytes);
+        CollectionAssert.AreEqual(preferences.Roots, saved.Roots);
+    });
+
+    [TestMethod]
     public Task ExplorerOptionsSaveCancelAndResetOnlyDuplicateFindersVerb() => WpfTestHost.RunAsync((_, _) =>
     {
         ExplorerMenuChecks.Check("DuplicateFinder", registration =>

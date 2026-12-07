@@ -85,6 +85,14 @@ public sealed partial class WindowPlacement
         if (_window.WindowState != WindowState.Minimized) _lastVisibleState = _window.WindowState;
     }
 
+    public async Task<bool> WaitForDialogSaveAsync(Task<bool> save)
+    {
+        // Synchronous validation can leave focus in the field the user needs to correct.
+        var handle = save.IsCompleted ? 0 : BlockInput();
+        try { return await save.ConfigureAwait(true); }
+        finally { RestoreInput(handle); }
+    }
+
     public void SaveBeforeClosing(CancelEventArgs args, Func<Task> save)
     {
         if (args.Cancel || _readyToClose) return;
@@ -98,10 +106,7 @@ public sealed partial class WindowPlacement
 
     private async Task FinishClosingAsync(Task pending)
     {
-        // Block input at the HWND. Window.IsEnabled also switches every visible control to its disabled style.
-        var handle = new WindowInteropHelper(_window).Handle;
-        // EnableWindow returns true if the HWND was already disabled, for example by a modal dialog.
-        var restoreInput = handle != 0 && !EnableWindow(handle, false);
+        var handle = BlockInput();
         try
         {
             // A second Close is allowed only after WPF has left the first Closing event.
@@ -115,8 +120,21 @@ public sealed partial class WindowPlacement
         {
             _readyToClose = false;
             _savingOnClose = false;
-            if (restoreInput && !_closed) EnableWindow(handle, true);
+            RestoreInput(handle);
         }
+    }
+
+    private nint BlockInput()
+    {
+        // Keep the Fluent controls in their current visual state while blocking keyboard and mouse input.
+        var handle = new WindowInteropHelper(_window).Handle;
+        // EnableWindow returns true if the HWND was already disabled, for example by a modal dialog.
+        return handle != 0 && !EnableWindow(handle, false) ? handle : 0;
+    }
+
+    private void RestoreInput(nint handle)
+    {
+        if (handle != 0 && !_closed) EnableWindow(handle, true);
     }
 
     [LibraryImport("user32.dll")]
