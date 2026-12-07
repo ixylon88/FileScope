@@ -2,15 +2,14 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace FileScope.Ui.Tests;
 
 internal static class SettingsWriteChecks
 {
-    // Hold the same per-file mutex that another running instance uses.
     internal static void CloseWhileLocked(Window window, DataGrid grid, string settingsPath, Action change)
     {
         var item = grid.Items.Cast<object>().Single();
@@ -26,42 +25,25 @@ internal static class SettingsWriteChecks
         window.Closed += (_, _) => closed++;
         var vetoed = false;
 
-        using var entered = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        var writer = Task.Run(() => JsonSettingsFile.WithWriter(settingsPath, _ =>
+        WhileSettingsLocked(settingsPath, () =>
         {
-            entered.Set();
-            return release.Wait(TimeSpan.FromSeconds(2));
-        }));
-        try
-        {
-            WpfTestHost.PumpUntil(() => entered.IsSet);
             change();
             window.Close();
             window.Close();
-            var respond = window.Dispatcher.InvokeAsync(() =>
-            {
-                try
-                {
-                    Assert.IsTrue(window.IsVisible, "Keep the last window alive until its settings have reached disk.");
-                    Assert.AreEqual(originalColor, ((SolidColorBrush)surface.Background).Color, "The visible table changed color on close.");
-                    Assert.AreSame(item, grid.SelectedItem);
-                    Assert.IsTrue(VisualTreeQueries.VisualChildren<DataGridRow>(grid)
-                        .Any(row => row.IsVisible && row.IsSelected && ReferenceEquals(row.Item, item)));
-                    Assert.IsFalse(IsWindowEnabled(handle), "New input must not start work during the final save.");
-                    window.Closing += CancelNextClose;
-                }
-                finally { release.Set(); }
-            }, DispatcherPriority.Input);
-            WpfTestHost.PumpUntil(() => respond.Task.IsCompleted && (vetoed || !window.IsVisible));
-            respond.Task.GetAwaiter().GetResult();
-            Assert.IsTrue(vetoed && window.IsVisible);
-            Assert.IsTrue(IsWindowEnabled(handle), "A cancelled close must leave the window usable again.");
-            window.Close();
-            WpfTestHost.PumpUntil(() => !window.IsVisible);
-        }
-        finally { release.Set(); }
-        Assert.IsTrue(writer.GetAwaiter().GetResult(), "The dispatcher must respond while another writer owns the settings file.");
+            WpfTestHost.DrainLayout();
+            Assert.IsTrue(window.IsVisible, "Keep the last window alive until its settings have reached disk.");
+            Assert.AreEqual(originalColor, ((SolidColorBrush)surface.Background).Color, "The visible table changed color on close.");
+            Assert.AreSame(item, grid.SelectedItem);
+            Assert.IsTrue(VisualTreeQueries.VisualChildren<DataGridRow>(grid)
+                .Any(row => row.IsVisible && row.IsSelected && ReferenceEquals(row.Item, item)));
+            Assert.IsFalse(IsWindowEnabled(handle), "New input must not start work during the final save.");
+            window.Closing += CancelNextClose;
+        });
+        WpfTestHost.PumpUntil(() => vetoed || !window.IsVisible);
+        Assert.IsTrue(vetoed && window.IsVisible);
+        Assert.IsTrue(IsWindowEnabled(handle), "A cancelled close must leave the window usable again.");
+        window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
         Assert.IsFalse(disabledWhileVisible, "Even a brief disabled state can flash the light WPF table surface.");
         Assert.AreEqual(1, closed);
 
@@ -71,6 +53,60 @@ internal static class SettingsWriteChecks
             e.Cancel = true;
             vetoed = true;
         }
+    }
+
+    internal static void SaveOptionsWhileLocked(Window dialog, Selector list, string settingsPath)
+    {
+        list.SelectedIndex = 0;
+        var item = list.SelectedItem;
+        Assert.IsNotNull(item);
+        WpfTestHost.DrainLayout();
+        var surface = VisualTreeQueries.VisualChildren<Border>(list)
+            .First(border => border.TemplatedParent == list && border.Background is SolidColorBrush);
+        var color = ((SolidColorBrush)surface.Background).Color;
+        var disabledWhileVisible = false;
+        list.IsEnabledChanged += (_, e) => disabledWhileVisible |= dialog.IsVisible && Equals(e.NewValue, false);
+        var save = new OptionsFooterChecks(dialog).Save.Command;
+
+        WhileSettingsLocked(settingsPath, () =>
+        {
+            save.Execute(null);
+            dialog.Close();
+            WpfTestHost.DrainLayout();
+            Assert.IsTrue(dialog.IsVisible && list.IsVisible, "A pending save must keep the dialog and its list visible.");
+            Assert.IsFalse(save.CanExecute(null), "A second save must wait.");
+            Assert.IsFalse(AcceptsInput(dialog), "Input must be blocked while the settings file is locked.");
+            Assert.AreEqual(color, ((SolidColorBrush)surface.Background).Color, "The list changed color while saving.");
+            Assert.AreSame(item, list.SelectedItem);
+        });
+        WpfTestHost.PumpUntil(() => !dialog.IsVisible);
+        Assert.IsFalse(disabledWhileVisible, "Even a brief disabled state can flash the light Fluent surface.");
+    }
+
+    internal static bool AcceptsInput(Window window) => IsWindowEnabled(new WindowInteropHelper(window).Handle);
+
+    // Hold the same per-file mutex that another running instance uses.
+    private static void WhileSettingsLocked(string settingsPath, Action inspect)
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = Task.Run(() => JsonSettingsFile.WithWriter(settingsPath, _ =>
+        {
+            entered.Set();
+            return release.Wait(TimeSpan.FromSeconds(2));
+        }));
+        bool responsive;
+        try
+        {
+            WpfTestHost.PumpUntil(() => entered.IsSet);
+            inspect();
+        }
+        finally
+        {
+            release.Set();
+            responsive = writer.GetAwaiter().GetResult();
+        }
+        Assert.IsTrue(responsive, "The dispatcher must respond while another writer owns the settings file.");
     }
 
 #pragma warning disable SYSLIB1054 // This test is also compiled in the safe-only DuplicateFinder UI project.

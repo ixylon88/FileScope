@@ -17,7 +17,7 @@ internal sealed class OptionsFooterChecks(Window window)
     public void SaveAndWait()
     {
         Save.Command.Execute(null);
-        WpfTestHost.PumpUntil(() => window.IsEnabled);
+        WaitForSave();
     }
 
     public void RequestReset(bool confirm)
@@ -56,7 +56,14 @@ internal sealed class OptionsFooterChecks(Window window)
         try { button.Command.Execute(null); }
         finally { inspect.Abort(); }
         inspect.Task.GetAwaiter().GetResult();
-        WpfTestHost.PumpUntil(() => window.IsEnabled);
+        WaitForSave();
+    }
+
+    private void WaitForSave()
+    {
+        WpfTestHost.PumpUntil(() => !window.IsVisible || Save.Command.CanExecute(null));
+        if (window.IsVisible)
+            Assert.IsTrue(SettingsWriteChecks.AcceptsInput(window), "The options dialog must accept input again after a failed or declined save.");
     }
 
     public void CheckLayout(LocalizationService strings)
