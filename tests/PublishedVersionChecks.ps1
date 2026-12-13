@@ -12,16 +12,17 @@ if ((git rev-parse --is-shallow-repository) -cne 'false') {
 }
 
 $output = dotnet msbuild src/FileScope.Core/FileScope.Core.csproj -nologo -v:quiet -t:MinVer `
-    '-getProperty:InformationalVersion,FileVersion,MinVerMinimumMajorMinor'
+    '-getProperty:InformationalVersion,FileVersion,MinVerTagPrefix'
 if ($LASTEXITCODE -ne 0) { throw 'Could not read the MinVer build properties.' }
 $expected = ($output -join "`n" | ConvertFrom-Json).Properties
 if ($ReleaseTag) {
-    if ("v$($expected.InformationalVersion)" -cne $ReleaseTag) {
+    if ("$($expected.MinVerTagPrefix)$($expected.InformationalVersion)" -cne $ReleaseTag) {
         throw "MinVer produced '$($expected.InformationalVersion)' for tag '$ReleaseTag'."
     }
 }
-elseif ([version]$expected.FileVersion -lt [version]$expected.MinVerMinimumMajorMinor) {
-    throw "Preview version '$($expected.InformationalVersion)' is below the configured $($expected.MinVerMinimumMajorMinor) series."
+# A full checkout without reachable version tags still produces MinVer's fallback.
+elseif ($expected.FileVersion -eq '0.0.0.0') {
+    throw "MinVer fell back to '$($expected.InformationalVersion)'. Check the fetched tags and the release merge history."
 }
 
 foreach ($product in 'FileScope', 'DuplicateFinder') {
