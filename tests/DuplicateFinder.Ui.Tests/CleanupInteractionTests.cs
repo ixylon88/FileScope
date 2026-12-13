@@ -27,19 +27,38 @@ public sealed partial class WindowTests
         var initial = model.Rows[2];
         var theme = new ThemeService(app);
         var window = ShowResults(model, theme);
-        var frame = (GroupBox)window.FindName("CleanupGroup");
+        var frame = (Border)window.FindName("CleanupGroup");
         var main = (RadioButton)window.FindName("MainStreamOnly");
         var all = (RadioButton)window.FindName("AllStreams");
         var clean = (Button)window.FindName("CleanButton");
+        var recycle = (Button)window.FindName("RecycleButton");
+        var subheading = (TextBlock)window.FindName("CleanupHeading");
+        var heading = (TextBlock)window.FindName("FileActionsHeading");
         Assert.IsTrue(frame.IsAncestorOf(main) && frame.IsAncestorOf(all) && frame.IsAncestorOf(clean));
-        Assert.IsFalse(frame.IsAncestorOf((Button)window.FindName("RecycleButton")));
-        Assert.IsTrue(clean.TranslatePoint(new(), main).X >= main.ActualWidth);
+        Assert.IsFalse(frame.IsAncestorOf(recycle));
+        Assert.IsTrue(frame.CornerRadius.TopLeft > 0);
+        Assert.AreSame(window.FindResource("SubgroupHeading"), subheading.Style);
+        Assert.IsTrue(subheading.FontSize < heading.FontSize);
+        Assert.IsTrue(subheading.FontWeight.ToOpenTypeWeight() < heading.FontWeight.ToOpenTypeWeight());
         Assert.IsTrue(all.IsChecked == true && main.IsChecked == false);
+        string[] groups = ["FileActions", "TableActions", "Dialogs"];
         foreach (var language in strings.Languages)
         {
             strings.SetCulture(language.CultureName);
             DrainLayout();
-            Assert.AreEqual(strings["CleanupRule"], frame.Header);
+            Assert.AreEqual(strings["CleanupRule"], subheading.Text);
+            Assert.IsTrue(clean.TranslatePoint(new(), main).X >= main.ActualWidth);
+            var offset = recycle.TranslatePoint(new(), frame);
+            Assert.IsTrue(offset.X >= frame.ActualWidth);
+            Assert.AreEqual(frame.ActualHeight / 2, offset.Y + recycle.ActualHeight / 2, 1d);
+            Assert.AreEqual(clean.ActualHeight / 2, recycle.TranslatePoint(new(0, recycle.ActualHeight / 2), clean).Y, 1d);
+            foreach (var group in groups)
+            {
+                var title = (TextBlock)window.FindName(group + "Heading");
+                Assert.IsTrue(title.IsVisible);
+                Assert.AreSame(window.FindResource("GroupHeading"), title.Style);
+                Assert.AreEqual(strings["Group_" + group], title.Text);
+            }
             Assert.AreEqual(strings["MainStreamOnly"], main.Content);
             Assert.AreEqual(strings["AllStreams"], all.Content);
             foreach (var kind in model.ResultKinds)

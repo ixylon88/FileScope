@@ -53,30 +53,25 @@
             <!-- Keep automatic sizing, but stop long regex text from widening the entire menu. -->
             <StackPanel x:Name="FileCommandsPanel" Width="Auto" MaxWidth="600">
               <TextBlock Text="{loc:Loc Group_Files}" Style="{StaticResource GroupHeading}" />
-              <WrapPanel Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
                 <Button Command="{Binding BrowseCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc AddFilesTip}" >
                   <StackPanel Orientation="Horizontal">
                     <Label FontFamily="Segoe MDL2 Assets" Content="&#xE8E5;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
                     <Label Content="{loc:Loc AddFiles}" VerticalAlignment="Center" Padding="0" />
                   </StackPanel>
                 </Button>
-                <StackPanel>
-                  <Button x:Name="AddFolderButton" Command="{Binding AddFolderCommand}" Style="{StaticResource BandButton}" BorderBrush="{DynamicResource SystemFillColorAttentionBrush}" Background="{DynamicResource SystemFillColorAttentionBrush}" Foreground="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" d:BorderBrush="SkyBlue" d:Background="SkyBlue" ToolTip="{loc:Loc AddFolderTip}" >
-                    <StackPanel Orientation="Horizontal">
-                      <Label FontFamily="Segoe MDL2 Assets" Content="&#xE838;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
-                      <Label Content="{loc:Loc AddFolder}" VerticalAlignment="Center" Padding="0" />
-                    </StackPanel>
-                  </Button>
-                  <CheckBox x:Name="ClearBeforeOpeningFolderBox" Content="{loc:Loc ClearBeforeOpeningFolder}"
-                            IsChecked="{Binding ClearBeforeOpeningFolder}" IsEnabled="{Binding IsIdle}" Margin="0,4,8,0" />
-                </StackPanel>
-                <Button x:Name="ExportButton" Command="{Binding ExportCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ExportTip}" >
+                <Button x:Name="AddFolderButton" Command="{Binding AddFolderCommand}" Style="{StaticResource BandButton}"
+                        BorderBrush="{DynamicResource SystemFillColorAttentionBrush}" Background="{DynamicResource SystemFillColorAttentionBrush}"
+                        Foreground="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" d:BorderBrush="SkyBlue" d:Background="SkyBlue" ToolTip="{loc:Loc AddFolderTip}">
                   <StackPanel Orientation="Horizontal">
-                    <Label FontFamily="Segoe MDL2 Assets" Content="&#xEDE1;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
-                    <Label Content="{loc:Loc ExportResults}" VerticalAlignment="Center" Padding="0" />
+                    <Label FontFamily="Segoe MDL2 Assets" Content="&#xE838;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
+                    <Label Content="{loc:Loc AddFolder}" VerticalAlignment="Center" Padding="0" />
                   </StackPanel>
                 </Button>
-              </WrapPanel>
+                <CheckBox x:Name="ClearBeforeOpeningFolderBox" Content="{loc:Loc ClearBeforeOpeningFolder}"
+                          IsChecked="{Binding ClearBeforeOpeningFolder}" IsEnabled="{Binding IsIdle}"
+                          VerticalAlignment="Center" Margin="0,0,8,6" />
+              </StackPanel>
               <StackPanel x:Name="IntakeFilterPanel" Margin="0,9,16,0" IsEnabled="{Binding IsIdle}">
                 <TextBlock Text="{loc:Loc IntakeFilterLabel}" Style="{StaticResource FieldLabel}" />
                 <TextBox x:Name="IntakeFilterBox" Text="{Binding IntakePattern, UpdateSourceTrigger=PropertyChanged}" MinHeight="30" Padding="9,4" ToolTip="{loc:Loc IntakeFilterTip}"
@@ -89,7 +84,13 @@
               <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
                 <Button Content="{loc:Loc Cancel}" Command="{Binding CancelCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc CancelTip}" />
                 <Button Content="{loc:Loc Clear}" Command="{Binding ClearCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ClearTip}" />
-                <Button Content="{loc:Loc Reanalyse}" Command="{Binding ReanalyseCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ReanalyseTip}" />
+                <Button x:Name="ReanalyseButton" Content="{loc:Loc Reanalyse}" Command="{Binding ReanalyseCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ReanalyseTip}" />
+                <Button x:Name="ExportButton" Command="{Binding ExportCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ExportTip}">
+                  <StackPanel Orientation="Horizontal">
+                    <Label FontFamily="Segoe MDL2 Assets" Content="&#xEDE1;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
+                    <Label Content="{loc:Loc ExportResults}" VerticalAlignment="Center" Padding="0" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </StackPanel>
             <Border Width="1" Background="{DynamicResource LineBrush}" Margin="0,0,18,0" />

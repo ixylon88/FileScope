@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using FileScope.App;
 using FileScope.App.Behaviors;
+using FileScope.App.Services;
 using FileScope.App.ViewModels;
 using FileScope.Core.Checksums;
 using FileScope.Core.Files;
@@ -33,7 +34,10 @@ public sealed partial class UiTests
             await WpfTestHost.RunAsync((app, strings) =>
             {
                 var picker = new TestPicker { Folder = a, Files = [first] };
-                using var vm = CreateMainViewModel(new ImmediateAnalysis(), picker, strings, CreateOptions(strings));
+                var store = new PreferencesStore(Path.Combine(root.FullName, "settings.json"));
+                MainViewModel Start() => CreateMainViewModel(new ImmediateAnalysis(), picker, strings,
+                    new OptionsViewModel(strings, store, new RecordingThemeService()));
+                using var vm = Start();
                 vm.IntakePattern = @"\.bin$";
                 vm.InspectCertificates = false;
                 var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
@@ -42,9 +46,16 @@ public sealed partial class UiTests
                 DrainDispatcher();
                 var box = (CheckBox)window.FindName("ClearBeforeOpeningFolderBox");
                 var button = (Button)window.FindName("AddFolderButton");
-                Assert.AreSame(button.Parent, box.Parent);
-                Assert.IsTrue(box.TranslatePoint(new(), button).Y >= button.ActualHeight);
-                Assert.Contains(strings["ClearBeforeOpeningFolder"], (string)button.ToolTip);
+                var reanalyse = (Button)window.FindName("ReanalyseButton");
+                var export = (Button)window.FindName("ExportButton");
+                foreach (var language in strings.Languages)
+                {
+                    strings.SetCulture(language.CultureName);
+                    DrainDispatcher();
+                    AssertRightOf(button, box);
+                    AssertRightOf(reanalyse, export);
+                    Assert.Contains(strings["ClearBeforeOpeningFolder"], (string)button.ToolTip);
+                }
                 Assert.IsFalse(box.IsChecked == true);
                 OpenFolder();
                 picker.Folder = b;
@@ -53,8 +64,9 @@ public sealed partial class UiTests
                 Assert.HasCount(2, original);
 
                 box.SetCurrentValue(CheckBox.IsCheckedProperty, true);
-                DrainDispatcher();
+                PumpUntil(() => vm.Options.PendingWrites.IsCompleted);
                 Assert.IsTrue(vm.ClearBeforeOpeningFolder);
+                Assert.IsTrue(store.Load().Analysis is { ClearBeforeOpeningFolder: true, InspectCertificates: false });
                 picker.Folder = null;
                 OpenFolder();
                 Assert.IsTrue(vm.Rows.SequenceEqual(original));
@@ -80,6 +92,22 @@ public sealed partial class UiTests
                 OpenFolder();
                 Assert.IsEmpty(vm.Rows);
                 Assert.AreEqual(strings["FolderEmpty"], vm.StatusText);
+                window.Close();
+                PumpUntil(() => !window.IsVisible);
+
+                using var restarted = Start();
+                Assert.IsTrue(restarted.ClearBeforeOpeningFolder);
+                restarted.ClearBeforeOpeningFolder = false;
+                PumpUntil(() => restarted.Options.PendingWrites.IsCompleted);
+                Assert.IsTrue(store.Load().Analysis is { ClearBeforeOpeningFolder: false, InspectCertificates: false });
+
+                static void AssertRightOf(Button left, Control right)
+                {
+                    Assert.AreSame(left.Parent, right.Parent);
+                    var offset = right.TranslatePoint(new(), left);
+                    Assert.IsTrue(offset.X >= left.ActualWidth, right.Name);
+                    Assert.AreEqual(left.ActualHeight / 2, offset.Y + right.ActualHeight / 2, 1d, right.Name);
+                }
 
                 void OpenFolder()
                 {

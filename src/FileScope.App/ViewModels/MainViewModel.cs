@@ -151,7 +151,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
     public bool IsIdle => !IsBusy && !_disposed;
     public bool CanAddFiles => IsIdle && _intakeFilter is not null;
-    public bool ClearBeforeOpeningFolder { get; set => SetProperty(ref field, value); }
+    public bool ClearBeforeOpeningFolder
+    {
+        get;
+        set { if (SetProperty(ref field, value)) SaveAnalysisPreferences(); }
+    }
 
     private bool CanExport => IsIdle && HasRows && Options.HasExportColumns;
     private bool CanCancel => IsBusy && _cancellation?.IsCancellationRequested == false;
@@ -395,6 +399,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _applyingAnalysisPreferences = true;
         try
         {
+            ClearBeforeOpeningFolder = selection.ClearBeforeOpeningFolder;
             foreach (var option in ChecksumOptions)
             {
                 option.IsSelected = option.Algorithm switch
@@ -422,6 +427,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_applyingAnalysisPreferences) return;
         Options.SaveAnalysisPreferences(new AnalysisPreferences
         {
+            ClearBeforeOpeningFolder = ClearBeforeOpeningFolder,
             MD5 = IsChecksumSelected(ChecksumAlgorithm.MD5),
             SHA1 = IsChecksumSelected(ChecksumAlgorithm.SHA1),
             SHA256 = IsChecksumSelected(ChecksumAlgorithm.SHA256),
