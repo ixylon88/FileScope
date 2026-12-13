@@ -187,7 +187,7 @@
     <value>Dateinamen und Ordnerpfade durchsuchen</value>
   </data>
   <data name="ResultSearchHelp" xml:space="preserve">
-    <value>Der Textfilter durchsucht vollständige Pfade, Prüfsummen, Herausgebernamen und Diagnosemeldungen. „test“ findet sowohl „test.txt“ als auch „test2\asdf.txt“. Bei der zweiten Datei passt der Ordnername „test2“.</value>
+    <value>Der Filter über der Tabelle sucht nach einfachem Text in vollständigen Pfaden, Prüfsummen, Herausgebernamen und Diagnosemeldungen. „test“ findet sowohl „test.txt“ als auch „test2\asdf.txt“. Bei der zweiten Datei passt der Ordnername „test2“.</value>
   </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>Dateien verschieben</value>

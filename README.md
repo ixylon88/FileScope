@@ -31,7 +31,7 @@ Under **Options → Settings → Context menu**, register either or both apps fo
 
 ### Keyboard shortcuts
 
-The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Search file names and folder paths** explains why a folder name can make a file match. **Moving files** covers each app's destination, file locks and volume boundaries. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
+The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Search file names and folder paths** explains why a folder name can make a file match. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
 These shortcuts work in both apps when the results table has keyboard focus.
 

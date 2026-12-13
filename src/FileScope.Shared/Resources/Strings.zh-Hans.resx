@@ -187,7 +187,7 @@
     <value>搜索文件名和文件夹路径</value>
   </data>
   <data name="ResultSearchHelp" xml:space="preserve">
-    <value>文本筛选会搜索完整路径、校验和、发布者名称和诊断消息。搜索“test”时，既能找到“test.txt”，也能找到“test2\asdf.txt”，因为第二个文件所在的文件夹名“test2”中包含“test”。</value>
+    <value>表格上方的筛选框按普通文本搜索完整路径、校验和、发布者名称和诊断消息。搜索“test”时，既能找到“test.txt”，也能找到“test2\asdf.txt”，因为第二个文件所在的文件夹名“test2”中包含“test”。</value>
   </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>移动文件</value>

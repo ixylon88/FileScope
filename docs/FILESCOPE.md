@@ -101,7 +101,9 @@ The **File intake (Regex)** field in the Files group controls which new files en
 
 **Leave the field blank** to accept all files. The intake filter lasts for the current session and survives clearing the list and resetting view filters. Delete the pattern to disable it. Changes affect future additions only. Existing rows stay in place, and Reanalyse all still processes every loaded file. The field is locked during a job.
 
-**Search** above the table performs a plain text search on loaded results. Search and status filters affect only the view.
+**Search** above the table uses plain text and includes folder names. Searching for `test` finds `test2\asdf.txt`. An intake rule that excludes names containing `test` still accepts this file because the rule checks only `asdf.txt`.
+
+Open **F1 → Quick guide → File intake (Regex)** to copy five examples with **Ctrl+C**. Paste one pattern into **File intake (Regex)** before adding files.
 
 | Files to include | Regular expression to paste |
 | --- | --- |
@@ -110,6 +112,7 @@ The **File intake (Regex)** field in the Files group controls which new files en
 | Names containing “setup” | `setup` |
 | Names starting with “setup” or “install” | `^(setup\|install)` |
 | All names except those containing “setup” | `^(?!.*setup).*$` |
+| All names except those containing “test” | `^(?!.*test).*$` |
 | All files except TMP and BAK files | `^(?!.*\.(tmp\|bak)$).*$` |
 | DLL files whose names contain neither “debug” nor “test” | `^(?!.*(debug\|test)).*\.dll$` |
 

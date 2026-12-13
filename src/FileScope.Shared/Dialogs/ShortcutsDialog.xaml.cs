@@ -33,6 +33,11 @@ public partial class ShortcutsDialog : Window
             text.SetBinding(TextBlock.TextProperty, LocExtension.CreateBinding(key));
             content.Children.Add(text);
         }
+        AddGuideTopic(heading, content);
+    }
+
+    public void AddGuideTopic(string heading, UIElement content)
+    {
         var topic = new Expander { Content = content, Margin = new(0, 14, 0, 0) };
         topic.SetBinding(Expander.HeaderProperty, LocExtension.CreateBinding(heading));
         GuideTopics.Children.Add(topic);

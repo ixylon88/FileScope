@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using FileScope.Core.Files;
 
 namespace FileScope.Ui.Tests;
 
@@ -51,7 +53,7 @@ internal static class ShortcutDialogChecks
         Assert.AreEqual(shortcutsInset, CheckTabInset(), 1d, "Both help pages must start at the same horizontal position.");
         var topics = ((Panel)dialog.FindName("GuideTopics")).Children.Cast<Expander>().ToArray();
         var duplicateFinder = actions.Contains("Scan");
-        Assert.HasCount(duplicateFinder ? 3 : 2, topics);
+        Assert.HasCount(3, topics);
         var moveHelp = (Expander)dialog.FindName("FileMoveHelp");
         Assert.AreSame(moveHelp, topics[0]);
         Assert.IsFalse(moveHelp.IsExpanded);
@@ -86,6 +88,39 @@ internal static class ShortcutDialogChecks
             Assert.Contains(strings["AllStreams"], help[2]);
             Assert.Contains(strings["MainStreamOnly"], help[2]);
             cleanup.IsExpanded = false;
+        }
+        else
+        {
+            var intake = topics[2];
+            Assert.IsFalse(intake.IsExpanded);
+            CheckText("IntakeFilterLabel", intake.Header);
+            intake.IsExpanded = true;
+            dialog.UpdateLayout();
+            var examples = (Grid)intake.Content;
+            var paragraphs = examples.Children.OfType<TextBlock>().Where(text => Grid.GetColumnSpan(text) == 2).ToArray();
+            CheckText("IntakeExamplesIntro", paragraphs[0].Text);
+            CheckText("IntakeExamplesFolderHint", paragraphs[1].Text);
+            var patterns = examples.Children.OfType<TextBox>().ToArray();
+            Assert.HasCount(5, patterns);
+
+            const string inTestFolder = @"C:\test2\asdf.txt";
+            string[] paths = ["Setup.EXE", "install.msi", "app.dll", "unitTEST.dll", "debug.dll", "copy.TMP", "app.exe.bak", inTestFolder];
+            CheckPattern(0, "IntakeExampleExtensions", "Setup.EXE", "app.dll", "unitTEST.dll", "debug.dll");
+            CheckPattern(1, "IntakeExamplePrefixes", "Setup.EXE", "install.msi");
+            CheckPattern(2, "IntakeExampleExcludeTest", "Setup.EXE", "install.msi", "app.dll", "debug.dll", "copy.TMP", "app.exe.bak", inTestFolder);
+            CheckPattern(3, "IntakeExampleExcludeExtensions", "Setup.EXE", "install.msi", "app.dll", "unitTEST.dll", "debug.dll", inTestFolder);
+            CheckPattern(4, "IntakeExampleDlls", "app.dll");
+            intake.IsExpanded = false;
+
+            void CheckPattern(int index, string label, params string[] expected)
+            {
+                var box = patterns[index];
+                Assert.IsTrue(box.IsReadOnly && box.Focusable);
+                CheckText(label, ((TextBlock)AutomationProperties.GetLabeledBy(box)).Text);
+                var (files, excluded) = new FileNameFilter(box.Text).Apply(paths);
+                CollectionAssert.AreEqual(expected, files.ToArray(), box.Text);
+                Assert.AreEqual(paths.Length - expected.Length, excluded, box.Text);
+            }
         }
         tabs.SelectedIndex = 0;
         dialog.UpdateLayout();

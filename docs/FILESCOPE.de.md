@@ -101,7 +101,9 @@ Das Feld **„Dateiaufnahme (Regex)“** in der Dateigruppe entscheidet, welche 
 
 Ein **leeres Feld** nimmt alle Dateien auf. Der Aufnahmefilter gilt für die aktuelle Sitzung und bleibt beim Leeren der Liste sowie beim Zurücksetzen der Ansichtsfilter erhalten. Zum Abschalten den Inhalt dieses Feldes löschen. Eine Änderung betrifft nur künftige Aufnahmen; vorhandene Zeilen bleiben erhalten, und „Alle neu prüfen“ verarbeitet weiterhin alle geladenen Dateien. Während eines Vorgangs ist das Feld gesperrt.
 
-Die **Suche** über der Tabelle bleibt eine einfache Textsuche in bereits geladenen Ergebnissen. Sie und die Statusfilter beeinflussen nur die Ansicht.
+Die **Suche** über der Tabelle verwendet einfachen Text und berücksichtigt auch Ordnernamen. Die Suche nach `test` findet `test2\asdf.txt`. Ein Aufnahmefilter, der Namen mit `test` ausschließt, lässt diese Datei durch, weil er nur `asdf.txt` prüft.
+
+Unter **F1 → Schnellübersicht → Dateiaufnahme (Regex)** kannst du fünf Beispiele mit **Strg+C** kopieren. Füge vor dem Hinzufügen der Dateien jeweils ein Muster in das Feld **Dateiaufnahme (Regex)** ein.
 
 | Gewünschte Aufnahme | Regex zum Einfügen |
 | --- | --- |
@@ -110,6 +112,7 @@ Die **Suche** über der Tabelle bleibt eine einfache Textsuche in bereits gelade
 | Dateiname enthält „setup“ | `setup` |
 | Dateiname beginnt mit „setup“ oder „install“ | `^(setup\|install)` |
 | Alle außer Dateinamen mit „setup“ | `^(?!.*setup).*$` |
+| Alle außer Dateinamen mit „test“ | `^(?!.*test).*$` |
 | Alle außer TMP- und BAK-Dateien | `^(?!.*\.(tmp\|bak)$).*$` |
 | Nur DLL-Dateien, deren Name weder „debug“ noch „test“ enthält | `^(?!.*(debug\|test)).*\.dll$` |
 
