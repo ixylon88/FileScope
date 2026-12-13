@@ -7,6 +7,11 @@
         Language="{Binding Culture.IetfLanguageTag, Source={x:Static loc:LocalizationService.Instance}, Mode=OneWay, ConverterCulture=en-US}"
         Style="{StaticResource AppWindowStyle}">
   <Window.Resources>
+    <Style x:Key="HelpTabScrollViewer" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+      <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
     <Style TargetType="HeaderedContentControl">
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Margin" Value="0,0,0,5" />
@@ -41,8 +46,7 @@
     </Grid>
     <TabControl x:Name="HelpTabs" Grid.Row="1" SelectedIndex="0">
       <TabItem Header="{loc:Loc ShortcutsTitle}">
-        <ScrollViewer x:Name="ShortcutsScrollViewer" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+        <ScrollViewer x:Name="ShortcutsScrollViewer" Style="{StaticResource HelpTabScrollViewer}">
           <StackPanel x:Name="ShortcutList" Grid.IsSharedSizeScope="True">
             <TextBlock x:Name="ShortcutsHintText" Text="{loc:Loc ShortcutsHint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,12" />
@@ -70,7 +74,7 @@
         </ScrollViewer>
       </TabItem>
       <TabItem Header="{loc:Loc QuickGuide}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+        <ScrollViewer Style="{StaticResource HelpTabScrollViewer}">
           <StackPanel x:Name="GuideTopics">
             <Expander x:Name="FileMoveHelp" Header="{loc:Loc FileMoveHelpHeading}" Margin="0,14,0,0">
               <StackPanel Margin="0,6,0,0">

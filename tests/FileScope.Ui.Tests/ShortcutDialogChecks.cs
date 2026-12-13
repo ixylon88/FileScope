@@ -45,8 +45,10 @@ internal static class ShortcutDialogChecks
         CheckGroup("Navigation", ["TableEnds", "Page", "RowEnds", "Rows"]);
         CheckGroup("Selection", ["SelectAll", "Extend", "Copy", .. extraSelection]);
 
+        var shortcutsInset = CheckTabInset();
         tabs.SelectedIndex = 1;
         dialog.UpdateLayout();
+        Assert.AreEqual(shortcutsInset, CheckTabInset(), 1d, "Both help pages must start at the same horizontal position.");
         var topics = ((Panel)dialog.FindName("GuideTopics")).Children.Cast<Expander>().ToArray();
         var duplicateFinder = actions.Contains("Scan");
         Assert.HasCount(duplicateFinder ? 2 : 1, topics);
@@ -75,6 +77,17 @@ internal static class ShortcutDialogChecks
         }
         tabs.SelectedIndex = 0;
         dialog.UpdateLayout();
+
+        double CheckTabInset()
+        {
+            var viewer = (ScrollViewer)tabs.SelectedContent;
+            var content = (FrameworkElement)viewer.Content;
+            Assert.IsTrue(viewer.Padding.Left > 0);
+            Assert.AreEqual(viewer.Padding.Left, viewer.Padding.Right);
+            var left = content.TranslatePoint(new Point(), tabs).X;
+            Assert.IsTrue(left >= viewer.Padding.Left - 1, "Help text must be inset from the tab border.");
+            return left;
+        }
 
         void CheckGroup(string group, string[] shortcuts)
         {
