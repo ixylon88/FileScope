@@ -6,6 +6,7 @@ Uses the same checked-in test projects as Visual Studio and dotnet test.
 Without -Runtime, test processes use the current SDK host architecture.
 An explicit Windows RID requires a Windows machine that can execute that RID.
 -Application All (default) runs the full suite. ScriptChecks run for every selection.
+-Restore explicitly refreshes build and test assets, including any requested test runtime.
 .EXAMPLE
 .\Verify.ps1 -Application DuplicateFinder -Runtime win-x64
 .EXAMPLE
@@ -24,7 +25,8 @@ param(
     [ValidateSet('win-x64', 'win-arm64', 'win-x86')][string]$Runtime,
     [ValidateSet('quiet', 'minimal', 'normal', 'detailed', 'diagnostic')][string]$Verbosity = 'minimal',
     [switch]$NoColor,
-    [ValidateSet('All', 'FileScope', 'DuplicateFinder')][string]$Application = 'All'
+    [ValidateSet('All', 'FileScope', 'DuplicateFinder')][string]$Application = 'All',
+    [switch]$Restore
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -69,12 +71,21 @@ function Set-TestParameter {
 
 function Invoke-Checks {
     param([string]$Name)
-    Write-BuildMessage $Name -Kind Phase
     $project = Join-Path $PSScriptRoot "tests/$Name/$Name.csproj"
+    $options = @('--verbosity', $Verbosity, "-p:Platform=$(Get-BuildPlatform $Runtime)")
+    if ($Runtime) { $options += @('--runtime', $Runtime) }
+    if ($Restore) {
+        # A full solution restore already covers host tests, but has no RID.
+        if ($Runtime -or $SkipBuild -or $Application -ne 'All') {
+            Invoke-DotNetRestore -Path $project -Configuration $Configuration -Options $options
+        }
+        $options += '--no-restore'
+    }
+
+    Write-BuildMessage $Name -Kind Phase
     $arguments = @('test', '--project', $project, '--configuration', $Configuration,
-        '--verbosity', $Verbosity, "-p:Platform=$(Get-BuildPlatform $Runtime)",
         '--settings', $settingsPath, '--report-trx', '--report-trx-filename', "$Name.trx",
-        '--results-directory', $resultsDirectory)
+        '--results-directory', $resultsDirectory) + $options
 
     # This portable assembly contains shared presentation tests and resources for both apps.
     if ($Name -eq 'FileScope.Presentation.Tests') {
@@ -84,8 +95,6 @@ function Invoke-Checks {
         }
     }
 
-    # A RID is valid for an individual project, never for the solution build.
-    if ($Runtime) { $arguments += @('--runtime', $Runtime) }
     if ($NoColor -or $env:NO_COLOR) { $arguments += '--no-ansi' }
     Invoke-DotNet -Name $Name -Arguments $arguments
 }
@@ -113,7 +122,7 @@ try {
     & (Join-Path $PSScriptRoot 'tests/ScriptChecks.ps1')
 
     if (-not $SkipBuild) {
-        Invoke-BuildTarget -Path $buildTarget -Configuration $Configuration -Runtime $Runtime -Verbosity $Verbosity
+        Invoke-BuildTarget -Path $buildTarget -Configuration $Configuration -Runtime $Runtime -Verbosity $Verbosity -Restore:$Restore
     }
     else { Write-BuildMessage 'Initial build skipped; dotnet test still builds its projects and references.' -Kind Warning }
 

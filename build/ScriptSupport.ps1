@@ -92,15 +92,29 @@ function Get-BuildPlatform {
     }
 }
 
+function Invoke-DotNetRestore {
+    param([string]$Path, [string]$Configuration, [string[]]$Options, [string]$SelfContained = 'false')
+
+    Write-BuildMessage ("RESTORE | " + [System.IO.Path]::GetFileName($Path)) -Kind Phase
+    # Regenerate project.assets.json even when NuGet considers it up to date.
+    $arguments = @('restore', $Path, '--force', "-p:Configuration=$Configuration",
+        "-p:SelfContained=$SelfContained") + $Options
+    Invoke-DotNet -Name 'Restore' -Arguments $arguments
+}
+
 function Invoke-BuildTarget {
-    param([string]$Path, [string]$Configuration, [string]$Runtime, [string]$Verbosity)
+    param([string]$Path, [string]$Configuration, [string]$Runtime, [string]$Verbosity, [switch]$Restore)
 
     $platform = Get-BuildPlatform $Runtime
     if ($platform -eq 'AnyCPU' -and $Path -like '*.sln') { $platform = 'Any CPU' }
 
     # MSBuild selects the architecture with Platform. A solution-wide RID would cause NETSDK1134.
+    $options = @('--verbosity', $Verbosity, '--tl:off', '-m:1', "-p:Platform=$platform")
+    if ($Restore) {
+        Invoke-DotNetRestore -Path $Path -Configuration $Configuration -Options $options
+        $options += '--no-restore'
+    }
     Write-BuildMessage ("BUILD | " + [System.IO.Path]::GetFileName($Path)) -Kind Phase
-    $arguments = @('build', $Path, '--configuration', $Configuration, '--verbosity', $Verbosity,
-        '--tl:off', '-m:1', '--self-contained', 'false', "-p:Platform=$platform")
+    $arguments = @('build', $Path, '--configuration', $Configuration, '--self-contained', 'false') + $options
     Invoke-DotNet -Name 'Build' -Arguments $arguments
 }

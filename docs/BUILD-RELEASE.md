@@ -43,6 +43,32 @@ SDK-Auswahl und Build ins Repository und stellen das vorherige Arbeitsverzeichni
 auch nach einem Fehler wieder her. Externe Beispieldateien für Verify werden
 vorher relativ zum aufrufenden Verzeichnis aufgelöst.
 
+### Expliziter Restore
+
+Alle VS-Code-Aufgaben übergeben `-Restore`. Im Terminal ist der Schalter optional.
+Ohne ihn übernehmen die .NET-Befehle wie bisher den Restore selbst.
+
+```powershell
+.\Build.ps1 -Restore -Publish -Runtime win-x64
+.\Build.ps1 -Restore -Application DuplicateFinder -Publish -Runtime win-arm64 -SelfContained
+.\Verify.ps1 -Restore -Runtime win-x64
+```
+
+Mit `-Restore` erzeugt `dotnet restore --force` die Paketinformationen neu.
+Danach verwenden Build, Publish und Tests `--no-restore`. Bei einem normalen
+Build erhält die Solution oder das ausgewählte Projekt nur die Plattform.
+Verify kann den Restore der ganzen Solution für Tests ohne RID wiederverwenden.
+Andernfalls stellt es die ausgewählten Testprojekte mit den jeweiligen
+Laufzeitangaben wieder her, auch bei `-SkipBuild`.
+
+Für Publish bekommt der Restore das App-Projekt, die Konfiguration, die Plattform,
+den RID und die Einstellungen für die Runtime. Beide Schritte verwenden
+`artifacts/restore/<Produkt>/<Variante>/` für ihre Zwischendateien. So bleibt
+etwa der Eintrag für `net10.0-windows/win-x64` in `project.assets.json`
+erhalten, auch wenn die IDE im Projektordner einen Restore ohne RID ausführt.
+Das ist hilfreich bei `NETSDK1047`. Ein fehlgeschlagener expliziter Restore
+lässt das bisherige Paket unter `artifacts/publish/` unangetastet.
+
 ## MSTest in Visual Studio und Konsole
 
 Die Solution enthält `FileScope.Core.Tests`, `FileScope.Presentation.Tests`,
@@ -305,6 +331,9 @@ gesetzt: Core, Präsentation, Skripte und WPF laufen auf der jeweiligen nativen
 Windows-Architektur. Ein fehlgeschlagener Job bricht den anderen nicht ab;
 dadurch bleiben beide Ergebnisse verfügbar. Ein neuer Lauf desselben Branches
 oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
+
+Die zusätzlichen Debug-Schritte für DuplicateFinder prüfen Verify und Publish
+mit `-Restore`. Die Release-Schritte nutzen weiterhin den impliziten Restore.
 
 Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Die
 Versionsnummer für beide Programme stammt aus den erreichbaren Git-Tags.

@@ -69,16 +69,16 @@ Die App normal ohne Administratorrechte starten. Windows kann Drag-and-drop aus 
 
 ### VS-Code-Workspace-Tasks
 
-In `FileScope.code-workspace` unter **Terminal → Task ausführen** nach `Solution:`, `FileScope:` oder `DuplicateFinder:` suchen. **Strg+Umschalt+B** baut die gesamte Solution. Der Standard-Testtask **Solution: Verify** (`.\Verify.ps1`) prüft beide Anwendungen. **FileScope: Verify** und **DuplicateFinder: Verify** prüfen die gewählte App samt ihren Abhängigkeiten.
+In `FileScope.code-workspace` unter **Terminal → Task ausführen** nach `Solution:`, `FileScope:` oder `DuplicateFinder:` suchen. **Strg+Umschalt+B** baut die gesamte Solution. Alle Aufgaben verwenden `-Restore` und zeigen den Aufruf von `dotnet restore` als eigenen Schritt. Der Standard-Testtask **Solution: Verify** (`.\Verify.ps1 -Restore`) prüft beide Anwendungen. **FileScope: Verify** und **DuplicateFinder: Verify** prüfen die gewählte App samt ihren Abhängigkeiten.
 
 | Task hinter dem App-Namen | `FileScope:` | `DuplicateFinder:` |
 | --- | --- | --- |
-| `Build (Release)` | `.\Build.ps1` | `.\Build.ps1 -Application DuplicateFinder` |
-| `Run (win-x64)` | — | `.\Build.ps1 -Application DuplicateFinder -Run -Runtime win-x64` |
-| `Verify` | `.\Verify.ps1 -Application FileScope` | `.\Verify.ps1 -Application DuplicateFinder` |
-| `Verify (win-x64)` | `.\Verify.ps1 -Application FileScope -Runtime win-x64` | `.\Verify.ps1 -Application DuplicateFinder -Runtime win-x64` |
-| `Publish (win-x64)` | `.\Build.ps1 -Publish -Runtime win-x64` | `.\Build.ps1 -Application DuplicateFinder -Publish -Runtime win-x64` |
-| `Publish self-contained (win-x64)` | `.\Build.ps1 -Publish -Runtime win-x64 -SelfContained` | `.\Build.ps1 -Application DuplicateFinder -Publish -Runtime win-x64 -SelfContained` |
+| `Build (Release)` | `.\Build.ps1 -Restore` | `.\Build.ps1 -Restore -Application DuplicateFinder` |
+| `Run (win-x64)` | — | `.\Build.ps1 -Restore -Application DuplicateFinder -Run -Runtime win-x64` |
+| `Verify` | `.\Verify.ps1 -Restore -Application FileScope` | `.\Verify.ps1 -Restore -Application DuplicateFinder` |
+| `Verify (win-x64)` | `.\Verify.ps1 -Restore -Application FileScope -Runtime win-x64` | `.\Verify.ps1 -Restore -Application DuplicateFinder -Runtime win-x64` |
+| `Publish (win-x64)` | `.\Build.ps1 -Restore -Publish -Runtime win-x64` | `.\Build.ps1 -Restore -Application DuplicateFinder -Publish -Runtime win-x64` |
+| `Publish self-contained (win-x64)` | `.\Build.ps1 -Restore -Publish -Runtime win-x64 -SelfContained` | `.\Build.ps1 -Restore -Application DuplicateFinder -Publish -Runtime win-x64 -SelfContained` |
 
 Jede Aufgabe mit `win-x64` im Namen gibt es auch für `win-arm64`. Die Tasks starten Windows PowerShell im Repository. Für den Aufruf im Terminal eignet sich auch PowerShell 7. Das SDK aus `global.json` muss über `dotnet` erreichbar sein. Mit `-NoColor` oder `NO_COLOR` lassen sich die Skriptfarben abschalten.
 

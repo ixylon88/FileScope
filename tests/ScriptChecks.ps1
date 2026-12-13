@@ -116,6 +116,11 @@ try {
     })
     Check ($tasks.Count -gt 0 -and @($tasks.label | Select-Object -Unique).Count -eq $tasks.Count -and
         $invalidTasks.Count -eq 0) 'workspace tasks have unique labels and invoke existing scripts with the repository working directory'
+    $missingRestore = @($tasks | Where-Object {
+        @($_.args -eq '-Restore').Count -ne 1 -or
+            [Array]::IndexOf([object[]]$_.args, '-Restore') -le [Array]::IndexOf([object[]]$_.args, '-File') + 1
+    })
+    Check ($missingRestore.Count -eq 0) 'every VS Code task passes -Restore once to its script'
 
     $expectedPublish = @('win-x64|False', 'win-x64|True', 'win-arm64|False', 'win-arm64|True')
     foreach ($product in @('FileScope', 'DuplicateFinder')) {
@@ -215,6 +220,23 @@ try {
                 Check (-not (Test-Path -LiteralPath $stale) -and (Test-Path -LiteralPath $other) -and
                     (Test-Path -LiteralPath $sibling) -and (Test-Path -LiteralPath $preserved) -and
                     $result.LocationRestored) "$product cleans only its selected publish directory: $name"
+                Check ($result.Calls.Name -notcontains 'restore' -and $call.Arguments -notcontains '--no-restore') "$product retains implicit publish restore by default: $name"
+
+                $parameters.Restore = $true
+                $result = Invoke-Scenario 'Build.ps1' $parameters
+                $steps = @($result.Calls | Where-Object Name -in @('restore', 'build', 'publish'))
+                Check ($result.Error -eq '' -and ($steps.Name -join ',') -eq 'restore,publish' -and
+                    $steps[0].Arguments[1] -eq $project -and $steps[0].Arguments -contains '--force' -and
+                    $steps[0].Arguments -contains '-p:Configuration=Release' -and
+                    $steps[0].Arguments -contains "-p:SelfContained=$selfContained" -and
+                    $steps[1].Arguments -contains '--no-restore' -and (Has-Option $steps[1] '--output' $output)) "$product explicitly restores its project once before publish: $name"
+                $workingPath = Join-Path $fixture "artifacts/restore/$product/$name"
+                $platform = if ($runtime -eq 'win-arm64') { 'Arm64' } else { 'x64' }
+                Check (@($steps | Where-Object {
+                    -not (Has-Option $_ '--runtime' $runtime) -or -not (Has-Option $_ '--artifacts-path' $workingPath) -or
+                    $_.Arguments -notcontains "-p:Platform=$platform" -or $_.Arguments -notcontains '-p:PublishTrimmed=false' -or
+                    (($_.Arguments -contains '-p:TargetLatestRuntimePatch=true') -ne $selfContained)
+                }).Count -eq 0) "$product restore and publish share RID, platform, deployment and isolated assets: $name"
             }
         }
     }
@@ -222,6 +244,10 @@ try {
     $releaseMarker = Join-Path $fixture 'artifacts/publish/DuplicateFinder/win-x64_self-contained/keep-release.txt'
     [void](New-Item -ItemType Directory -Path (Split-Path $releaseMarker -Parent) -Force)
     Set-Content -LiteralPath $releaseMarker -Value 'Release package'
+    $failedRestore = Invoke-Scenario 'Build.ps1' @{ Application = 'DuplicateFinder'; Publish = $true; SelfContained = $true; Restore = $true; Run = $true } 'restore'
+    Check ($failedRestore.Error -like '*Restore*exit 23*' -and $failedRestore.Calls[-1].Name -eq 'restore' -and
+        $failedRestore.LocationRestored -and (Test-Path -LiteralPath $releaseMarker) -and
+        -not $failedRestore.Log.Contains('[SUCCESS]')) 'a failed explicit restore stops before cleaning the previous publish directory'
     $debug = Invoke-Scenario 'Build.ps1' @{ Application = 'DuplicateFinder'; Runtime = 'win-x64'; Configuration = 'Debug'; Publish = $true; SelfContained = $true }
     $debugPath = Join-Path $fixture 'artifacts/publish/DuplicateFinder/win-x64_self-contained_debug'
     $debugPublish = $debug.Calls | Where-Object Name -eq 'publish'
@@ -229,10 +255,14 @@ try {
         (Test-Path -LiteralPath $releaseMarker)) 'the debug package has its own directory beside release'
 
     foreach ($runtime in @('win-x64', 'win-arm64')) {
-        $result = Invoke-Scenario 'Build.ps1' @{ Runtime = $runtime; Configuration = 'Debug'; Run = $true }
+        $result = Invoke-Scenario 'Build.ps1' @{ Runtime = $runtime; Configuration = 'Debug'; Run = $true; Restore = $true }
         $build = @($result.Calls | Where-Object Name -eq 'build')
         $run = @($result.Calls | Where-Object Name -eq 'FileScope.App')
         $platform = if ($runtime -eq 'win-arm64') { 'Arm64' } else { 'x64' }
+        $restores = @($result.Calls | Where-Object Name -eq 'restore')
+        Check ($restores.Count -eq 1 -and $restores[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
+            $restores[0].Arguments -contains '-p:Configuration=Debug' -and $restores[0].Arguments -contains "-p:Platform=$platform" -and
+            $restores[0].Arguments -notcontains '--runtime' -and $build[0].Arguments -contains '--no-restore') "solution restore for build and run uses a platform without a RID: $runtime"
         Check ($result.Error -eq '' -and $build.Count -eq 1 -and $run.Count -eq 1 -and
             $build[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
             (Has-Option $build[0] '--configuration' 'Debug') -and (Has-Option $run[0] '--configuration' 'Debug') -and
@@ -263,12 +293,17 @@ try {
         Check ((Has-Option $presentation '--filter' $filter) -and
             @($suites | Where-Object { $_.Name -ne $presentation.Name -and $_.Arguments -contains '--filter' }).Count -eq 0) "$product selects only its own and shared presentation cases"
 
-        $result = Invoke-Scenario 'Verify.ps1' @{ Application = $product; Runtime = 'win-arm64'; SkipUi = $true; SkipBuild = $true }
+        $result = Invoke-Scenario 'Verify.ps1' @{ Application = $product; Runtime = 'win-arm64'; SkipUi = $true; SkipBuild = $true; Restore = $true }
         $portable = @($expectedTests | Where-Object { $_ -notlike '*.Ui.Tests' })
         $suites = @($result.Calls | Where-Object { $_.Arguments[0] -eq 'test' })
         Check ($result.Error -eq '' -and -not ($result.Calls | Where-Object Name -eq 'build') -and
             ($suites.Name -join ',') -eq ($portable -join ',') -and
             @($suites | Where-Object { -not (Has-Option $_ '--runtime' 'win-arm64') }).Count -eq 0) "$product verification respects the requested runtime and skip switches"
+        $restores = @($result.Calls | Where-Object Name -eq 'restore')
+        Check ($restores.Count -eq $suites.Count -and @($restores | Where-Object {
+            -not (Has-Option $_ '--runtime' 'win-arm64') -or $_.Arguments -notcontains '-p:Platform=Arm64' -or
+            [System.IO.Path]::GetFileNameWithoutExtension($_.Arguments[1]) -notin $portable
+        }).Count -eq 0 -and @($suites | Where-Object { $_.Arguments -notcontains '--no-restore' }).Count -eq 0) "$product restores only the requested test projects when skipping the initial build"
     }
 
     foreach ($runtime in @('win-x64', 'win-arm64')) {
@@ -299,6 +334,27 @@ try {
     Check ($result.Error -eq '' -and $build.Count -eq 1 -and $build[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
         $build[0].Arguments -contains '-p:Platform=Any CPU' -and $suites.Count -eq 5 -and
         @($suites | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Platform=AnyCPU' }).Count -eq 0) 'host verification builds the Any CPU solution and runs all five projects without a RID'
+    Check ($result.Calls.Name -notcontains 'restore' -and @($result.Calls | Where-Object {
+        $_.Arguments -contains '--no-restore'
+    }).Count -eq 0) 'direct verification keeps implicit restore by default'
+
+    $result = Invoke-Scenario 'Verify.ps1' @{ Restore = $true }
+    $restores = @($result.Calls | Where-Object Name -eq 'restore')
+    $work = @($result.Calls | Where-Object { $_.Arguments[0] -in @('build', 'test') })
+    Check ($result.Error -eq '' -and $restores.Count -eq 1 -and $restores[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
+        $restores[0].Arguments -contains '-p:Platform=Any CPU' -and $work.Count -eq 6 -and
+        @($work | Where-Object { $_.Arguments -notcontains '--no-restore' }).Count -eq 0) 'host verification reuses one solution restore for the build and all tests'
+
+    $result = Invoke-Scenario 'Verify.ps1' @{ Application = 'FileScope'; Restore = $true; Configuration = 'Debug' }
+    $restores = @($result.Calls | Where-Object Name -eq 'restore')
+    $targets = @($restores | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Arguments[1]) })
+    Check ($result.Error -eq '' -and ($targets -join ',') -eq 'FileScope.App,FileScope.Core.Tests,FileScope.Presentation.Tests,FileScope.Ui.Tests' -and
+        @($restores | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Configuration=Debug' }).Count -eq 0) 'app verification restores the app and its selected host tests'
+
+    $result = Invoke-Scenario 'Verify.ps1' @{ Restore = $true; SkipBuild = $true; Runtime = 'win-x64' } 'restore'
+    Check ($result.Error -like '*Restore*exit 23*' -and $result.LocationRestored -and
+        $result.Calls[-1].Name -eq 'restore' -and (Has-Option $result.Calls[-1] '--runtime' 'win-x64') -and
+        -not $result.Log.Contains('[SUCCESS]')) 'a failed test project restore prevents the test run'
 
     $result = Invoke-Scenario 'Verify.ps1' @{ SkipBuild = $true; SkipUi = $true }
     Check ($result.Error -eq '' -and @($result.Calls | Where-Object { $_.Name -in @('FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'DuplicateFinder.Tests') }).Count -eq 3 -and
