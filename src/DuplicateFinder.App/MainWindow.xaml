@@ -102,8 +102,8 @@
 
     <Grid x:Name="FiltersPanel" Grid.Row="1" Margin="0,0,0,10">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" /><ColumnDefinition Width="2*" MaxWidth="406" />
-        <ColumnDefinition Width="1.5*" MaxWidth="280" /><ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="5*" /><ColumnDefinition Width="6*" MaxWidth="406" />
+        <ColumnDefinition Width="4*" MaxWidth="280" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,12,0">
         <TextBlock Text="{loc:Loc Filter}" Style="{StaticResource FieldLabel}" />

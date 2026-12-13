@@ -244,7 +244,13 @@ public partial class MainWindow : Window
                 CancelCommand.Execute(null);
                 break;
             case Key.Space when _job == null && Keyboard.Modifiers == ModifierKeys.None
-                && Keyboard.FocusedElement is DataGridCell { DataContext: ResultRow row }:
+                && Keyboard.FocusedElement is DataGridCell { DataContext: ResultRow row } cell:
+                // Clearing the last mark removes the focused cell before Space is released.
+                if (_model.SelectedKind == ResultKind.MarkedGroups && row.Marked && row.Group?.MarkedCount == 1
+                    && !Behaviors.GroupKeyboardNavigation.FocusAdjacentHeader(Files, cell))
+                {
+                    KindBox.Focus();
+                }
                 row.Marked = !row.Marked;
                 break;
             default:

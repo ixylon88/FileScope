@@ -51,6 +51,17 @@ internal static class GroupKeyboardNavigation
         e.Handled = !down && target.IsExpanded ? FocusRow(grid, adjacent.Items[^1]) : FocusHeader(target);
     }
 
+    internal static bool FocusAdjacentHeader(DataGrid grid, DataGridCell cell)
+    {
+        var groups = grid.Items.Groups;
+        if (groups.Count < 2 || Ancestor<Expander>(cell)?.DataContext is not CollectionViewGroup current) return false;
+
+        var index = groups.IndexOf(current);
+        if (index < 0) return false;
+        var neighbor = index + 1 < groups.Count ? index + 1 : index - 1;
+        return FindExpander(grid, (CollectionViewGroup)groups[neighbor]) is { } target && FocusHeader(target);
+    }
+
     private static Expander? FindExpander(DataGrid grid, CollectionViewGroup group)
     {
         var container = grid.ItemContainerGenerator.ContainerFromItem(group) as GroupItem;

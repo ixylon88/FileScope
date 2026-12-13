@@ -1,6 +1,7 @@
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -123,6 +124,8 @@ public sealed partial class WindowTests
         PressKey(Key.Space);
         DrainLayout();
         Assert.AreEqual(0, grid.Items.Count);
+        Assert.IsFalse(marked.Marked);
+        Assert.AreSame(window.FindName("KindBox"), Keyboard.FocusedElement);
         marked.Marked = true;
         ExpandResults(window);
         var box = VisualChildren<CheckBox>(grid).Single(control => control.DataContext == marked);
@@ -131,6 +134,42 @@ public sealed partial class WindowTests
         DrainLayout();
         Assert.AreEqual(0, grid.Items.Count);
         Assert.AreEqual(0, model.MarkedCount);
+    });
+
+    [TestMethod]
+    public Task SpaceMovesFocusToANeighborOnlyWhenTheCheckedGroupDisappears() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace(Enumerable.Range(1, 3).SelectMany(i => new[]
+        {
+            Copy($@"C:\a\{i}.bin", i, 10), Copy($@"C:\b\{i}.bin", i, 1)
+        }));
+        foreach (var row in model.Rows) row.Marked = row.File.Root.Priority == 1;
+        model.Rows[4].Marked = true;
+        model.SelectedKind = ResultKind.MarkedGroups;
+        var grid = ExpandResults(ShowResults(model, new ThemeService(app)));
+        var middle = grid.Items.Groups[1];
+
+        // Groups are displayed in descending order. Group 3 initially has both copies checked.
+        var cell = Uncheck(model.Rows[4]);
+        Assert.AreSame(cell, Keyboard.FocusedElement);
+        Assert.HasCount(3, grid.Items.Groups);
+        Uncheck(model.Rows[5]);
+        Assert.AreSame(middle, Assert.IsInstanceOfType<ToggleButton>(Keyboard.FocusedElement).DataContext);
+        Uncheck(model.Rows[1]);
+        Assert.AreSame(middle, Assert.IsInstanceOfType<ToggleButton>(Keyboard.FocusedElement).DataContext);
+        Assert.AreSame(middle, grid.Items.Groups.Single());
+        Assert.AreSame(model.Rows[3].File, model.Manual().Single().File);
+
+        DataGridCell Uncheck(ResultRow row)
+        {
+            var target = VisualChildren<DataGridCell>(grid).Single(c => c.Column == grid.Columns[1] && c.DataContext == row);
+            Assert.IsTrue(target.Focus());
+            PressKey(Key.Space);
+            DrainLayout();
+            Assert.IsFalse(row.Marked);
+            return target;
+        }
     });
 
     [TestMethod]
