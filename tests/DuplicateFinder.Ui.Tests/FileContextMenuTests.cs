@@ -253,7 +253,7 @@ public sealed partial class WindowTests
 
             // Keep only the unchecked file visible. The hidden file's mark still belongs to both recycle commands.
             menu.IsOpen = false;
-            ((TextBox)window.FindName("FilterBox")).Text = "copy";
+            window.FilterField.Editor.Text = "copy";
             WpfTestHost.PumpUntil(() => !model.IsFiltering);
             ExpandResults(window);
             OpenOn(model.Rows[1]);

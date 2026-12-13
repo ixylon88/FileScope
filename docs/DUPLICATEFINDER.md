@@ -61,9 +61,18 @@ The main window, Options, About and Keyboard shortcuts remember their normal siz
 
 After a 200 ms pause in typing, DuplicateFinder filters results in the background. Further input cancels the active search. **Clean up** becomes available again once the latest results appear. Search finds checksums in unseparated hex and in the selected display format. Partial values work. Base64 and Base64url matches are case-sensitive.
 
+A funnel and an accent outline remain visible while a text filter is active. Choose which rows to show next to **Filter**. In a narrow window, open the arrow next to **Matches** or **Groups** for the same choices.
+
+- **Matches only** shows files that meet all active filters at once. This is the default on first use.
+- **Whole groups** also shows the other copies in a confirmed duplicate group when one file matches. A small arrow before the file name identifies these comparison copies. The same file must match the query, signature status and result type. Single files are always evaluated individually.
+
+The choice also applies to **All files** and **Diagnostics**. It survives changes to the result type, filter resets and restarts. No new scan is needed.
+
+For example, suppose `Gruppe.txt` exists in Archiv, Backup and Downloads. Only the Downloads copy is checked. In the view for groups with checked files, searching for `Archiv\Gruppe.txt` with **Matches only** shows the Archiv copy and reports one check outside the view. **Whole groups** shows all three copies with the original check in Downloads.
+
 The **Diagnostics** filter includes files with catalog status `1D` (incomplete lookup). A completed lookup without a match (`1C`) is a regular result. If Windows or .NET reports a missing file or path, DuplicateFinder displays the reason in the application language. Other technical messages may use the provider's language.
 
-**Reset filters** clears the search and resets the result and signature filters to All. Checked files and scan size limits stay unchanged. **Signature status** can cover the primary embedded signature, catalog matches or both. The catalog column shows a colored badge for each distinct code. If a file has `12` and `17`, either code finds it. **Only displayed files** in the cleanup dialog respects the current signature filter. [Combined filters, hexadecimal codes and colors](../README.md#filter-by-signature-status)
+**Reset filters** clears the search and resets the result and signature filters to All. Checked files and scan size limits stay unchanged. **Signature status** can cover the primary embedded signature, catalog matches or both. The catalog column shows a colored badge for each distinct code. If a file has `12` and `17`, either code finds it. [Combined filters, hexadecimal codes and colors](../README.md#filter-by-signature-status)
 
 **About DuplicateFinder** shows the DF icon, running version, an explanation of duplicate detection and the full MIT license. The repository link opens the joint project. [Source PNG for the DF icon](DuplicateFinder.png)
 
@@ -73,8 +82,8 @@ In the middle of the menu, **Expand all** and **Collapse all** affect every dupl
 
 Two more views use the last scan directly. Switching views preserves checkboxes and expansion states.
 
-- **Duplicate groups with different priorities** shows groups containing at least two priorities. With 10, 10 and 1, all three copies appear initially. Text and signature filters narrow the visible rows further. Moving the copy with priority 1 hides this group from the view. Both copies with priority 10 remain under **Duplicate groups**.
-- **Duplicate groups with checked files** shows every group with at least one check, including all unchecked copies for comparison. The entire group stays visible if any one copy matches both the text and signature filters. Clearing the final check hides the group. The status bar counts checks outside this view. **Move to Recycle Bin** still includes every checked file, including single files and hidden results.
+- **Duplicate groups with different priorities** shows groups containing at least two priorities. With 10, 10 and 1, all three copies appear initially. Moving the copy with priority 1 hides this group from the view. Both copies with priority 10 remain under **Duplicate groups**.
+- **Duplicate groups with checked files** includes any group with at least one check, even when the checked copy itself does not match the search. Clearing the final check hides the group. The status bar counts checks outside this view. **Move to Recycle Bin** still includes every checked file, including single files and hidden results.
 
 Copies within a group appear in descending priority order. The table and details show **Date modified** in UTC to the second, such as `17:42:00 UTC`. With exactly one row selected, the **Selected file · full details / copy** header shows its full path. Only when you expand the details does DuplicateFinder check in the background for additional hard links to a single file with a known ID. A successful check lasts for the current scan. After a temporary read error, expanding again retries the check. You can select text such as a checksum or catalog path and copy it with **Ctrl+C**.
 
@@ -118,7 +127,7 @@ You can change the rule even after a scan. DuplicateFinder remembers your choice
 
 | Dialog choice | Which files are considered? |
 | --- | --- |
-| **Only displayed files** | All matches for the current table filter, including rows off screen and in collapsed groups. |
+| **Only displayed files** | All rows in the filtered view, including additional comparison copies, rows off screen and rows in collapsed groups. The dialog shows the number of comparison copies. |
 | **All scanned files** | All files in this scan, including rows hidden by the table filter. |
 
 Both scopes use the same retention policy. DuplicateFinder finds the highest priority among all copies that match under the selected rule. Every copy with that priority stays in place, even when several tie or a filter hides them. Cleanup starts at the lowest priority and requires no checked rows.

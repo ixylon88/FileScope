@@ -501,4 +501,22 @@
   <data name="CleanupExample" xml:space="preserve">
     <value>The archive and Downloads each contain the same PDF. Only the downloaded copy has a stream recording its origin. With “All streams”, both copies stay. With “Main stream only”, they match. If the archive has higher priority, DuplicateFinder proposes moving the download to the Recycle Bin. If both folders have the same priority, both copies stay.</value>
   </data>
+  <data name="OnlyMatches" xml:space="preserve">
+    <value>Matches only</value>
+  </data>
+  <data name="WholeGroups" xml:space="preserve">
+    <value>Whole groups</value>
+  </data>
+  <data name="ShortMatches" xml:space="preserve">
+    <value>Matches</value>
+  </data>
+  <data name="ShortGroups" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="ComparisonCopy" xml:space="preserve">
+    <value>Shown for comparison. This copy does not match all active filters.</value>
+  </data>
+  <data name="ComparisonCopiesHint" xml:space="preserve">
+    <value>The view includes {0:N0} additional copies for comparison. These are also eligible for cleanup under the selected rule.</value>
+  </data>
 </root>

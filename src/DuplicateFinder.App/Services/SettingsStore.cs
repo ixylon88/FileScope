@@ -17,6 +17,7 @@ public sealed record Preferences
     public bool PathAutoWidth { get; init; } = true;
     public bool CloseCandidateOverviewAfterScan { get; init; } = true;
     public CleanupRule CleanupRule { get; init; } = CleanupRule.AllStreams;
+    public bool ShowWholeGroups { get; init; }
     public string? FileScopePath { get; init; }
     public WindowPreferences? MainWindow { get; init; }
     public WindowPreferences? OptionsWindow { get; init; }

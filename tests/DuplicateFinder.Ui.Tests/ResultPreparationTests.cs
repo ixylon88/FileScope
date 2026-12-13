@@ -27,7 +27,7 @@ public sealed partial class WindowTests
         model.Replace([first, FileAt("show-second.bin", 1)]);
         model.Rows[1].Marked = true;
         var window = ShowResults(model, new ThemeService(app));
-        var editor = (TextBox)window.FindName("FilterBox");
+        var editor = window.FilterField.Editor;
         var updates = new List<string>();
         ((INotifyCollectionChanged)model.View).CollectionChanged += (_, e) =>
         {

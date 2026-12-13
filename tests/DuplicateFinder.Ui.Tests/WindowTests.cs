@@ -55,13 +55,20 @@ public sealed partial class WindowTests
         model.Replace([online, offline]);
         model.Rows[0].Marked = true;
         var window = ShowResults(model, new ThemeService(app));
-        var text = (TextBox)window.FindName("FilterBox");
+        var text = window.FilterField.Editor;
         var kind = (ComboBox)window.FindName("KindBox");
         var signature = (ComboBox)window.FindName("SignatureBox");
         var reset = (Button)window.FindName("ResetFiltersButton");
 
+        ResultFilterChecks.Check(window, false);
+        text.Text = "   ";
+        ResultFilterChecks.Check(window, false);
+        text.Focus();
         text.Text = " Alpha ";
+        ResultFilterChecks.Check(window, true);
+        kind.Focus();
         kind.SelectedValue = ResultKind.Duplicates;
+        ResultFilterChecks.Check(window, true);
         Assert.AreEqual(" Alpha ", model.SearchText);
         Assert.AreEqual(ResultKind.Duplicates, model.SelectedKind);
         signature.SelectedValue = SignatureFilter.Exact(SignatureGroup.From(SignatureStatus.Valid, RevocationMode.OfflineCache)!.Value);
@@ -81,6 +88,7 @@ public sealed partial class WindowTests
 
         Assert.AreEqual(1, resets, "Resetting the three filters refreshes the grouped view once.");
         Assert.AreEqual("", text.Text);
+        ResultFilterChecks.Check(window, false);
         Assert.AreEqual(ResultKind.AllFiles, kind.SelectedValue);
         Assert.AreEqual(SignatureFilter.All, signature.SelectedValue);
         Assert.HasCount(2, model.View.Cast<ResultRow>().ToArray());

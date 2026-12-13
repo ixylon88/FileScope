@@ -100,6 +100,7 @@ public partial class MainWindow : Window
 
     private void InitializeResultsView()
     {
+        _model.ShowWholeGroups = _preferences.ShowWholeGroups;
         DataContext = _model;
         ShowCleanupRule();
         MainStreamOnly.Checked += CleanupRuleChanged;
@@ -116,6 +117,11 @@ public partial class MainWindow : Window
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ResultsViewModel.ShowWholeGroups))
+        {
+            var wholeGroups = _model.ShowWholeGroups;
+            SavePreference(current => current with { ShowWholeGroups = wholeGroups });
+        }
         if (e.PropertyName == nameof(ResultsViewModel.IsFiltering)) CleanCommand.NotifyCanExecuteChanged();
         if (e.PropertyName == nameof(ResultsViewModel.MarkedCount)) UpdateButtons();
         if (_job is null && e.PropertyName is nameof(ResultsViewModel.MarkedCount) or nameof(ResultsViewModel.VisibleCount))
@@ -149,6 +155,7 @@ public partial class MainWindow : Window
             FileScopeMenuIcon = null;
         }
         _preferences = next;
+        _model.ShowWholeGroups = next.ShowWholeGroups;
         ShowCleanupRule();
         if (_candidateWindow != null) _candidateWindow.AutoClose.IsChecked = next.CloseCandidateOverviewAfterScan;
         _ = RefreshFileScopeMenuIconAsync();
@@ -237,8 +244,8 @@ public partial class MainWindow : Window
                 ScanCommand.Execute(null);
                 break;
             case Key.F when Keyboard.Modifiers == ModifierKeys.Control:
-                FilterBox.Focus();
-                FilterBox.SelectAll();
+                FilterField.Editor.Focus();
+                FilterField.Editor.SelectAll();
                 break;
             case Key.Escape when CancelCommand.CanExecute(null):
                 CancelCommand.Execute(null);
@@ -262,14 +269,14 @@ public partial class MainWindow : Window
     private void OpenAbout()
     {
         var dialog = WindowPlacement.RememberDialogSize(AboutWindow.Create(height: 750),
-            _preferences.AboutWindow, value => SavePlacement(current => current with { AboutWindow = value }));
+            _preferences.AboutWindow, value => SavePreference(current => current with { AboutWindow = value }));
 
         ShowOwnedDialog(dialog);
     }
 
     private ShortcutsDialog CreateShortcutsDialog() =>
         WindowPlacement.RememberDialogSize(ShortcutsWindow.Create(height: 810),
-            _preferences.ShortcutsWindow, value => SavePlacement(current => current with { ShortcutsWindow = value }));
+            _preferences.ShortcutsWindow, value => SavePreference(current => current with { ShortcutsWindow = value }));
 
     private async Task OpenOptionsAsync()
     {
@@ -300,7 +307,7 @@ public partial class MainWindow : Window
         {
             ApplyAppearance(_preferences);
             if (dialog.ChangedPlacement is { } placement)
-                SavePlacement(current => current with { OptionsWindow = placement });
+                SavePreference(current => current with { OptionsWindow = placement });
             return;
         }
 
@@ -325,9 +332,10 @@ public partial class MainWindow : Window
         Summary();
     }
 
-    private void SavePlacement(Func<Preferences, Preferences> change) => _ = _writes.EnqueueAsync(async () =>
+    private void SavePreference(Func<Preferences, Preferences> change) => _ = _writes.EnqueueAsync(async () =>
     {
         var next = change(_preferences);
+        if (next == _preferences) return true;
         if (!await TrySaveAsync(_preferences, next)) return false;
         _preferences = next;
         return true;
@@ -445,7 +453,7 @@ public partial class MainWindow : Window
     private async Task ChooseScopeAsync(object? parameter)
     {
         var (filtered, all) = _model.CreateCleanupPlans(SelectedRule);
-        var dialog = new ScopeWindow(filtered, all) { Owner = this };
+        var dialog = new ScopeWindow(filtered, all, _model.ComparisonCount) { Owner = this };
         if (dialog.ShowDialog() == true) await RecycleAsync((dialog.Filtered ? filtered : all).Items);
     }
 

@@ -23,6 +23,8 @@ Run both apps with standard user privileges. Windows can block drag and drop fro
 
 Both apps read files for analysis without running them. You can filter, sort and copy results before deciding whether to move any files. Each app saves its own settings, including language, theme and window size.
 
+A colored outline and a funnel beside the search label indicate an active text filter, even after you return to the table. Clear the text to keep the other filters, or choose **Reset filters** to clear all three.
+
 ### File Explorer integration
 
 Under **Options → Settings → Context menu**, register either or both apps for your Windows account. If you move an app, choose **Use this copy for Explorer** in the new location and click **Save**. On Windows 11, look under **Show more options**. Each command opens the selected files and folders in a new window.
@@ -369,13 +371,13 @@ The table lists the number of test cases in each project.
 | `FileScope.Presentation.Tests` | 62 |
 | `FileScope.Ui.Tests` | 67 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 92 |
+| `DuplicateFinder.Ui.Tests` | 95 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **137 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **414 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **417**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **417 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **420**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

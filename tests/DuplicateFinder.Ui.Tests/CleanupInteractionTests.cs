@@ -70,6 +70,13 @@ public sealed partial class WindowTests
         main.IsChecked = true;
         Assert.IsFalse(all.IsChecked);
         CheckPreview(CleanupRule.MainStreamOnly, 1, 2);
+        model.ShowWholeGroups = true;
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
+        Assert.AreEqual(2, model.ComparisonCount);
+        CheckPreview(CleanupRule.MainStreamOnly, 2, 2);
+        all.IsChecked = true;
+        CheckPreview(CleanupRule.AllStreams, 1, 1);
+        main.IsChecked = true;
         Assert.AreSame(initial, model.Rows[2]);
         WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
         Assert.AreEqual(CleanupRule.MainStreamOnly, Store.Load().CleanupRule);
@@ -90,6 +97,9 @@ public sealed partial class WindowTests
                 Assert.AreEqual(rule == CleanupRule.MainStreamOnly, ((TextBlock)scope.FindName("StreamWarning")).IsVisible);
                 Assert.AreEqual(strings.Format("Counts", filtered, filtered == 0 ? 0 : 1), ((TextBlock)scope.FindName("VisibleCount")).Text);
                 Assert.AreEqual(strings.Format("Counts", total, 1), ((TextBlock)scope.FindName("AllCount")).Text);
+                var comparison = (TextBlock)scope.FindName("ComparisonHint");
+                Assert.AreEqual(model.ShowWholeGroups, comparison.IsVisible);
+                if (model.ShowWholeGroups) Assert.AreEqual(strings.Format("ComparisonCopiesHint", 2), comparison.Text);
             }, () => clean.Command.Execute(null));
             Assert.IsTrue(seen);
         }

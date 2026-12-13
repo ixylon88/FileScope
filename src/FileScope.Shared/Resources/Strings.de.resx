@@ -536,4 +536,7 @@
   <data name="HelpTitle" xml:space="preserve">
     <value>Hilfe</value>
   </data>
+  <data name="ActiveTextFilter" xml:space="preserve">
+    <value>Textfilter aktiv</value>
+  </data>
 </root>

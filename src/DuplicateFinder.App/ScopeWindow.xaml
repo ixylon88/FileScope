@@ -8,6 +8,7 @@
     <TextBlock x:Name="StreamWarning" Text="{loc:Loc MainStreamWarning}" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <RadioButton x:Name="VisibleFiles" Content="{loc:Loc Visible}" Margin="0,15,0,2" Checked="ChoiceChanged" Unchecked="ChoiceChanged"/>
     <TextBlock x:Name="VisibleCount" Margin="27,0,0,3"/>
+    <TextBlock x:Name="ComparisonHint" Margin="27,0,0,3" TextWrapping="Wrap"/>
     <TextBlock Text="{loc:Loc VisibleHint}" Margin="27,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>
     <RadioButton x:Name="AllFiles" Content="{loc:Loc AllScanned}" Checked="ChoiceChanged" Unchecked="ChoiceChanged"/>
     <TextBlock x:Name="AllCount" Margin="27,2,0,10"/>

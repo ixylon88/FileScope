@@ -501,4 +501,22 @@
   <data name="CleanupExample" xml:space="preserve">
     <value>Im Archiv und im Downloadordner liegt dieselbe PDF-Datei. Nur die Download-Kopie hat einen zusätzlichen Herkunftshinweis. Mit „Alle Datenströme“ bleiben beide Kopien erhalten. Mit „Nur Hauptdatenstrom“ gelten sie als gleich. Hat das Archiv die höhere Priorität, schlägt DuplicateFinder die Download-Kopie für den Papierkorb vor. Bei gleicher Priorität bleiben beide Kopien erhalten.</value>
   </data>
+  <data name="OnlyMatches" xml:space="preserve">
+    <value>Nur Treffer</value>
+  </data>
+  <data name="WholeGroups" xml:space="preserve">
+    <value>Ganze Gruppen</value>
+  </data>
+  <data name="ShortMatches" xml:space="preserve">
+    <value>Treffer</value>
+  </data>
+  <data name="ShortGroups" xml:space="preserve">
+    <value>Gruppen</value>
+  </data>
+  <data name="ComparisonCopy" xml:space="preserve">
+    <value>Zum Vergleich eingeblendet. Diese Kopie erfüllt nicht alle aktiven Filter.</value>
+  </data>
+  <data name="ComparisonCopiesHint" xml:space="preserve">
+    <value>Die Ansicht enthält {0:N0} zusätzlich eingeblendete Vergleichskopien. Auch sie kommen je nach gewählter Regel für die Bereinigung infrage.</value>
+  </data>
 </root>

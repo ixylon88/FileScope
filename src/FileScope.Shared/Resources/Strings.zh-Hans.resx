@@ -536,4 +536,7 @@
   <data name="HelpTitle" xml:space="preserve">
     <value>帮助</value>
   </data>
+  <data name="ActiveTextFilter" xml:space="preserve">
+    <value>文本筛选已启用</value>
+  </data>
 </root>

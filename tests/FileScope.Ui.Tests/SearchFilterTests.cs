@@ -27,6 +27,8 @@ public sealed partial class UiTests
             var panel = (Grid)window.FindName("FiltersPanel");
             var editor = VisualTreeQueries.VisualChildren<TextBox>(panel).Single(box =>
                 box.GetBindingExpression(TextBox.TextProperty)?.ParentBinding.Path.Path == nameof(vm.SearchText));
+            ResultFilterChecks.Check(window, false);
+            var width = editor.ActualWidth;
             var resets = 0;
             ((INotifyCollectionChanged)vm.RowsView).CollectionChanged += (_, e) =>
             {
@@ -36,11 +38,14 @@ public sealed partial class UiTests
             editor.Text = "filter";
             editor.Text = "  filter-needle  ";
             Assert.AreEqual("  filter-needle  ", vm.SearchText);
+            ResultFilterChecks.Check(window, true);
             Assert.AreEqual(0, resets);
             PumpUntil(() => !vm.IsFiltering);
             Assert.AreEqual(1, resets);
             Assert.AreEqual(1, vm.RowsView.Count);
             Assert.AreEqual(match, ((FileRowViewModel)vm.RowsView.GetItemAt(0)).FullPath);
+            ResultFilterChecks.Check(window, true);
+            Assert.AreEqual(width, editor.ActualWidth, 1d);
 
             editor.Text = "filter-needle";
             PumpUntil(() => vm.SearchText == "filter-needle");
@@ -48,12 +53,17 @@ public sealed partial class UiTests
             Assert.AreEqual(1, resets);
 
             editor.Text = "  ";
+            ResultFilterChecks.Check(window, false);
             PumpUntil(() => vm.SearchText == "  " && vm.RowsView.Count == 2);
             Assert.AreEqual(2, resets);
             editor.Text = "filter-needle";
             PumpUntil(() => vm.RowsView.Count == 1);
             vm.ResetFiltersCommand.Execute(null);
             PumpUntil(() => editor.Text.Length == 0 && vm.RowsView.Count == 2);
+            ResultFilterChecks.Check(window, false);
+            editor.Text = "no-such-result";
+            PumpUntil(() => !vm.IsFiltering && vm.ShowNoMatches);
+            ResultFilterChecks.Check(window, true);
         }
         finally { window.Close(); }
     });

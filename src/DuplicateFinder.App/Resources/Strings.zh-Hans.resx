@@ -501,4 +501,22 @@
   <data name="CleanupExample" xml:space="preserve">
     <value>存档和下载文件夹中各有一份相同的 PDF，只有下载的副本带有记录来源的备用数据流。选择“所有数据流”时，两份都保留。选择“仅主数据流”时，两份视为相同。如果存档文件夹优先级更高，DuplicateFinder 会建议将下载的副本移到回收站。如果优先级相同，两份都保留。</value>
   </data>
+  <data name="OnlyMatches" xml:space="preserve">
+    <value>仅匹配项</value>
+  </data>
+  <data name="WholeGroups" xml:space="preserve">
+    <value>整个组</value>
+  </data>
+  <data name="ShortMatches" xml:space="preserve">
+    <value>匹配项</value>
+  </data>
+  <data name="ShortGroups" xml:space="preserve">
+    <value>组</value>
+  </data>
+  <data name="ComparisonCopy" xml:space="preserve">
+    <value>此副本不符合所有筛选条件，显示它是为了便于比较。</value>
+  </data>
+  <data name="ComparisonCopiesHint" xml:space="preserve">
+    <value>当前视图还显示了 {0:N0} 个用于比较的副本。所选清理规则也适用于这些副本。</value>
+  </data>
 </root>

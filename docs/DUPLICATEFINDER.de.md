@@ -61,9 +61,18 @@ Hauptfenster, Optionen, Über und Tastenkürzel merken sich ihre normale Größe
 
 Nach 200 ms Eingabepause filtert DuplicateFinder die Ergebnisliste im Hintergrund. Eine weitere Eingabe verwirft die laufende Suche. Sobald die aktuellen Treffer sichtbar sind, steht **Bereinigen** wieder zur Verfügung. Das Suchfeld findet Datei-Prüfsummen sowohl als Hex-Wert ohne Trennzeichen als auch in der gewählten Darstellung. Teilwerte genügen. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung.
 
+Ein Trichter und ein Rahmen in Akzentfarbe bleiben sichtbar, solange ein Textfilter aktiv ist. Rechts neben **Filter** legst du fest, welche Zeilen DuplicateFinder zeigt. Bei wenig Platz öffnet der Pfeil neben **Treffer** oder **Gruppen** dieselbe Auswahl.
+
+- **Nur Treffer** zeigt nur Dateien, die alle aktiven Filter zugleich erfüllen. Das ist die Voreinstellung beim ersten Start.
+- **Ganze Gruppen** zeigt bei einem Treffer auch die übrigen Kopien der bestätigten Duplikatgruppe. Ein kleiner Pfeil vor dem Dateinamen kennzeichnet diese Vergleichskopien. Dieselbe Datei muss zu Suchtext, Signaturstatus und Ergebnisart passen. Einzeldateien bleiben unabhängig voneinander.
+
+Die Wahl gilt auch für **Alle Dateien** und **Diagnose**. Sie bleibt beim Wechsel der Ergebnisart, beim Zurücksetzen der Filter und nach einem Neustart erhalten. Ein neuer Suchlauf ist nicht nötig.
+
+Beispiel mit drei Kopien von `Gruppe.txt` in Archiv, Backup und Downloads. Nur die Kopie in Downloads ist angekreuzt. In der Ansicht für Gruppen mit Häkchen zeigt die Suche nach `Archiv\Gruppe.txt` bei **Nur Treffer** die Archivkopie und meldet ein Häkchen außerhalb der Ansicht. **Ganze Gruppen** zeigt alle drei Kopien mit dem bisherigen Häkchen in Downloads.
+
 Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` (Katalogsuche unvollständig). Eine abgeschlossene Suche ohne Treffer (`1C`) gilt als reguläres Ergebnis. Meldet Windows oder .NET eine fehlende Datei oder einen fehlenden Pfad, zeigt DuplicateFinder den Grund in der gewählten App-Sprache an. Andere technische Meldungen können in der Sprache des Anbieters erscheinen.
 
-**Filter zurücksetzen** leert die Textsuche und setzt Ergebnisart und Signaturfilter auf „Alle“. Die Häkchen an Dateien und die Größenbegrenzung für den Suchlauf bleiben erhalten. Im Dropdown **Signaturstatus** lassen sich die primäre eingebettete Signatur, Katalogtreffer oder beide Quellen auswerten. Die Katalogspalte zeigt für jeden unterschiedlichen Code ein farbiges Badge. Stehen dort etwa `12` und `17`, finden beide Einzelcodes die Datei. Beim Bereinigen mit „Nur angezeigte Dateien“ gilt auch der gewählte Signaturfilter. [Sammelfilter, Hexcodes und Farben](../LIESMICH.md#signaturstatus-filtern)
+**Filter zurücksetzen** leert die Textsuche und setzt Ergebnisart und Signaturfilter auf „Alle“. Die Häkchen an Dateien und die Größenbegrenzung für den Suchlauf bleiben erhalten. Im Dropdown **Signaturstatus** lassen sich die primäre eingebettete Signatur, Katalogtreffer oder beide Quellen auswerten. Die Katalogspalte zeigt für jeden unterschiedlichen Code ein farbiges Badge. Stehen dort etwa `12` und `17`, finden beide Einzelcodes die Datei. [Sammelfilter, Hexcodes und Farben](../LIESMICH.md#signaturstatus-filtern)
 
 **Über DuplicateFinder** zeigt das DF-Symbol, die laufende Version, den Ablauf der Duplikatsuche und den vollständigen MIT-Lizenztext. Der Repository-Link führt zum gemeinsamen Projekt. [PNG-Vorlage des DF-Symbols](DuplicateFinder.png)
 
@@ -73,8 +82,8 @@ In der Mitte des Menüs öffnen oder schließen **Alle aufklappen** und **Alle z
 
 Zwei weitere Ansichten arbeiten direkt auf dem letzten Suchergebnis. Beim Umschalten bleiben Häkchen und Aufklappzustände erhalten.
 
-- **Duplikatgruppen mit unterschiedlichen Prioritäten** zeigt Gruppen mit mindestens zwei verschiedenen Prioritäten. Bei 10, 10, 1 erscheinen zunächst alle drei Kopien. Text- und Signaturfilter grenzen die sichtbaren Zeilen weiter ein. Nach dem Verschieben der 1 verschwindet die Gruppe aus dieser Ansicht. Unter **Duplikatgruppen** sind beide 10er weiterhin verfügbar.
-- **Duplikatgruppen mit angekreuzten Dateien** zeigt jede Gruppe mit mindestens einem Häkchen samt allen Vergleichskopien. Es genügt, wenn eine Kopie die Text- und Signaturfilter erfüllt. Mit dem letzten Häkchen verschwindet die Gruppe aus dieser Ansicht. Die Statuszeile nennt die Zahl der ausgeblendeten Häkchen. **In den Papierkorb** berücksichtigt weiterhin alle angekreuzten Dateien, auch Einzeldateien und Treffer außerhalb der Ansicht.
+- **Duplikatgruppen mit unterschiedlichen Prioritäten** zeigt Gruppen mit mindestens zwei verschiedenen Prioritäten. Bei 10, 10, 1 erscheinen zunächst alle drei Kopien. Nach dem Verschieben der 1 verschwindet die Gruppe aus dieser Ansicht. Unter **Duplikatgruppen** sind beide 10er weiterhin verfügbar.
+- **Duplikatgruppen mit angekreuzten Dateien** berücksichtigt jede Gruppe mit mindestens einem Häkchen, auch wenn die angekreuzte Kopie selbst nicht zur Suche passt. Mit dem letzten Häkchen verschwindet die Gruppe aus dieser Ansicht. Die Statuszeile nennt die Zahl der ausgeblendeten Häkchen. **In den Papierkorb** berücksichtigt weiterhin alle angekreuzten Dateien, auch Einzeldateien und Treffer außerhalb der Ansicht.
 
 In der Gruppe stehen die Kopien nach absteigender Aufbewahrungspriorität. Tabelle und Dateidetails zeigen das **Änderungsdatum** in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. Ist genau eine Zeile ausgewählt, zeigt **Ausgewählte Datei · vollständige Details / Kopieren** ihren vollständigen Pfad. Erst beim Aufklappen prüft DuplicateFinder im Hintergrund, ob eine einzeln gefundene Datei mit bekannter Datei-ID weitere Hardlinks hat. Eine erfolgreiche Prüfung gilt für den ganzen Suchlauf. Scheitert der Lesezugriff vorübergehend, versucht es DuplicateFinder beim nächsten Aufklappen erneut. Im aufgeklappten Textfeld lassen sich beispielsweise eine Prüfsumme oder ein Katalogpfad markieren und mit **Strg+C** kopieren.
 
@@ -118,7 +127,7 @@ Die Regel lässt sich auch nach der Suche wechseln. DuplicateFinder merkt sich d
 
 | Wahl im Dialog | Welche Dateien kommen in Betracht? |
 | --- | --- |
-| **Nur angezeigte Dateien** | Alle Treffer des aktuellen Tabellenfilters, einschließlich der Zeilen außerhalb des Bildschirms und in zugeklappten Gruppen. |
+| **Nur angezeigte Dateien** | Alle Zeilen der gefilterten Ansicht, auch die zusätzlich eingeblendeten Vergleichskopien und Zeilen außerhalb des Bildschirms oder in zugeklappten Gruppen. Der Dialog nennt die Zahl der Vergleichskopien. |
 | **Alle gescannten Dateien** | Alle Dateien dieses Suchlaufs, einschließlich der vom Tabellenfilter ausgeblendeten Zeilen. |
 
 Für beide Optionen gelten dieselben Aufbewahrungsregeln. DuplicateFinder bestimmt die höchste Priorität jeweils unter allen Kopien, die nach der gewählten Regel gleich sind. Alle Kopien mit dieser Priorität bleiben erhalten, auch bei Gleichstand oder wenn der Filter sie ausblendet. Bereinigen beginnt bei der niedrigsten Priorität und erfordert keine angekreuzten Zeilen.
