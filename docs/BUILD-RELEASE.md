@@ -301,9 +301,12 @@ dadurch bleiben beide Ergebnisse verfügbar. Ein neuer Lauf desselben Branches
 oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 
 Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Die
-Entwicklungslinie für ungetaggte Builds beginnt bei `1.1`. MinVer vergibt
-eine Vorabversion mit Commit-Abstand. Ein Tag wie `v1.1.0-rc` liefert auf
-seinem Commit exakt die Produktversion `1.1.0-rc` für beide Programme.
+Versionsnummer für beide Programme stammt aus den erreichbaren Git-Tags.
+Auf einem getaggten Commit übernimmt MinVer die Version ohne das Präfix `v`,
+auch bei einem Release-Kandidaten wie `v1.1.0-rc`. Nach einem stabilen Release
+erhöht MinVer für die weitere Entwicklung automatisch die Minor-Version.
+So folgt auf `v1.1.0` die Reihe `1.2.0-alpha.0.<Commit-Abstand>`.
+Die CI weist flache Checkouts und die MinVer-Ersatzversion ohne Versions-Tag zurück.
 Vor dem Upload prüft die CI die Produkt- und Dateiversion der EXE und DLL
 jeder Paketvariante. Der Über-Dialog zeigt die vollständige Produktversion.
 
@@ -354,6 +357,11 @@ Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
    MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
    der passenden Architektur starten, Symbol, Splash und beide Designs prüfen,
    die Release Notes ergänzen und den Entwurf veröffentlichen.
+4. Nach einem stabilen Release `master` per Pull Request nach `dev` zurückführen.
+   **Create a merge commit** wählen. So bleibt der getaggte Commit auch von
+   `dev` aus erreichbar. Ein Squash würde diese Verbindung verlieren.
+   Mit `git tag --merged origin/dev --list 'v*'` nach dem Fetch prüfen, ob der
+   Release-Tag enthalten ist. Die Projektdateien bleiben beim Versionswechsel unverändert.
 
 Ein einfacher Tag wie `v1.1.0-rc` verweist direkt auf den Commit. Ein annotierter
 Tag wie `v1.1.0` hat ein eigenes Git-Objekt. Der Workflow löst deshalb vor dem
