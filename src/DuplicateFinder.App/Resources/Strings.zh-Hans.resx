@@ -142,7 +142,7 @@
     <value>筛选</value>
   </data>
   <data name="FilterHint" xml:space="preserve">
-    <value>路径、名称、SHA-256 或发布者</value>
+    <value>搜索完整路径、校验和、签名、发布者和诊断信息。将鼠标悬停在图标上可查看匹配内容。</value>
   </data>
   <data name="Name" xml:space="preserve">
     <value>名称</value>
@@ -518,5 +518,20 @@
   </data>
   <data name="ComparisonCopiesHint" xml:space="preserve">
     <value>当前视图还显示了 {0:N0} 个用于比较的副本。所选清理规则也适用于这些副本。</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>盾牌 — 主嵌入式签名的状态和代码、发布者、目录文件路径和目录发布者。</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>三角形 — 文件诊断信息、移入回收站的消息和目录搜索未完成的提示。</value>
+  </data>
+  <data name="SearchComparisonHelp" xml:space="preserve">
+    <value>箭头 — 在“整个组”模式下，组内另一个副本满足全部筛选条件。此副本仅用于比较。</value>
+  </data>
+  <data name="SearchCatalogPath" xml:space="preserve">
+    <value>目录文件路径</value>
+  </data>
+  <data name="SearchCatalogPublisher" xml:space="preserve">
+    <value>目录发布者</value>
   </data>
 </root>

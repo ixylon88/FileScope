@@ -68,11 +68,25 @@ internal static class ShortcutDialogChecks
         Assert.IsFalse(search.IsExpanded);
         CheckText("ResultSearchHeading", search.Header);
         search.IsExpanded = true;
-        var example = ((Panel)search.Content).Children.Cast<TextBlock>().Single();
+        var searchContent = ((Panel)search.Content).Children;
+        var example = (TextBlock)searchContent[0];
         CheckText("ResultSearchHelp", example.Text);
         Assert.Contains("test.txt", example.Text);
         Assert.Contains(@"test2\asdf.txt", example.Text);
         Assert.AreEqual(TextWrapping.Wrap, example.TextWrapping);
+        CheckText("SearchTooltipHelp", ((TextBlock)searchContent[1]).Text);
+        string[] fields = duplicateFinder
+            ? ["SearchPathHelp", "SearchHashHelp", "SearchSignatureHelp", "SearchDiagnosticHelp", "SearchComparisonHelp"]
+            : ["SearchPathHelp", "SearchHashHelp", "SearchSignatureHelp", "SearchCatalogHelp", "SearchPropertyHelp", "SearchDiagnosticHelp"];
+        var entries = searchContent.OfType<DockPanel>().ToArray();
+        Assert.HasCount(fields.Length, entries);
+        for (var i = 0; i < entries.Length; i++)
+        {
+            CheckText(fields[i], ((TextBlock)entries[i].Children[1]).Text);
+            var glyph = (System.Windows.Shapes.Path)entries[i].Children[0];
+            Assert.IsNotNull(glyph.Data);
+            Assert.IsNotNull(glyph.Stroke);
+        }
         search.IsExpanded = false;
 
         if (duplicateFinder)

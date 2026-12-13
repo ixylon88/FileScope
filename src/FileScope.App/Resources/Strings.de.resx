@@ -169,7 +169,7 @@
     <value>Dateien, Prüfsummen oder Zertifikate suchen</value>
   </data>
   <data name="SearchTip" xml:space="preserve">
-    <value>Textsuche in Pfaden, Hashwerten, Zertifikatsangaben und Diagnosemeldungen, ohne Beachtung der Groß-/Kleinschreibung.</value>
+    <value>Vollständige Pfade, Prüfsummen, Signaturen, Eigenschaften und Diagnosen durchsuchen. Zeige auf ein Symbol, um die Fundstelle zu sehen.</value>
   </data>
   <data name="StateFilterLabel" xml:space="preserve">
     <value>Analysestatus</value>
@@ -752,5 +752,17 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   </data>
   <data name="ClearBeforeOpeningFolder" xml:space="preserve">
     <value>leeren &amp; öffnen</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>Schild – ausgewählte eingebettete Signatur, Status und Code, Unterzeichner, Hashalgorithmus und Zeitstempel. Dazu Zertifikatsinhaber, Aussteller, Seriennummer, SHA-1- und SHA-256-Fingerabdruck, Gültigkeitsdaten, Signaturalgorithmus und Windows-Vertrauenscode.</value>
+  </data>
+  <data name="SearchCatalogHelp" xml:space="preserve">
+    <value>Schild – Katalogstatus und Codes, Registrierung, Katalogpfad, Mitgliedskennung, Herausgeber, Vertrauenscode und Katalogdiagnosen.</value>
+  </data>
+  <data name="SearchPropertyHelp" xml:space="preserve">
+    <value>Info – Größe, Änderungsdatum, Analysestatus, Dateibeschreibung, Sprache, Typ und Version, Produktname und -version, Hersteller, Originaldateiname, interner Name, Copyright, Marken, Kommentare, Architektur, PE-Format und .NET-Plattform.</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>Dreieck – Analysefehler und Diagnosen zu Dateien, Signaturen, Dateieigenschaften, PE-Kopf und unvollständiger Katalogsuche.</value>
   </data>
 </root>

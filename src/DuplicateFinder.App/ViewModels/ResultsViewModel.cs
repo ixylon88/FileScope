@@ -161,7 +161,7 @@ public sealed class ResultsViewModel : ObservableObject
         var affectedGroups = new HashSet<int>();
         var filterUsesDiagnostics = filter.Kind == ResultKind.Diagnostics || filter.Query.Length > 0;
         var visibilityChanged = false;
-        bool Matches(ResultRow row) => filter.Matches(row.ForSearch(), LocalizationService.Instance);
+        SearchHit? Find(ResultRow row) => filter.FindMatch(row.ForSearch(), LocalizationService.Instance);
         foreach (var outcome in result)
         {
             if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
@@ -180,11 +180,11 @@ public sealed class ResultsViewModel : ObservableObject
 
             if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
             var checkRow = filterUsesDiagnostics && !updateGroup;
-            var wasVisible = checkRow && Matches(row);
             row.RecycleFailure = outcome;
-            if (checkRow && wasVisible != Matches(row))
+            if (checkRow)
             {
-                _view.SetVisible(row, !wasVisible);
+                // A new diagnostic can change the tooltip even if the row stays visible.
+                _view.SetMatch(row, Find(row));
                 visibilityChanged = true;
             }
         }
@@ -192,7 +192,7 @@ public sealed class ResultsViewModel : ObservableObject
         if (moved.Count > 0)
         {
             _clearingMarks = true;
-            try { _table.Remove(moved, row => _view.SetVisible(row, false), row => _view.SetVisible(row, Matches(row))); }
+            try { _table.Remove(moved, row => _view.SetMatch(row, null), row => _view.SetMatch(row, Find(row))); }
             finally { _clearingMarks = false; }
         }
         foreach (var number in affectedGroups) RefreshGroup(number);
@@ -219,18 +219,16 @@ public sealed class ResultsViewModel : ObservableObject
     private void RefreshGroup(int number)
     {
         var members = _table.Members(number);
-        bool Matches(ResultRow row) => _displayFilter.Matches(row.ForSearch(), LocalizationService.Instance);
+        SearchHit? Find(ResultRow row) => _displayFilter.FindMatch(row.ForSearch(), LocalizationService.Instance);
         if (_displayFilter.IncludePeers)
         {
-            var hits = members.Where(Matches).ToHashSet();
-            foreach (var member in members)
-            {
-                _view.SetVisible(member, hits.Count > 0, hits.Count > 0 && !hits.Contains(member));
-            }
+            var hits = members.ToDictionary(row => row, Find);
+            var peer = hits.Values.Any(hit => hit != null) ? SearchHit.Comparison : null;
+            foreach (var (row, hit) in hits) _view.SetMatch(row, hit ?? peer);
         }
         else
         {
-            foreach (var member in members) _view.SetVisible(member, Matches(member));
+            foreach (var member in members) _view.SetMatch(member, Find(member));
         }
     }
 
@@ -371,10 +369,10 @@ public sealed class ResultsViewModel : ObservableObject
         internal ResultListView.Display Prepare(ResultRow.SearchEntry[] rows, LocalizationService strings, CancellationToken token)
         {
             var filter = this;
-            return ResultListView.Prepare(rows, entry => filter.Matches(entry, strings), IncludePeers, token);
+            return ResultListView.Prepare(rows, entry => filter.FindMatch(entry, strings), IncludePeers, token);
         }
 
-        internal bool Matches(ResultRow.SearchEntry entry, LocalizationService strings)
+        internal SearchHit? FindMatch(ResultRow.SearchEntry entry, LocalizationService strings)
         {
             var row = entry.Row;
             var kindMatches = Kind switch
@@ -387,15 +385,27 @@ public sealed class ResultsViewModel : ObservableObject
                 ResultKind.Diagnostics => row.FormatDiagnostic(entry.Failure, strings) != null || row.File.Streams == StreamComparison.Unknown,
                 _ => false
             };
-            var query = Query;
-            return kindMatches && Signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult)
-                && (query.Length == 0 || row.File.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || row.FormatSignature(strings).Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                    || entry.Hashes.Matches(query)
-                    || row.File.Embedded.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true
-                    || row.FormatDiagnostic(entry.Failure, strings)?.Contains(query, StringComparison.OrdinalIgnoreCase) == true
-                    || row.File.Catalogs?.Matches.Any(m => m.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
-                        || m.Trust.Certificate?.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase) == true) == true);
+            if (!kindMatches || !Signature.Matches(row.File.Embedded.Status, row.File.Embedded.RevocationMode, row.CatalogResult))
+            {
+                return null;
+            }
+
+            const StringComparison ignoreCase = StringComparison.OrdinalIgnoreCase;
+            var hit = SearchHit.InPath(row.File.Path, Query, ignoreCase)
+                ?? entry.Hashes.Find(Query)
+                ?? SearchHit.In(SearchSource.Signature, "SignatureFilterLabel", row.FormatSignature(strings), Query)
+                ?? SearchHit.In(SearchSource.Signature, "Publisher", row.File.Embedded.Certificate?.Publisher, Query, ignoreCase);
+            if (hit != null) return hit;
+            if (row.File.Catalogs is { } catalogs)
+            {
+                foreach (var catalog in catalogs.Matches)
+                {
+                    hit = SearchHit.In(SearchSource.Signature, "SearchCatalogPath", catalog.Path, Query, ignoreCase)
+                        ?? SearchHit.In(SearchSource.Signature, "SearchCatalogPublisher", catalog.Trust.Certificate?.Publisher, Query, ignoreCase);
+                    if (hit != null) return hit;
+                }
+            }
+            return SearchHit.In(SearchSource.Diagnostic, "Diagnostics", row.FormatDiagnostic(entry.Failure, strings), Query, ignoreCase);
         }
     }
 

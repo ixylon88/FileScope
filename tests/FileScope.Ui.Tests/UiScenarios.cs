@@ -2577,8 +2577,8 @@ public sealed partial class UiTests
             var first = vm.Rows.Single(row => row.FileName == "multi.exe");
             var second = vm.Rows.Single(row => row.FileName == "single.exe");
             var columns = grid.Columns.OfType<DataGridTemplateColumn>().ToArray();
-            Assert.IsTrue(columns.Length == 4 && columns.All(column => column is CellBoundTemplateColumn),
-                "all four production template columns use cell-bound presenters");
+            Assert.IsTrue(columns.Length == 5 && columns.All(column => column is CellBoundTemplateColumn),
+                "all five production template columns use cell-bound presenters");
 
             // Call the framework's generation hook without attaching its result.
             // This deliberately separates creation from attachment; a regular
@@ -2641,6 +2641,8 @@ public sealed partial class UiTests
                 if (column.GetCellContent(row) is not ContentPresenter content || !ReferenceEquals(content.Content, row)) return false;
                 return ColumnLayoutBehavior.GetId(column) switch
                 {
+                    "Name" => VisualChildren<TextBlock>(content).Any(text => text.Text == row.FileName)
+                        && VisualChildren<SearchIndicator>(content).Single().Hit == row.MatchHint,
                     "Status" => VisualChildren<StatusBadge>(content).Any(badge =>
                         ReferenceEquals(badge.DataContext, row) && badge.Text == row.StateText),
                     "Signature" => VisualChildren<StatusBadge>(content).Any(badge =>

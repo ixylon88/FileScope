@@ -1,10 +1,32 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 
 namespace FileScope.Ui.Tests;
 
 internal static class ResultFilterChecks
 {
+    internal static void CheckIndicator(SearchIndicator indicator, LocalizationService strings, string expected)
+    {
+        Assert.IsTrue(indicator.IsVisible && indicator.IsHitTestVisible);
+        var hit = Assert.IsInstanceOfType<SearchHit>(indicator.Hit);
+        var icon = Assert.IsInstanceOfType<System.Windows.Shapes.Path>(indicator.Child);
+        var accent = (SolidColorBrush)icon.FindResource("SystemFillColorAttentionBrush");
+        Assert.AreEqual(accent.Color, ((SolidColorBrush)icon.Stroke).Color);
+        var title = strings.Format("SearchMatchIn", strings["SearchFilePath"]);
+        Assert.AreEqual(title, AutomationProperties.GetName(indicator));
+        Assert.AreEqual(hit.Value, AutomationProperties.GetHelpText(indicator));
+        var popup = Assert.IsInstanceOfType<ToolTip>(indicator.ToolTip);
+        Assert.AreEqual(title, popup.Content);
+        var tip = SearchIndicator.Describe(hit);
+        Assert.AreEqual(title, tip.Inlines.OfType<Run>().First().Text);
+        var highlighted = tip.Inlines.OfType<Run>().Single(run => run.FontWeight == FontWeights.Bold);
+        Assert.AreEqual(expected, highlighted.Text);
+        Assert.IsTrue(highlighted.TextDecorations.Count > 0);
+    }
+
     internal static void Check(Window window, bool active)
     {
         window.UpdateLayout();

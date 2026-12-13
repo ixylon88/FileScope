@@ -11,7 +11,8 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
-    public bool IsComparisonCopy { get; internal set => SetProperty(ref field, value); }
+    public SearchHit? MatchHint { get; internal set => SetProperty(ref field, value); }
+    public bool IsComparisonCopy => MatchHint == SearchHit.Comparison;
     internal int ScanIndex { get; set; }
     internal Action<ResultRow, bool>? MarkChanged { get; set; }
     public bool Marked

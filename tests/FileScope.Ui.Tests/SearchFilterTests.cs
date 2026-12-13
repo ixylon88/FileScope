@@ -21,11 +21,30 @@ public sealed partial class UiTests
         vm.Rows.Add(byName);
         vm.Rows.Add(byFolder);
         vm.Rows.Add(new FileRowViewModel(@"C:\Downloads\other\asdf.txt", strings));
-
-        FilterByText(vm, "test");
-        CollectionAssert.AreEquivalent(new[] { byName, byFolder }, vm.RowsView.Cast<FileRowViewModel>().ToArray());
-        FilterByText(vm, "test.txt");
-        Assert.AreSame(byName, vm.RowsView.Cast<FileRowViewModel>().Single());
+        var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        try
+        {
+            var grid = (DataGrid)window.FindName("ResultsGrid");
+            FilterByText(vm, "TEST");
+            CollectionAssert.AreEquivalent(new[] { byName, byFolder }, vm.RowsView.Cast<FileRowViewModel>().ToArray());
+            grid.UpdateLayout();
+            var folder = VisualTreeQueries.VisualChildren<SearchIndicator>(grid).Single(icon => icon.IsVisible);
+            Assert.AreSame(byFolder, folder.DataContext);
+            ResultFilterChecks.CheckIndicator(folder, strings, "test");
+            Assert.IsNull(byName.MatchHint);
+            var name = grid.Columns.Single(column => column.SortMemberPath == "FileName");
+            Assert.AreEqual(byFolder.FileName, name.OnCopyingCellClipboardContent(byFolder));
+            FilterByText(vm, "test.txt");
+            Assert.AreSame(byName, vm.RowsView.Cast<FileRowViewModel>().Single());
+            Assert.IsNull(byFolder.MatchHint);
+            Assert.IsFalse(VisualTreeQueries.VisualChildren<SearchIndicator>(grid).Any(icon => icon.IsVisible));
+            FilterByText(vm, @"test2\AS");
+            Assert.AreSame(byFolder, vm.RowsView.Cast<FileRowViewModel>().Single());
+            vm.ResetFiltersCommand.Execute(null);
+            Assert.IsTrue(vm.Rows.All(row => row.MatchHint == null));
+        }
+        finally { window.Close(); }
     });
 
     [TestMethod]

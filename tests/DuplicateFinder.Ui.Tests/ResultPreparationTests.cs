@@ -46,6 +46,7 @@ public sealed partial class WindowTests
             Assert.IsFalse(hashes.ReadOnDispatcher);
             if (removeMatch) model.RemoveMoved([new(model.Rows[1].File, true, null)]);
             else editor.Text = "show-second";
+            Assert.IsTrue(model.Rows.All(row => row.MatchHint == null));
             Assert.AreEqual(removeMatch ? 1 : 2, model.VisibleCount);
         }
         finally { release.Set(); }
@@ -53,6 +54,7 @@ public sealed partial class WindowTests
         WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.AreEqual(removeMatch ? "show" : "show-second", updates.Single());
         Assert.AreEqual(removeMatch ? 0 : 1, model.VisibleCount);
+        Assert.IsTrue(model.Rows.All(row => row.MatchHint == null));
         if (!removeMatch) Assert.AreSame(model.Rows[1], model.View.GetItemAt(0));
         Assert.AreEqual(removeMatch ? 0 : 1, model.MarkedCount);
         Assert.IsTrue(window.CleanCommand.CanExecute(null));

@@ -169,7 +169,7 @@
     <value>Search files, checksums or certificates</value>
   </data>
   <data name="SearchTip" xml:space="preserve">
-    <value>Case-insensitive text search across paths, hashes, certificate metadata and diagnostics.</value>
+    <value>Search full paths, checksums, signatures, properties and diagnostics. Hover over a symbol to see the match.</value>
   </data>
   <data name="StateFilterLabel" xml:space="preserve">
     <value>Analysis status</value>
@@ -752,5 +752,17 @@ Continue? Choosing “No” cancels the entire drop.</value>
   </data>
   <data name="ClearBeforeOpeningFolder" xml:space="preserve">
     <value>Clear &amp; open</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>Shield — selected embedded signature, status and code, signer, digest algorithm and timestamp. Certificate fields include subject, issuer, serial number, SHA-1 and SHA-256 thumbprints, validity dates, signature algorithm and Windows trust code.</value>
+  </data>
+  <data name="SearchCatalogHelp" xml:space="preserve">
+    <value>Shield — catalog status and codes, registration, path, member ID, publisher, trust code and catalog diagnostics.</value>
+  </data>
+  <data name="SearchPropertyHelp" xml:space="preserve">
+    <value>Info — size, date modified, analysis status, file description, language, type and version, product name and version, company, original and internal names, copyright, trademarks, comments, architecture, PE format and .NET platform.</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>Triangle — analysis errors and diagnostics for files, signatures, file properties, PE headers and incomplete catalog searches.</value>
   </data>
 </root>

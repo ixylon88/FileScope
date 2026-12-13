@@ -186,7 +186,17 @@
             </Style>
           </DataGrid.RowStyle>
           <DataGrid.Columns>
-            <DataGridTextColumn Header="{loc:Loc Column_Name}" Binding="{Binding FileName}" behaviors:ColumnLayoutBehavior.Id="Name" Width="Auto" MinWidth="150" MaxWidth="340" ElementStyle="{StaticResource NameText}" />
+            <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Name}" SortMemberPath="FileName" ClipboardContentBinding="{Binding FileName}"
+                                              behaviors:ColumnLayoutBehavior.Id="Name" Width="Auto" MinWidth="150" MaxWidth="340">
+              <controls:CellBoundTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="9,0">
+                    <controls:SearchIndicator Hit="{Binding MatchHint}" />
+                    <TextBlock Text="{Binding FileName}" Style="{StaticResource NameText}" Margin="0,7" />
+                  </DockPanel>
+                </DataTemplate>
+              </controls:CellBoundTemplateColumn.CellTemplate>
+            </controls:CellBoundTemplateColumn>
             <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Status}" behaviors:ColumnLayoutBehavior.Id="Status" Width="Auto" MinWidth="110" MaxWidth="250" SortMemberPath="State" ClipboardContentBinding="{Binding StateText}">
               <controls:CellBoundTemplateColumn.CellTemplate>
                 <DataTemplate>

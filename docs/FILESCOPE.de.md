@@ -101,7 +101,9 @@ Das Feld **„Dateiaufnahme (Regex)“** in der Dateigruppe entscheidet, welche 
 
 Ein **leeres Feld** nimmt alle Dateien auf. Der Aufnahmefilter gilt für die aktuelle Sitzung und bleibt beim Leeren der Liste sowie beim Zurücksetzen der Ansichtsfilter erhalten. Zum Abschalten den Inhalt dieses Feldes löschen. Eine Änderung betrifft nur künftige Aufnahmen; vorhandene Zeilen bleiben erhalten, und „Alle neu prüfen“ verarbeitet weiterhin alle geladenen Dateien. Während eines Vorgangs ist das Feld gesperrt.
 
-Die **Suche** über der Tabelle verwendet einfachen Text und berücksichtigt auch Ordnernamen. Die Suche nach `test` findet `test2\asdf.txt`. Ein Aufnahmefilter, der Namen mit `test` ausschließt, lässt diese Datei durch, weil er nur `asdf.txt` prüft.
+Die **Suche** über der Tabelle verwendet einfachen Text und berücksichtigt auch Ordnernamen. Die Suche nach `test` findet `test2\asdf.txt` und zeigt das Ordnersymbol in Akzentfarbe vor dem Dateinamen. Ein Aufnahmefilter, der Namen mit `test` ausschließt, lässt diese Datei durch, weil er nur `asdf.txt` prüft.
+
+Halte den Mauszeiger über das farbige Symbol. Im Tooltip siehst du das Feld und die unterstrichene Fundstelle. **F1 → Schnellübersicht** erklärt die Symbole für FileScope. [Tabelle der Suchfelder und Symbole](../LIESMICH.md#was-durchsucht-der-textfilter)
 
 Unter **F1 → Schnellübersicht → Dateiaufnahme (Regex)** kannst du fünf Beispiele mit **Strg+C** kopieren. Füge vor dem Hinzufügen der Dateien jeweils ein Muster in das Feld **Dateiaufnahme (Regex)** ein.
 

@@ -142,7 +142,7 @@
     <value>Filter</value>
   </data>
   <data name="FilterHint" xml:space="preserve">
-    <value>Pfad, Name, SHA-256 oder Herausgeber</value>
+    <value>Vollständige Pfade, Prüfsummen, Signaturen, Herausgeber und Diagnosen durchsuchen. Zeige auf ein Symbol, um die Fundstelle zu sehen.</value>
   </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
@@ -518,5 +518,20 @@
   </data>
   <data name="ComparisonCopiesHint" xml:space="preserve">
     <value>Die gewählte Bereinigungsregel gilt auch für die eingeblendeten Vergleichskopien ({0:N0}).</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>Schild – Status und Code der primären eingebetteten Signatur, Herausgeber, Katalogpfad und Katalogherausgeber.</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>Dreieck – Dateidiagnosen, Meldungen zum Verschieben in den Papierkorb und der Hinweis auf eine unvollständige Katalogsuche.</value>
+  </data>
+  <data name="SearchComparisonHelp" xml:space="preserve">
+    <value>Pfeil – bei „Ganze Gruppen“ erfüllt eine andere Kopie alle aktiven Filter. Diese Kopie ist zum Vergleich eingeblendet.</value>
+  </data>
+  <data name="SearchCatalogPath" xml:space="preserve">
+    <value>Katalogpfad</value>
+  </data>
+  <data name="SearchCatalogPublisher" xml:space="preserve">
+    <value>Katalogherausgeber</value>
   </data>
 </root>

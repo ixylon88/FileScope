@@ -25,13 +25,40 @@ Both apps read files for analysis without running them. You can filter, sort and
 
 A colored outline and a funnel beside the search label indicate an active text filter, even after you return to the table. Clear the text to keep the other filters, or choose **Reset filters** to clear all three.
 
+### What does the text filter search?
+
+The filter above the results table searches available values, including those in hidden columns. The file name takes precedence. For example, `test` finds both `test.txt` and `test2\asdf.txt`. Only `asdf.txt` gets a colored folder icon because the match is in the folder name.
+
+**Hover over the icon.** A tooltip names the field and underlines the match in a short excerpt. If several fields match, you see the first matching field. You can also find the legend under **F1 → Quick guide**.
+
+| Icon | Search field | FileScope | DuplicateFinder |
+| --- | --- | :---: | :---: |
+| No icon | File name including the extension | ✓ | ✓ |
+| Folder | Full path including folder names | ✓ | ✓ |
+| Hash `#` | Available file checksums (MD5, SHA-1, SHA-256, SHA-384, SHA-512) | ✓ | ✓ |
+| Shield | Embedded signature status, code and publisher | Selected signature | Primary signature |
+| Shield | Signature selection label, digest algorithm and timestamp | ✓ | |
+| Shield | Certificate subject, issuer, serial number, validity dates, signature algorithm, SHA-1 and SHA-256 thumbprints, Windows trust code | ✓ | |
+| Shield | Catalog path and catalog publisher | ✓ | ✓ |
+| Shield | Catalog status and codes, registration, member ID, trust code and catalog diagnostics | ✓ | |
+| Info ⓘ | Displayed file size, modification date and analysis status | ✓ | |
+| Info ⓘ | File description, language, type and version, product name and version, company, original file name, internal name, copyright, trademarks and comments | ✓ | |
+| Info ⓘ | Architecture, PE format and .NET platform | ✓ | |
+| Triangle | File diagnostics and the incomplete catalog lookup notice | ✓ | ✓ |
+| Triangle | Analysis errors and diagnostics for signatures, file properties and PE headers | ✓ | |
+| Triangle | Errors moving files to the Recycle Bin | | ✓ |
+
+You can search checksums and thumbprints in hexadecimal or in the selected display format. Base64 and Base64url are case-sensitive.
+
+The **gray arrow ↳** in DuplicateFinder marks a copy shown for comparison. In **Whole groups**, another copy in the group satisfies all active filters. [Example for both views](docs/DUPLICATEFINDER.md#results-and-controls)
+
 ### File Explorer integration
 
 Under **Options → Settings → Context menu**, register either or both apps for your Windows account. If you move an app, choose **Use this copy for Explorer** in the new location and click **Save**. On Windows 11, look under **Show more options**. Each command opens the selected files and folders in a new window.
 
 ### Keyboard shortcuts
 
-The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Search file names and folder paths** explains why a folder name can make a file match. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
+The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Text search, folder paths and symbols** lists the fields each app searches and explains how to see what matched. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
 These shortcuts work in both apps when the results table has keyboard focus.
 
@@ -368,16 +395,16 @@ The table lists the number of test cases in each project.
 | Test project | Test cases |
 | --- | ---: |
 | `FileScope.Core.Tests` | 69 |
-| `FileScope.Presentation.Tests` | 62 |
+| `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 99 |
+| `DuplicateFinder.Ui.Tests` | 100 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **137 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **422 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **425**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **425 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **428**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

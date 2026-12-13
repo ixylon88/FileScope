@@ -101,7 +101,9 @@ The **File intake (Regex)** field in the Files group controls which new files en
 
 **Leave the field blank** to accept all files. The intake filter lasts for the current session and survives clearing the list and resetting view filters. Delete the pattern to disable it. Changes affect future additions only. Existing rows stay in place, and Reanalyse all still processes every loaded file. The field is locked during a job.
 
-**Search** above the table uses plain text and includes folder names. Searching for `test` finds `test2\asdf.txt`. An intake rule that excludes names containing `test` still accepts this file because the rule checks only `asdf.txt`.
+**Search** above the table uses plain text and includes folder names. Searching for `test` finds `test2\asdf.txt` and shows a folder icon in the accent color next to the file name. An intake rule that excludes names containing `test` still accepts this file because the rule checks only `asdf.txt`.
+
+Hover over the colored icon to see the field and the underlined match in a tooltip. **F1 → Quick guide** explains the icons in FileScope. [Table of search fields and icons](../README.md#what-does-the-text-filter-search)
 
 Open **F1 → Quick guide → File intake (Regex)** to copy five examples with **Ctrl+C**. Paste one pattern into **File intake (Regex)** before adding files.
 

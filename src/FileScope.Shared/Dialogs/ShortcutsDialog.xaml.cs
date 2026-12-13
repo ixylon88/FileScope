@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using FileScope.Shared.Controls;
 using FileScope.Shared.Infrastructure;
 using FileScope.Shared.Localization;
 using FileScope.Shared.Presentation;
@@ -20,19 +21,38 @@ public partial class ShortcutsDialog : Window
 
         InsertShortcuts(ActionsList, 0, actions);
         InsertShortcuts(SelectionList, SelectionList.Children.Count, selection);
-        AddGuideTopic("ResultSearchHeading", "ResultSearchHelp");
         WindowPlacement.FitToWorkArea(this, width, height);
+    }
+
+    private static TextBlock Paragraph(string key)
+    {
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 0) };
+        text.SetBinding(TextBlock.TextProperty, LocExtension.CreateBinding(key));
+        return text;
+    }
+
+    public void AddSearchGuide(params (SearchSource Source, string Text)[] fields)
+    {
+        var content = new StackPanel();
+        content.Children.Add(Paragraph("ResultSearchHelp"));
+        content.Children.Add(Paragraph("SearchTooltipHelp"));
+        foreach (var (source, key) in fields)
+        {
+            var row = new DockPanel();
+            var icon = SearchIndicator.Glyph(source);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new(0, 8, 10, 0);
+            row.Children.Add(icon);
+            row.Children.Add(Paragraph(key));
+            content.Children.Add(row);
+        }
+        AddGuideTopic("ResultSearchHeading", content);
     }
 
     public void AddGuideTopic(string heading, params string[] paragraphs)
     {
         var content = new StackPanel();
-        foreach (var key in paragraphs)
-        {
-            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 0) };
-            text.SetBinding(TextBlock.TextProperty, LocExtension.CreateBinding(key));
-            content.Children.Add(text);
-        }
+        foreach (var key in paragraphs) content.Children.Add(Paragraph(key));
         AddGuideTopic(heading, content);
     }
 

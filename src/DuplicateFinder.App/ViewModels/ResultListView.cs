@@ -9,7 +9,7 @@ internal sealed class ResultListView : ListCollectionView
 {
     private readonly SortedSet<ResultRow> _ordered;
     private readonly VisibleRows _visible;
-    private HashSet<ResultRow> _comparisonCopies = [];
+    private Dictionary<ResultRow, SearchHit> _hints = [];
     private int? _visibleMarks;
     private ObservableCollection<object> _groups;
     private ReadOnlyObservableCollection<object> _groupView;
@@ -18,14 +18,14 @@ internal sealed class ResultListView : ListCollectionView
     {
         internal VisibleRows Rows { get; } = [];
         internal ObservableCollection<object> Groups { get; } = [];
-        internal HashSet<ResultRow> ComparisonCopies { get; } = [];
+        internal Dictionary<ResultRow, SearchHit> Hints { get; } = [];
     }
 
     internal ResultListView(SortedSet<ResultRow> ordered, Display display) : base(display.Rows)
     {
         _ordered = ordered;
         _visible = display.Rows;
-        UpdateComparisonCopies(display.ComparisonCopies);
+        PublishHints(display.Hints);
         _groups = display.Groups;
         _groupView = new(_groups);
     }
@@ -34,7 +34,7 @@ internal sealed class ResultListView : ListCollectionView
 
     internal int VisibleMarks => _visibleMarks ??= _visible.Count(row => row.Marked);
     internal void ResetMarkCount() => _visibleMarks = null;
-    internal int ComparisonCount => _comparisonCopies.Count;
+    internal int ComparisonCount => _hints.Values.Count(hit => hit == SearchHit.Comparison);
 
     internal void MarkChanged(ResultRow row)
     {
@@ -46,12 +46,12 @@ internal sealed class ResultListView : ListCollectionView
         }
     }
 
-    internal static Display Prepare(ResultRow.SearchEntry[] ordered, Predicate<ResultRow.SearchEntry> matches,
+    internal static Display Prepare(ResultRow.SearchEntry[] ordered, Func<ResultRow.SearchEntry, SearchHit?> find,
         bool wholeGroups, CancellationToken token)
     {
         var display = new Display();
         // Evaluate the combined predicate once per row. Group zero is only a heading for unrelated files.
-        var hits = wholeGroups ? new bool[ordered.Length] : null;
+        var hits = wholeGroups ? new SearchHit?[ordered.Length] : null;
         var matchingGroups = new HashSet<ResultGroup>();
         if (hits != null)
         {
@@ -59,8 +59,8 @@ internal sealed class ResultListView : ListCollectionView
             {
                 token.ThrowIfCancellationRequested();
                 var entry = ordered[i];
-                hits[i] = matches(entry);
-                if (hits[i] && entry.Group.Number > 0) matchingGroups.Add(entry.Group);
+                hits[i] = find(entry);
+                if (hits[i] != null && entry.Group.Number > 0) matchingGroups.Add(entry.Group);
             }
         }
 
@@ -69,11 +69,13 @@ internal sealed class ResultListView : ListCollectionView
         {
             token.ThrowIfCancellationRequested();
             var row = ordered[i];
-            if (!(hits?[i] ?? matches(row)))
+            var hit = hits == null ? find(row) : hits[i];
+            if (hit == null)
             {
                 if (!matchingGroups.Contains(row.Group)) continue;
-                display.ComparisonCopies.Add(row.Row);
+                hit = SearchHit.Comparison;
             }
+            if (hit != SearchHit.Direct) display.Hints.Add(row.Row, hit);
             if (group is null || group.Name != row.Group)
             {
                 group = new(row.Group);
@@ -87,7 +89,7 @@ internal sealed class ResultListView : ListCollectionView
 
     internal void Apply(Display display)
     {
-        UpdateComparisonCopies(display.ComparisonCopies);
+        PublishHints(display.Hints);
         _visibleMarks = null;
         _groups = display.Groups;
         _groupView = new(_groups);
@@ -95,22 +97,24 @@ internal sealed class ResultListView : ListCollectionView
     }
 
     // Only the published search may update bound rows, never the background match pass.
-    private void UpdateComparisonCopies(HashSet<ResultRow> copies)
+    private void PublishHints(Dictionary<ResultRow, SearchHit> hints)
     {
-        foreach (var row in _comparisonCopies)
+        foreach (var row in _hints.Keys)
         {
-            if (!copies.Contains(row)) row.IsComparisonCopy = false;
+            if (!hints.ContainsKey(row)) row.MatchHint = null;
         }
-        foreach (var row in copies) row.IsComparisonCopy = true;
-        _comparisonCopies = copies;
+        foreach (var (row, hit) in hints) row.MatchHint = hit;
+        _hints = hints;
     }
 
     // A recycle error can introduce or remove a filtered row. Keep the surviving group containers and selection.
-    internal void SetVisible(ResultRow row, bool visible, bool comparisonCopy = false)
+    internal void SetMatch(ResultRow row, SearchHit? hit)
     {
-        if (comparisonCopy) _comparisonCopies.Add(row);
-        else _comparisonCopies.Remove(row);
-        row.IsComparisonCopy = comparisonCopy;
+        var visible = hit != null;
+        var hint = hit == SearchHit.Direct ? null : hit;
+        if (hint == null) _hints.Remove(row);
+        else _hints[row] = hint;
+        row.MatchHint = hint;
         var order = _ordered.Comparer;
         var flatIndex = LowerBound(_visible, item => order.Compare(item, row));
         var present = flatIndex < _visible.Count && ReferenceEquals(_visible[flatIndex], row);

@@ -82,11 +82,54 @@ public sealed partial class WindowTests
                         .Where(path => path.IsVisible && AutomationProperties.GetName(path) == strings["ComparisonCopy"])
                         .Select(path => ((ResultRow)path.DataContext).File).ToArray();
                     CollectionAssert.AreEquivalent(comparisons, arrows, message);
+                    var pathHits = VisualChildren<SearchIndicator>(window.Files)
+                        .Where(icon => icon.IsVisible && icon.Hit?.Source == SearchSource.Path).ToArray();
+                    if (query == "test" && folderMatches)
+                    {
+                        var indicator = pathHits.Single();
+                        Assert.AreSame(third, ((ResultRow)indicator.DataContext).File);
+                        ResultFilterChecks.CheckIndicator(indicator, strings, "test");
+                    }
+                    else Assert.IsEmpty(pathHits, message);
+                    Assert.AreEqual(comparisons.Length, model.ComparisonCount, message);
                     Assert.AreEqual(marked && !visible.Contains(third) ? 1 : 0, model.HiddenMarks, message);
                     Assert.AreEqual(marked ? third : null, model.Manual().SingleOrDefault()?.File, message);
                 }
             }
         });
+
+    [TestMethod]
+    public Task SearchHintsFollowGroupMembershipAndChangingDiagnostics() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var model = new ResultsViewModel { ShowWholeGroups = true };
+        var first = Copy(@"C:\a\one.bin", 1, 2);
+        var second = Copy(@"C:\b\one.bin", 1, 1);
+        first.Catalogs = CatalogBadgeChecks.MixedLookup();
+        first.Hashes = new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA512] = "ABCDEF1234" };
+        model.Replace([first, second]);
+        var a = model.Rows[0];
+        var b = model.Rows[1];
+        model.Filter("another.cat", ResultKind.Duplicates, SignatureFilter.All);
+        Assert.AreEqual("SearchCatalogPath", a.MatchHint?.Field);
+        Assert.IsTrue(b.IsComparisonCopy);
+        model.Filter("cdef12", ResultKind.MixedPriorities, SignatureFilter.All);
+        Assert.AreEqual("SHA-512", a.MatchHint?.Field);
+        Assert.AreEqual(1, model.ComparisonCount);
+        model.Filter("locked", ResultKind.AllFiles, SignatureFilter.All);
+        Assert.IsNull(a.MatchHint);
+        Assert.IsNull(b.MatchHint);
+        model.RemoveMoved([new(second, false, "locked on first try")]);
+        Assert.IsTrue(a.IsComparisonCopy);
+        Assert.AreEqual(SearchSource.Diagnostic, b.MatchHint?.Source);
+        model.RemoveMoved([new(second, false, "still locked")]);
+        Assert.AreEqual("still locked", b.MatchHint?.Value);
+        model.RemoveMoved([new(second, true, null)]);
+        Assert.AreEqual(0, model.VisibleCount);
+        Assert.IsNull(a.MatchHint);
+        Assert.IsNull(b.MatchHint);
+        model.ResetFiltersCommand.Execute(null);
+        Assert.AreEqual(0, model.ComparisonCount);
+    });
 
     [TestMethod]
     public Task MatchingRowsAndWholeGroupsUseTheSameRulesAcrossResultKinds() => WpfTestHost.RunAsync((_, _) =>

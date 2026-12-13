@@ -5,7 +5,7 @@ namespace FileScope.App.ViewModels;
 public sealed partial class MainViewModel
 {
     private CancellationTokenSource? _textSearch;
-    private HashSet<FileRowViewModel>? _textMatches;
+    private Dictionary<FileRowViewModel, SearchHit>? _textMatches;
     private bool _refreshTextWhenIdle;
     public bool IsFiltering => _textSearch != null;
 
@@ -45,25 +45,23 @@ public sealed partial class MainViewModel
 
                 var matches = await Task.Run(() =>
                 {
-                    var found = new HashSet<FileRowViewModel>();
+                    var found = new Dictionary<FileRowViewModel, SearchHit>();
                     foreach (var (row, state) in rows)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (state.Matches(query, language)) found.Add(row);
+                        if (state.FindMatch(query, language) is { } hit) found[row] = hit;
                     }
                     return found;
                 }, token);
                 token.ThrowIfCancellationRequested();
-                _textMatches = matches;
-                PublishView();
+                PublishTextMatches(matches);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 if (!token.IsCancellationRequested)
                 {
-                    _textMatches = [];
-                    PublishView();
+                    PublishTextMatches([]);
                     OnCommandError(ex);
                 }
             }
@@ -76,6 +74,27 @@ public sealed partial class MainViewModel
                 }
             }
         }
+    }
+
+    // Publish markers and membership together, only after the latest search has completed.
+    private void PublishTextMatches(Dictionary<FileRowViewModel, SearchHit>? matches)
+    {
+        if (_textMatches != null)
+        {
+            foreach (var (row, hit) in _textMatches)
+            {
+                if (hit != SearchHit.Direct && matches?.ContainsKey(row) != true) row.MatchHint = null;
+            }
+        }
+        if (matches != null)
+        {
+            foreach (var (row, hit) in matches)
+            {
+                row.MatchHint = hit == SearchHit.Direct ? null : hit;
+            }
+        }
+        _textMatches = matches;
+        PublishView();
     }
 
     private void CancelTextSearch()

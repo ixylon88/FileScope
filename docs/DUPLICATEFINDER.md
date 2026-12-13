@@ -70,7 +70,9 @@ The choice also applies to **All files** and **Diagnostics**. It survives change
 
 For example, suppose `Gruppe.txt` exists in Archiv, Backup and Downloads. Only the Downloads copy is checked. In the view for groups with checked files, searching for `Archiv\Gruppe.txt` with **Matches only** shows the Archiv copy and reports one check outside the view. **Whole groups** shows all three copies with the original check in Downloads.
 
-**Why can `test` find `asdf.txt`?** DuplicateFinder searches the full path, including folder names. Suppose two copies named `test.txt` have priority 1 and a third copy, `test2\asdf.txt`, has priority 0. All three files match `test` directly. The third matches the folder name. The arrow marks only copies added for comparison.
+**Why can `test` find `asdf.txt`?** DuplicateFinder searches the full path, including folder names. Suppose two copies named `test.txt` have priority 1 and a third copy, `test2\asdf.txt`, has priority 0. All three files match `test` directly. The third has a folder icon in the accent color because its folder name matches. The arrow marks only copies added for comparison.
+
+Hover over the colored icon to see the field and the underlined match in a tooltip. **F1 → Quick guide** explains the icons in DuplicateFinder. [Table of search fields and icons](../README.md#what-does-the-text-filter-search)
 
 In this example, 3 of 12 files belong to the group. No files are checked in the different-priorities view. In the checked-files view, only `asdf.txt` is checked.
 

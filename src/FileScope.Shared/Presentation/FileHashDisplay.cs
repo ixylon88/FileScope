@@ -26,12 +26,34 @@ public readonly struct FileHashDisplay
         IReadOnlyDictionary<ChecksumAlgorithm, string> hashes, HashFormat format) =>
         new(() => DigestFormatter.FormatAll(hashes, format));
 
-    public bool Matches(string query)
+    public bool Matches(string query) => Find(query) != null;
+
+    public SearchHit? Find(string query)
     {
-        if (_hashes is not { Count: > 0 }) return false;
-        if (DigestSearch.Contains(_hashes.Values, query, StringComparison.OrdinalIgnoreCase)) return true;
+        if (_hashes is not { Count: > 0 }) return null;
+        var hit = FindIn(_hashes, query, StringComparison.OrdinalIgnoreCase);
+        if (hit != null) return hit;
 
         return DigestSearch.DisplayComparison(Format) is { } comparison
-            && DigestSearch.Contains(Formatted.Values, query, comparison);
+            ? FindIn(Formatted, query, comparison) : null;
+    }
+
+    private static SearchHit? FindIn(IReadOnlyDictionary<ChecksumAlgorithm, string> values, string query, StringComparison comparison)
+    {
+        foreach (var key in values.Keys)
+        {
+            var label = key switch
+            {
+                ChecksumAlgorithm.SHA1 => "SHA-1",
+                ChecksumAlgorithm.SHA256 => "SHA-256",
+                ChecksumAlgorithm.SHA384 => "SHA-384",
+                ChecksumAlgorithm.SHA512 => "SHA-512",
+                ChecksumAlgorithm.MD5 => "MD5",
+                _ => key.ToString()
+            };
+            var hit = SearchHit.In(SearchSource.Checksum, label, values[key], query, comparison);
+            if (hit != null) return hit;
+        }
+        return null;
     }
 }
