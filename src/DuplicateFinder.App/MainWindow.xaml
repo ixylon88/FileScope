@@ -184,19 +184,7 @@
                   <CheckBox MinWidth="32" VerticalAlignment="Center" IsChecked="{Binding Marked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             IsEnabled="{Binding DataContext.CanMark, RelativeSource={RelativeSource AncestorType={x:Type DataGrid}}}"
                             ToolTip="{loc:Loc Mark}" AutomationProperties.Name="{loc:Loc Mark}" />
-                  <Path Data="M1,1 V7 H11 M7,3 L11,7 7,11" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5"
-                        Margin="0,0,6,0" VerticalAlignment="Center" ToolTip="{loc:Loc ComparisonCopy}" AutomationProperties.Name="{loc:Loc ComparisonCopy}">
-                    <Path.Style>
-                      <Style TargetType="Path">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding IsComparisonCopy}" Value="True">
-                            <Setter Property="Visibility" Value="Visible" />
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Path.Style>
-                  </Path>
+                  <shared:SearchIndicator Hit="{Binding MatchHint}" />
                   <TextBlock Text="{Binding File.Name, Mode=OneWay}" Style="{StaticResource GridText}" />
                 </DockPanel>
               </DataTemplate>

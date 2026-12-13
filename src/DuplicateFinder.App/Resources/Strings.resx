@@ -142,7 +142,7 @@
     <value>Filter</value>
   </data>
   <data name="FilterHint" xml:space="preserve">
-    <value>Path, name, SHA-256 or publisher</value>
+    <value>Search full paths, checksums, signatures, publishers and diagnostics. Hover over a symbol to see the match.</value>
   </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
@@ -518,5 +518,20 @@
   </data>
   <data name="ComparisonCopiesHint" xml:space="preserve">
     <value>The selected cleanup rule also applies to the copies shown for comparison ({0:N0}).</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>Shield — primary embedded signature status and code, publisher, catalog path and catalog publisher.</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>Triangle — file and Recycle Bin diagnostics and the notice for an incomplete catalog search.</value>
+  </data>
+  <data name="SearchComparisonHelp" xml:space="preserve">
+    <value>Arrow — in “Whole groups”, another copy meets all active filters. This copy appears for comparison.</value>
+  </data>
+  <data name="SearchCatalogPath" xml:space="preserve">
+    <value>Catalog path</value>
+  </data>
+  <data name="SearchCatalogPublisher" xml:space="preserve">
+    <value>Catalog publisher</value>
   </data>
 </root>

@@ -6,6 +6,62 @@ namespace FileScope.Presentation.Tests;
 
 public sealed partial class PresentationTests
 {
+    [TestMethod, TestCategory("Shared")]
+    public void FileNameWinsOverItsParentAndPathMatchesKeepTheirOriginalRange()
+    {
+        const string path = @"E:\Downloads\test2\asdf.txt";
+        foreach (var comparison in new[] { StringComparison.OrdinalIgnoreCase, StringComparison.CurrentCultureIgnoreCase })
+        {
+            Assert.AreSame(SearchHit.Direct, SearchHit.InPath(path, "", comparison));
+            Assert.AreSame(SearchHit.Direct, SearchHit.InPath(@"E:\test2\test.txt", "TEST", comparison));
+            Assert.AreSame(SearchHit.Direct, SearchHit.InPath(path, ".TXT", comparison));
+            Assert.IsNull(SearchHit.InPath(path, "test.txt", comparison));
+            var folder = SearchHit.InPath(path, "TEST", comparison)!;
+            Assert.AreEqual(SearchSource.Path, folder.Source);
+            Assert.AreEqual("test", folder.Value.Substring(folder.Start, folder.Length));
+            var across = SearchHit.InPath(path, @"2\AS", comparison)!;
+            Assert.AreEqual(@"2\as", across.Value.Substring(across.Start, across.Length));
+        }
+    }
+
+    [TestMethod]
+    public void SearchHintsIdentifyHiddenFieldsAndTheActualHashEncoding()
+    {
+        var strings = LocalizationService.Instance;
+        var row = new FileRowViewModel(@"C:\folder\sample.bin", strings, HashFormat.Base64);
+        var result = new FileAnalysisResult(row.FullPath, 414, null,
+            new Dictionary<ChecksumAlgorithm, string> { [ChecksumAlgorithm.SHA384] = DigestSearchChecks.Hex },
+            new SignatureResult(SignatureStatus.Valid, RevocationMode.Online,
+                new CertificateInfo("Publisher", "Subject", "Issuer", "730042", "00FACE", "DEADBEFF",
+                    DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(1), "RSA"), 0))
+        {
+            Properties = new(new FilePropertiesInfo { OriginalFilename = "previous.bin", CompanyName = "Unique company" }),
+            Catalogs = new([], ["catalog-only message"], true),
+            Diagnostic = "intake warning"
+        };
+        row.Complete(result);
+        Check("8f01cfea", SearchSource.Checksum, "SHA-384");
+        Check("+pBQUDe", SearchSource.Checksum, "SHA-384");
+        Assert.IsNull(row.FindMatch("+pbqude"));
+        Check("00face", SearchSource.Signature, "Column_CertSha1");
+        Check("publisher", SearchSource.Signature, "Column_Publisher");
+        Check("previous", SearchSource.Property, "Column_OriginalFilename");
+        Check("company", SearchSource.Property, "Column_CompanyName");
+        Check("intake warning", SearchSource.Diagnostic, "Column_Diagnostic");
+        Check("catalog-only", SearchSource.Signature, "Column_Catalog");
+        Assert.AreSame(SearchHit.Direct, row.FindMatch("sample"));
+
+        void Check(string query, SearchSource source, string field)
+        {
+            var hit = row.FindMatch(query)!;
+            Assert.AreEqual(source, hit.Source);
+            Assert.AreEqual(field, hit.Field);
+            Assert.AreEqual(query, hit.Value.Substring(hit.Start, hit.Length), ignoreCase: true);
+            Assert.AreEqual(hit, row.CaptureDisplayState().FindMatch(query, strings));
+            Assert.DoesNotContain("[", hit.Title(strings));
+        }
+    }
+
     [TestMethod]
     public void FileHashesAreFormattedOnDemandAndFollowReplacementResults()
     {

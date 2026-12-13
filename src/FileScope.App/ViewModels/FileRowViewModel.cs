@@ -48,6 +48,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     }
     public string FullPath { get; private set; } = path;
     public string FileName => GetName(FullPath);
+    public SearchHit? MatchHint { get; internal set => SetProperty(ref field, value); }
 
     /// <summary>Keep the analysis and selected signer when a successful move changes only the path.</summary>
     public void Relocate(string fullPath, WindowsFileInformation? version = null)
@@ -174,8 +175,8 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     internal readonly record struct DisplayState(string Path, FileAnalysisResult? Result, RowStatus State,
         AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, CatalogPresentation Catalog, EmbeddedSignature? Signer)
     {
-        internal bool Matches(string query, LocalizationService language) =>
-            Path.Contains(query, StringComparison.CurrentCultureIgnoreCase) || ForDisplay(language).MatchesFields(query);
+        internal SearchHit? FindMatch(string query, LocalizationService language) =>
+            SearchHit.InPath(Path, query, StringComparison.CurrentCultureIgnoreCase) ?? ForDisplay(language).FindField(query);
 
         // Workers localize their own row, sharing the immutable catalog and thread-safe checksum cache.
         internal FileRowViewModel ForDisplay(LocalizationService language)
@@ -298,34 +299,43 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         CertificateSha256 = DigestFormatter.Format(Certificate?.ThumbprintSha256, _hashes.Format);
     }
 
-    private bool MatchesHash(string query) => Result is not null &&
-        (_hashes.Matches(query)
-            || DigestSearch.Matches(Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
-            || DigestSearch.Matches(Certificate?.ThumbprintSha256, CertificateSha256, _hashes.Format, query));
+    public bool Matches(string query) => FindMatch(query) != null;
 
-    public bool Matches(string query) => query.Length == 0 || FullPath.Contains(query, StringComparison.CurrentCultureIgnoreCase) || MatchesFields(query);
+    internal SearchHit? FindMatch(string query) =>
+        SearchHit.InPath(FullPath, query, StringComparison.CurrentCultureIgnoreCase) ?? FindField(query);
 
-    private bool MatchesFields(string query)
+    private SearchHit? FindField(string query)
     {
-        bool Contains(string value) => value.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        SearchHit? Signature(string field, string value) => SearchHit.In(SearchSource.Signature, field, value, query);
+        SearchHit? Property(string field, string value) => SearchHit.In(SearchSource.Property, field, value, query);
 
-        if (MatchesHash(query)) return true;
-        if (Contains(SizeText) || Contains(ModifiedText) || Contains(StateText)) return true;
-
-        if (Contains(SignatureText) || Contains(SignatureChoiceText) || Contains(SigningTimeText)
-            || Contains(Publisher) || Contains(Subject) || Contains(Issuer) || Contains(SerialNumber)
-            || Contains(ValidFrom) || Contains(ValidUntil) || Contains(CertificateAlgorithm) || Contains(NativeCode))
-        {
-            return true;
-        }
-
-        if (Contains(Diagnostic)) return true;
+        var hit = _hashes.Find(query)
+            ?? DigestSearch.FindThumbprint("Column_CertSha1", Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
+            ?? DigestSearch.FindThumbprint("Column_CertSha256", Certificate?.ThumbprintSha256, CertificateSha256, _hashes.Format, query)
+            ?? Signature("Column_Signature", SignatureText)
+            ?? Signature("Column_Publisher", Publisher)
+            ?? Signature("Column_SignatureChoice", SignatureChoiceText)
+            ?? Signature("Column_SigningTime", SigningTimeText)
+            ?? Signature("Column_Subject", Subject)
+            ?? Signature("Column_Issuer", Issuer)
+            ?? Signature("Column_Serial", SerialNumber)
+            ?? Signature("Column_ValidFrom", ValidFrom)
+            ?? Signature("Column_ValidUntil", ValidUntil)
+            ?? Signature("Column_CertAlgorithm", CertificateAlgorithm)
+            ?? Signature("Column_NativeCode", NativeCode)
+            ?? Property("Column_Size", SizeText)
+            ?? Property("Column_Modified", ModifiedText)
+            ?? Property("Column_Status", StateText);
+        if (hit != null) return hit;
         foreach (var field in FileMetadataField.All)
         {
-            if (Contains(field.Read(this))) return true;
+            hit = Property(field.LabelKey, field.Read(this));
+            if (hit != null) return hit;
         }
 
-        return Contains(CatalogDetails);
+        // Keep the potentially long, combined catalog details lazy.
+        return SearchHit.In(SearchSource.Diagnostic, "Column_Diagnostic", Diagnostic, query)
+            ?? Signature("Column_Catalog", CatalogDetails);
     }
 
     private string Hash(ChecksumAlgorithm algorithm) =>

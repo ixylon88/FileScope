@@ -184,10 +184,10 @@
     <value>Table shortcuts apply while the results table has keyboard focus. In text fields, the usual text shortcuts apply.</value>
   </data>
   <data name="ResultSearchHeading" xml:space="preserve">
-    <value>Search file names and folder paths</value>
+    <value>Text search, folder paths and symbols</value>
   </data>
   <data name="ResultSearchHelp" xml:space="preserve">
-    <value>The filter above the table searches for plain text in full paths, checksums, publisher names and diagnostic messages. Searching for “test” finds both “test.txt” and “test2\asdf.txt”. The second file matches because its folder is named “test2”.</value>
+    <value>The filter above the table looks for plain text. Searching for “test” finds test.txt by name and test2\asdf.txt by folder. A file name match, including its extension, needs no symbol.</value>
   </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>Moving files</value>
@@ -544,5 +544,20 @@
   </data>
   <data name="ActiveTextFilter" xml:space="preserve">
     <value>Text filter active</value>
+  </data>
+  <data name="SearchTooltipHelp" xml:space="preserve">
+    <value>Hover over a colored symbol next to the file name. A tooltip names the matching field and underlines the match, even for hidden columns. If several fields match, the first one is shown.</value>
+  </data>
+  <data name="SearchPathHelp" xml:space="preserve">
+    <value>Folder — full file path, including folder names and parts spanning a folder and a file name.</value>
+  </data>
+  <data name="SearchHashHelp" xml:space="preserve">
+    <value>Hash sign — available MD5, SHA-1, SHA-256, SHA-384 and SHA-512 checksums. Search by hex or the selected display format. Base64 and Base64url are case-sensitive.</value>
+  </data>
+  <data name="SearchMatchIn" xml:space="preserve">
+    <value>Match in {0}</value>
+  </data>
+  <data name="SearchFilePath" xml:space="preserve">
+    <value>File path</value>
   </data>
 </root>

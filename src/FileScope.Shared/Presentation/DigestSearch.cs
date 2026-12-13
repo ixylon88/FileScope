@@ -20,11 +20,15 @@ public static class DigestSearch
         return false;
     }
 
-    public static bool Matches(string? hex, string displayed, HashFormat format, string query)
-    {
-        if (hex?.Contains(query, StringComparison.OrdinalIgnoreCase) == true) return true;
+    public static bool Matches(string? hex, string displayed, HashFormat format, string query) =>
+        FindThumbprint("", hex, displayed, format, query) != null;
 
-        return DisplayComparison(format) is { } comparison && displayed.Contains(query, comparison);
+    public static SearchHit? FindThumbprint(string field, string? hex, string displayed, HashFormat format, string query)
+    {
+        var hit = SearchHit.In(SearchSource.Signature, field, hex, query, StringComparison.OrdinalIgnoreCase);
+        if (hit != null) return hit;
+        return DisplayComparison(format) is { } comparison
+            ? SearchHit.In(SearchSource.Signature, field, displayed, query, comparison) : null;
     }
 
     // Plain hex in either letter case is already covered by the canonical value.

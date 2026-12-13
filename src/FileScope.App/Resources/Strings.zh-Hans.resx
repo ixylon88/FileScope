@@ -169,7 +169,7 @@
     <value>搜索文件、校验和或证书</value>
   </data>
   <data name="SearchTip" xml:space="preserve">
-    <value>在路径、哈希值、证书信息和诊断信息中搜索，不区分大小写。</value>
+    <value>搜索完整路径、校验和、签名、属性和诊断信息。将鼠标悬停在图标上可查看匹配内容。</value>
   </data>
   <data name="StateFilterLabel" xml:space="preserve">
     <value>分析状态</value>
@@ -752,5 +752,17 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   </data>
   <data name="ClearBeforeOpeningFolder" xml:space="preserve">
     <value>清空并打开</value>
+  </data>
+  <data name="SearchSignatureHelp" xml:space="preserve">
+    <value>盾牌 — 所选嵌入式签名、状态和代码、签名者、摘要算法和时间戳。还包括证书主体、颁发者、序列号、SHA-1 和 SHA-256 指纹、有效期、签名算法和 Windows 信任代码。</value>
+  </data>
+  <data name="SearchCatalogHelp" xml:space="preserve">
+    <value>盾牌 — 目录签名状态和代码、注册情况、目录文件路径、成员标识、发布者、信任代码和目录诊断信息。</value>
+  </data>
+  <data name="SearchPropertyHelp" xml:space="preserve">
+    <value>信息 — 大小、修改时间、分析状态、文件说明、语言、类型和版本、产品名称和版本、公司、原始文件名、内部名称、版权、商标、注释、体系结构、PE 格式和 .NET 平台。</value>
+  </data>
+  <data name="SearchDiagnosticHelp" xml:space="preserve">
+    <value>三角形 — 分析错误以及文件、签名、文件属性、PE 头和未完成的目录搜索的诊断信息。</value>
   </data>
 </root>

@@ -184,10 +184,10 @@
     <value>表格快捷键在结果表格获得键盘焦点时生效。在文本框中使用常规文本快捷键。</value>
   </data>
   <data name="ResultSearchHeading" xml:space="preserve">
-    <value>搜索文件名和文件夹路径</value>
+    <value>文本搜索、文件夹路径和图标</value>
   </data>
   <data name="ResultSearchHelp" xml:space="preserve">
-    <value>表格上方的筛选框按普通文本搜索完整路径、校验和、发布者名称和诊断消息。搜索“test”时，既能找到“test.txt”，也能找到“test2\asdf.txt”，因为第二个文件所在的文件夹名“test2”中包含“test”。</value>
+    <value>表格上方的筛选框按普通文本搜索。搜索“test”时，test.txt 的文件名和 test2\asdf.txt 的文件夹名都匹配。文件名（含扩展名）匹配时不显示图标。</value>
   </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>移动文件</value>
@@ -544,5 +544,20 @@
   </data>
   <data name="ActiveTextFilter" xml:space="preserve">
     <value>文本筛选已启用</value>
+  </data>
+  <data name="SearchTooltipHelp" xml:space="preserve">
+    <value>将鼠标指针停在文件名旁的彩色图标上。工具提示会显示字段名称，并为匹配的文字加下划线。隐藏列也参与搜索。若一行中有多个字段匹配，只显示首个匹配字段。</value>
+  </data>
+  <data name="SearchPathHelp" xml:space="preserve">
+    <value>文件夹 — 完整文件路径，包括文件夹名称以及跨文件夹名和文件名的片段。</value>
+  </data>
+  <data name="SearchHashHelp" xml:space="preserve">
+    <value>井号 — 已计算的 MD5、SHA-1、SHA-256、SHA-384 和 SHA-512 校验和。可搜索十六进制值或当前显示格式。Base64 和 Base64url 区分大小写。</value>
+  </data>
+  <data name="SearchMatchIn" xml:space="preserve">
+    <value>匹配字段为“{0}”</value>
+  </data>
+  <data name="SearchFilePath" xml:space="preserve">
+    <value>文件路径</value>
   </data>
 </root>

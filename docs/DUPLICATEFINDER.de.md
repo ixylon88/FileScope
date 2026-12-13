@@ -70,7 +70,9 @@ Die Wahl gilt auch für **Alle Dateien** und **Diagnose**. Sie bleibt beim Wechs
 
 Beispiel mit drei Kopien von `Gruppe.txt` in Archiv, Backup und Downloads. Nur die Kopie in Downloads ist angekreuzt. In der Ansicht für Gruppen mit Häkchen zeigt die Suche nach `Archiv\Gruppe.txt` bei **Nur Treffer** die Archivkopie und meldet ein Häkchen außerhalb der Ansicht. **Ganze Gruppen** zeigt alle drei Kopien mit dem bisherigen Häkchen in Downloads.
 
-**Warum findet `test` auch `asdf.txt`?** DuplicateFinder durchsucht den vollständigen Pfad einschließlich der Ordnernamen. Zwei Kopien namens `test.txt` haben im Beispiel Priorität 1, die dritte Kopie `test2\asdf.txt` hat Priorität 0. Alle drei Dateien sind direkte Treffer für `test`. Bei der dritten passt der Ordnername. Der Pfeil kennzeichnet nur zusätzlich eingeblendete Vergleichskopien.
+**Warum findet `test` auch `asdf.txt`?** DuplicateFinder durchsucht den vollständigen Pfad einschließlich der Ordnernamen. Zwei Kopien namens `test.txt` haben im Beispiel Priorität 1, die dritte Kopie `test2\asdf.txt` hat Priorität 0. Alle drei Dateien sind direkte Treffer für `test`. Vor der dritten Kopie steht das Ordnersymbol in Akzentfarbe, weil der Ordnername passt. Der Pfeil kennzeichnet nur zusätzlich eingeblendete Vergleichskopien.
+
+Halte den Mauszeiger über das farbige Symbol. Im Tooltip siehst du das Feld und die unterstrichene Fundstelle. **F1 → Schnellübersicht** erklärt die Symbole für DuplicateFinder. [Tabelle der Suchfelder und Symbole](../LIESMICH.md#was-durchsucht-der-textfilter)
 
 Im Beispiel gehören 3 von 12 Dateien zu dieser Gruppe. In der Ansicht für unterschiedliche Prioritäten ist keine Datei angekreuzt. In der Ansicht für Gruppen mit Häkchen ist nur `asdf.txt` angekreuzt.
 

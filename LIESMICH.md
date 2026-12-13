@@ -25,13 +25,40 @@ Beide Anwendungen lesen Dateien zur Analyse, ohne sie auszuführen. Du kannst di
 
 Ein Rahmen in Akzentfarbe und ein Trichter neben der Beschriftung des Suchfelds zeigen einen aktiven Textfilter an, auch nach dem Wechsel zur Tabelle. Lösche den Text, um die anderen Filter beizubehalten, oder wähle **Filter zurücksetzen**, um alle drei aufzuheben.
 
+### Was durchsucht der Textfilter?
+
+Der Filter über der Ergebnistabelle durchsucht die vorhandenen Werte, auch in ausgeblendeten Spalten. Der Dateiname hat Vorrang. So findet `test` sowohl `test.txt` als auch `test2\asdf.txt`. Nur vor `asdf.txt` erscheint ein farbiges Ordnersymbol, weil der Treffer im Ordnernamen steckt.
+
+**Halte den Mauszeiger über das Symbol.** Ein Tooltip nennt das Feld und unterstreicht die Fundstelle im angezeigten Ausschnitt. Passen mehrere Felder, siehst du das erste passende Feld. Die Legende findest du auch unter **F1 → Schnellübersicht**.
+
+| Symbol | Suchfeld | FileScope | DuplicateFinder |
+| --- | --- | :---: | :---: |
+| Ohne Symbol | Dateiname einschließlich Endung | ✓ | ✓ |
+| Ordner | Vollständiger Pfad einschließlich Ordnernamen | ✓ | ✓ |
+| Raute `#` | Vorhandene Prüfsummen der Datei (MD5, SHA-1, SHA-256, SHA-384, SHA-512) | ✓ | ✓ |
+| Schild | Status, Code und Herausgeber der eingebetteten Signatur | Ausgewählte Signatur | Primäre Signatur |
+| Schild | Bezeichnung der Signatur in der Auswahlliste, Hashalgorithmus und Zeitstempel | ✓ | |
+| Schild | Zertifikatsinhaber, Aussteller, Seriennummer, Gültigkeitsdaten, Signaturalgorithmus, SHA-1- und SHA-256-Fingerabdruck, Windows-Vertrauenscode | ✓ | |
+| Schild | Katalogpfad und Katalogherausgeber | ✓ | ✓ |
+| Schild | Katalogstatus und Codes, Registrierung, Mitgliedskennung, Vertrauenscode und Katalogdiagnosen | ✓ | |
+| Info ⓘ | Angezeigte Dateigröße, Änderungsdatum und Analysestatus | ✓ | |
+| Info ⓘ | Dateibeschreibung, Sprache, Typ und Version, Produktname und -version, Hersteller, Originaldateiname, interner Name, Copyright, Marken und Kommentare | ✓ | |
+| Info ⓘ | Architektur, PE-Format und .NET-Plattform | ✓ | |
+| Dreieck | Dateidiagnosen und Hinweis auf eine unvollständige Katalogsuche | ✓ | ✓ |
+| Dreieck | Analysefehler und Diagnosen zu Signaturen, Dateieigenschaften und PE-Kopf | ✓ | |
+| Dreieck | Fehlermeldungen beim Verschieben in den Papierkorb | | ✓ |
+
+Prüfsummen und Fingerabdrücke kannst du als Hexwert oder im gewählten Anzeigeformat suchen. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung.
+
+Der **graue Pfeil ↳** in DuplicateFinder kennzeichnet eine Vergleichskopie. Bei **Ganze Gruppen** genügt es, dass eine andere Kopie alle aktiven Filter erfüllt. [Beispiel für beide Ansichten](docs/DUPLICATEFINDER.de.md#ergebnisse-und-bedienung)
+
 ### Einbindung in den Windows-Explorer
 
 Unter **Optionen → Einstellungen → Kontextmenü** kannst du jede Anwendung für dein Windows-Konto im Explorer registrieren. Nach einem Umzug wählst du am neuen Speicherort **Diese Programmkopie für den Explorer verwenden** und dann **Speichern**. Unter Windows 11 findest du die Befehle unter **Weitere Optionen anzeigen**. Jeder Befehl öffnet die ausgewählten Dateien und Ordner in einem neuen Fenster.
 
 ### Tastenkürzel
 
-Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Im Reiter **Schnellübersicht** erklärt **Dateinamen und Ordnerpfade durchsuchen**, warum eine Datei auch über ihren Ordnernamen gefunden wird. **Dateien verschieben** erläutert das jeweilige Ziel, Dateisperren und Volumegrenzen. In FileScope enthält **Dateiaufnahme (Regex)** fünf kopierbare Muster, mit denen du Dateien anhand ihres Namens ein- oder ausschließt. In DuplicateFinder zeigt **Bereinigen** beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
+Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Im Reiter **Schnellübersicht** erklärt **Textsuche, Ordnerpfade und Symbole**, welche Felder die App durchsucht und wie du dir die Fundstelle anzeigen lässt. **Dateien verschieben** erläutert das jeweilige Ziel, Dateisperren und Volumegrenzen. In FileScope enthält **Dateiaufnahme (Regex)** fünf kopierbare Muster, mit denen du Dateien anhand ihres Namens ein- oder ausschließt. In DuplicateFinder zeigt **Bereinigen** beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
 Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
 
@@ -368,16 +395,16 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 | Testprojekt | Testfälle |
 | --- | ---: |
 | `FileScope.Core.Tests` | 69 |
-| `FileScope.Presentation.Tests` | 62 |
+| `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 99 |
+| `DuplicateFinder.Ui.Tests` | 100 |
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
 **PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **422 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **425**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **425 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **428**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

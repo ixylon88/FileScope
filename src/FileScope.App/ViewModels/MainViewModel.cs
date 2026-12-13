@@ -1037,7 +1037,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (item is not FileRowViewModel row) return false;
         if (StateFilter.Value is RowStatus status && row.State != status) return false;
         var matchesSignature = SignatureFilterOption.Value.Matches(row.SignatureState, row.SignatureMode, row.CatalogResult);
-        return matchesSignature && (_textMatches == null || _textMatches.Contains(row));
+        return matchesSignature && (_textMatches == null || _textMatches.ContainsKey(row));
     }
 
     private void RefreshAfterStateChange()
@@ -1070,8 +1070,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
         CancelTextSearch();
-        _textMatches = null;
-        PublishView();
+        PublishTextMatches(null);
     }
 
     private void PublishView()

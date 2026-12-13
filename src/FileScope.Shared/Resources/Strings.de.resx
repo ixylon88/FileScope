@@ -184,10 +184,10 @@
     <value>Tabellenkürzel gelten, wenn die Ergebnisliste den Tastaturfokus hat. In Textfeldern gelten die üblichen Textkürzel.</value>
   </data>
   <data name="ResultSearchHeading" xml:space="preserve">
-    <value>Dateinamen und Ordnerpfade durchsuchen</value>
+    <value>Textsuche, Ordnerpfade und Symbole</value>
   </data>
   <data name="ResultSearchHelp" xml:space="preserve">
-    <value>Der Filter über der Tabelle sucht nach einfachem Text in vollständigen Pfaden, Prüfsummen, Herausgebernamen und Diagnosemeldungen. „test“ findet sowohl „test.txt“ als auch „test2\asdf.txt“. Bei der zweiten Datei passt der Ordnername „test2“.</value>
+    <value>Der Filter über der Tabelle sucht nach einfachem Text. „test“ findet test.txt über den Dateinamen und test2\asdf.txt über den Ordnernamen. Passt der Dateiname einschließlich Endung, bleibt die Zeile ohne Symbol.</value>
   </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>Dateien verschieben</value>
@@ -544,5 +544,20 @@
   </data>
   <data name="ActiveTextFilter" xml:space="preserve">
     <value>Textfilter aktiv</value>
+  </data>
+  <data name="SearchTooltipHelp" xml:space="preserve">
+    <value>Halte den Mauszeiger über das farbige Symbol neben dem Dateinamen. Ein Tooltip nennt das Feld und unterstreicht die Fundstelle, auch bei ausgeblendeten Spalten. Bei mehreren Treffern in einer Zeile siehst du das erste passende Feld.</value>
+  </data>
+  <data name="SearchPathHelp" xml:space="preserve">
+    <value>Ordner – vollständiger Dateipfad, auch über die Grenze zwischen Ordner- und Dateinamen hinweg.</value>
+  </data>
+  <data name="SearchHashHelp" xml:space="preserve">
+    <value>Raute – vorhandene Prüfsummen für MD5, SHA-1, SHA-256, SHA-384 und SHA-512. Hexwerte und das gewählte Anzeigeformat sind durchsuchbar. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung.</value>
+  </data>
+  <data name="SearchMatchIn" xml:space="preserve">
+    <value>Treffer im Feld „{0}“</value>
+  </data>
+  <data name="SearchFilePath" xml:space="preserve">
+    <value>Dateipfad</value>
   </data>
 </root>
