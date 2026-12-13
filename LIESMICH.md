@@ -23,13 +23,15 @@ Starte beide Anwendungen mit normalen Benutzerrechten. Windows kann das Ziehen v
 
 Beide Anwendungen lesen Dateien zur Analyse, ohne sie auszuführen. Du kannst die Ergebnisse filtern, sortieren und kopieren, bevor du über das Verschieben von Dateien entscheidest. Jede Anwendung speichert ihre Einstellungen für Sprache, Design und Fenstergröße separat.
 
+Ein Rahmen in Akzentfarbe und ein Trichter neben der Beschriftung des Suchfelds zeigen einen aktiven Textfilter an, auch nach dem Wechsel zur Tabelle. Lösche den Text, um die anderen Filter beizubehalten, oder wähle **Filter zurücksetzen**, um alle drei aufzuheben.
+
 ### Einbindung in den Windows-Explorer
 
 Unter **Optionen → Einstellungen → Kontextmenü** kannst du jede Anwendung für dein Windows-Konto im Explorer registrieren. Nach einem Umzug wählst du am neuen Speicherort **Diese Programmkopie für den Explorer verwenden** und dann **Speichern**. Unter Windows 11 findest du die Befehle unter **Weitere Optionen anzeigen**. Jeder Befehl öffnet die ausgewählten Dateien und Ordner in einem neuen Fenster.
 
 ### Tastenkürzel
 
-Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Der zweite Reiter **Schnellübersicht** erklärt unter **Dateien verschieben** das jeweilige Ziel, Dateisperren und Volumegrenzen. In DuplicateFinder erläutert **Bereinigen** zusätzlich beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
+Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Im Reiter **Schnellübersicht** erklärt **Dateinamen und Ordnerpfade durchsuchen**, warum eine Datei auch über ihren Ordnernamen gefunden wird. **Dateien verschieben** erläutert das jeweilige Ziel, Dateisperren und Volumegrenzen. In FileScope enthält **Dateiaufnahme (Regex)** fünf kopierbare Muster, mit denen du Dateien anhand ihres Namens ein- oder ausschließt. In DuplicateFinder zeigt **Bereinigen** beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
 Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
 
@@ -367,15 +369,15 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 | --- | ---: |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 62 |
-| `FileScope.Ui.Tests` | 67 |
+| `FileScope.Ui.Tests` | 68 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 92 |
+| `DuplicateFinder.Ui.Tests` | 99 |
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
 **PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **414 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **417**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **422 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **425**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

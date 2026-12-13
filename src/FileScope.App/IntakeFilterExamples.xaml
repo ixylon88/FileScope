@@ -1,0 +1,50 @@
+<Grid x:Class="FileScope.App.IntakeFilterExamples"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:loc="clr-namespace:FileScope.App" Margin="0,6,0,0">
+  <Grid.Resources>
+    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,4,12,4" />
+    </Style>
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="FontFamily" Value="Consolas" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="0,3" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Grid.Resources>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <TextBlock Grid.ColumnSpan="2" Text="{loc:Loc IntakeExamplesIntro}" Margin="0,0,0,6" />
+  <TextBlock Grid.Row="1" x:Name="Extensions" Text="{loc:Loc IntakeExampleExtensions}" />
+  <TextBox Grid.Row="1" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=Extensions}"
+           Text="\.(exe|dll)$" />
+  <TextBlock Grid.Row="2" x:Name="Prefixes" Text="{loc:Loc IntakeExamplePrefixes}" />
+  <TextBox Grid.Row="2" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=Prefixes}"
+           Text="^(setup|install)" />
+  <TextBlock Grid.Row="3" x:Name="ExcludeTest" Text="{loc:Loc IntakeExampleExcludeTest}" />
+  <TextBox Grid.Row="3" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=ExcludeTest}"
+           Text="^(?!.*test).*$" />
+  <TextBlock Grid.Row="4" x:Name="ExcludeExtensions" Text="{loc:Loc IntakeExampleExcludeExtensions}" />
+  <TextBox Grid.Row="4" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=ExcludeExtensions}"
+           Text="^(?!.*\.(tmp|bak)$).*$" />
+  <TextBlock Grid.Row="5" x:Name="ReleaseDlls" Text="{loc:Loc IntakeExampleDlls}" />
+  <TextBox Grid.Row="5" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=ReleaseDlls}"
+           Text="^(?!.*(debug|test)).*\.dll$" />
+  <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Text="{loc:Loc IntakeExamplesFolderHint}" Margin="0,6,0,0"
+             Foreground="{DynamicResource MutedBrush}" />
+</Grid>

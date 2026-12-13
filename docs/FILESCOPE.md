@@ -68,7 +68,7 @@ Sharing the read pass is particularly useful when hashing large files or large c
 | Online revocation check | Optional. With the box cleared, verification uses only local or cached chain and revocation information. |
 | Reanalyse all | Process every loaded file again with the current options, including files hidden by filters. This replaces their previous results. |
 | Search | Search paths, sizes, dates, hashes, statuses, certificate data, file properties, PE fields and diagnostics. Text matching is case-insensitive, with the Base64 exceptions described below. |
-| Filters | A row must match the search text, analysis status and signature status together. |
+| Filters | A row must match the search text, analysis status and signature status together. A funnel and a colored outline indicate an active text search in the results. The file intake regex works independently. |
 | File Explorer | Under **Options → Settings → Context menu**, each app can register its own command for the current Windows account. The tab shows the registered executable path and flags missing or incomplete registrations. Choose **Use this copy for Explorer** to select the running copy and **Save** to apply it. A dedicated STA thread handles the Explorer selection. **Check in FileScope** opens it in a new window. In the background, FileScope identifies folders among the startup items and asks before scanning recursively. Names differing only in case follow the setting of their respective directories. Restoring factory defaults removes the command. On Windows 11, find it under **Show more options** in the classic context menu. |
 | File context menu | Right-click a result. Properties opens the Windows file properties dialog. Show in Explorer opens the parent folder with that file selected. Both require exactly one selected file and no active job. The Menu key or Shift+F10 also opens the menu. |
 | Move files | Select rows with the same completed signature result and choose **Move selected files to…** from the context menu. Each file moves to a short, localized subfolder under its own parent directory. FileScope skips existing destinations and reports the outcome for every file. |
@@ -101,7 +101,9 @@ The **File intake (Regex)** field in the Files group controls which new files en
 
 **Leave the field blank** to accept all files. The intake filter lasts for the current session and survives clearing the list and resetting view filters. Delete the pattern to disable it. Changes affect future additions only. Existing rows stay in place, and Reanalyse all still processes every loaded file. The field is locked during a job.
 
-**Search** above the table performs a plain text search on loaded results. Search and status filters affect only the view.
+**Search** above the table uses plain text and includes folder names. Searching for `test` finds `test2\asdf.txt`. An intake rule that excludes names containing `test` still accepts this file because the rule checks only `asdf.txt`.
+
+Open **F1 → Quick guide → File intake (Regex)** to copy five examples with **Ctrl+C**. Paste one pattern into **File intake (Regex)** before adding files.
 
 | Files to include | Regular expression to paste |
 | --- | --- |
@@ -110,6 +112,7 @@ The **File intake (Regex)** field in the Files group controls which new files en
 | Names containing “setup” | `setup` |
 | Names starting with “setup” or “install” | `^(setup\|install)` |
 | All names except those containing “setup” | `^(?!.*setup).*$` |
+| All names except those containing “test” | `^(?!.*test).*$` |
 | All files except TMP and BAK files | `^(?!.*\.(tmp\|bak)$).*$` |
 | DLL files whose names contain neither “debug” nor “test” | `^(?!.*(debug\|test)).*\.dll$` |
 

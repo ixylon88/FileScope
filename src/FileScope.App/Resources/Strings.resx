@@ -687,6 +687,27 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>File intake (Regex)</value>
   </data>
+  <data name="IntakeExamplesIntro" xml:space="preserve">
+    <value>When you add files, the pattern checks the file name and extension, ignoring case. Leave the field empty to accept all files. Select a pattern and press Ctrl+C to copy it.</value>
+  </data>
+  <data name="IntakeExampleExtensions" xml:space="preserve">
+    <value>Only EXE or DLL files</value>
+  </data>
+  <data name="IntakeExamplePrefixes" xml:space="preserve">
+    <value>Names starting with “setup” or “install”</value>
+  </data>
+  <data name="IntakeExampleExcludeTest" xml:space="preserve">
+    <value>Exclude names containing “test”</value>
+  </data>
+  <data name="IntakeExampleExcludeExtensions" xml:space="preserve">
+    <value>Exclude TMP and BAK files</value>
+  </data>
+  <data name="IntakeExampleDlls" xml:space="preserve">
+    <value>Only DLLs without “debug” or “test” in the name</value>
+  </data>
+  <data name="IntakeExamplesFolderHint" xml:space="preserve">
+    <value>Excluding “test” still lets test2\asdf.txt through. The folder name is ignored during intake.</value>
+  </data>
   <data name="IntakeFilterTip" xml:space="preserve">
     <value>Matches the filename including its extension, without the folder path; case-insensitive. Applies to Open files, Add folder and drag-and-drop. Example: \.(exe|dll)$</value>
   </data>

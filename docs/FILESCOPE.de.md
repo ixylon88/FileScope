@@ -68,7 +68,7 @@ Durch die gemeinsame Verarbeitung eignet sich FileScope besonders für die Prüf
 | Online-Sperrprüfung | Optional. Ohne Häkchen werden ausschließlich lokale/zwischengespeicherte Ketten- und Sperrinformationen verwendet. |
 | Alle neu prüfen | Alle geladenen Dateien mit der aktuellen Auswahl erneut verarbeiten, einschließlich ausgefilterter Dateien. Vorherige Ergebnisse dieser Dateien werden dabei ersetzt. |
 | Suche | Textsuche über Pfad, Größe, Datum, Hashwerte, Status, Zertifikatsangaben, Dateieigenschaften, PE-Angaben und Diagnose. Die Suche ignoriert Groß- und Kleinschreibung mit den unten beschriebenen Ausnahmen für Base64-Formate. |
-| Filter | Textsuche, Analysestatus und Signaturstatus werden mit UND verknüpft. |
+| Filter | Textsuche, Analysestatus und Signaturstatus werden mit UND verknüpft. Ein Trichter und ein farbiger Rahmen kennzeichnen eine aktive Textsuche in den Ergebnissen. Der Regex-Filter für die Dateiaufnahme ist davon unabhängig. |
 | Windows-Explorer | Unter **Optionen → Einstellungen → Kontextmenü** aktiviert jede App ihren eigenen Befehl für das aktuelle Windows-Konto. Der Reiter zeigt den registrierten Programmpfad und kennzeichnet fehlende oder unvollständige Zuordnungen. **Diese Programmkopie für den Explorer verwenden** wählt die gerade laufende Kopie. **Speichern** übernimmt die Zuordnung. Ein eigener STA-Thread übernimmt die Explorer-Auswahl. **In FileScope prüfen** öffnet sie in einem neuen Fenster. FileScope ermittelt im Hintergrund, welche Startobjekte Ordner sind, und fragt vor der rekursiven Analyse nach. Namen, die sich nur in der Großschreibung unterscheiden, folgen der Einstellung ihres jeweiligen Verzeichnisses. Auch das Zurücksetzen auf Werkseinstellungen entfernt ihn. Unter Windows 11 steht er im klassischen Menü unter **Weitere Optionen anzeigen**. |
 | Dateikontextmenü | Rechtsklick auf eine Ergebniszeile: „Eigenschaften“ öffnet den Windows-Dateidialog, „Im Explorer anzeigen“ öffnet den übergeordneten Ordner und markiert genau diese Datei. Diese beiden Aktionen sind nur bei genau einer markierten Datei und ohne laufenden Job aktiviert. Über die Menütaste / Umschalt+F10 ist das Menü ebenfalls erreichbar. |
 | Dateien verschieben | Markierte Zeilen mit demselben abgeschlossenen Signatur-Prüfergebnis: Kontextmenü → „Markierte Dateien nach … verschieben“. Jede Datei wird in einen kurzen, lokalisierten Unterordner ihres eigenen übergeordneten Ordners verschoben. Vorhandene Ziele werden übersprungen. Ein Abschlussbericht nennt jedes Ergebnis. |
@@ -101,7 +101,9 @@ Das Feld **„Dateiaufnahme (Regex)“** in der Dateigruppe entscheidet, welche 
 
 Ein **leeres Feld** nimmt alle Dateien auf. Der Aufnahmefilter gilt für die aktuelle Sitzung und bleibt beim Leeren der Liste sowie beim Zurücksetzen der Ansichtsfilter erhalten. Zum Abschalten den Inhalt dieses Feldes löschen. Eine Änderung betrifft nur künftige Aufnahmen; vorhandene Zeilen bleiben erhalten, und „Alle neu prüfen“ verarbeitet weiterhin alle geladenen Dateien. Während eines Vorgangs ist das Feld gesperrt.
 
-Die **Suche** über der Tabelle bleibt eine einfache Textsuche in bereits geladenen Ergebnissen. Sie und die Statusfilter beeinflussen nur die Ansicht.
+Die **Suche** über der Tabelle verwendet einfachen Text und berücksichtigt auch Ordnernamen. Die Suche nach `test` findet `test2\asdf.txt`. Ein Aufnahmefilter, der Namen mit `test` ausschließt, lässt diese Datei durch, weil er nur `asdf.txt` prüft.
+
+Unter **F1 → Schnellübersicht → Dateiaufnahme (Regex)** kannst du fünf Beispiele mit **Strg+C** kopieren. Füge vor dem Hinzufügen der Dateien jeweils ein Muster in das Feld **Dateiaufnahme (Regex)** ein.
 
 | Gewünschte Aufnahme | Regex zum Einfügen |
 | --- | --- |
@@ -110,6 +112,7 @@ Die **Suche** über der Tabelle bleibt eine einfache Textsuche in bereits gelade
 | Dateiname enthält „setup“ | `setup` |
 | Dateiname beginnt mit „setup“ oder „install“ | `^(setup\|install)` |
 | Alle außer Dateinamen mit „setup“ | `^(?!.*setup).*$` |
+| Alle außer Dateinamen mit „test“ | `^(?!.*test).*$` |
 | Alle außer TMP- und BAK-Dateien | `^(?!.*\.(tmp\|bak)$).*$` |
 | Nur DLL-Dateien, deren Name weder „debug“ noch „test“ enthält | `^(?!.*(debug\|test)).*\.dll$` |
 

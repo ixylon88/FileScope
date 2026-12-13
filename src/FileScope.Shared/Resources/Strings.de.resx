@@ -183,6 +183,12 @@
   <data name="ShortcutsHint" xml:space="preserve">
     <value>Tabellenkürzel gelten, wenn die Ergebnisliste den Tastaturfokus hat. In Textfeldern gelten die üblichen Textkürzel.</value>
   </data>
+  <data name="ResultSearchHeading" xml:space="preserve">
+    <value>Dateinamen und Ordnerpfade durchsuchen</value>
+  </data>
+  <data name="ResultSearchHelp" xml:space="preserve">
+    <value>Der Filter über der Tabelle sucht nach einfachem Text in vollständigen Pfaden, Prüfsummen, Herausgebernamen und Diagnosemeldungen. „test“ findet sowohl „test.txt“ als auch „test2\asdf.txt“. Bei der zweiten Datei passt der Ordnername „test2“.</value>
+  </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>Dateien verschieben</value>
   </data>
@@ -535,5 +541,8 @@
   </data>
   <data name="HelpTitle" xml:space="preserve">
     <value>Hilfe</value>
+  </data>
+  <data name="ActiveTextFilter" xml:space="preserve">
+    <value>Textfilter aktiv</value>
   </data>
 </root>

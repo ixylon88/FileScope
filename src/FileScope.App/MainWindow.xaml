@@ -142,10 +142,8 @@
 
     <Grid x:Name="FiltersPanel" Grid.Row="2" Margin="24,0,24,14" IsEnabled="{Binding IsIdle}" ToolTip="{loc:Loc FiltersPausedTip}">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="174" /><ColumnDefinition Width="244" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-      <StackPanel Margin="0,0,14,0">
-        <TextBlock Text="{loc:Loc SearchLabel}" Style="{StaticResource FieldLabel}" />
-        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ResultFilterTextBox}" ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
-      </StackPanel>
+      <controls:ResultFilterField x:Name="FilterField" Margin="0,0,14,0" VerticalAlignment="Bottom"
+                                  ToolTip="{loc:Loc SearchTip}" AutomationProperties.Name="{loc:Loc SearchLabel}" />
       <StackPanel Grid.Column="1" Margin="0,0,14,0">
         <TextBlock Text="{loc:Loc StateFilterLabel}" Style="{StaticResource FieldLabel}" />
         <ComboBox ItemsSource="{Binding StateFilters}" SelectedItem="{Binding StateFilter}" DisplayMemberPath="Label" Style="{StaticResource ResultFilterComboBox}" AutomationProperties.Name="{loc:Loc StateFilterLabel}" />

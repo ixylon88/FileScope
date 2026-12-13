@@ -9,6 +9,8 @@ internal sealed class ResultListView : ListCollectionView
 {
     private readonly SortedSet<ResultRow> _ordered;
     private readonly VisibleRows _visible;
+    private HashSet<ResultRow> _comparisonCopies = [];
+    private int? _visibleMarks;
     private ObservableCollection<object> _groups;
     private ReadOnlyObservableCollection<object> _groupView;
 
@@ -16,26 +18,62 @@ internal sealed class ResultListView : ListCollectionView
     {
         internal VisibleRows Rows { get; } = [];
         internal ObservableCollection<object> Groups { get; } = [];
+        internal HashSet<ResultRow> ComparisonCopies { get; } = [];
     }
 
     internal ResultListView(SortedSet<ResultRow> ordered, Display display) : base(display.Rows)
     {
         _ordered = ordered;
         _visible = display.Rows;
+        UpdateComparisonCopies(display.ComparisonCopies);
         _groups = display.Groups;
         _groupView = new(_groups);
     }
 
     public override ReadOnlyObservableCollection<object> Groups => _groupView;
 
-    internal static Display Prepare(ResultRow.SearchEntry[] ordered, Predicate<ResultRow.SearchEntry> matches, CancellationToken token)
+    internal int VisibleMarks => _visibleMarks ??= _visible.Count(row => row.Marked);
+    internal void ResetMarkCount() => _visibleMarks = null;
+    internal int ComparisonCount => _comparisonCopies.Count;
+
+    internal void MarkChanged(ResultRow row)
+    {
+        if (_visibleMarks == null) return;
+        var index = LowerBound(_visible, item => _ordered.Comparer.Compare(item, row));
+        if (index < _visible.Count && ReferenceEquals(_visible[index], row))
+        {
+            _visibleMarks += row.Marked ? 1 : -1;
+        }
+    }
+
+    internal static Display Prepare(ResultRow.SearchEntry[] ordered, Predicate<ResultRow.SearchEntry> matches,
+        bool wholeGroups, CancellationToken token)
     {
         var display = new Display();
+        // Evaluate the combined predicate once per row. Group zero is only a heading for unrelated files.
+        var hits = wholeGroups ? new bool[ordered.Length] : null;
+        var matchingGroups = new HashSet<ResultGroup>();
+        if (hits != null)
+        {
+            for (var i = 0; i < ordered.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var entry = ordered[i];
+                hits[i] = matches(entry);
+                if (hits[i] && entry.Group.Number > 0) matchingGroups.Add(entry.Group);
+            }
+        }
+
         RowGroup? group = null;
-        foreach (var row in ordered)
+        for (var i = 0; i < ordered.Length; i++)
         {
             token.ThrowIfCancellationRequested();
-            if (!matches(row)) continue;
+            var row = ordered[i];
+            if (!(hits?[i] ?? matches(row)))
+            {
+                if (!matchingGroups.Contains(row.Group)) continue;
+                display.ComparisonCopies.Add(row.Row);
+            }
             if (group is null || group.Name != row.Group)
             {
                 group = new(row.Group);
@@ -49,18 +87,35 @@ internal sealed class ResultListView : ListCollectionView
 
     internal void Apply(Display display)
     {
+        UpdateComparisonCopies(display.ComparisonCopies);
+        _visibleMarks = null;
         _groups = display.Groups;
         _groupView = new(_groups);
         _visible.ResetTo(display.Rows);
     }
 
-    // A recycle error can introduce or remove a filtered row. Keep the surviving group containers and selection.
-    internal void SetVisible(ResultRow row, bool visible)
+    // Only the published search may update bound rows, never the background match pass.
+    private void UpdateComparisonCopies(HashSet<ResultRow> copies)
     {
+        foreach (var row in _comparisonCopies)
+        {
+            if (!copies.Contains(row)) row.IsComparisonCopy = false;
+        }
+        foreach (var row in copies) row.IsComparisonCopy = true;
+        _comparisonCopies = copies;
+    }
+
+    // A recycle error can introduce or remove a filtered row. Keep the surviving group containers and selection.
+    internal void SetVisible(ResultRow row, bool visible, bool comparisonCopy = false)
+    {
+        if (comparisonCopy) _comparisonCopies.Add(row);
+        else _comparisonCopies.Remove(row);
+        row.IsComparisonCopy = comparisonCopy;
         var order = _ordered.Comparer;
         var flatIndex = LowerBound(_visible, item => order.Compare(item, row));
         var present = flatIndex < _visible.Count && ReferenceEquals(_visible[flatIndex], row);
         if (present == visible) return;
+        if (row.Marked) _visibleMarks += visible ? 1 : -1;
         var groupIndex = LowerBound(_groups, item => row.CurrentGroup.CompareTo(((RowGroup)item).Number));
         var group = groupIndex < _groups.Count ? (RowGroup)_groups[groupIndex] : null;
         if (group is null || group.Name != row.Group)

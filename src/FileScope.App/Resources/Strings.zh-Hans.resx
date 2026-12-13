@@ -687,6 +687,27 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>文件导入（正则表达式）</value>
   </data>
+  <data name="IntakeExamplesIntro" xml:space="preserve">
+    <value>添加文件时，正则表达式只匹配含扩展名的文件名，不区分大小写。留空可导入所有文件。选中下方的表达式后按 Ctrl+C 即可复制。</value>
+  </data>
+  <data name="IntakeExampleExtensions" xml:space="preserve">
+    <value>仅 EXE 或 DLL 文件</value>
+  </data>
+  <data name="IntakeExamplePrefixes" xml:space="preserve">
+    <value>文件名以“setup”或“install”开头</value>
+  </data>
+  <data name="IntakeExampleExcludeTest" xml:space="preserve">
+    <value>排除文件名中含“test”的文件</value>
+  </data>
+  <data name="IntakeExampleExcludeExtensions" xml:space="preserve">
+    <value>排除 TMP 和 BAK 文件</value>
+  </data>
+  <data name="IntakeExampleDlls" xml:space="preserve">
+    <value>仅文件名中不含“debug”和“test”的 DLL 文件</value>
+  </data>
+  <data name="IntakeExamplesFolderHint" xml:space="preserve">
+    <value>排除“test”后仍可导入 test2\asdf.txt，因为导入时不检查文件夹名称。</value>
+  </data>
   <data name="IntakeFilterTip" xml:space="preserve">
     <value>匹配含扩展名的文件名，不含文件夹路径，不区分大小写。适用于打开文件、添加文件夹和拖放。例如：\.(exe|dll)$</value>
   </data>

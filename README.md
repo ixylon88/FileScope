@@ -23,13 +23,15 @@ Run both apps with standard user privileges. Windows can block drag and drop fro
 
 Both apps read files for analysis without running them. You can filter, sort and copy results before deciding whether to move any files. Each app saves its own settings, including language, theme and window size.
 
+A colored outline and a funnel beside the search label indicate an active text filter, even after you return to the table. Clear the text to keep the other filters, or choose **Reset filters** to clear all three.
+
 ### File Explorer integration
 
 Under **Options → Settings → Context menu**, register either or both apps for your Windows account. If you move an app, choose **Use this copy for Explorer** in the new location and click **Save**. On Windows 11, look under **Show more options**. Each command opens the selected files and folders in a new window.
 
 ### Keyboard shortcuts
 
-The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the second tab, **Quick guide**, the **Moving files** section explains each app's destination, file locks and volume boundaries. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
+The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Search file names and folder paths** explains why a folder name can make a file match. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
 These shortcuts work in both apps when the results table has keyboard focus.
 
@@ -367,15 +369,15 @@ The table lists the number of test cases in each project.
 | --- | ---: |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 62 |
-| `FileScope.Ui.Tests` | 67 |
+| `FileScope.Ui.Tests` | 68 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 92 |
+| `DuplicateFinder.Ui.Tests` | 99 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **137 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **414 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **417**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **422 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **425**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

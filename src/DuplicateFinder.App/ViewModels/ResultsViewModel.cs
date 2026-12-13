@@ -15,7 +15,7 @@ public sealed class ResultsViewModel : ObservableObject
     private SignatureFilter _signature;
     private bool _clearingMarks;
     private CancellationTokenSource? _search;
-    private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All);
+    private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
 
     internal bool IsFiltering => _search != null;
     internal event Action<Exception>? FilterFailed;
@@ -46,6 +46,24 @@ public sealed class ResultsViewModel : ObservableObject
     }
     public ResultKind SelectedKind { get => _kind; set => Filter(_searchText, value, _signature); }
     public SignatureFilter SelectedSignature { get => _signature; set => Filter(_searchText, _kind, value); }
+    public bool ShowWholeGroups
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value)) return;
+            OnPropertyChanged(nameof(OnlyMatches));
+            if (_query.Length > 0) QueueTextSearch();
+            else RefreshView();
+        }
+    }
+    public bool OnlyMatches
+    {
+        get => !ShowWholeGroups;
+        set { if (value) ShowWholeGroups = false; }
+    }
+    public RelayCommand ShowMatchesCommand => field ??= new(() => ShowWholeGroups = false);
+    public RelayCommand ShowGroupsCommand => field ??= new(() => ShowWholeGroups = true);
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
     public RelayCommand ClearMarksCommand => field ??= new(ClearMarks, () => HasEditableMarks);
     public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(true), HasDuplicateGroupsInView);
@@ -55,8 +73,8 @@ public sealed class ResultsViewModel : ObservableObject
     public ListCollectionView View => _view;
     public IReadOnlyList<ResultRow> Rows => _table.Rows;
     public int MarkedCount => _table.Marks.Count;
-    public int HiddenMarks => _displayFilter.Kind == ResultKind.MarkedGroups
-        ? MarkedCount - DuplicateGroupsInView().Sum(group => group.MarkedCount) : 0;
+    public int HiddenMarks => MarkedCount == 0 || VisibleCount == Rows.Count ? 0 : MarkedCount - _view.VisibleMarks;
+    internal int ComparisonCount => _view.ComparisonCount;
 
     public bool IsBusy
     {
@@ -147,8 +165,9 @@ public sealed class ResultsViewModel : ObservableObject
         foreach (var outcome in result)
         {
             if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
-            if (filter.Kind is ResultKind.MixedPriorities or ResultKind.MarkedGroups && row.CurrentGroup > 0)
-                affectedGroups.Add(row.CurrentGroup);
+            var updateGroup = row.CurrentGroup > 0 &&
+                (filter.IncludePeers || filter.Kind is ResultKind.MixedPriorities or ResultKind.MarkedGroups);
+            if (updateGroup) affectedGroups.Add(row.CurrentGroup);
             _table.UnavailableCopies.UnionWith(outcome.MissingCopies);
             _table.UnavailableCopies.UnionWith(outcome.ChangedCopies);
             if (outcome.Unconfirmed) _table.UnconfirmedTransfers.Add(row.File.Path);
@@ -160,7 +179,7 @@ public sealed class ResultsViewModel : ObservableObject
             if (outcome.Reason == null || outcome == row.RecycleFailure) continue;
 
             if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
-            var checkRow = filterUsesDiagnostics && filter.Kind != ResultKind.MarkedGroups;
+            var checkRow = filterUsesDiagnostics && !updateGroup;
             var wasVisible = checkRow && Matches(row);
             row.RecycleFailure = outcome;
             if (checkRow && wasVisible != Matches(row))
@@ -201,10 +220,13 @@ public sealed class ResultsViewModel : ObservableObject
     {
         var members = _table.Members(number);
         bool Matches(ResultRow row) => _displayFilter.Matches(row.ForSearch(), LocalizationService.Instance);
-        if (_displayFilter.Kind == ResultKind.MarkedGroups)
+        if (_displayFilter.IncludePeers)
         {
-            var show = members.Any(Matches);
-            foreach (var member in members) _view.SetVisible(member, show);
+            var hits = members.Where(Matches).ToHashSet();
+            foreach (var member in members)
+            {
+                _view.SetVisible(member, hits.Count > 0, hits.Count > 0 && !hits.Contains(member));
+            }
         }
         else
         {
@@ -215,6 +237,7 @@ public sealed class ResultsViewModel : ObservableObject
     private void MarkChanged(ResultRow row)
     {
         if (_clearingMarks) return;
+        _view.MarkChanged(row);
         // Only the first and last check in a group can change membership in the review view.
         if (row.CurrentGroup > 0 && row.Group!.MarkedCount == (row.Marked ? 1 : 0))
         {
@@ -241,6 +264,7 @@ public sealed class ResultsViewModel : ObservableObject
         {
             _clearingMarks = false;
             _table.InvalidateSearchRows();
+            _view.ResetMarkCount();
             if (_displayFilter.Kind == ResultKind.MarkedGroups)
             {
                 _view.Apply(new());
@@ -337,25 +361,17 @@ public sealed class ResultsViewModel : ObservableObject
         CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
-    private ResultFilter CurrentFilter => new(_query, _kind, _signature);
+    private ResultFilter CurrentFilter => new(_query, _kind, _signature, ShowWholeGroups);
 
-    private readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature)
+    private readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature, bool WholeGroups)
     {
+        internal bool IncludePeers => WholeGroups && Kind != ResultKind.Singles &&
+            (Query.Length > 0 || Signature != SignatureFilter.All || Kind == ResultKind.Diagnostics);
+
         internal ResultListView.Display Prepare(ResultRow.SearchEntry[] rows, LocalizationService strings, CancellationToken token)
         {
             var filter = this;
-            if (Kind == ResultKind.MarkedGroups && (Query.Length > 0 || Signature != SignatureFilter.All))
-            {
-                // A match on any one copy keeps the entire checked group available for comparison.
-                var groups = new HashSet<ResultGroup>();
-                foreach (var entry in rows)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (!groups.Contains(entry.Group) && Matches(entry, strings)) groups.Add(entry.Group);
-                }
-                return ResultListView.Prepare(rows, entry => groups.Contains(entry.Group), token);
-            }
-            return ResultListView.Prepare(rows, entry => filter.Matches(entry, strings), token);
+            return ResultListView.Prepare(rows, entry => filter.Matches(entry, strings), IncludePeers, token);
         }
 
         internal bool Matches(ResultRow.SearchEntry entry, LocalizationService strings)

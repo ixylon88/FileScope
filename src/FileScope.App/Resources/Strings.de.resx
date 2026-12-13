@@ -687,6 +687,27 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="IntakeFilterLabel" xml:space="preserve">
     <value>Dateiaufnahme (Regex)</value>
   </data>
+  <data name="IntakeExamplesIntro" xml:space="preserve">
+    <value>Beim Hinzufügen zählt nur der Dateiname mit Endung. Groß- und Kleinschreibung spielt keine Rolle. Ein leeres Feld lässt alle Dateien zu. Zum Kopieren das Muster markieren und Strg+C drücken.</value>
+  </data>
+  <data name="IntakeExampleExtensions" xml:space="preserve">
+    <value>Nur EXE- oder DLL-Dateien</value>
+  </data>
+  <data name="IntakeExamplePrefixes" xml:space="preserve">
+    <value>Name beginnt mit „setup“ oder „install“</value>
+  </data>
+  <data name="IntakeExampleExcludeTest" xml:space="preserve">
+    <value>Namen mit „test“ ausschließen</value>
+  </data>
+  <data name="IntakeExampleExcludeExtensions" xml:space="preserve">
+    <value>TMP- und BAK-Dateien ausschließen</value>
+  </data>
+  <data name="IntakeExampleDlls" xml:space="preserve">
+    <value>Nur DLLs ohne „debug“ oder „test“ im Namen</value>
+  </data>
+  <data name="IntakeExamplesFolderHint" xml:space="preserve">
+    <value>Der Ausschluss von „test“ lässt test2\asdf.txt durch. Bei der Aufnahme bleibt der Ordnername unberücksichtigt.</value>
+  </data>
   <data name="IntakeFilterTip" xml:space="preserve">
     <value>Prüft den Dateinamen einschließlich Endung, ohne Ordnerpfad; Groß-/Kleinschreibung wird ignoriert. Gilt für „Dateien öffnen“, „Ordner öffnen“ und Drag-and-drop. Beispiel: \.(exe|dll)$</value>
   </data>

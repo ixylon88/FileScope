@@ -183,6 +183,12 @@
   <data name="ShortcutsHint" xml:space="preserve">
     <value>Table shortcuts apply while the results table has keyboard focus. In text fields, the usual text shortcuts apply.</value>
   </data>
+  <data name="ResultSearchHeading" xml:space="preserve">
+    <value>Search file names and folder paths</value>
+  </data>
+  <data name="ResultSearchHelp" xml:space="preserve">
+    <value>The filter above the table searches for plain text in full paths, checksums, publisher names and diagnostic messages. Searching for “test” finds both “test.txt” and “test2\asdf.txt”. The second file matches because its folder is named “test2”.</value>
+  </data>
   <data name="FileMoveHelpHeading" xml:space="preserve">
     <value>Moving files</value>
   </data>
@@ -535,5 +541,8 @@
   </data>
   <data name="HelpTitle" xml:space="preserve">
     <value>Help</value>
+  </data>
+  <data name="ActiveTextFilter" xml:space="preserve">
+    <value>Text filter active</value>
   </data>
 </root>

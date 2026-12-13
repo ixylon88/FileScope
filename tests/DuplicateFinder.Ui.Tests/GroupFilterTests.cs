@@ -1,9 +1,12 @@
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using DuplicateFinder.App.Services;
+using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using FileScope.Core.Models;
@@ -20,6 +23,206 @@ public sealed partial class WindowTests
         {
             Group = group, Variant = group, Streams = group == 0 ? StreamComparison.Unmatched : StreamComparison.Identical
         };
+
+    [TestMethod]
+    [DataRow(ResultKind.MixedPriorities, "test2", true)]
+    [DataRow(ResultKind.MarkedGroups, "test2", true)]
+    [DataRow(ResultKind.MixedPriorities, "ablage", false)]
+    [DataRow(ResultKind.MarkedGroups, "ablage", false)]
+    public Task FolderNameCanMakeTheThirdCopyADirectMatch(ResultKind kind, string folder, bool folderMatches) =>
+        WpfTestHost.RunAsync((app, strings) =>
+        {
+            strings.SetCulture("de");
+            var first = Copy(@"E:\Downloads\a\test.txt", 5, 1);
+            var second = Copy(@"E:\Downloads\b\test.txt", 5, 1);
+            var third = Copy($@"E:\Downloads\{folder}\asdf.txt", 5, 0);
+            FoundFile[] group = [first, second, third];
+            foreach (var file in group)
+            {
+                file.Variant = 7;
+                file.Stamp = new(default, 9, DateTime.UnixEpoch, 0, 1);
+                file.Embedded = new(SignatureStatus.UnsupportedFormat, RevocationMode.OfflineCache);
+            }
+
+            var model = new ResultsViewModel();
+            model.Replace([.. group, .. Enumerable.Range(1, 9).Select(i => Copy($@"E:\Downloads\other\{i}.bin", 0, 0))]);
+            var marked = kind == ResultKind.MarkedGroups;
+            model.Rows[2].Marked = marked;
+            model.Rows[0].Group!.IsExpanded = true;
+            var window = ShowResults(model, new ThemeService(app), new Preferences
+            {
+                Roots = [first.Root, second.Root, third.Root], CleanupRule = CleanupRule.MainStreamOnly
+            });
+            window.KindBox.SelectedValue = kind;
+            var picker = (FilterModePicker)window.FilterField.Options;
+
+            CheckBothModes("test", folderMatches ? group : [first, second]);
+            CheckBothModes("asdf", [third]);
+            CheckBothModes("test.txt", [first, second]);
+            WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
+
+            void CheckBothModes(string query, FoundFile[] hits)
+            {
+                window.FilterField.Editor.Text = query;
+                Check(false, hits, []);
+                Check(true, group, group.Except(hits).ToArray());
+
+                void Check(bool whole, FoundFile[] visible, FoundFile[] comparisons)
+                {
+                    (whole ? picker.WholeGroups : picker.MatchesOnly).IsChecked = true;
+                    WpfTestHost.PumpUntil(() => !model.IsFiltering);
+                    var message = $"{kind}, {folder}, {query}, whole groups = {whole}";
+                    Assert.AreEqual(kind, model.SelectedKind, message);
+                    Assert.AreEqual(whole, model.ShowWholeGroups, message);
+                    Assert.AreEqual(query, model.SearchText, message);
+                    var rows = window.Files.Items.Cast<ResultRow>().ToArray();
+                    CollectionAssert.AreEqual(visible, rows.Select(row => row.File).ToArray(), message);
+                    CollectionAssert.AreEqual(hits, rows.Where(row => !row.IsComparisonCopy).Select(row => row.File).ToArray(), message);
+                    var arrows = VisualChildren<System.Windows.Shapes.Path>(window.Files)
+                        .Where(path => path.IsVisible && AutomationProperties.GetName(path) == strings["ComparisonCopy"])
+                        .Select(path => ((ResultRow)path.DataContext).File).ToArray();
+                    CollectionAssert.AreEquivalent(comparisons, arrows, message);
+                    Assert.AreEqual(marked && !visible.Contains(third) ? 1 : 0, model.HiddenMarks, message);
+                    Assert.AreEqual(marked ? third : null, model.Manual().SingleOrDefault()?.File, message);
+                }
+            }
+        });
+
+    [TestMethod]
+    public Task MatchingRowsAndWholeGroupsUseTheSameRulesAcrossResultKinds() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace([Copy(@"C:\Archiv\Gruppe.txt", 1, 10), Copy(@"C:\Backup\Gruppe.txt", 1, 10),
+            Copy(@"C:\Downloads\Gruppe.txt", 1, 1)]);
+        var archive = model.Rows[0];
+        var download = model.Rows[2];
+        var group = archive.Group!;
+        download.Marked = true;
+        group.IsExpanded = false;
+        ReadOnlySpan<bool> modes = [false, true];
+        ReadOnlySpan<ResultKind> kinds = [ResultKind.AllFiles, ResultKind.Duplicates, ResultKind.MixedPriorities, ResultKind.MarkedGroups];
+        foreach (var whole in modes)
+        {
+            model.ShowWholeGroups = whole;
+            foreach (var kind in kinds)
+            {
+                model.Filter(@"Archiv\Gruppe.txt", kind, SignatureFilter.All);
+                Assert.AreEqual(whole ? 3 : 1, model.VisibleCount, kind.ToString());
+                Assert.AreSame(archive, model.View.Cast<ResultRow>().Single(row => !row.IsComparisonCopy));
+                Assert.AreEqual(whole ? 2 : 0, model.ComparisonCount);
+                Assert.AreEqual(whole ? 0 : 1, model.HiddenMarks);
+                Assert.AreSame(download.File, model.Manual().Single().File);
+                Assert.AreSame(group, archive.Group);
+                Assert.IsFalse(group.IsExpanded);
+            }
+        }
+        model.ShowWholeGroups = false;
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
+        Assert.AreEqual(1, model.HiddenMarks);
+        archive.Marked = true;
+        Assert.AreEqual(1, model.HiddenMarks);
+        model.Rows[1].Marked = true;
+        Assert.AreEqual(2, model.HiddenMarks);
+        Assert.AreEqual(1, model.LastCopiesSelected());
+        model.RemoveMoved([new(archive.File, true, null)]);
+        Assert.AreEqual(0, model.VisibleCount);
+        Assert.AreEqual(2, model.HiddenMarks);
+        model.ClearMarksCommand.Execute(null);
+        Assert.AreEqual(0, model.HiddenMarks);
+    });
+
+    [TestMethod]
+    public Task OnlyOneCopyCanSupplyTheCombinedMatchAndSinglesStayIndependent() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var model = new ResultsViewModel { ShowWholeGroups = true };
+        var a = Copy(@"C:\archive\one.bin", 1, 10);
+        var b = Copy(@"C:\backup\one.bin", 1, 5);
+        var c = Copy(@"C:\downloads\one.bin", 1, 1);
+        b.Embedded = new(SignatureStatus.Valid, RevocationMode.Online);
+        var valid = SignatureFilter.Exact(SignatureGroup.From(SignatureStatus.Valid, RevocationMode.Online)!.Value);
+        model.Replace([a, b, c, Copy(@"C:\archive\two.bin", 0, 10), Copy(@"C:\backup\three.bin", 0, 1)]);
+        model.Filter("archive", ResultKind.AllFiles, valid);
+        Assert.AreEqual(0, model.VisibleCount);
+        model.Filter("", ResultKind.AllFiles, valid);
+        Assert.AreEqual(3, model.VisibleCount);
+        Assert.AreSame(b, model.View.Cast<ResultRow>().Single(row => !row.IsComparisonCopy).File);
+        model.Filter("archive", ResultKind.AllFiles, SignatureFilter.All);
+        Assert.AreEqual(4, model.VisibleCount);
+        Assert.IsTrue(model.Rows[1].IsComparisonCopy);
+        model.SelectedKind = ResultKind.Singles;
+        Assert.AreSame(model.Rows[3], model.View.GetItemAt(0));
+        Assert.AreEqual(1, model.VisibleCount);
+        Assert.AreEqual(0, model.ComparisonCount);
+
+        model.Filter("", ResultKind.Diagnostics, SignatureFilter.All);
+        model.RemoveMoved([new(b, false, "busy")]);
+        Assert.AreEqual(3, model.VisibleCount);
+        Assert.AreEqual(2, model.ComparisonCount);
+        model.RemoveMoved([new(b, true, null)]);
+        Assert.AreEqual(0, model.VisibleCount);
+        Assert.AreEqual(0, model.ComparisonCount);
+        model.Filter("archive", ResultKind.AllFiles, SignatureFilter.All);
+        Assert.IsTrue(model.Rows[1].IsComparisonCopy);
+        model.RemoveMoved([new(a, true, null)]);
+        Assert.AreEqual(1, model.VisibleCount);
+        Assert.AreEqual(0, model.ComparisonCount);
+        Assert.IsFalse(model.Rows[0].IsComparisonCopy);
+    });
+
+    [TestMethod]
+    public Task FilterModeFitsBothLayoutsAndSurvivesResetAndRestart() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var theme = new ThemeService(app);
+        var model = new ResultsViewModel();
+        model.Replace([FileAt("archive", 10), FileAt("downloads", 1)]);
+        var window = ShowResults(model, theme);
+        var picker = (FilterModePicker)window.FilterField.Options;
+        var menu = (MenuItem)picker.CompactFilterModes.Items[0];
+        Assert.IsTrue(picker.MatchesOnly.IsChecked);
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            window.FiltersPanel.ClearValue(System.Windows.FrameworkElement.WidthProperty);
+            window.Width = window.MinWidth;
+            picker.LayoutTransform = new ScaleTransform(1.25, 1.25);
+            DrainLayout();
+            Assert.IsTrue(menu.IsVisible, $"Narrow layout at {picker.ActualWidth} DIP in {language.CultureName}");
+            Assert.IsFalse(picker.FilterModes.IsVisible);
+            var width = window.FilterField.Editor.ActualWidth;
+            model.Filter("absent", ResultKind.Duplicates, SignatureFilter.All);
+            ResultFilterChecks.Check(window, true);
+            Assert.AreEqual(0, model.VisibleCount);
+            Assert.AreEqual(width, window.FilterField.Editor.ActualWidth, 1d);
+            Assert.AreEqual(strings["OnlyMatches"], ((MenuItem)menu.Items[0]).Header);
+            Assert.AreEqual(strings["WholeGroups"], ((MenuItem)menu.Items[1]).Header);
+            ((MenuItem)menu.Items[0]).Command.Execute(null);
+            picker.LayoutTransform = Transform.Identity;
+            window.Width = 1160;
+            // Windows can cap the native window at the runner's desktop width.
+            // Exercise the full filter bar even on a smaller virtual screen.
+            window.FiltersPanel.Width = 1100;
+            DrainLayout();
+            Assert.IsFalse(menu.IsVisible, $"Available width {picker.ActualWidth}, required {picker.FilterModes.DesiredSize.Width}");
+            Assert.IsTrue(picker.MatchesOnly.IsVisible);
+            Assert.IsTrue(picker.WholeGroups.IsVisible);
+            Assert.IsTrue(picker.WholeGroups.TranslatePoint(new(picker.WholeGroups.ActualWidth, 0), picker).X <= picker.ActualWidth + 1);
+            Assert.AreEqual(strings["OnlyMatches"], picker.MatchesOnly.Content);
+            Assert.AreEqual(strings["WholeGroups"], picker.WholeGroups.Content);
+            Assert.IsTrue(picker.MatchesOnly.IsChecked);
+            picker.WholeGroups.IsChecked = true;
+            model.ResetFiltersCommand.Execute(null);
+            Assert.IsTrue(model.ShowWholeGroups);
+            Assert.IsTrue(picker.WholeGroups.IsChecked);
+            ResultFilterChecks.Check(window, false);
+        }
+        WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
+        window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
+        var next = new ResultsViewModel();
+        var reopened = ShowResults(next, theme, Store.Load());
+        Assert.IsTrue(next.ShowWholeGroups);
+        Assert.IsTrue(((FilterModePicker)reopened.FilterField.Options).WholeGroups.IsChecked);
+    });
 
     [TestMethod]
     public Task MixedPrioritiesUsesWholeCurrentGroupsBeforeRowFilters() => WpfTestHost.RunAsync((_, _) =>
@@ -81,6 +284,7 @@ public sealed partial class WindowTests
         model.CollapseAllGroupsCommand.Execute(null);
         Assert.AreEqual(5, model.VisibleCount);
         Assert.AreEqual(1, model.HiddenMarks);
+        model.ShowWholeGroups = true;
         model.Filter("archive", ResultKind.MarkedGroups,
             SignatureFilter.Exact(SignatureGroup.From(SignatureStatus.Valid, RevocationMode.Online)!.Value));
         Assert.AreEqual(3, model.VisibleCount);
@@ -187,6 +391,9 @@ public sealed partial class WindowTests
         model.SelectedKind = ResultKind.MarkedGroups;
         Assert.AreEqual(2, model.VisibleCount);
         model.SearchText = ".bin";
+        model.ShowWholeGroups = true;
+        model.ShowWholeGroups = false;
+        model.ShowWholeGroups = true;
         model.Rows[0].Marked = false;
         model.RemoveMoved([new(model.Rows[^1].File, true, null)]);
         WpfTestHost.PumpUntil(() => !model.IsFiltering);

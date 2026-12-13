@@ -147,7 +147,7 @@ public sealed partial class WindowTests
         model.Replace([FileAt(@"C:\archive\match-a.bin", 3), FileAt(@"C:\backup\match-b.bin", 2),
             FileAt(@"C:\download\match-c.bin", 1), single, FileAt(@"C:\other.bin", 0)]);
         var window = ShowResults(model, new ThemeService(app));
-        ((TextBox)window.FindName("FilterBox")).Text = "match";
+        window.FilterField.Editor.Text = "match";
         WpfTestHost.PumpUntil(() => !model.IsFiltering);
         var grid = ExpandResults(window);
         var files = model.View.Cast<ResultRow>().ToArray();
