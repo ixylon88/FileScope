@@ -51,7 +51,7 @@ internal static class ShortcutDialogChecks
         Assert.AreEqual(shortcutsInset, CheckTabInset(), 1d, "Both help pages must start at the same horizontal position.");
         var topics = ((Panel)dialog.FindName("GuideTopics")).Children.Cast<Expander>().ToArray();
         var duplicateFinder = actions.Contains("Scan");
-        Assert.HasCount(duplicateFinder ? 2 : 1, topics);
+        Assert.HasCount(duplicateFinder ? 3 : 2, topics);
         var moveHelp = (Expander)dialog.FindName("FileMoveHelp");
         Assert.AreSame(moveHelp, topics[0]);
         Assert.IsFalse(moveHelp.IsExpanded);
@@ -61,9 +61,21 @@ internal static class ShortcutDialogChecks
         CheckText("FileMoveLockHelp", ((TextBlock)dialog.FindName("MoveLocks")).Text);
         CheckText("FileMoveVolumeHelp", ((TextBlock)dialog.FindName("MoveVolumes")).Text);
         moveHelp.IsExpanded = false;
+
+        var search = topics[1];
+        Assert.IsFalse(search.IsExpanded);
+        CheckText("ResultSearchHeading", search.Header);
+        search.IsExpanded = true;
+        var example = ((Panel)search.Content).Children.Cast<TextBlock>().Single();
+        CheckText("ResultSearchHelp", example.Text);
+        Assert.Contains("test.txt", example.Text);
+        Assert.Contains(@"test2\asdf.txt", example.Text);
+        Assert.AreEqual(TextWrapping.Wrap, example.TextWrapping);
+        search.IsExpanded = false;
+
         if (duplicateFinder)
         {
-            var cleanup = topics[1];
+            var cleanup = topics[2];
             Assert.IsFalse(cleanup.IsExpanded);
             CheckText("CleanupHelp", cleanup.Header);
             cleanup.IsExpanded = true;

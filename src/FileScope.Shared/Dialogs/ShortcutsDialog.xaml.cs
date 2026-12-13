@@ -20,6 +20,7 @@ public partial class ShortcutsDialog : Window
 
         InsertShortcuts(ActionsList, 0, actions);
         InsertShortcuts(SelectionList, SelectionList.Children.Count, selection);
+        AddGuideTopic("ResultSearchHeading", "ResultSearchHelp");
         WindowPlacement.FitToWorkArea(this, width, height);
     }
 

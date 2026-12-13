@@ -12,6 +12,23 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
+    public Task QuickGuideSearchFindsTheFolderAsWellAsTheFileName() => WpfTestHost.RunAsync((_, strings) =>
+    {
+        using var options = CreateOptions(strings);
+        using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+        var byName = new FileRowViewModel(@"C:\Downloads\test.txt", strings);
+        var byFolder = new FileRowViewModel(@"C:\Downloads\test2\asdf.txt", strings);
+        vm.Rows.Add(byName);
+        vm.Rows.Add(byFolder);
+        vm.Rows.Add(new FileRowViewModel(@"C:\Downloads\other\asdf.txt", strings));
+
+        FilterByText(vm, "test");
+        CollectionAssert.AreEquivalent(new[] { byName, byFolder }, vm.RowsView.Cast<FileRowViewModel>().ToArray());
+        FilterByText(vm, "test.txt");
+        Assert.AreSame(byName, vm.RowsView.Cast<FileRowViewModel>().Single());
+    });
+
+    [TestMethod]
     public Task SearchKeepsTypedSpacesWithoutRefilteringTheSameQuery() => WpfTestHost.RunAsync((_, strings) =>
     {
         using var options = CreateOptions(strings);

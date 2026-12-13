@@ -31,7 +31,7 @@ Unter **Optionen → Einstellungen → Kontextmenü** kannst du jede Anwendung f
 
 ### Tastenkürzel
 
-Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Der zweite Reiter **Schnellübersicht** erklärt unter **Dateien verschieben** das jeweilige Ziel, Dateisperren und Volumegrenzen. In DuplicateFinder erläutert **Bereinigen** zusätzlich beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
+Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Im Reiter **Schnellübersicht** erklärt **Dateinamen und Ordnerpfade durchsuchen**, warum eine Datei auch über ihren Ordnernamen gefunden wird. **Dateien verschieben** erläutert das jeweilige Ziel, Dateisperren und Volumegrenzen. In DuplicateFinder erläutert **Bereinigen** zusätzlich beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
 Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
 
@@ -369,7 +369,7 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 | --- | ---: |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 62 |
-| `FileScope.Ui.Tests` | 67 |
+| `FileScope.Ui.Tests` | 68 |
 | `DuplicateFinder.Tests` | 124 |
 | `DuplicateFinder.Ui.Tests` | 99 |
 
@@ -377,7 +377,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **421 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **424**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **422 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **425**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in
