@@ -1,6 +1,6 @@
 # DuplicateFinder
 
-**English** · [Deutsch](DUPLICATEFINDER.de.md)
+**English** · [Deutsch](DUPLICATEFINDER.de.md) · [Project overview](../README.md) · [FileScope](FILESCOPE.md)
 
 DuplicateFinder finds byte-for-byte copies across search folders you choose. Assign each folder a **retention priority**. Higher values favor keeping its files. If a file belongs to several configured folders, the deepest matching folder sets its priority regardless of list order.
 
@@ -86,7 +86,7 @@ Click a file row or its checkbox to toggle the check for recycling. Press **Spac
 
 **Right-click**, **Shift+F10** or the **Menu key** opens a file row's context menu. With exactly one selected row, **Properties** opens the Windows properties dialog and **Show in Explorer** selects the file in its parent folder. Right-clicking within a multi-selection keeps that selection. Right-clicking another file selects it alone.
 
-**Analyze in FileScope** opens a new FileScope window and analyzes the files from the selected rows using FileScope's saved analysis options. Use **Ctrl+click** to pass individual rows from several groups together. If `FileScope.App.exe` is in another directory, DuplicateFinder asks for the executable on first use and remembers its path. You can change it under **Options → Analysis → Open FileScope from the context menu → Set FileScope path…**. The full path appears below the button. Choose **Save** to apply it. Both programs must support the transfer.
+**Analyze in FileScope** opens a new FileScope window and analyzes the files from the selected rows using FileScope's saved analysis options. Use **Ctrl+click** to pass individual rows from several groups together. If `FileScope.App.exe` is in another directory, DuplicateFinder asks for the executable on first use and remembers its path. You can change it under **Options → Analysis → Open FileScope from the context menu → Set FileScope path…**. The full path appears below the button. Choose **Save** to apply it. Both programs must support the transfer. [FileScope analysis options](FILESCOPE.md#using-filescope)
 
 **Move to Recycle Bin**, like the button of the same name, shows all checked files for confirmation, even if a filter hides some. The menu commands are disabled during scanning or recycling.
 
@@ -137,7 +137,7 @@ A named NTFS stream can hold metadata such as the origin zone (`Zone.Identifier`
 
 A group number confirms a byte-for-byte match of main streams. The **Variant** column numbers distinct stream variants consecutively from 1 across the entire scan. Names of files, extensions and folder priorities do not affect comparison. A 0 means no variant was assigned, for example for single files or incomplete checks. Two zeros do not establish a match. Different alternate stream names or lengths establish distinct variants immediately. If names and lengths match, DuplicateFinder compares their contents byte for byte as well.
 
-After an interrupted Recycle Bin operation, the next startup shows confirmed moves, unclear outcomes and skipped or unprocessed files. For **Outcome unclear**, check both the original folder and the Windows Recycle Bin. An inbox lists multiple open jobs by start time, file count and first source path. A single report opens directly. You can defer or dismiss each report separately. Further moves require a new job. [Shared operation journal](../README.md#moving-files-and-reporting-results)
+After an interrupted Recycle Bin operation, the next startup shows confirmed moves, unclear outcomes and skipped or unprocessed files. For **Outcome unclear**, check both the original folder and the Windows Recycle Bin. An inbox lists multiple open jobs by start time, file count and first source path. A single report opens directly. You can defer or dismiss each report separately. Further moves require a new job. [Shared operation journal](../README.md#operation-journal)
 
 The table distinguishes “All data streams identical”, “Main stream identical · named streams differ” and “Main stream identical · named streams incompletely checked”. These labels always describe what the scan found.
 
@@ -145,10 +145,11 @@ A, B and C have priorities 10, 5 and 1 and identical main contents. A and B also
 
 Signature verification uses FileScope's embedded signatures, status codes and revocation modes. Optional catalog lookup includes loose `.cat` files in search folders and queries registered Windows catalogs by member hash. It uses SHA-1 and SHA-256 contexts for registered catalogs. Loose catalogs also support SHA-384 and SHA-512. The app verifies catalogs directly without installing them. [Microsoft Learn on automatic and explicit catalog verification](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)
 
-A catalog match is trusted when the file's member hash matches the signed entry and Windows successfully verifies the catalog's trust. Results show the source (embedded or catalog) and, for a catalog match, the catalog path. A completed lookup without a match shows “No matching catalog found”. Binary comparison determines duplicate status. [FileScope signature verification](../README.md#what-certificate-verification-means)
-
+A catalog match is trusted when the file's member hash matches the signed entry and Windows successfully verifies the catalog's trust. Results show the source (embedded or catalog) and, for a catalog match, the catalog path. A completed lookup without a match shows “No matching catalog found”. Binary comparison determines duplicate status. [How Windows verifies certificates](../README.md#what-certificate-verification-means)
 
 ## Architecture
+
+[Shared libraries and project references](../README.md#architecture)
 
 The `FileScope.Core` library supplies checksum strategies, folder scanning and Windows signature verification. The `DuplicateFinder.Core` library creates duplicate groups, applies retention priorities under the selected rule and rechecks files before moves. The WPF views live in `DuplicateFinder.App`. General settings are stored alongside the folder list in `%LOCALAPPDATA%\DuplicateFinder\settings.json`. Both apps use `FileScope.Shared` for signature filters, codes, catalog text and hash formatting. On Windows it also supplies Fluent styles, color palettes, badges, About and keyboard shortcut dialogs. The apps share the file context menu and Windows shell service for properties and Explorer selection. [Native file context menu methods](../README.md#file-context-menu-and-explorer)
 
@@ -161,3 +162,12 @@ The `FileScope.Core` library supplies checksum strategies, folder scanning and W
 | `ITransferSource.RecycleItem` | Hands the verified file to the Windows shell's known Recycle Bin folder. Only a returned Recycle Bin item confirms the move. The report gives the reason for any failure. |
 
 Microsoft also describes the reference returned for the moved file by the native Recycle Bin function. [Microsoft Learn on RecycleItem](https://learn.microsoft.com/windows/win32/api/shobjidl_core/nf-shobjidl_core-itransfersource-recycleitem)
+
+## Test coverage
+
+[Run the tests](../README.md#verification)
+
+| Test project | What the tests cover |
+| --- | --- |
+| `DuplicateFinder.Tests` | Both cleanup rules, replaced reference copies, mixed Explorer selections in both orders, file identification before manual recycling, settings after restart, empty NTFS files with different origin data, nested folder priorities, damaged or locked recovery files, targeted Explorer scans, online revocation, byte comparison progress, cancellation in main and alternate streams, candidate counts across file sizes, hashing only exact size matches, changes before reading, directory enumeration without opening individual files, locked size candidates, safe manual selection of single files, corrupted hash selections, search folder migration and persistence, retention of priority copies after abrupt termination, mandatory journaling before recycling, unconfirmed handoffs, size filtering during enumeration, overlapping search folders, scans with only unique sizes, discovery progress, hash preselection, failed comparison files, cleanup of confirmed copies when NTFS alternate streams cannot be read, catalog membership, file locks and cancellation at the final check before recycling. Windows tests replace a file at the selected path and check that the higher-priority copy remains protected during a concurrent attempt to move it. |
+| `DuplicateFinder.Ui.Tests` | Both group filters, keyboard navigation when clearing the last check, cleanup rules and previews, the F1 quick guide, debouncing and canceling active table filters, the last-known-copy warning, targeted table updates after recycling, preparing the candidate overview in the background, cancellation during preparation, closing with a locked settings file, checking hard links when expanding details and retrying after read failure, damaged recovery file notices, Explorer settings and repeating a selection. Tests cover restoring the minimized candidate overview on repeated clicks, closure and scan completion, its contents during and after scans, saved closing behavior, Debug status codes in three languages, checksum, signature and catalog progress, cancellation between scan completion and table refresh, editing search folders in multiple windows, switching from Explorer startup items to saved folders during concurrent changes and read failures, and opening and dismissing recovery reports across instances. Table scenarios include scrolling through partly expanded groups, chevron direction when expanding upward, chevron position with wide columns, row alignment after recycling and rescanning with an active duplicate filter, the collapsible menu layout, expanding and collapsing filtered groups off screen, Space on headers and cells, paths in recycled rows, partial cleanup reports, clearing all checks with active filters, marking and manually selecting single files, filtered cleanup plans, preserving the view on cancellation and recycling errors, on-demand hash display, details after format and language changes, catalog badges, diagnostic filters, commands, display options, retry or cancel after a write failure, window state, designer text, shared dialogs, keyboard selection and copying, context menu recycling confirmation and long path lists in reports. |
