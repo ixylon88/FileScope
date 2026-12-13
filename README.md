@@ -371,13 +371,13 @@ The table lists the number of test cases in each project.
 | `FileScope.Presentation.Tests` | 62 |
 | `FileScope.Ui.Tests` | 67 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 95 |
+| `DuplicateFinder.Ui.Tests` | 99 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **137 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **417 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **420**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **421 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **424**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

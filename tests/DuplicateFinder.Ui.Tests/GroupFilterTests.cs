@@ -1,3 +1,4 @@
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
@@ -22,6 +23,70 @@ public sealed partial class WindowTests
         {
             Group = group, Variant = group, Streams = group == 0 ? StreamComparison.Unmatched : StreamComparison.Identical
         };
+
+    [TestMethod]
+    [DataRow(ResultKind.MixedPriorities, "test2", true)]
+    [DataRow(ResultKind.MarkedGroups, "test2", true)]
+    [DataRow(ResultKind.MixedPriorities, "ablage", false)]
+    [DataRow(ResultKind.MarkedGroups, "ablage", false)]
+    public Task FolderNameCanMakeTheThirdCopyADirectMatch(ResultKind kind, string folder, bool folderMatches) =>
+        WpfTestHost.RunAsync((app, strings) =>
+        {
+            strings.SetCulture("de");
+            var first = Copy(@"E:\Downloads\a\test.txt", 5, 1);
+            var second = Copy(@"E:\Downloads\b\test.txt", 5, 1);
+            var third = Copy($@"E:\Downloads\{folder}\asdf.txt", 5, 0);
+            FoundFile[] group = [first, second, third];
+            foreach (var file in group)
+            {
+                file.Variant = 7;
+                file.Stamp = new(default, 9, DateTime.UnixEpoch, 0, 1);
+                file.Embedded = new(SignatureStatus.UnsupportedFormat, RevocationMode.OfflineCache);
+            }
+
+            var model = new ResultsViewModel();
+            model.Replace([.. group, .. Enumerable.Range(1, 9).Select(i => Copy($@"E:\Downloads\other\{i}.bin", 0, 0))]);
+            var marked = kind == ResultKind.MarkedGroups;
+            model.Rows[2].Marked = marked;
+            model.Rows[0].Group!.IsExpanded = true;
+            var window = ShowResults(model, new ThemeService(app), new Preferences
+            {
+                Roots = [first.Root, second.Root, third.Root], CleanupRule = CleanupRule.MainStreamOnly
+            });
+            window.KindBox.SelectedValue = kind;
+            var picker = (FilterModePicker)window.FilterField.Options;
+
+            CheckBothModes("test", folderMatches ? group : [first, second]);
+            CheckBothModes("asdf", [third]);
+            CheckBothModes("test.txt", [first, second]);
+            WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
+
+            void CheckBothModes(string query, FoundFile[] hits)
+            {
+                window.FilterField.Editor.Text = query;
+                Check(false, hits, []);
+                Check(true, group, group.Except(hits).ToArray());
+
+                void Check(bool whole, FoundFile[] visible, FoundFile[] comparisons)
+                {
+                    (whole ? picker.WholeGroups : picker.MatchesOnly).IsChecked = true;
+                    WpfTestHost.PumpUntil(() => !model.IsFiltering);
+                    var message = $"{kind}, {folder}, {query}, whole groups = {whole}";
+                    Assert.AreEqual(kind, model.SelectedKind, message);
+                    Assert.AreEqual(whole, model.ShowWholeGroups, message);
+                    Assert.AreEqual(query, model.SearchText, message);
+                    var rows = window.Files.Items.Cast<ResultRow>().ToArray();
+                    CollectionAssert.AreEqual(visible, rows.Select(row => row.File).ToArray(), message);
+                    CollectionAssert.AreEqual(hits, rows.Where(row => !row.IsComparisonCopy).Select(row => row.File).ToArray(), message);
+                    var arrows = VisualChildren<System.Windows.Shapes.Path>(window.Files)
+                        .Where(path => path.IsVisible && AutomationProperties.GetName(path) == strings["ComparisonCopy"])
+                        .Select(path => ((ResultRow)path.DataContext).File).ToArray();
+                    CollectionAssert.AreEquivalent(comparisons, arrows, message);
+                    Assert.AreEqual(marked && !visible.Contains(third) ? 1 : 0, model.HiddenMarks, message);
+                    Assert.AreEqual(marked ? third : null, model.Manual().SingleOrDefault()?.File, message);
+                }
+            }
+        });
 
     [TestMethod]
     public Task MatchingRowsAndWholeGroupsUseTheSameRulesAcrossResultKinds() => WpfTestHost.RunAsync((_, _) =>

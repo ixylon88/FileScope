@@ -371,13 +371,13 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 | `FileScope.Presentation.Tests` | 62 |
 | `FileScope.Ui.Tests` | 67 |
 | `DuplicateFinder.Tests` | 124 |
-| `DuplicateFinder.Ui.Tests` | 95 |
+| `DuplicateFinder.Ui.Tests` | 99 |
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
 **PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **417 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **420**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **421 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **424**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

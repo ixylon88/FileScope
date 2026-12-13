@@ -70,6 +70,19 @@ The choice also applies to **All files** and **Diagnostics**. It survives change
 
 For example, suppose `Gruppe.txt` exists in Archiv, Backup and Downloads. Only the Downloads copy is checked. In the view for groups with checked files, searching for `Archiv\Gruppe.txt` with **Matches only** shows the Archiv copy and reports one check outside the view. **Whole groups** shows all three copies with the original check in Downloads.
 
+**Why can `test` find `asdf.txt`?** DuplicateFinder searches the full path, including folder names. Suppose two copies named `test.txt` have priority 1 and a third copy, `test2\asdf.txt`, has priority 0. All three files match `test` directly. The third matches the folder name. The arrow marks only copies added for comparison.
+
+In this example, 3 of 12 files belong to the group. No files are checked in the different-priorities view. In the checked-files view, only `asdf.txt` is checked.
+
+| Duplicate groups | Search | Matches only | Whole groups |
+| --- | --- | --- | --- |
+| Different priorities | `test` | All three | All three, no arrows |
+| Different priorities | `asdf` | Only `asdf.txt` | All three, arrows on both `test.txt` copies |
+| With checked files | `test` | All three | All three, no arrows |
+| With checked files | `asdf` | Only `asdf.txt` | All three, arrows on both `test.txt` copies |
+
+Try `test.txt` to match just the two file names in this example. In **Matches only**, the check on `asdf.txt` stays active outside the view. In **Whole groups**, `asdf.txt` appears with an arrow and its check intact.
+
 The **Diagnostics** filter includes files with catalog status `1D` (incomplete lookup). A completed lookup without a match (`1C`) is a regular result. If Windows or .NET reports a missing file or path, DuplicateFinder displays the reason in the application language. Other technical messages may use the provider's language.
 
 **Reset filters** clears the search and resets the result and signature filters to All. Checked files and scan size limits stay unchanged. **Signature status** can cover the primary embedded signature, catalog matches or both. The catalog column shows a colored badge for each distinct code. If a file has `12` and `17`, either code finds it. [Combined filters, hexadecimal codes and colors](../README.md#filter-by-signature-status)

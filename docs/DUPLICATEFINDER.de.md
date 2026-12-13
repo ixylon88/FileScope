@@ -70,6 +70,19 @@ Die Wahl gilt auch für **Alle Dateien** und **Diagnose**. Sie bleibt beim Wechs
 
 Beispiel mit drei Kopien von `Gruppe.txt` in Archiv, Backup und Downloads. Nur die Kopie in Downloads ist angekreuzt. In der Ansicht für Gruppen mit Häkchen zeigt die Suche nach `Archiv\Gruppe.txt` bei **Nur Treffer** die Archivkopie und meldet ein Häkchen außerhalb der Ansicht. **Ganze Gruppen** zeigt alle drei Kopien mit dem bisherigen Häkchen in Downloads.
 
+**Warum findet `test` auch `asdf.txt`?** DuplicateFinder durchsucht den vollständigen Pfad einschließlich der Ordnernamen. Zwei Kopien namens `test.txt` haben im Beispiel Priorität 1, die dritte Kopie `test2\asdf.txt` hat Priorität 0. Alle drei Dateien sind direkte Treffer für `test`. Bei der dritten passt der Ordnername. Der Pfeil kennzeichnet nur zusätzlich eingeblendete Vergleichskopien.
+
+Im Beispiel gehören 3 von 12 Dateien zu dieser Gruppe. In der Ansicht für unterschiedliche Prioritäten ist keine Datei angekreuzt. In der Ansicht für Gruppen mit Häkchen ist nur `asdf.txt` angekreuzt.
+
+| Duplikatgruppen | Suche | Nur Treffer | Ganze Gruppen |
+| --- | --- | --- | --- |
+| Unterschiedliche Prioritäten | `test` | Alle drei | Alle drei, keine Pfeile |
+| Unterschiedliche Prioritäten | `asdf` | Nur `asdf.txt` | Alle drei, Pfeile an beiden `test.txt` |
+| Mit angekreuzten Dateien | `test` | Alle drei | Alle drei, keine Pfeile |
+| Mit angekreuzten Dateien | `asdf` | Nur `asdf.txt` | Alle drei, Pfeile an beiden `test.txt` |
+
+Mit `test.txt` findest du in diesem Beispiel gezielt die beiden gleichnamigen Dateien. Bei **Nur Treffer** bleibt das Häkchen an `asdf.txt` außerhalb der Ansicht erhalten. Bei **Ganze Gruppen** erscheint `asdf.txt` mit Pfeil und Häkchen.
+
 Der Ergebnisfilter **Diagnose** erfasst auch Dateien mit dem Katalogstatus `1D` (Katalogsuche unvollständig). Eine abgeschlossene Suche ohne Treffer (`1C`) gilt als reguläres Ergebnis. Meldet Windows oder .NET eine fehlende Datei oder einen fehlenden Pfad, zeigt DuplicateFinder den Grund in der gewählten App-Sprache an. Andere technische Meldungen können in der Sprache des Anbieters erscheinen.
 
 **Filter zurücksetzen** leert die Textsuche und setzt Ergebnisart und Signaturfilter auf „Alle“. Die Häkchen an Dateien und die Größenbegrenzung für den Suchlauf bleiben erhalten. Im Dropdown **Signaturstatus** lassen sich die primäre eingebettete Signatur, Katalogtreffer oder beide Quellen auswerten. Die Katalogspalte zeigt für jeden unterschiedlichen Code ein farbiges Badge. Stehen dort etwa `12` und `17`, finden beide Einzelcodes die Datei. [Sammelfilter, Hexcodes und Farben](../LIESMICH.md#signaturstatus-filtern)
