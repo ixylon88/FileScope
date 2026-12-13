@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using ChevronPath = System.Windows.Shapes.Path;
 using DuplicateFinder.App.ViewModels;
@@ -106,8 +107,16 @@ public sealed partial class WindowTests
         window.UpdateLayout();
         var grid = (DataGrid)window.FindName("Files");
         var scroll = new ResultGridScrollChecks(grid);
-        Expander Group(int number) => VisualChildren<Expander>(grid)
-            .Single(g => AutomationProperties.GetName(g) == strings.Format("GroupNumber", number));
+
+        // The expanded first group can push the third header outside the realized viewport.
+        Expander Group(int number)
+        {
+            var group = grid.Items.Groups.Cast<CollectionViewGroup>()
+                .Single(g => g.Name is ResultGroup result && result.Number == number);
+            var header = ShowGroupHeader(grid, group);
+            Assert.AreEqual(strings.Format("GroupNumber", number), AutomationProperties.GetName(header));
+            return header;
+        }
 
         var first = Group(groups);
         ToggleGroupHeader(grid, first);
@@ -117,7 +126,7 @@ public sealed partial class WindowTests
 
         ToggleGroupHeader(grid, first);
         Group(groups - 2).IsExpanded = true;
-        window.UpdateLayout();
+        scroll.CheckScrollBarReturnsToTop();
         scroll.CheckWheelRoundTripFromTop();
 
         scroll.ScrollToBottom();
