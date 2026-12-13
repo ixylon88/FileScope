@@ -4,6 +4,9 @@ Builds the solution, or builds, runs and publishes an individual application.
 .DESCRIPTION
 Without -Application, build the whole solution. Run and publish default to FileScope.
 Use -Application DuplicateFinder to select its project, executable and publish directory.
+-Restore explicitly refreshes the assets for the selected build or publish target.
+.EXAMPLE
+.\Build.ps1 -Restore -Publish -Runtime win-x64
 .EXAMPLE
 .\Build.ps1 -Application DuplicateFinder -Run
 .EXAMPLE
@@ -22,7 +25,8 @@ param(
     [ValidateSet('win-x64', 'win-arm64', 'win-x86')][string]$Runtime = 'win-x64',
     [ValidateSet('quiet', 'minimal', 'normal', 'detailed', 'diagnostic')][string]$Verbosity = 'minimal',
     [switch]$NoColor,
-    [ValidateSet('FileScope', 'DuplicateFinder')][string]$Application = 'FileScope'
+    [ValidateSet('FileScope', 'DuplicateFinder')][string]$Application = 'FileScope',
+    [switch]$Restore
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -48,23 +52,29 @@ try {
         if ($Configuration -eq 'Debug') { $outputName += '_debug' }
         $outputName = "$product/$outputName"
         $outputPath = Join-Path $PSScriptRoot "artifacts/publish/$outputName"
+        $selfContainedValue = $SelfContained.IsPresent.ToString().ToLowerInvariant()
+        $options = @('--runtime', $Runtime, '--verbosity', $Verbosity, '--tl:off',
+            '-p:PublishTrimmed=false', "-p:Platform=$(Get-BuildPlatform $Runtime)")
+        if ($SelfContained) { $options += '-p:TargetLatestRuntimePatch=true' }
+        if ($Restore) {
+            # Keep the RID-specific assets separate from ordinary IDE and solution restores.
+            $options += @('--artifacts-path', (Join-Path $PSScriptRoot "artifacts/restore/$outputName"))
+            Invoke-DotNetRestore -Path $appProject -Configuration $Configuration -Options $options -SelfContained $selfContainedValue
+            $options += '--no-restore'
+        }
+
         Write-BuildMessage "PUBLISH | $mode" -Kind Phase
         # Clean only this generated distribution, preserving the other variants.
         if (Test-Path -LiteralPath $outputPath) {
             Remove-Item -LiteralPath $outputPath -Recurse -Force
         }
         $arguments = @('publish', $appProject, '--configuration', $Configuration,
-            '--runtime', $Runtime, '--self-contained', $SelfContained.IsPresent.ToString().ToLowerInvariant(),
-            '--output', $outputPath, '--verbosity', $Verbosity, '--tl:off', '-p:PublishTrimmed=false',
-            "-p:Platform=$(Get-BuildPlatform $Runtime)")
-        # Use the patch known to the pinned SDK; this is not a floating NuGet version.
-        if ($SelfContained) { $arguments += '-p:TargetLatestRuntimePatch=true' }
-        # Publish performs its own matching restore/build for this RID and mode.
+            '--self-contained', $selfContainedValue, '--output', $outputPath) + $options
         Invoke-DotNet -Name 'Publish' -Arguments $arguments
         Write-BuildMessage "Published to $outputPath" -Kind Success
     }
     else {
-        Invoke-BuildTarget -Path $buildTarget -Configuration $Configuration -Runtime $Runtime -Verbosity $Verbosity
+        Invoke-BuildTarget -Path $buildTarget -Configuration $Configuration -Runtime $Runtime -Verbosity $Verbosity -Restore:$Restore
     }
 
     if ($Run) {

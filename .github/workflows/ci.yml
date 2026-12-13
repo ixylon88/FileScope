@@ -88,7 +88,7 @@ jobs:
 
       - name: Verify DuplicateFinder in Debug, including its status codes
         if: ${{ !inputs.source_sha }}
-        run: ./Verify.ps1 -Application DuplicateFinder -Configuration Debug -Runtime ${{ matrix.runtime }} -NoColor
+        run: ./Verify.ps1 -Application DuplicateFinder -Configuration Debug -Runtime ${{ matrix.runtime }} -Restore -NoColor
 
       # Keep completed test results even when a later suite fails.
       - name: Upload test reports
@@ -119,7 +119,7 @@ jobs:
 
       - name: Publish DuplicateFinder Debug
         if: ${{ !inputs.source_sha }}
-        run: ./Build.ps1 -Application DuplicateFinder -Configuration Debug -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
+        run: ./Build.ps1 -Application DuplicateFinder -Configuration Debug -Publish -Runtime ${{ matrix.runtime }} -SelfContained -Restore -NoColor
 
       - name: Verify product and file versions before uploading packages
         if: ${{ !inputs.reports_only }}
