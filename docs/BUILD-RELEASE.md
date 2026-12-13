@@ -343,11 +343,10 @@ Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
 **Actions → CI**. Beide Workflows nutzen dieselben Windows-Jobs und `Verify.ps1`.
 
 1. Den Release-Stand per Pull Request nach `master` übernehmen und bei GitHub
-   die Kennzeichnung **Verified** am gewünschten Commit prüfen. Beim Squash-Merge
-   im GitHub-Webinterface signiert GitHub den neuen Commit.
+   die Kennzeichnung **Verified** am Merge-Commit prüfen.
 2. Auf diesen Commit einen Tag wie `v1.1.0` oder `v1.1.0-rc.1` setzen und den
-   Tag pushen. Zum Start über einen Tag muss dieser den Release-Workflow bereits
-   enthalten. MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
+   Tag pushen. Der getaggte Stand muss den Release-Workflow bereits enthalten.
+   MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
    Git-Historie für die Produktversion. Vor dem Hochladen der Pakete prüft die
    Pipeline die eingebetteten Versionen gegen den Tag.
 3. Nach erfolgreichen Tests auf Windows x64 und ARM64 erstellt der Workflow
@@ -355,6 +354,12 @@ Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
    MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
    der passenden Architektur starten, Symbol, Splash und beide Designs prüfen,
    die Release Notes ergänzen und den Entwurf veröffentlichen.
+
+Ein einfacher Tag wie `v1.1.0-rc` verweist direkt auf den Commit. Ein annotierter
+Tag wie `v1.1.0` hat ein eigenes Git-Objekt. Der Workflow löst deshalb vor dem
+Build und vor dem Hochladen jeweils den vollständigen Namen `refs/tags/<Tag>`
+über die GitHub-API auf. Für einen neuen Entwurf muss GitHub die Signatur des
+Ziel-Commits bestätigen. Eine eigene Signatur des Tag-Objekts ist optional.
 
 Für eine **Nachprüfung** unter **Actions → Release → Run workflow** den
 Standardbranch als Workflow-Quelle auswählen und den bestehenden Release-Tag

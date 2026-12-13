@@ -44,7 +44,7 @@ jobs:
             exit 1
           fi
 
-          commit=$(gh api "repos/$GH_REPO/commits/tags/$TAG")
+          commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG")
           sha=$(jq -er '.sha' <<< "$commit")
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
             gh release view "$TAG" --json tagName
