@@ -52,7 +52,7 @@ for runtime in win-x64 win-arm64; do
 done
 
 # Check the live tag again after the two Windows jobs and before writing to a release.
-current=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq '.sha')
+current=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq '.sha')
 if [[ $current != "$SOURCE_SHA" ]]; then
   echo "::error::The release tag no longer points to the tested commit."
   exit 1
