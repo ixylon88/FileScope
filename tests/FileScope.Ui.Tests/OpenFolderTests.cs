@@ -44,6 +44,7 @@ public sealed partial class UiTests
                 var button = (Button)window.FindName("AddFolderButton");
                 Assert.AreSame(button.Parent, box.Parent);
                 Assert.IsTrue(box.TranslatePoint(new(), button).Y >= button.ActualHeight);
+                Assert.Contains(strings["ClearBeforeOpeningFolder"], (string)button.ToolTip);
                 Assert.IsFalse(box.IsChecked == true);
                 OpenFolder();
                 picker.Folder = b;
@@ -57,9 +58,15 @@ public sealed partial class UiTests
                 picker.Folder = null;
                 OpenFolder();
                 Assert.IsTrue(vm.Rows.SequenceEqual(original));
+                picker.Folder = Path.Combine(root.FullName, "missing");
+                OpenFolder();
+                Assert.IsTrue(vm.HasError);
+                Assert.IsTrue(vm.Rows.SequenceEqual(original));
                 picker.Folder = b;
                 OpenFolder();
+                Assert.IsFalse(vm.HasError, vm.LastError);
                 Assert.AreEqual(second, vm.Rows.Single().FullPath);
+                Assert.AreNotSame(original[1], vm.Rows.Single());
                 Assert.AreEqual(@"\.bin$", vm.IntakePattern);
                 Assert.IsFalse(vm.InspectCertificates);
                 vm.BrowseCommand.Execute(null);
@@ -68,6 +75,11 @@ public sealed partial class UiTests
                 vm.DropFilesCommand.Execute(new[] { Path.Combine(root.FullName, "dropped.bin") });
                 PumpUntil(() => vm.IsIdle);
                 Assert.HasCount(3, vm.Rows);
+
+                picker.Folder = root.CreateSubdirectory("empty").FullName;
+                OpenFolder();
+                Assert.IsEmpty(vm.Rows);
+                Assert.AreEqual(strings["FolderEmpty"], vm.StatusText);
 
                 void OpenFolder()
                 {

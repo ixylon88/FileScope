@@ -442,7 +442,7 @@
     <value>Select a folder to analyze</value>
   </data>
   <data name="AddFolderTip" xml:space="preserve">
-    <value>Analyze all files, including subfolders. Existing paths are skipped.</value>
+    <value>Analyze the folder and its subfolders. By default, only new paths are added.&#xA;Select “Clear &amp; open” to replace the current list with the results.</value>
   </data>
   <data name="ScanningFolder" xml:space="preserve">
     <value>Scanning folder…</value>
