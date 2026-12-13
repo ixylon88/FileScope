@@ -16,10 +16,25 @@ public partial class ShortcutsDialog : Window
         double? width = null, double? height = null)
     {
         InitializeComponent();
+        InputBindings.Add(new KeyBinding(CloseCommand, Key.Escape, ModifierKeys.None));
 
         InsertShortcuts(ActionsList, 0, actions);
         InsertShortcuts(SelectionList, SelectionList.Children.Count, selection);
         WindowPlacement.FitToWorkArea(this, width, height);
+    }
+
+    public void AddGuideTopic(string heading, params string[] paragraphs)
+    {
+        var content = new StackPanel();
+        foreach (var key in paragraphs)
+        {
+            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new(0, 6, 0, 0) };
+            text.SetBinding(TextBlock.TextProperty, LocExtension.CreateBinding(key));
+            content.Children.Add(text);
+        }
+        var topic = new Expander { Content = content, Margin = new(0, 14, 0, 0) };
+        topic.SetBinding(Expander.HeaderProperty, LocExtension.CreateBinding(heading));
+        GuideTopics.Children.Add(topic);
     }
 
     public static void BindHelp(Window owner, Func<ShortcutsDialog> createDialog)

@@ -155,8 +155,8 @@ bleibt dort; die Übergabe an Visual Studio und `dotnet test` erfolgt über
 
 | Prüfung und Beispiel in der README | Parameter von `Verify.ps1` | Name unter `TestRunParameters` |
 | --- | --- | --- |
-| [Signatur und Unterzeichnerdaten](../README.md#signatur) | `-SignedFile` | `SignedFile`: ein Dateipfad |
-| [Versionsinformationen und Dateipositionen](../README.md#version) | `-VersionFile` | `VersionFiles`: ein JSON-Array von Dateipfaden |
+| [Signatur und Unterzeichnerdaten](../LIESMICH.md#signatur) | `-SignedFile` | `SignedFile`: ein Dateipfad |
+| [Versionsinformationen und Dateipositionen](../LIESMICH.md#version) | `-VersionFile` | `VersionFiles`: ein JSON-Array von Dateipfaden |
 
 `tests/FileScope.runsettings` enthält leere Vorgaben für zusätzliche
 Signatur- und Versionsdateien. Ohne Beispieldatei meldet MSTest den betreffenden
@@ -250,7 +250,7 @@ Testanzahl maßgeblich; ältere Fehler und Abbrüche können darüber stehen ble
 Testsuche zugunsten eines angeforderten Testlaufs beendet wurde. Ein
 `Test run aborted` bezeichnet dagegen einen unvollständigen Testlauf und ist
 kein Erfolgsnachweis. Die aktuelle Anzahl und die bestätigten Ergebnisse stehen
-in [README → Überprüfung](../README.md#überprüfung) und
+in [LIESMICH → Überprüfung](../LIESMICH.md#überprüfung) und
 [`VALIDATION.md`](../VALIDATION.md).
 
 Microsoft-Referenzen:

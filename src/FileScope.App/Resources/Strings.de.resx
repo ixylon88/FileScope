@@ -442,7 +442,7 @@
     <value>Ordner zur Analyse auswählen</value>
   </data>
   <data name="AddFolderTip" xml:space="preserve">
-    <value>Alle Dateien einschließlich Unterordner analysieren. Bereits vorhandene Pfade werden übersprungen.</value>
+    <value>Ordner und Unterordner analysieren. Standardmäßig werden nur neue Pfade hinzugefügt.&#xA;Mit „leeren &amp; öffnen“ ersetzt das Ergebnis die bisherige Liste.</value>
   </data>
   <data name="ScanningFolder" xml:space="preserve">
     <value>Ordner wird durchsucht…</value>
@@ -688,7 +688,7 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
     <value>Dateiaufnahme (Regex)</value>
   </data>
   <data name="IntakeFilterTip" xml:space="preserve">
-    <value>Prüft den Dateinamen einschließlich Endung, ohne Ordnerpfad; Groß-/Kleinschreibung wird ignoriert. Gilt für Dateien öffnen, Ordner hinzufügen und Drag-and-drop. Beispiel: \.(exe|dll)$</value>
+    <value>Prüft den Dateinamen einschließlich Endung, ohne Ordnerpfad; Groß-/Kleinschreibung wird ignoriert. Gilt für „Dateien öffnen“, „Ordner öffnen“ und Drag-and-drop. Beispiel: \.(exe|dll)$</value>
   </data>
   <data name="IntakeFilterHint" xml:space="preserve">
     <value>Nur neue Dateien · Leer: alle Dateien</value>
@@ -728,5 +728,8 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   </data>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>In FileScope prüfen</value>
+  </data>
+  <data name="ClearBeforeOpeningFolder" xml:space="preserve">
+    <value>leeren &amp; öffnen</value>
   </data>
 </root>

@@ -264,11 +264,7 @@ public sealed partial class UiTests
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
             PumpUntil(() => opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible));
             Assert.IsTrue(opened, "invoking the real shortcuts button opens an owned modal dialog and Close returns");
-            opened = false;
-            CloseNextModal();
-            ((RoutedCommand)help.Command).Execute(null, main);
-            Assert.IsTrue(opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible),
-                "the F1-bound routed command opens and closes the same owned help dialog");
+            ShortcutDialogChecks.CheckF1(main);
 
             var saves = store.SaveCount;
             shortcuts.Show();
@@ -1828,12 +1824,17 @@ public sealed partial class UiTests
         using var cancelled = CreateMainViewModel(new ImmediateAnalysis(), new TestPicker { Folder = root }, strings,
             CreateOptions(strings), scanner: cancelledScanner);
         cancelled.IntakePattern = @"\.bin$";
+        cancelled.BrowseCommand.Execute(new[] { Path.Combine(root, "old.bin") });
+        PumpUntil(() => cancelled.IsIdle);
+        var oldRow = cancelled.Rows.Single();
+        cancelled.ClearBeforeOpeningFolder = true;
         cancelled.AddFolderCommand.Execute(null);
         PumpUntil(() => cancelledScanner.Started.Task.IsCompleted);
         cancelled.CancelCommand.Execute(null);
         cancelledScanner.Release.TrySetResult();
         PumpUntil(() => !cancelled.IsBusy);
-        Assert.IsTrue(cancelled.Rows.Count == 0 && cancelled.CanAddFiles && !cancelled.HasIntakeFilterError && !cancelled.HasError,
+        Assert.AreSame(oldRow, cancelled.Rows.Single());
+        Assert.IsTrue(cancelled.CanAddFiles && !cancelled.HasIntakeFilterError && !cancelled.HasError,
             "cancelling a filtered scan discards late filenames and leaves the filter reusable");
     }
 

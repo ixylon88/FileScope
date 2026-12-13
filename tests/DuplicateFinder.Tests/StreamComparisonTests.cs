@@ -1,4 +1,5 @@
 using DuplicateFinder.Core.Models;
+using DuplicateFinder.Core.Services;
 
 namespace DuplicateFinder.Tests;
 
@@ -74,5 +75,64 @@ public sealed partial class DuplicateTests
         Assert.AreNotEqual(files[original].Variant, files[copy].Variant);
         Assert.AreEqual(0, files[different].Group);
         Assert.IsEmpty(CleanupPlan.Create(scan.Files).Items);
+        Assert.AreEqual(copy, CleanupPlan.Create(scan.Files, rule: CleanupRule.MainStreamOnly).Items.Single().File.Path);
+    }
+
+    [TestMethod]
+    [DataRow(CleanupRule.AllStreams)]
+    [DataRow(CleanupRule.MainStreamOnly)]
+    public async Task CleanupExecutesTheConfirmedRuleIncludingTiesAndIncompleteStreams(CleanupRule rule)
+    {
+        const string bytes = "same primary content";
+        var archive = Put("10", "archive.pdf", bytes);
+        var copy = Put("5", "copy.pdf", bytes);
+        var download = Put("1", "download.pdf", bytes);
+        WriteStream(archive, "abc");
+        WriteStream(copy, "abc");
+        WriteStream(download, "xyz");
+        var noStream = Put("1", "plain.pdf", bytes);
+        var unreadable = Put("1", "locked.pdf", bytes);
+        _facts.Unreadable.Add(unreadable);
+        var scan = await ScanAsync(options: Options with { SizeRange = new(bytes.Length, bytes.Length) });
+        var files = scan.Files;
+        var plan = CleanupPlan.Create(files, rule: rule);
+        string[] expected = rule == CleanupRule.AllStreams ? [copy] : [copy, download, noStream, unreadable];
+        Assert.AreEqual(rule, plan.Rule);
+        CollectionAssert.AreEquivalent(expected, plan.Items.Select(i => i.File.Path).ToArray());
+        Assert.IsTrue(plan.Items.All(i => i.Keeper!.Path == archive && i.Rule == rule));
+        var bin = new Bin();
+        _facts.StreamReads.Clear();
+        var results = new CleanupService(bin, _facts).Execute(plan.Items);
+        Assert.IsTrue(results.All(result => result.Moved));
+        CollectionAssert.AreEquivalent(expected, bin.Paths);
+        Assert.AreEqual(rule == CleanupRule.AllStreams, _facts.StreamReads.Count > 0);
+
+        var tied = Put("10", "backup.pdf", bytes);
+        var second = await ScanAsync(options: Options with { SizeRange = new(bytes.Length, bytes.Length) });
+        var scoped = CleanupPlan.Create(second.Files, f => f.Path != archive, rule);
+        Assert.IsFalse(scoped.Items.Any(i => i.File.Path == tied));
+        Assert.IsTrue(scoped.Items.All(i => i.Keeper!.Root.Priority == 10));
+    }
+
+    [TestMethod]
+    [DataRow(CleanupRule.AllStreams)]
+    [DataRow(CleanupRule.MainStreamOnly)]
+    public async Task BothRulesRecheckMainBytesAndRejectAReplacedKeeperAtTheShell(CleanupRule rule)
+    {
+        var keeper = Put("10", "archive", "same");
+        var candidate = Put("1", "download", "same");
+        var plan = CleanupPlan.Create((await ScanAsync()).Files, rule: rule);
+        Assert.HasCount(1, plan.Items);
+        var bin = new Bin();
+        File.WriteAllText(candidate, "diff");
+        Assert.IsFalse(new CleanupService(bin, _facts).Execute(plan.Items).Single().Moved);
+        Assert.IsEmpty(bin.Paths);
+
+        File.WriteAllText(candidate, "same");
+        bin = new Bin(beforeValidate: () => _facts.Keys[keeper] = new(1, Guid.NewGuid()));
+        var rejected = new CleanupService(bin, _facts).Execute(plan.Items).Single();
+        Assert.IsFalse(rejected.Moved);
+        Assert.AreEqual(keeper, rejected.ChangedCopies.Single());
+        Assert.IsEmpty(bin.Paths);
     }
 }

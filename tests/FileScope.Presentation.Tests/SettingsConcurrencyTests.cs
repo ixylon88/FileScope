@@ -22,12 +22,12 @@ public sealed partial class PresentationTests
             using var older = Open();
             using var newer = Open();
             Assert.IsTrue(older.PathAutoWidth);
-            Assert.IsTrue(older.AnalysisPreferences is { MD5: true, SHA1: false, SHA256: false });
+            Assert.IsTrue(older.AnalysisPreferences is { MD5: true, SHA1: false, SHA256: false, ClearBeforeOpeningFolder: false });
             Assert.AreEqual(HashFormat.Base64, older.SelectedHashFormat.Value);
             Assert.AreEqual("Name", older.Columns.Single(column => column.IsExportSelected).Id);
             Assert.AreEqual(original, File.ReadAllText(path), "Loading alone leaves the file untouched.");
 
-            newer.SaveAnalysisPreferences(newer.AnalysisPreferences with { SHA512 = true });
+            newer.SaveAnalysisPreferences(newer.AnalysisPreferences with { SHA512 = true, ClearBeforeOpeningFolder = true });
             var placement = new WindowPreferences(1080, 720, false);
             older.SaveWindowPreferences(placement);
             await Task.WhenAll(newer.PendingWrites, older.PendingWrites);
@@ -35,7 +35,8 @@ public sealed partial class PresentationTests
             Assert.AreEqual(placement, restarted.WindowPreferences);
             Assert.AreEqual(HashFormat.Base64, restarted.SelectedHashFormat.Value);
             Assert.IsTrue(restarted.PathAutoWidth);
-            Assert.IsTrue(restarted.AnalysisPreferences is { MD5: true, SHA1: false, SHA256: false, SHA512: true });
+            Assert.IsTrue(restarted.AnalysisPreferences is
+                { MD5: true, SHA1: false, SHA256: false, SHA512: true, ClearBeforeOpeningFolder: true });
             var stored = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
             Assert.IsFalse(stored.ContainsKey("PathAutoWidth"));
             Assert.IsFalse(stored["Analysis"]!.AsObject().ContainsKey("SHA1"));

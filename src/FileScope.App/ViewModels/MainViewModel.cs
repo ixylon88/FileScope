@@ -151,6 +151,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
     public bool IsIdle => !IsBusy && !_disposed;
     public bool CanAddFiles => IsIdle && _intakeFilter is not null;
+    public bool ClearBeforeOpeningFolder
+    {
+        get;
+        set { if (SetProperty(ref field, value)) SaveAnalysisPreferences(); }
+    }
 
     private bool CanExport => IsIdle && HasRows && Options.HasExportColumns;
     private bool CanCancel => IsBusy && _cancellation?.IsCancellationRequested == false;
@@ -394,6 +399,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _applyingAnalysisPreferences = true;
         try
         {
+            ClearBeforeOpeningFolder = selection.ClearBeforeOpeningFolder;
             foreach (var option in ChecksumOptions)
             {
                 option.IsSelected = option.Algorithm switch
@@ -421,6 +427,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_applyingAnalysisPreferences) return;
         Options.SaveAnalysisPreferences(new AnalysisPreferences
         {
+            ClearBeforeOpeningFolder = ClearBeforeOpeningFolder,
             MD5 = IsChecksumSelected(ChecksumAlgorithm.MD5),
             SHA1 = IsChecksumSelected(ChecksumAlgorithm.SHA1),
             SHA256 = IsChecksumSelected(ChecksumAlgorithm.SHA256),
@@ -446,10 +453,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!CanAddFiles) return Task.CompletedTask;
         var folder = _picker.PickFolder(_strings["AddFolderTitle"]);
-        return folder == null ? Task.CompletedTask : DiscoverAsync([folder], classifySelection: false);
+        return folder == null ? Task.CompletedTask : DiscoverAsync([folder], classifySelection: false, replace: ClearBeforeOpeningFolder);
     }
 
-    private async Task DiscoverAsync(string[] paths, bool classifySelection)
+    private async Task DiscoverAsync(string[] paths, bool classifySelection, bool replace = false)
     {
         if (!CanAddFiles) return;
         var filter = _intakeFilter;
@@ -502,7 +509,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var issue = result.Issues[0];
             warning += $"\n{issue.Path}: {FileDiagnosticText.Format(issue.NotFound, issue.Message, _strings, issue.Path)}";
         }
-        await AddFilesAsync(result.Files, warning, filter);
+        await AddFilesAsync(result.Files, warning, filter, replace && (result.Files.Count > 0 || result.Issues.Count == 0));
         if (searchedFolders && result.Files.Count == 0 && result.Issues.Count == 0) SetStatus("FolderEmpty");
     }
 
@@ -681,7 +688,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnExportSelectionChanged(object? sender, EventArgs args) => ExportCommand.NotifyCanExecuteChanged();
 
-    private async Task AddFilesAsync(IEnumerable<string> paths, string warning = "", FileNameFilter? filter = null)
+    private async Task AddFilesAsync(IEnumerable<string> paths, string warning = "", FileNameFilter? filter = null, bool replace = false)
     {
         if (!IsIdle) return;
 
@@ -693,7 +700,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasError));
         var added = new List<FileRowViewModel>();
         var catalogs = new List<string>();
-        var existing = _paths.ToArray();
+        var existing = replace ? [] : _paths.ToArray();
         _skipped = 0;
         _intakeExcluded = 0;
         var cancelled = false;
@@ -714,9 +721,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
                 return (accepted, excluded, skipped: matches.Count - accepted.Count);
             }, token);
-            _intakeExcluded = prepared.excluded;
-            _skipped = prepared.skipped;
-
             // Keep the view readable during synchronous collection notifications.
             // Yield in chunks so a large folder can render and accept Cancel.
             foreach (var normalized in prepared.accepted)
@@ -728,15 +732,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     await Dispatcher.Yield(DispatcherPriority.Background);
                     token.ThrowIfCancellationRequested();
                 }
-                _paths.Add(normalized);
                 var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
-                row.PropertyChanged += OnRowPropertyChanged;
-                row.SignaturesChanged += OnSignaturesChanged;
-                row.SignatureSelectionChanged += OnSignatureSelectionChanged;
-                Rows.Add(row);
+                if (!replace) AppendRow(row);
                 added.Add(row);
             }
             token.ThrowIfCancellationRequested();
+            // Keep the old results until folder discovery and cancellable intake have both succeeded.
+            if (replace)
+            {
+                ClearRows();
+                LastError = warning;
+                OnPropertyChanged(nameof(HasError));
+                foreach (var row in added) AppendRow(row);
+            }
+            _intakeExcluded = prepared.excluded;
+            _skipped = prepared.skipped;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -762,6 +772,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         await RunBatchAsync(added, warning, _intakeExcluded);
+    }
+
+    private void AppendRow(FileRowViewModel row)
+    {
+        _paths.Add(row.FullPath);
+        row.PropertyChanged += OnRowPropertyChanged;
+        row.SignaturesChanged += OnSignaturesChanged;
+        row.SignatureSelectionChanged += OnSignatureSelectionChanged;
+        Rows.Add(row);
     }
 
     private static string NormalizeFilePath(string path)

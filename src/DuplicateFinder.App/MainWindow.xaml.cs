@@ -101,6 +101,9 @@ public partial class MainWindow : Window
     private void InitializeResultsView()
     {
         DataContext = _model;
+        ShowCleanupRule();
+        MainStreamOnly.Checked += CleanupRuleChanged;
+        AllStreams.Checked += CleanupRuleChanged;
         Files.PreviewKeyDown += Behaviors.GroupKeyboardNavigation.OnPreviewKeyDown;
         _model.SetHashFormat(_preferences.HashFormat);
         SetPathWidth(_preferences.PathAutoWidth);
@@ -146,6 +149,7 @@ public partial class MainWindow : Window
             FileScopeMenuIcon = null;
         }
         _preferences = next;
+        ShowCleanupRule();
         if (_candidateWindow != null) _candidateWindow.AutoClose.IsChecked = next.CloseCandidateOverviewAfterScan;
         _ = RefreshFileScopeMenuIconAsync();
     }
@@ -240,7 +244,13 @@ public partial class MainWindow : Window
                 CancelCommand.Execute(null);
                 break;
             case Key.Space when _job == null && Keyboard.Modifiers == ModifierKeys.None
-                && Keyboard.FocusedElement is DataGridCell { DataContext: ResultRow row }:
+                && Keyboard.FocusedElement is DataGridCell { DataContext: ResultRow row } cell:
+                // Clearing the last mark removes the focused cell before Space is released.
+                if (_model.SelectedKind == ResultKind.MarkedGroups && row.Marked && row.Group?.MarkedCount == 1
+                    && !Behaviors.GroupKeyboardNavigation.FocusAdjacentHeader(Files, cell))
+                {
+                    KindBox.Focus();
+                }
                 row.Marked = !row.Marked;
                 break;
             default:
@@ -410,9 +420,31 @@ public partial class MainWindow : Window
         });
     }
 
+    private CleanupRule SelectedRule => MainStreamOnly.IsChecked == true ? CleanupRule.MainStreamOnly : CleanupRule.AllStreams;
+
+    private void ShowCleanupRule() =>
+        (_preferences.CleanupRule == CleanupRule.MainStreamOnly ? MainStreamOnly : AllStreams).IsChecked = true;
+
+    private void CleanupRuleChanged(object sender, RoutedEventArgs e)
+    {
+        var rule = SelectedRule;
+        _ = _writes.EnqueueAsync(async () =>
+        {
+            if (_preferences.CleanupRule == rule) return true;
+            var next = _preferences with { CleanupRule = rule };
+            if (!await TrySaveAsync(_preferences, next))
+            {
+                if (SelectedRule == rule) ShowCleanupRule();
+                return false;
+            }
+            _preferences = next;
+            return true;
+        });
+    }
+
     private async Task ChooseScopeAsync(object? parameter)
     {
-        var (filtered, all) = _model.CreateCleanupPlans();
+        var (filtered, all) = _model.CreateCleanupPlans(SelectedRule);
         var dialog = new ScopeWindow(filtered, all) { Owner = this };
         if (dialog.ShowDialog() == true) await RecycleAsync((dialog.Filtered ? filtered : all).Items);
     }
@@ -534,6 +566,7 @@ public partial class MainWindow : Window
         var empty = GetScanRoots().Length == 0;
         var text = empty ? Strings["StartHint"] :
             Strings.Format("Summary", _model.VisibleCount, _model.Rows.Count, _model.MarkedCount, _issues.Count);
+        if (_model.HiddenMarks is > 0 and var hidden) text += " · " + Strings.Format("HiddenMarks", hidden);
         if (cancelled) SetStatus(ScanStage.Cancelled, Strings["Row_Cancelled"] + " · " + text);
         else SetStatus(empty ? ScanStage.StartHint : ScanStage.Summary, text);
     }

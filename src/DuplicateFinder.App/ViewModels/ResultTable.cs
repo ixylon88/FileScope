@@ -17,6 +17,7 @@ internal sealed class ResultTable
     internal HashSet<string> UnavailableCopies { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> UnconfirmedTransfers { get; } = new(StringComparer.Ordinal);
     private readonly Dictionary<int, HashSet<ResultRow>> _members = [];
+    internal IReadOnlyCollection<ResultRow> Members(int number) => _members.TryGetValue(number, out var rows) ? rows : [];
 
     internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture, CancellationToken token)
     {
@@ -42,7 +43,7 @@ internal sealed class ResultTable
             members.Add(row);
         }
 
-        Action<bool> markChanged = Marks.Update;
+        Action<ResultRow, bool> markChanged = Marks.Update;
         var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
         Ordered = new(Comparer<ResultRow>.Create((left, right) =>
         {
@@ -67,8 +68,18 @@ internal sealed class ResultTable
 
     private ResultGroup Header(int number, long? size)
     {
-        if (!Groups.TryGetValue(number, out var header)) Groups.Add(number, header = new(number, size));
+        if (!Groups.TryGetValue(number, out var header))
+        {
+            Groups.Add(number, header = new(number, size));
+            if (number > 0) header.HasMixedPriorities = HasMixedPriorities(_members[number]);
+        }
         return header;
+    }
+
+    private static bool HasMixedPriorities(HashSet<ResultRow> members)
+    {
+        var priority = members.First().File.Root.Priority;
+        return members.Any(row => row.File.Root.Priority != priority);
     }
 
     // Tell the view before changing a survivor's sort key so it can remove the old position.
@@ -81,7 +92,7 @@ internal sealed class ResultTable
             Ordered.Remove(row);
             ByFile.Remove(row.File);
             row.MarkChanged = null;
-            if (row.Marked) Marks.Update(false);
+            if (row.Marked) Marks.Update(row, false);
             if (_members.TryGetValue(row.File.Group, out var members))
             {
                 members.Remove(row);
@@ -101,7 +112,11 @@ internal sealed class ResultTable
         foreach (var number in touched)
         {
             var members = _members[number];
-            if (members.Count > 1) continue;
+            if (members.Count > 1)
+            {
+                Groups[number].HasMixedPriorities = HasMixedPriorities(members);
+                continue;
+            }
             _members.Remove(number);
             Groups.Remove(number);
             if (members.Count == 0) continue;
@@ -120,11 +135,12 @@ internal sealed class ResultTable
     internal sealed class MarkedRows
     {
         internal int Count { get; private set; }
-        internal event Action? Changed;
-        internal void Update(bool marked)
+        internal event Action<ResultRow>? Changed;
+        internal void Update(ResultRow row, bool marked)
         {
             Count += marked ? 1 : -1;
-            Changed?.Invoke();
+            if (row.CurrentGroup > 0) row.Group!.MarkedCount += marked ? 1 : -1;
+            Changed?.Invoke(row);
         }
     }
 }

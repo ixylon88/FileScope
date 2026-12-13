@@ -13,6 +13,8 @@ public partial class ScopeWindow : Window
     {
         InitializeComponent();
         var strings = LocalizationService.Instance;
+        SelectedRule.Text = strings["CleanupRule"] + " · " + strings[all.Rule.ToString()];
+        StreamWarning.Visibility = all.Rule == CleanupRule.MainStreamOnly ? Visibility.Visible : Visibility.Collapsed;
         VisibleCount.Text = strings.Format("Counts", filtered.Items.Count, filtered.Groups);
         AllCount.Text = ReferenceEquals(filtered, all) ? VisibleCount.Text : strings.Format("Counts", all.Items.Count, all.Groups);
         VisibleFiles.IsEnabled = filtered.Items.Count > 0;

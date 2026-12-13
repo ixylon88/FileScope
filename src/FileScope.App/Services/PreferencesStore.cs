@@ -22,6 +22,7 @@ public sealed record UserPreferences
 // Explicit false values, including all checks disabled, must survive a restart.
 public sealed record AnalysisPreferences
 {
+    public bool ClearBeforeOpeningFolder { get; init; }
     public bool MD5 { get; init; }
     public bool SHA1 { get; init; }
     public bool SHA256 { get; init; } = true;

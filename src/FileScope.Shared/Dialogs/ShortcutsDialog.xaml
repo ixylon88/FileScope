@@ -2,11 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:FileScope.Shared.Localization"
-        Title="{loc:Loc ShortcutsTitle}" Width="660" Height="760" MinWidth="480" MinHeight="380"
+        Title="{loc:Loc HelpTitle}" Width="660" Height="760" MinWidth="480" MinHeight="380"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
         Language="{Binding Culture.IetfLanguageTag, Source={x:Static loc:LocalizationService.Instance}, Mode=OneWay, ConverterCulture=en-US}"
         Style="{StaticResource AppWindowStyle}">
   <Window.Resources>
+    <Style x:Key="HelpTabScrollViewer" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+      <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
     <Style TargetType="HeaderedContentControl">
       <Setter Property="Focusable" Value="False" />
       <Setter Property="Margin" Value="0,0,0,5" />
@@ -37,45 +42,51 @@
         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE765;" FontSize="23" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Foreground="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" />
       </Border>
-      <StackPanel Grid.Column="1">
-        <TextBlock Text="{loc:Loc ShortcutsTitle}" FontSize="24" FontWeight="SemiBold" />
-        <TextBlock x:Name="ShortcutsHintText" Text="{loc:Loc ShortcutsHint}" TextWrapping="Wrap"
-                   Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0" />
-      </StackPanel>
+      <TextBlock Grid.Column="1" Text="{loc:Loc HelpTitle}" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
     </Grid>
-    <ScrollViewer x:Name="ShortcutsScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
-      <StackPanel x:Name="ShortcutList" Grid.IsSharedSizeScope="True">
-        <TextBlock x:Name="ShortcutsGroupActions" Text="{loc:Loc ShortcutsGroupActions}" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
-        <StackPanel x:Name="ActionsList">
-          <HeaderedContentControl Header="{loc:Loc ShortcutCancelKeys}" Content="{loc:Loc ShortcutCancelAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutHelpKeys}" Content="{loc:Loc ShortcutHelpAction}" />
-        </StackPanel>
+    <TabControl x:Name="HelpTabs" Grid.Row="1" SelectedIndex="0">
+      <TabItem Header="{loc:Loc ShortcutsTitle}">
+        <ScrollViewer x:Name="ShortcutsScrollViewer" Style="{StaticResource HelpTabScrollViewer}">
+          <StackPanel x:Name="ShortcutList" Grid.IsSharedSizeScope="True">
+            <TextBlock x:Name="ShortcutsHintText" Text="{loc:Loc ShortcutsHint}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,12" />
+            <TextBlock x:Name="ShortcutsGroupActions" Text="{loc:Loc ShortcutsGroupActions}" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
+            <StackPanel x:Name="ActionsList">
+              <HeaderedContentControl Header="{loc:Loc ShortcutCancelKeys}" Content="{loc:Loc ShortcutCancelAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutHelpKeys}" Content="{loc:Loc ShortcutHelpAction}" />
+            </StackPanel>
 
-        <TextBlock x:Name="ShortcutsGroupNavigation" Text="{loc:Loc ShortcutsGroupNavigation}" Style="{StaticResource GroupHeading}" Margin="0,14,0,8" />
-        <StackPanel x:Name="NavigationList">
-          <HeaderedContentControl Header="{loc:Loc ShortcutTableEndsKeys}" Content="{loc:Loc ShortcutTableEndsAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutPageKeys}" Content="{loc:Loc ShortcutPageAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutRowEndsKeys}" Content="{loc:Loc ShortcutRowEndsAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutRowsKeys}" Content="{loc:Loc ShortcutRowsAction}" />
-        </StackPanel>
+            <TextBlock x:Name="ShortcutsGroupNavigation" Text="{loc:Loc ShortcutsGroupNavigation}" Style="{StaticResource GroupHeading}" Margin="0,14,0,8" />
+            <StackPanel x:Name="NavigationList">
+              <HeaderedContentControl Header="{loc:Loc ShortcutTableEndsKeys}" Content="{loc:Loc ShortcutTableEndsAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutPageKeys}" Content="{loc:Loc ShortcutPageAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutRowEndsKeys}" Content="{loc:Loc ShortcutRowEndsAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutRowsKeys}" Content="{loc:Loc ShortcutRowsAction}" />
+            </StackPanel>
 
-        <TextBlock x:Name="ShortcutsGroupSelection" Text="{loc:Loc ShortcutsGroupSelection}" Style="{StaticResource GroupHeading}" Margin="0,14,0,8" />
-        <StackPanel x:Name="SelectionList">
-          <HeaderedContentControl Header="{loc:Loc ShortcutSelectAllKeys}" Content="{loc:Loc ShortcutSelectAllAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutExtendKeys}" Content="{loc:Loc ShortcutExtendAction}" />
-          <HeaderedContentControl Header="{loc:Loc ShortcutCopyKeys}" Content="{loc:Loc ShortcutCopyAction}" />
-        </StackPanel>
-
-        <Expander x:Name="FileMoveHelp" Header="{loc:Loc FileMoveHelpHeading}" Margin="0,14,0,0">
-          <StackPanel Margin="0,6,0,0">
-            <TextBlock x:Name="MoveDestination" Text="{loc:Loc FileMoveDestinationHelp}" TextWrapping="Wrap" />
-            <TextBlock x:Name="MoveLocks" Text="{loc:Loc FileMoveLockHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
-            <TextBlock x:Name="MoveVolumes" Text="{loc:Loc FileMoveVolumeHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            <TextBlock x:Name="ShortcutsGroupSelection" Text="{loc:Loc ShortcutsGroupSelection}" Style="{StaticResource GroupHeading}" Margin="0,14,0,8" />
+            <StackPanel x:Name="SelectionList">
+              <HeaderedContentControl Header="{loc:Loc ShortcutSelectAllKeys}" Content="{loc:Loc ShortcutSelectAllAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutExtendKeys}" Content="{loc:Loc ShortcutExtendAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutCopyKeys}" Content="{loc:Loc ShortcutCopyAction}" />
+            </StackPanel>
           </StackPanel>
-        </Expander>
-      </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="{loc:Loc QuickGuide}">
+        <ScrollViewer Style="{StaticResource HelpTabScrollViewer}">
+          <StackPanel x:Name="GuideTopics">
+            <Expander x:Name="FileMoveHelp" Header="{loc:Loc FileMoveHelpHeading}" Margin="0,14,0,0">
+              <StackPanel Margin="0,6,0,0">
+                <TextBlock x:Name="MoveDestination" Text="{loc:Loc FileMoveDestinationHelp}" TextWrapping="Wrap" />
+                <TextBlock x:Name="MoveLocks" Text="{loc:Loc FileMoveLockHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock x:Name="MoveVolumes" Text="{loc:Loc FileMoveVolumeHelp}" TextWrapping="Wrap" Margin="0,6,0,0" />
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
     <Grid Grid.Row="2" Margin="0,18,0,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
       <TextBlock x:Name="ShortcutsCloseHintText" Text="{loc:Loc ShortcutsCloseHint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"

@@ -1,12 +1,39 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace FileScope.Ui.Tests;
 
 internal static class ShortcutDialogChecks
 {
+    public static void CheckF1(Window owner)
+    {
+        var binding = owner.InputBindings.OfType<KeyBinding>().Single(key => key.Key == Key.F1);
+        var opened = false;
+        WpfTestHost.InspectOwnedDialogs(owner, window =>
+        {
+            var dialog = Assert.IsInstanceOfType<ShortcutsDialog>(window);
+            opened = true;
+            var tabs = (TabControl)dialog.FindName("HelpTabs");
+            Assert.AreEqual(0, tabs.SelectedIndex);
+            tabs.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(tabs)!, Environment.TickCount, Key.End)
+                { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.AreEqual(1, tabs.SelectedIndex);
+            Assert.IsFalse(((Expander)dialog.FindName("FileMoveHelp")).IsExpanded);
+            tabs.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(tabs)!, Environment.TickCount, Key.Escape)
+                { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.IsFalse(dialog.IsVisible);
+        }, () => ((RoutedCommand)binding.Command).Execute(null, owner));
+        Assert.IsTrue(opened);
+    }
+
     public static void Check(ShortcutsDialog dialog, LocalizationService strings, string[] actions, params string[] extraSelection)
     {
-        CheckText("ShortcutsTitle", dialog.Title);
+        CheckText("HelpTitle", dialog.Title);
+        var tabs = (TabControl)dialog.FindName("HelpTabs");
+        Assert.AreEqual(0, tabs.SelectedIndex);
+        CheckText("ShortcutsTitle", ((TabItem)tabs.Items[0]).Header);
+        CheckText("QuickGuide", ((TabItem)tabs.Items[1]).Header);
         CheckText("ShortcutsHint", ((TextBlock)dialog.FindName("ShortcutsHintText")).Text);
         CheckText("ShortcutsCloseHint", ((TextBlock)dialog.FindName("ShortcutsCloseHintText")).Text);
         var close = (Button)dialog.FindName("CloseShortcutsButton");
@@ -18,7 +45,15 @@ internal static class ShortcutDialogChecks
         CheckGroup("Navigation", ["TableEnds", "Page", "RowEnds", "Rows"]);
         CheckGroup("Selection", ["SelectAll", "Extend", "Copy", .. extraSelection]);
 
+        var shortcutsInset = CheckTabInset();
+        tabs.SelectedIndex = 1;
+        dialog.UpdateLayout();
+        Assert.AreEqual(shortcutsInset, CheckTabInset(), 1d, "Both help pages must start at the same horizontal position.");
+        var topics = ((Panel)dialog.FindName("GuideTopics")).Children.Cast<Expander>().ToArray();
+        var duplicateFinder = actions.Contains("Scan");
+        Assert.HasCount(duplicateFinder ? 2 : 1, topics);
         var moveHelp = (Expander)dialog.FindName("FileMoveHelp");
+        Assert.AreSame(moveHelp, topics[0]);
         Assert.IsFalse(moveHelp.IsExpanded);
         CheckText("FileMoveHelpHeading", moveHelp.Header);
         moveHelp.IsExpanded = true;
@@ -26,6 +61,33 @@ internal static class ShortcutDialogChecks
         CheckText("FileMoveLockHelp", ((TextBlock)dialog.FindName("MoveLocks")).Text);
         CheckText("FileMoveVolumeHelp", ((TextBlock)dialog.FindName("MoveVolumes")).Text);
         moveHelp.IsExpanded = false;
+        if (duplicateFinder)
+        {
+            var cleanup = topics[1];
+            Assert.IsFalse(cleanup.IsExpanded);
+            CheckText("CleanupHelp", cleanup.Header);
+            cleanup.IsExpanded = true;
+            var help = ((Panel)cleanup.Content).Children.Cast<TextBlock>().Select(block => block.Text).ToArray();
+            CheckText("HelpAllStreams", help[0]);
+            CheckText("HelpMainStreamOnly", help[1]);
+            CheckText("CleanupExample", help[2]);
+            Assert.Contains(strings["AllStreams"], help[2]);
+            Assert.Contains(strings["MainStreamOnly"], help[2]);
+            cleanup.IsExpanded = false;
+        }
+        tabs.SelectedIndex = 0;
+        dialog.UpdateLayout();
+
+        double CheckTabInset()
+        {
+            var viewer = (ScrollViewer)tabs.SelectedContent;
+            var content = (FrameworkElement)viewer.Content;
+            Assert.IsTrue(viewer.Padding.Left > 0);
+            Assert.AreEqual(viewer.Padding.Left, viewer.Padding.Right);
+            var left = content.TranslatePoint(new Point(), tabs).X;
+            Assert.IsTrue(left >= viewer.Padding.Left - 1, "Help text must be inset from the tab border.");
+            return left;
+        }
 
         void CheckGroup(string group, string[] shortcuts)
         {

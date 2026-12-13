@@ -442,7 +442,7 @@
     <value>选择要分析的文件夹</value>
   </data>
   <data name="AddFolderTip" xml:space="preserve">
-    <value>分析所有文件（包括子文件夹）。跳过已添加的路径。</value>
+    <value>分析该文件夹及其子文件夹中的文件。默认只添加新路径。&#xA;勾选“清空并打开”后，新结果将替换当前列表。</value>
   </data>
   <data name="ScanningFolder" xml:space="preserve">
     <value>正在扫描文件夹…</value>
@@ -728,5 +728,8 @@ FileScope 将分析这些文件夹及其子文件夹中的所有文件。文件�
   </data>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>在 FileScope 中检查</value>
+  </data>
+  <data name="ClearBeforeOpeningFolder" xml:space="preserve">
+    <value>清空并打开</value>
   </data>
 </root>

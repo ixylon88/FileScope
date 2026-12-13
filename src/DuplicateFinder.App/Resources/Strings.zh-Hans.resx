@@ -117,6 +117,15 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Group_FileActions" xml:space="preserve">
+    <value>扫描和清理</value>
+  </data>
+  <data name="Group_TableActions" xml:space="preserve">
+    <value>结果表格</value>
+  </data>
+  <data name="Group_Dialogs" xml:space="preserve">
+    <value>选项和帮助</value>
+  </data>
   <data name="Scan" xml:space="preserve">
     <value>扫描文件夹</value>
   </data>
@@ -262,7 +271,7 @@
     <value>包括折叠组内以及屏幕以外符合筛选条件的文件。</value>
   </data>
   <data name="KeepHint" xml:space="preserve">
-    <value>每个内容完全相同的变体中，优先级最高的所有副本都会保留。</value>
+    <value>在按此规则判定为相同的副本中，文件夹优先级最高的所有副本都会保留。</value>
   </data>
   <data name="Counts" xml:space="preserve">
     <value>{0:N0} 个可清理文件 · {1:N0} 个组</value>
@@ -458,5 +467,38 @@
   </data>
   <data name="DamagedSettingsBackup" xml:space="preserve">
     <value>恢复文件已损坏。DuplicateFinder 正在使用可读取的设置和搜索文件夹。恢复文件位于 {0}。</value>
+  </data>
+  <data name="MixedPriorities" xml:space="preserve">
+    <value>优先级不同的重复文件组</value>
+  </data>
+  <data name="MarkedGroups" xml:space="preserve">
+    <value>有已勾选文件的重复文件组</value>
+  </data>
+  <data name="HiddenMarks" xml:space="preserve">
+    <value>当前视图外有 {0:N0} 个已勾选文件</value>
+  </data>
+  <data name="CleanupRule" xml:space="preserve">
+    <value>清理时的匹配规则</value>
+  </data>
+  <data name="MainStreamOnly" xml:space="preserve">
+    <value>仅主数据流</value>
+  </data>
+  <data name="AllStreams" xml:space="preserve">
+    <value>所有数据流</value>
+  </data>
+  <data name="MainStreamWarning" xml:space="preserve">
+    <value>整个文件都会移到回收站，包括内容不同或无法验证的备用数据流。</value>
+  </data>
+  <data name="CleanupHelp" xml:space="preserve">
+    <value>清理</value>
+  </data>
+  <data name="HelpAllStreams" xml:space="preserve">
+    <value>所有数据流（默认）。主数据流的内容必须逐字节相同。两个文件还必须具有相同的备用数据流，名称和内容都要一致。</value>
+  </data>
+  <data name="HelpMainStreamOnly" xml:space="preserve">
+    <value>仅主数据流。主数据流的内容必须逐字节相同。备用数据流可以不同或缺失。文件移到回收站时，所有数据流会一同移走。</value>
+  </data>
+  <data name="CleanupExample" xml:space="preserve">
+    <value>存档和下载文件夹中各有一份相同的 PDF，只有下载的副本带有记录来源的备用数据流。选择“所有数据流”时，两份都保留。选择“仅主数据流”时，两份视为相同。如果存档文件夹优先级更高，DuplicateFinder 会建议将下载的副本移到回收站。如果优先级相同，两份都保留。</value>
   </data>
 </root>

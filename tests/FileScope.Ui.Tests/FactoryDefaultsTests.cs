@@ -74,7 +74,8 @@ public sealed partial class UiTests
         var previous = new UserPreferences
         {
             Theme = "Dark", Language = "de", HashFormat = "Base64", CsvDelimiter = "Comma", PathAutoWidth = false,
-            ColumnOrder = ["Path", "Name"], ExportColumns = [], Analysis = new() { MD5 = true, SHA256 = false },
+            ColumnOrder = ["Path", "Name"], ExportColumns = [],
+            Analysis = new() { MD5 = true, SHA256 = false, ClearBeforeOpeningFolder = true },
             Window = placement, OptionsWindow = placement, AboutWindow = placement, ShortcutsWindow = placement
         };
         var store = new MemoryPreferences();
@@ -83,6 +84,8 @@ public sealed partial class UiTests
         using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
         var window = new MainWindow(vm);
         window.Show();
+        var clearBeforeOpening = (CheckBox)window.FindName("ClearBeforeOpeningFolderBox");
+        Assert.IsTrue(clearBeforeOpening.IsChecked == true);
         var inspect = window.Dispatcher.InvokeAsync(() =>
         {
             var dialog = window.OwnedWindows.OfType<OptionsWindow>().Single();
@@ -97,6 +100,7 @@ public sealed partial class UiTests
                 footer.RequestReset(confirm: true);
                 Assert.IsTrue(dialog.IsVisible && footer.Error.IsVisible);
                 Assert.AreSame(previous, store.Saved);
+                Assert.IsTrue(clearBeforeOpening.IsChecked == true);
                 store.FailSave = false;
                 footer.RequestReset(confirm: true);
                 Assert.IsFalse(dialog.IsVisible);
@@ -113,6 +117,8 @@ public sealed partial class UiTests
         Assert.AreEqual("Name", options.Columns[0].Id);
         CollectionAssert.AreEqual(new[] { ChecksumAlgorithm.SHA256 }, vm.ChecksumOptions.Where(c => c.IsSelected).Select(c => c.Algorithm).ToArray());
         Assert.IsTrue(vm.InspectCertificates && !vm.InspectCatalogs && !vm.OnlineRevocation);
+        Assert.IsFalse(vm.ClearBeforeOpeningFolder);
+        Assert.IsTrue(clearBeforeOpening.IsChecked == false);
         window.Close();
         WpfTestHost.PumpUntil(() => !window.IsVisible);
         Assert.IsFalse(store.Saved.Window!.Maximized);
