@@ -517,6 +517,6 @@
     <value>Shown for comparison. This copy does not match all active filters.</value>
   </data>
   <data name="ComparisonCopiesHint" xml:space="preserve">
-    <value>The view includes {0:N0} additional copies for comparison. These are also eligible for cleanup under the selected rule.</value>
+    <value>The selected cleanup rule also applies to the copies shown for comparison ({0:N0}).</value>
   </data>
 </root>

@@ -7,10 +7,13 @@ public partial class FilterModePicker : Grid
 {
     public FilterModePicker() => InitializeComponent();
 
-    private void FilterOptionsSizeChanged(object sender, SizeChangedEventArgs e)
+    protected override Size MeasureOverride(Size constraint)
     {
-        var compact = e.NewSize.Width < 230;
-        FilterModes.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        // Keep the hidden buttons measurable when the language or text scale changes.
+        FilterModes.Measure(new Size(double.PositiveInfinity, constraint.Height));
+        var compact = FilterModes.DesiredSize.Width > constraint.Width;
+        FilterModes.Visibility = compact ? Visibility.Hidden : Visibility.Visible;
         CompactFilterModes.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        return base.MeasureOverride(constraint);
     }
 }

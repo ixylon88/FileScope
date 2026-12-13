@@ -3,6 +3,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.ViewModels;
@@ -116,9 +117,11 @@ public sealed partial class WindowTests
         foreach (var language in strings.Languages)
         {
             strings.SetCulture(language.CultureName);
+            window.FiltersPanel.ClearValue(System.Windows.FrameworkElement.WidthProperty);
             window.Width = window.MinWidth;
+            picker.LayoutTransform = new ScaleTransform(1.25, 1.25);
             DrainLayout();
-            Assert.IsTrue(menu.IsVisible);
+            Assert.IsTrue(menu.IsVisible, $"Narrow layout at {picker.ActualWidth} DIP in {language.CultureName}");
             Assert.IsFalse(picker.FilterModes.IsVisible);
             var width = window.FilterField.Editor.ActualWidth;
             model.Filter("absent", ResultKind.Duplicates, SignatureFilter.All);
@@ -128,10 +131,16 @@ public sealed partial class WindowTests
             Assert.AreEqual(strings["OnlyMatches"], ((MenuItem)menu.Items[0]).Header);
             Assert.AreEqual(strings["WholeGroups"], ((MenuItem)menu.Items[1]).Header);
             ((MenuItem)menu.Items[0]).Command.Execute(null);
+            picker.LayoutTransform = Transform.Identity;
             window.Width = 1160;
+            // Windows can cap the native window at the runner's desktop width.
+            // Exercise the full filter bar even on a smaller virtual screen.
+            window.FiltersPanel.Width = 1100;
             DrainLayout();
-            Assert.IsFalse(menu.IsVisible);
+            Assert.IsFalse(menu.IsVisible, $"Available width {picker.ActualWidth}, required {picker.FilterModes.DesiredSize.Width}");
             Assert.IsTrue(picker.MatchesOnly.IsVisible);
+            Assert.IsTrue(picker.WholeGroups.IsVisible);
+            Assert.IsTrue(picker.WholeGroups.TranslatePoint(new(picker.WholeGroups.ActualWidth, 0), picker).X <= picker.ActualWidth + 1);
             Assert.AreEqual(strings["OnlyMatches"], picker.MatchesOnly.Content);
             Assert.AreEqual(strings["WholeGroups"], picker.WholeGroups.Content);
             Assert.IsTrue(picker.MatchesOnly.IsChecked);

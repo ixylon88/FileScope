@@ -517,6 +517,6 @@
     <value>Zum Vergleich eingeblendet. Diese Kopie erfüllt nicht alle aktiven Filter.</value>
   </data>
   <data name="ComparisonCopiesHint" xml:space="preserve">
-    <value>Die Ansicht enthält {0:N0} zusätzlich eingeblendete Vergleichskopien. Auch sie kommen je nach gewählter Regel für die Bereinigung infrage.</value>
+    <value>Die gewählte Bereinigungsregel gilt auch für die eingeblendeten Vergleichskopien ({0:N0}).</value>
   </data>
 </root>
