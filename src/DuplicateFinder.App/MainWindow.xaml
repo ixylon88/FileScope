@@ -50,13 +50,21 @@
                 <Button x:Name="ScanButton" Command="{Binding ScanCommand, ElementName=WindowRoot}" Content="{loc:Loc Scan}" />
                 <Button x:Name="CancelButton" Command="{Binding CancelCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" />
               </StackPanel>
-              <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
-
-              <Border Style="{StaticResource BandDivider}" />
               <StackPanel Orientation="Vertical">
-                <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" />
+                <Button x:Name="IssuesButton" Command="{Binding IssuesCommand, ElementName=WindowRoot}" Content="{loc:Loc Issues}" />
                 <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" />
               </StackPanel>
+              <GroupBox x:Name="CleanupGroup" Header="{loc:Loc CleanupRule}" BorderBrush="{DynamicResource LineBrush}"
+                        BorderThickness="1" Padding="6,0,6,3" Margin="0,0,6,6" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <StackPanel IsEnabled="{Binding CanMark}" Margin="0,0,10,0">
+                    <RadioButton x:Name="MainStreamOnly" Content="{loc:Loc MainStreamOnly}" />
+                    <RadioButton x:Name="AllStreams" Content="{loc:Loc AllStreams}" />
+                  </StackPanel>
+                  <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}"
+                          Margin="0" VerticalAlignment="Center" />
+                </StackPanel>
+              </GroupBox>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -94,7 +102,7 @@
 
     <Grid x:Name="FiltersPanel" Grid.Row="1" Margin="0,0,0,10">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" /><ColumnDefinition Width="1*" MaxWidth="174" />
+        <ColumnDefinition Width="*" /><ColumnDefinition Width="2*" MaxWidth="406" />
         <ColumnDefinition Width="1.5*" MaxWidth="280" /><ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,12,0">
@@ -105,6 +113,7 @@
       <StackPanel Grid.Column="1" Margin="0,0,12,0">
         <TextBlock Text="{loc:Loc ResultKind}" Style="{StaticResource FieldLabel}" />
         <ComboBox x:Name="KindBox" Style="{StaticResource ResultFilterComboBox}" ItemsSource="{Binding ResultKinds}" DisplayMemberPath="Label"
+                  ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}"
                   SelectedValuePath="Value" SelectedValue="{Binding SelectedKind}" AutomationProperties.Name="{loc:Loc ResultKind}" />
       </StackPanel>
       <StackPanel Grid.Column="2" Margin="0,0,12,0">

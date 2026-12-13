@@ -13,6 +13,68 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    [TestMethod]
+    public Task CleanupRuleIsVisibleSavedAndAppliedToBothScopesWithoutRescanning() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var model = new ResultsViewModel();
+        var a = FileAt("archive.pdf", 10);
+        var b = FileAt("backup.pdf", 5);
+        var c = FileAt("download.pdf", 1);
+        c.Variant = 0;
+        c.Streams = StreamComparison.Unknown;
+        c.Diagnostic = "Stream list unavailable";
+        model.Replace([a, b, c]);
+        var initial = model.Rows[2];
+        var theme = new ThemeService(app);
+        var window = ShowResults(model, theme);
+        var frame = (GroupBox)window.FindName("CleanupGroup");
+        var main = (RadioButton)window.FindName("MainStreamOnly");
+        var all = (RadioButton)window.FindName("AllStreams");
+        var clean = (Button)window.FindName("CleanButton");
+        Assert.IsTrue(frame.IsAncestorOf(main) && frame.IsAncestorOf(all) && frame.IsAncestorOf(clean));
+        Assert.IsFalse(frame.IsAncestorOf((Button)window.FindName("RecycleButton")));
+        Assert.IsTrue(clean.TranslatePoint(new(), main).X >= main.ActualWidth);
+        Assert.IsTrue(all.IsChecked == true && main.IsChecked == false);
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            DrainLayout();
+            Assert.AreEqual(strings["CleanupRule"], frame.Header);
+            Assert.AreEqual(strings["MainStreamOnly"], main.Content);
+            Assert.AreEqual(strings["AllStreams"], all.Content);
+            foreach (var kind in model.ResultKinds)
+                Assert.AreEqual(strings[kind.Value.ToString()], kind.Label);
+        }
+
+        model.Filter("download", ResultKind.MixedPriorities, SignatureFilter.All);
+        CheckPreview(CleanupRule.AllStreams, 0, 1);
+        main.IsChecked = true;
+        Assert.IsFalse(all.IsChecked);
+        CheckPreview(CleanupRule.MainStreamOnly, 1, 2);
+        Assert.AreSame(initial, model.Rows[2]);
+        WpfTestHost.PumpUntil(() => window.PendingSettingsWrites.IsCompleted);
+        Assert.AreEqual(CleanupRule.MainStreamOnly, Store.Load().CleanupRule);
+        window.Close();
+        WpfTestHost.PumpUntil(() => !window.IsVisible);
+        var reopened = ShowResults(new ResultsViewModel(), theme, Store.Load());
+        Assert.IsTrue(((RadioButton)reopened.FindName("MainStreamOnly")).IsChecked);
+
+        void CheckPreview(CleanupRule rule, int filtered, int total)
+        {
+            var seen = false;
+            WpfTestHost.InspectOwnedDialogs(window, dialog =>
+            {
+                var scope = Assert.IsInstanceOfType<ScopeWindow>(dialog);
+                seen = true;
+                Assert.Contains(strings[rule.ToString()], ((TextBlock)scope.FindName("SelectedRule")).Text);
+                Assert.AreEqual(rule == CleanupRule.MainStreamOnly, ((TextBlock)scope.FindName("StreamWarning")).IsVisible);
+                Assert.AreEqual(strings.Format("Counts", filtered, filtered == 0 ? 0 : 1), ((TextBlock)scope.FindName("VisibleCount")).Text);
+                Assert.AreEqual(strings.Format("Counts", total, 1), ((TextBlock)scope.FindName("AllCount")).Text);
+            }, () => clean.Command.Execute(null));
+            Assert.IsTrue(seen);
+        }
+    });
+
     private static string ExpectedStatus(string code, string text)
     {
 #if DEBUG

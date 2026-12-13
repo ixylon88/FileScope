@@ -3,7 +3,7 @@ using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 
-public enum ResultKind { AllFiles, Duplicates, Singles, Diagnostics }
+public enum ResultKind { AllFiles, Duplicates, MixedPriorities, MarkedGroups, Singles, Diagnostics }
 
 public sealed class ResultsViewModel : ObservableObject
 {
@@ -55,6 +55,8 @@ public sealed class ResultsViewModel : ObservableObject
     public ListCollectionView View => _view;
     public IReadOnlyList<ResultRow> Rows => _table.Rows;
     public int MarkedCount => _table.Marks.Count;
+    public int HiddenMarks => _displayFilter.Kind == ResultKind.MarkedGroups
+        ? MarkedCount - DuplicateGroupsInView().Sum(group => group.MarkedCount) : 0;
 
     public bool IsBusy
     {
@@ -138,12 +140,15 @@ public sealed class ResultsViewModel : ObservableObject
 
         var moved = new HashSet<ResultRow>();
         var filter = _displayFilter;
+        var affectedGroups = new HashSet<int>();
         var filterUsesDiagnostics = filter.Kind == ResultKind.Diagnostics || filter.Query.Length > 0;
         var visibilityChanged = false;
         bool Matches(ResultRow row) => filter.Matches(row.ForSearch(), LocalizationService.Instance);
         foreach (var outcome in result)
         {
             if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
+            if (filter.Kind is ResultKind.MixedPriorities or ResultKind.MarkedGroups && row.CurrentGroup > 0)
+                affectedGroups.Add(row.CurrentGroup);
             _table.UnavailableCopies.UnionWith(outcome.MissingCopies);
             _table.UnavailableCopies.UnionWith(outcome.ChangedCopies);
             if (outcome.Unconfirmed) _table.UnconfirmedTransfers.Add(row.File.Path);
@@ -155,9 +160,10 @@ public sealed class ResultsViewModel : ObservableObject
             if (outcome.Reason == null || outcome == row.RecycleFailure) continue;
 
             if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
-            var wasVisible = filterUsesDiagnostics && Matches(row);
+            var checkRow = filterUsesDiagnostics && filter.Kind != ResultKind.MarkedGroups;
+            var wasVisible = checkRow && Matches(row);
             row.RecycleFailure = outcome;
-            if (filterUsesDiagnostics && wasVisible != Matches(row))
+            if (checkRow && wasVisible != Matches(row))
             {
                 _view.SetVisible(row, !wasVisible);
                 visibilityChanged = true;
@@ -169,9 +175,10 @@ public sealed class ResultsViewModel : ObservableObject
             _clearingMarks = true;
             try { _table.Remove(moved, row => _view.SetVisible(row, false), row => _view.SetVisible(row, Matches(row))); }
             finally { _clearingMarks = false; }
-            NotifyMarkedCountChanged();
         }
-        if (moved.Count > 0 || visibilityChanged) NotifyVisibleCountChanged();
+        foreach (var number in affectedGroups) RefreshGroup(number);
+        if (moved.Count > 0) NotifyMarkedCountChanged();
+        if (moved.Count > 0 || visibilityChanged || affectedGroups.Count > 0) NotifyVisibleCountChanged();
         _table.InvalidateSearchRows();
         if (IsFiltering) QueueTextSearch();
     }
@@ -190,9 +197,36 @@ public sealed class ResultsViewModel : ObservableObject
         NotifyVisibleCountChanged();
     }
 
-    private void MarkChanged()
+    private void RefreshGroup(int number)
     {
-        if (!_clearingMarks) NotifyMarkedCountChanged();
+        var members = _table.Members(number);
+        bool Matches(ResultRow row) => _displayFilter.Matches(row.ForSearch(), LocalizationService.Instance);
+        if (_displayFilter.Kind == ResultKind.MarkedGroups)
+        {
+            var show = members.Any(Matches);
+            foreach (var member in members) _view.SetVisible(member, show);
+        }
+        else
+        {
+            foreach (var member in members) _view.SetVisible(member, Matches(member));
+        }
+    }
+
+    private void MarkChanged(ResultRow row)
+    {
+        if (_clearingMarks) return;
+        // Only the first and last check in a group can change membership in the review view.
+        if (row.CurrentGroup > 0 && row.Group!.MarkedCount == (row.Marked ? 1 : 0))
+        {
+            _table.InvalidateSearchRows();
+            if (_displayFilter.Kind == ResultKind.MarkedGroups)
+            {
+                RefreshGroup(row.CurrentGroup);
+                NotifyVisibleCountChanged();
+            }
+            if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
+        }
+        NotifyMarkedCountChanged();
     }
 
     private void ClearMarks()
@@ -206,6 +240,13 @@ public sealed class ResultsViewModel : ObservableObject
         finally
         {
             _clearingMarks = false;
+            _table.InvalidateSearchRows();
+            if (_displayFilter.Kind == ResultKind.MarkedGroups)
+            {
+                _view.Apply(new());
+                NotifyVisibleCountChanged();
+            }
+            if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
             NotifyMarkedCountChanged();
         }
     }
@@ -303,6 +344,17 @@ public sealed class ResultsViewModel : ObservableObject
         internal ResultListView.Display Prepare(ResultRow.SearchEntry[] rows, LocalizationService strings, CancellationToken token)
         {
             var filter = this;
+            if (Kind == ResultKind.MarkedGroups && (Query.Length > 0 || Signature != SignatureFilter.All))
+            {
+                // A match on any one copy keeps the entire checked group available for comparison.
+                var groups = new HashSet<ResultGroup>();
+                foreach (var entry in rows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!groups.Contains(entry.Group) && Matches(entry, strings)) groups.Add(entry.Group);
+                }
+                return ResultListView.Prepare(rows, entry => groups.Contains(entry.Group), token);
+            }
             return ResultListView.Prepare(rows, entry => filter.Matches(entry, strings), token);
         }
 
@@ -313,6 +365,8 @@ public sealed class ResultsViewModel : ObservableObject
             {
                 ResultKind.AllFiles => true,
                 ResultKind.Duplicates => entry.Group.Number != 0,
+                ResultKind.MixedPriorities => entry.MixedPriorities,
+                ResultKind.MarkedGroups => entry.MarkedGroup,
                 ResultKind.Singles => entry.Group.Number == 0,
                 ResultKind.Diagnostics => row.FormatDiagnostic(entry.Failure, strings) != null || row.File.Streams == StreamComparison.Unknown,
                 _ => false
@@ -329,15 +383,15 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
-    public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans()
+    public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans(CleanupRule rule = CleanupRule.AllStreams)
     {
-        var all = CleanupPlan.Create(Rows.Select(row => row.File));
+        var all = CleanupPlan.Create(Rows.Select(row => row.File), rule: rule);
         if (all.Items.Count == 0 || View.Count == Rows.Count) return (all, all);
 
         // The collection view includes rows in collapsed groups. Filter only the removals
         // so each candidate keeps its reference copy from the complete scan.
-        var visible = View.Cast<ResultRow>().Where(row => row.File.Variant > 0).Select(row => row.File).ToHashSet();
-        var filtered = new CleanupPlan(all.Items.Where(item => visible.Contains(item.File)).ToArray());
+        var visible = View.Cast<ResultRow>().Select(row => row.File).ToHashSet();
+        var filtered = all with { Items = all.Items.Where(item => visible.Contains(item.File)).ToArray() };
         return (filtered, all);
     }
 

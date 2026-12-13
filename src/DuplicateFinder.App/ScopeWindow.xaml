@@ -4,6 +4,8 @@
  Style="{StaticResource AppWindowStyle}">
   <StackPanel Margin="20">
     <TextBlock Text="{loc:Loc ScopePrompt}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="SelectedRule" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"/>
+    <TextBlock x:Name="StreamWarning" Text="{loc:Loc MainStreamWarning}" Margin="0,4,0,0" TextWrapping="Wrap"/>
     <RadioButton x:Name="VisibleFiles" Content="{loc:Loc Visible}" Margin="0,15,0,2" Checked="ChoiceChanged" Unchecked="ChoiceChanged"/>
     <TextBlock x:Name="VisibleCount" Margin="27,0,0,3"/>
     <TextBlock Text="{loc:Loc VisibleHint}" Margin="27,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>

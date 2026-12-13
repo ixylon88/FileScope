@@ -262,7 +262,7 @@
     <value>Enthält auch Filtertreffer in zugeklappten Gruppen und außerhalb des sichtbaren Tabellenausschnitts.</value>
   </data>
   <data name="KeepHint" xml:space="preserve">
-    <value>Alle Kopien mit der höchsten Priorität ihrer vollständig identischen Variante bleiben erhalten.</value>
+    <value>Von allen Kopien, die nach dieser Regel gleich sind, bleiben alle mit der höchsten Ordnerpriorität erhalten.</value>
   </data>
   <data name="Counts" xml:space="preserve">
     <value>{0:N0} bereinigbare Dateien · {1:N0} Gruppen</value>
@@ -458,5 +458,38 @@
   </data>
   <data name="DamagedSettingsBackup" xml:space="preserve">
     <value>Die Wiederherstellungsdatei ist beschädigt. DuplicateFinder verwendet die lesbaren Einstellungen und Suchordner. Die Wiederherstellungsdatei liegt unter {0}.</value>
+  </data>
+  <data name="MixedPriorities" xml:space="preserve">
+    <value>Duplikatgruppen mit unterschiedlichen Prioritäten</value>
+  </data>
+  <data name="MarkedGroups" xml:space="preserve">
+    <value>Duplikatgruppen mit angekreuzten Dateien</value>
+  </data>
+  <data name="HiddenMarks" xml:space="preserve">
+    <value>{0:N0} Häkchen außerhalb der Ansicht</value>
+  </data>
+  <data name="CleanupRule" xml:space="preserve">
+    <value>Gleichheit beim Bereinigen</value>
+  </data>
+  <data name="MainStreamOnly" xml:space="preserve">
+    <value>Nur Hauptdatenstrom</value>
+  </data>
+  <data name="AllStreams" xml:space="preserve">
+    <value>Alle Datenströme</value>
+  </data>
+  <data name="MainStreamWarning" xml:space="preserve">
+    <value>Die ganze Datei kommt in den Papierkorb, auch wenn Zusatzdatenströme abweichen oder sich nicht prüfen ließen.</value>
+  </data>
+  <data name="CleanupHelp" xml:space="preserve">
+    <value>Bereinigen</value>
+  </data>
+  <data name="HelpAllStreams" xml:space="preserve">
+    <value>Alle Datenströme (Standard). Der Dateiinhalt muss Byte für Byte übereinstimmen. Beide Dateien müssen außerdem dieselben Zusatzdatenströme mit gleichen Namen und Inhalten haben.</value>
+  </data>
+  <data name="HelpMainStreamOnly" xml:space="preserve">
+    <value>Nur Hauptdatenstrom. Der eigentliche Dateiinhalt muss Byte für Byte übereinstimmen. Zusatzdatenströme dürfen abweichen oder fehlen. Mit der Datei gelangen alle ihre Datenströme in den Papierkorb.</value>
+  </data>
+  <data name="CleanupExample" xml:space="preserve">
+    <value>Im Archiv und im Downloadordner liegt dieselbe PDF-Datei. Nur die Download-Kopie hat einen zusätzlichen Herkunftshinweis. Mit „Alle Datenströme“ bleiben beide Kopien erhalten. Mit „Nur Hauptdatenstrom“ gelten sie als gleich. Hat das Archiv die höhere Priorität, schlägt DuplicateFinder die Download-Kopie für den Papierkorb vor. Bei gleicher Priorität bleiben beide Kopien erhalten.</value>
   </data>
 </root>

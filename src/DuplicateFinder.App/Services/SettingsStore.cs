@@ -16,6 +16,7 @@ public sealed record Preferences
     public HashFormat HashFormat { get; init; } = HashFormat.HexUpper;
     public bool PathAutoWidth { get; init; } = true;
     public bool CloseCandidateOverviewAfterScan { get; init; } = true;
+    public CleanupRule CleanupRule { get; init; } = CleanupRule.AllStreams;
     public string? FileScopePath { get; init; }
     public WindowPreferences? MainWindow { get; init; }
     public WindowPreferences? OptionsWindow { get; init; }
@@ -206,6 +207,7 @@ public sealed class SettingsStore
     private static bool IsReadError(Exception ex) => ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException;
 
     private static bool IsUsable(Preferences settings) => settings.Hashes != null
+        && Enum.IsDefined(settings.CleanupRule)
         && LocalizationService.Instance.Languages.Any(l => l.CultureName == settings.Language) && Enum.IsDefined(settings.Theme)
         && Enum.IsDefined(settings.HashFormat) && Enum.IsDefined(settings.MinimumSizeUnit) && Enum.IsDefined(settings.MaximumSizeUnit);
 }

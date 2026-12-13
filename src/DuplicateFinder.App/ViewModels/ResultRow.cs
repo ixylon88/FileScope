@@ -12,11 +12,11 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     public FoundFile File { get; } = file;
     internal int ScanIndex { get; set; }
-    internal Action<bool>? MarkChanged { get; set; }
+    internal Action<ResultRow, bool>? MarkChanged { get; set; }
     public bool Marked
     {
         get;
-        set { if (SetProperty(ref field, value)) MarkChanged?.Invoke(value); }
+        set { if (SetProperty(ref field, value)) MarkChanged?.Invoke(this, value); }
     }
     internal RecycleResult? RecycleFailure
     {
@@ -132,8 +132,10 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     }
 
     // A running filter can outlive a recycle result or a change of hash format.
-    internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes);
-    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes);
+    internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes,
+        bool MixedPriorities, bool MarkedGroup);
+    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes,
+        Group!.HasMixedPriorities, Group.Number > 0 && Group.MarkedCount > 0);
 
     internal void Relocalize()
     {

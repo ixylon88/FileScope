@@ -262,7 +262,7 @@
     <value>Includes filter matches in collapsed groups and outside the viewport.</value>
   </data>
   <data name="KeepHint" xml:space="preserve">
-    <value>Every copy with the highest priority in its identical variant stays in place.</value>
+    <value>Among copies that match under this rule, every copy with the highest folder priority stays in place.</value>
   </data>
   <data name="Counts" xml:space="preserve">
     <value>{0:N0} eligible files · {1:N0} groups</value>
@@ -458,5 +458,38 @@
   </data>
   <data name="DamagedSettingsBackup" xml:space="preserve">
     <value>The recovery file is damaged. DuplicateFinder is using the readable settings and search folders. The recovery file is at {0}.</value>
+  </data>
+  <data name="MixedPriorities" xml:space="preserve">
+    <value>Duplicate groups with different priorities</value>
+  </data>
+  <data name="MarkedGroups" xml:space="preserve">
+    <value>Duplicate groups with checked files</value>
+  </data>
+  <data name="HiddenMarks" xml:space="preserve">
+    <value>{0:N0} checked outside this view</value>
+  </data>
+  <data name="CleanupRule" xml:space="preserve">
+    <value>Match for cleanup</value>
+  </data>
+  <data name="MainStreamOnly" xml:space="preserve">
+    <value>Main stream only</value>
+  </data>
+  <data name="AllStreams" xml:space="preserve">
+    <value>All streams</value>
+  </data>
+  <data name="MainStreamWarning" xml:space="preserve">
+    <value>The entire file goes to the Recycle Bin, including any alternate streams that differ or could not be verified.</value>
+  </data>
+  <data name="CleanupHelp" xml:space="preserve">
+    <value>Cleanup</value>
+  </data>
+  <data name="HelpAllStreams" xml:space="preserve">
+    <value>All streams (default). The main contents must match byte for byte. Both files must also have the same alternate streams with identical names and contents.</value>
+  </data>
+  <data name="HelpMainStreamOnly" xml:space="preserve">
+    <value>Main stream only. The main contents must match byte for byte. Alternate streams may differ or be missing. Moving a file to the Recycle Bin moves all its streams.</value>
+  </data>
+  <data name="CleanupExample" xml:space="preserve">
+    <value>The archive and Downloads each contain the same PDF. Only the downloaded copy has a stream recording its origin. With “All streams”, both copies stay. With “Main stream only”, they match. If the archive has higher priority, DuplicateFinder proposes moving the download to the Recycle Bin. If both folders have the same priority, both copies stay.</value>
   </data>
 </root>

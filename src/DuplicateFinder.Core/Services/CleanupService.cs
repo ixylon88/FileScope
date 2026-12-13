@@ -94,11 +94,10 @@ public sealed class CleanupService
         {
             if (keeper != null && keeperFile != null)
             {
+                var verifiedClass = CleanupPlan.ClassOf(candidate, item.Rule);
                 if (candidate.IsHardLink || candidate.Root.Priority >= keeperFile.Root.Priority
-                    || candidate.Variant <= 0 || candidate.Variant != keeperFile.Variant
-                    || candidate.Stamp!.Key == keeperFile.Stamp!.Key || candidate.Manifest == null
-                    || !candidate.Manifest.SequenceEqual(_facts.Streams(source))
-                    || !candidate.Manifest.SequenceEqual(_facts.Streams(keeper))
+                    || verifiedClass <= 0 || verifiedClass != CleanupPlan.ClassOf(keeperFile, item.Rule)
+                    || candidate.Stamp!.Key == keeperFile.Stamp!.Key
                     || !BinaryComparison.Equal(new(candidate, source), new(keeperFile, keeper), token))
                 {
                     throw new IOException("The verified copy has changed.");
@@ -106,7 +105,7 @@ public sealed class CleanupService
 
                 // Sharing modes apply per stream. Deny writers on both files and
                 // hold the keeper against deletion for the entire shell operation.
-                foreach (var stream in candidate.Manifest)
+                foreach (var stream in CheckManifests(source, keeper))
                 {
                     var a = FileAccessChecks.Open(candidate.Path + stream.Suffix, movable: true);
                     (heldStreams ??= []).Add(a);
@@ -117,19 +116,25 @@ public sealed class CleanupService
                 }
             }
 
-            void Validate()
+            IReadOnlyList<NamedStream> CheckManifests(FileStream current, FileStream reference)
             {
-                token.ThrowIfCancellationRequested();
-                // The shell resolves a path. Check that it still names the same
-                // scanned file, and that neither side acquired a new stream.
-                using var current = openCopy(candidate, true);
-                if (keeper == null || keeperFile == null) return;
-                using var reference = openCopy(keeperFile, false);
-                if (!candidate.Manifest!.SequenceEqual(_facts.Streams(current)) ||
-                    !candidate.Manifest!.SequenceEqual(_facts.Streams(reference)))
+                if (item.Rule == CleanupRule.MainStreamOnly) return [];
+                if (candidate.Manifest == null || !candidate.Manifest.SequenceEqual(_facts.Streams(current)) ||
+                    !candidate.Manifest.SequenceEqual(_facts.Streams(reference)))
                 {
                     throw new IOException("The stream list has changed.");
                 }
+                return candidate.Manifest;
+            }
+
+            void Validate()
+            {
+                token.ThrowIfCancellationRequested();
+                // The shell resolves paths. Recheck both file identities under either rule.
+                using var current = openCopy(candidate, true);
+                if (keeper == null || keeperFile == null) return;
+                using var reference = openCopy(keeperFile, false);
+                CheckManifests(current, reference);
             }
 
             Validate();
