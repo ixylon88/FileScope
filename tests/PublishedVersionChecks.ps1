@@ -1,0 +1,42 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Runtime,
+    [string]$ReleaseTag
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+# A shallow checkout can yield a plausible preview number with the wrong commit height.
+if ((git rev-parse --is-shallow-repository) -cne 'false') {
+    throw 'MinVer needs the complete Git history to verify published versions.'
+}
+
+$output = dotnet msbuild src/FileScope.Core/FileScope.Core.csproj -nologo -v:quiet -t:MinVer `
+    '-getProperty:InformationalVersion,FileVersion,MinVerMinimumMajorMinor'
+if ($LASTEXITCODE -ne 0) { throw 'Could not read the MinVer build properties.' }
+$expected = ($output -join "`n" | ConvertFrom-Json).Properties
+if ($ReleaseTag) {
+    if ("v$($expected.InformationalVersion)" -cne $ReleaseTag) {
+        throw "MinVer produced '$($expected.InformationalVersion)' for tag '$ReleaseTag'."
+    }
+}
+elseif ([version]$expected.FileVersion -lt [version]$expected.MinVerMinimumMajorMinor) {
+    throw "Preview version '$($expected.InformationalVersion)' is below the configured $($expected.MinVerMinimumMajorMinor) series."
+}
+
+foreach ($product in 'FileScope', 'DuplicateFinder') {
+    $packages = @($Runtime, "${Runtime}_self-contained")
+    if ($product -eq 'DuplicateFinder' -and -not $ReleaseTag) {
+        $packages += "${Runtime}_self-contained_debug"
+    }
+    foreach ($package in $packages) {
+        foreach ($extension in 'exe', 'dll') {
+            $path = (Resolve-Path -LiteralPath "artifacts/publish/$product/$package/$product.App.$extension").Path
+            $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+            if ($info.ProductVersion -cne $expected.InformationalVersion -or $info.FileVersion -cne $expected.FileVersion) {
+                throw "$path has product version '$($info.ProductVersion)' and file version '$($info.FileVersion)'. Expected '$($expected.InformationalVersion)' and '$($expected.FileVersion)'."
+            }
+        }
+    }
+}
+Write-Host "Verified $Runtime packages for FileScope and DuplicateFinder. Product version $($expected.InformationalVersion), file version $($expected.FileVersion)."

@@ -54,8 +54,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
-          # MinVer needs the version tag and its history for release builds.
-          fetch-depth: ${{ inputs.source_sha && '0' || '1' }}
+          # MinVer uses reachable tags and commit history for CI previews as well as releases.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install the pinned SDK
@@ -90,17 +90,6 @@ jobs:
         if: ${{ !inputs.source_sha }}
         run: ./Verify.ps1 -Application DuplicateFinder -Configuration Debug -Runtime ${{ matrix.runtime }} -NoColor
 
-      - name: Check version against the release tag
-        if: ${{ inputs.source_sha && !inputs.reports_only }}
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          $version = dotnet msbuild src/FileScope.Core/FileScope.Core.csproj -nologo -v:quiet -t:MinVer -getProperty:InformationalVersion
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($version -cne $env:RELEASE_TAG.Substring(1)) {
-            throw "MinVer produced '$version' for tag '$env:RELEASE_TAG'."
-          }
-
       # Keep completed test results even when a later suite fails.
       - name: Upload test reports
         if: always()
@@ -120,6 +109,24 @@ jobs:
         if: ${{ !inputs.reports_only }}
         run: ./Build.ps1 -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
 
+      - name: Publish DuplicateFinder framework-dependent
+        if: ${{ !inputs.reports_only }}
+        run: ./Build.ps1 -Application DuplicateFinder -Publish -Runtime ${{ matrix.runtime }} -NoColor
+
+      - name: Publish DuplicateFinder self-contained
+        if: ${{ !inputs.reports_only }}
+        run: ./Build.ps1 -Application DuplicateFinder -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
+
+      - name: Publish DuplicateFinder Debug
+        if: ${{ !inputs.source_sha }}
+        run: ./Build.ps1 -Application DuplicateFinder -Configuration Debug -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
+
+      - name: Verify product and file versions before uploading packages
+        if: ${{ !inputs.reports_only }}
+        env:
+          RELEASE_TAG: ${{ inputs.source_sha && github.ref_name || '' }}
+        run: ./tests/PublishedVersionChecks.ps1 -Runtime ${{ matrix.runtime }} -ReleaseTag $env:RELEASE_TAG
+
       - name: Upload FileScope framework-dependent package
         if: ${{ !inputs.reports_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,15 +145,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # These must stay sequential: both variants use the same project obj files.
-      - name: Publish DuplicateFinder framework-dependent
-        if: ${{ !inputs.reports_only }}
-        run: ./Build.ps1 -Application DuplicateFinder -Publish -Runtime ${{ matrix.runtime }} -NoColor
-
-      - name: Publish DuplicateFinder self-contained
-        if: ${{ !inputs.reports_only }}
-        run: ./Build.ps1 -Application DuplicateFinder -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
-
       - name: Upload DuplicateFinder framework-dependent package
         if: ${{ !inputs.reports_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -164,10 +162,6 @@ jobs:
           path: artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained/
           if-no-files-found: error
           retention-days: 14
-
-      - name: Publish DuplicateFinder Debug
-        if: ${{ !inputs.source_sha }}
-        run: ./Build.ps1 -Application DuplicateFinder -Configuration Debug -Publish -Runtime ${{ matrix.runtime }} -SelfContained -NoColor
 
       - name: Upload DuplicateFinder Debug package
         if: ${{ !inputs.source_sha }}

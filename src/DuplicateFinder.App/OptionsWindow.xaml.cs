@@ -314,10 +314,13 @@ public partial class OptionsWindow : Window
     private async Task SaveAndCloseAsync()
     {
         _saving = true;
-        IsEnabled = false;
         bool saved;
-        try { saved = await TrySaveAsync(_placement.Capture(), AppSettings.ResetRequested); }
-        finally { _saving = false; IsEnabled = true; }
+        try
+        {
+            var save = TrySaveAsync(_placement.Capture(), AppSettings.ResetRequested);
+            saved = await _placement.WaitForDialogSaveAsync(save);
+        }
+        finally { _saving = false; }
         if (saved) DialogResult = true;
     }
 

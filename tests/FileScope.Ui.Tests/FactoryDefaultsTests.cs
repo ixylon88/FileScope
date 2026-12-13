@@ -43,6 +43,31 @@ public sealed partial class UiTests
     });
 
     [TestMethod]
+    public Task SavingOptionsKeepsTheDarkColumnListVisible() => WpfTestHost.RunAsync((app, strings) =>
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "settings.json");
+            var store = new PreferencesStore(path);
+            store.Save(new UserPreferences { Theme = nameof(AppTheme.Dark) });
+            using var options = new OptionsViewModel(strings, store, new ThemeService(app));
+            using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+            var window = new MainWindow(vm);
+            window.Show();
+            WpfTestHost.InspectOwnedDialogs(window, dialog =>
+            {
+                options.PathAutoWidth = false;
+                SettingsWriteChecks.SaveOptionsWhileLocked(dialog, (ListBox)dialog.FindName("ColumnList"), path);
+            }, () => window.OptionsCommand.Execute(null));
+            Assert.IsFalse(store.Load().PathAutoWidth);
+            window.Close();
+            WpfTestHost.PumpUntil(() => !window.IsVisible);
+        }
+        finally { folder.Delete(true); }
+    });
+
+    [TestMethod]
     public Task ResetRestoresFirstRunSettingsAndClosesOptionsOnlyAfterSuccess() => WpfTestHost.RunAsync((app, strings) =>
     {
         var placement = new WindowPreferences(1100, 700, true);

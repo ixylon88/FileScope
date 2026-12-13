@@ -37,14 +37,14 @@ public partial class OptionsWindow : Window
     {
         var reset = AppSettings.ResetRequested;
         _saving = true;
-        IsEnabled = false;
         try
         {
-            ChangesSaved = reset ? await _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
-                : await _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
+            var save = reset ? _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
+                : _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
+            ChangesSaved = await _placement.WaitForDialogSaveAsync(save);
             RestoredDefaults = reset && ChangesSaved;
         }
-        finally { _saving = false; IsEnabled = true; }
+        finally { _saving = false; }
         if (ChangesSaved) Close();
     }
 

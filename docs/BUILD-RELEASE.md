@@ -300,6 +300,13 @@ Windows-Architektur. Ein fehlgeschlagener Job bricht den anderen nicht ab;
 dadurch bleiben beide Ergebnisse verfügbar. Ein neuer Lauf desselben Branches
 oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 
+Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Die
+Entwicklungslinie für ungetaggte Builds beginnt bei `1.1`. MinVer vergibt
+eine Vorabversion mit Commit-Abstand. Ein Tag wie `v1.1.0-rc` liefert auf
+seinem Commit exakt die Produktversion `1.1.0-rc` für beide Programme.
+Vor dem Upload prüft die CI die Produkt- und Dateiversion der EXE und DLL
+jeder Paketvariante. Der Über-Dialog zeigt die vollständige Produktversion.
+
 Erst nach erfolgreichem Verify veröffentlicht `Build.ps1` nacheinander
 framework-dependent und self-contained. Die Upload-Schritte archivieren jeweils
 den vollständigen Publish-Ordner einschließlich Lizenz und Sprachressourcen.
@@ -341,8 +348,8 @@ Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
 2. Auf diesen Commit einen Tag wie `v1.1.0` oder `v1.1.0-rc.1` setzen und den
    Tag pushen. Zum Start über einen Tag muss dieser den Release-Workflow bereits
    enthalten. MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
-   Git-Historie für die Produktversion. Vor dem Paketbau prüft die Pipeline,
-   dass beispielsweise `v1.2.3-rc.1` die Produktversion `1.2.3-rc.1` ergibt.
+   Git-Historie für die Produktversion. Vor dem Hochladen der Pakete prüft die
+   Pipeline die eingebetteten Versionen gegen den Tag.
 3. Nach erfolgreichen Tests auf Windows x64 und ARM64 erstellt der Workflow
    einen **Release-Entwurf** mit vier ZIPs je im Tag enthaltener Anwendung, den beiden
    MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
