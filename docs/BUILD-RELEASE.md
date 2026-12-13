@@ -335,12 +335,9 @@ oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 Die zusätzlichen Debug-Schritte für DuplicateFinder prüfen Verify und Publish
 mit `-Restore`. Die Release-Schritte nutzen weiterhin den impliziten Restore.
 
-Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Die
-Versionsnummer für beide Programme stammt aus den erreichbaren Git-Tags.
-Auf einem getaggten Commit übernimmt MinVer die Version ohne das Präfix `v`,
-auch bei einem Release-Kandidaten wie `v1.1.0-rc`. Nach einem stabilen Release
-erhöht MinVer für die weitere Entwicklung automatisch die Minor-Version.
-So folgt auf `v1.1.0` die Reihe `1.2.0-alpha.0.<Commit-Abstand>`.
+Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Wie MinVer
+daraus die Versionen beider Programme ableitet, zeigt der Abschnitt
+[Künftiger Release-Ablauf](#künftiger-release-ablauf).
 Die CI weist flache Checkouts und die MinVer-Ersatzversion ohne Versions-Tag zurück.
 Vor dem Upload prüft die CI die Produkt- und Dateiversion der EXE und DLL
 jeder Paketvariante. Der Über-Dialog zeigt die vollständige Produktversion.
@@ -380,23 +377,70 @@ Unter **Actions → Release** erscheinen Versions-Tags und ihre manuell gestarte
 Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
 **Actions → CI**. Beide Workflows nutzen dieselben Windows-Jobs und `Verify.ps1`.
 
-1. Den Release-Stand per Pull Request nach `master` übernehmen und bei GitHub
-   die Kennzeichnung **Verified** am Merge-Commit prüfen.
-2. Auf diesen Commit einen Tag wie `v1.1.0` oder `v1.1.0-rc.1` setzen und den
-   Tag pushen. Der getaggte Stand muss den Release-Workflow bereits enthalten.
-   MinVer nutzt das Präfix `v` und die im Release-Checkout verfügbare
-   Git-Historie für die Produktversion. Vor dem Hochladen der Pakete prüft die
-   Pipeline die eingebetteten Versionen gegen den Tag.
-3. Nach erfolgreichen Tests auf Windows x64 und ARM64 erstellt der Workflow
-   einen **Release-Entwurf** mit vier ZIPs je im Tag enthaltener Anwendung, den beiden
-   MSTest-Berichtsarchiven und `SHA256SUMS`. Zum Freigeben die Pakete auf
-   der passenden Architektur starten, Symbol, Splash und beide Designs prüfen,
-   die Release Notes ergänzen und den Entwurf veröffentlichen.
-4. Nach einem stabilen Release `master` per Pull Request nach `dev` zurückführen.
-   **Create a merge commit** wählen. So bleibt der getaggte Commit auch von
-   `dev` aus erreichbar. Ein Squash würde diese Verbindung verlieren.
-   Mit `git tag --merged origin/dev --list 'v*'` nach dem Fetch prüfen, ob der
-   Release-Tag enthalten ist. Die Projektdateien bleiben beim Versionswechsel unverändert.
+### Künftiger Release-Ablauf
+
+**Die gemeinsame Versionsnummer von FileScope und DuplicateFinder steht nur im Git-Tag.**
+In [Directory.Build.props](../Directory.Build.props) muss dafür keine
+Versionsnummer nachgeführt werden. MinVer übernimmt die Version aus dem Tag
+ohne das Präfix `v` und erhöht nach einem stabilen Release automatisch die
+Minor-Version für die weitere Entwicklung.
+
+```xml
+<MinVerTagPrefix>v</MinVerTagPrefix>
+<MinVerAutoIncrement>minor</MinVerAutoIncrement>
+```
+
+| Schritt | Produktversion beider Programme |
+| --- | --- |
+| Den geprüften Merge-Commit auf `master` mit `v1.1.0` taggen | `1.1.0` |
+| `master` direkt nach `dev` zurückmergen | `1.2.0-alpha.0.1` |
+| Auf `dev` weiterentwickeln | `1.2.0-alpha.0.2`, `1.2.0-alpha.0.3`, … |
+| Den nächsten stabilen Merge-Commit auf `master` mit `v1.2.0` taggen | `1.2.0` |
+| `master` wieder direkt nach `dev` zurückmergen | `1.3.0-alpha.0.1` |
+
+Die letzte Zahl der Vorschau hängt vom Commit-Abstand zum Tag ab. Bei
+[PR #74](https://github.com/ixylon88/FileScope/pull/74) ergab der Rückmerge
+auf dem PR-Branch `1.2.0-alpha.0.1`. Der zusätzliche Merge-Commit beim
+Übernehmen des PRs ergab auf `dev` bereits `1.2.0-alpha.0.2`.
+
+#### Checkliste für die Freigabe
+
+1. **Release vorbereiten.** Vom getesteten Stand auf `dev` einen Release-Branch
+   anlegen, etwa `release/v1.2.0`. Den Pull Request nach `master` öffnen und
+   die erfolgreichen CI-Läufe für Windows x64 und ARM64 prüfen.
+2. **Erst mergen, dann taggen.** Den PR mit **Create a merge commit** übernehmen.
+   Auf GitHub am neuen Commit auf `master` die Kennzeichnung **Verified** prüfen.
+   Genau diesen Commit mit `v1.2.0` taggen und den Tag pushen. Ein vorab auf
+   `dev` gesetzter Tag würde beim Merge auf seinem ursprünglichen Commit bleiben.
+   Der getaggte Stand muss den [Release-Workflow](../.github/workflows/release.yml)
+   bereits enthalten.
+3. **Entwurf prüfen und veröffentlichen.** Der Tag-Push startet **Actions → Release**.
+   Der Workflow testet beide Architekturen und vergleicht die eingebetteten
+   Versionen mit dem Tag. Der Entwurf enthält vier ZIPs pro Programm,
+   zwei MSTest-Berichtsarchive und `SHA256SUMS`. Die Pakete auf der passenden
+   Architektur starten, Symbol, Splash und beide Designs prüfen, die Release Notes
+   ergänzen und den Entwurf veröffentlichen.
+4. **Nach dem stabilen Release zurückmergen.** Einen PR von `master` nach `dev`
+   öffnen und **Create a merge commit** wählen. So bleibt der getaggte Commit
+   von `dev` aus erreichbar und MinVer beginnt die nächste Minor-Version.
+   Bei einem Squash ginge diese Verbindung verloren.
+
+Für einen optionalen **Release-Kandidaten** gelten die Schritte 1 bis 3 mit
+einem eigenen Branch und Tag, etwa `release/v1.2.0-rc.1` und `v1.2.0-rc.1`.
+Die Produktversion lautet dann `1.2.0-rc.1`. Der Workflow kennzeichnet den
+Entwurf als Vorabversion. Der Rückmerge folgt erst nach dem stabilen Release.
+
+Nach dem Rückmerge `dev` mit den Tags abrufen. Der zweite Befehl listet alle
+Versions-Tags auf, die vom gerade abgerufenen Stand (`FETCH_HEAD`) erreichbar
+sind. Der neue stabile Tag muss dabei sein. Bei einem Remote namens `GitHub`
+im ersten Befehl `origin` durch `GitHub` ersetzen.
+
+```powershell
+git fetch --tags origin dev
+git tag --merged FETCH_HEAD --list 'v*'
+```
+
+#### Tag-Signaturen und Nachprüfung
 
 Ein einfacher Tag wie `v1.1.0-rc` verweist direkt auf den Commit. Ein annotierter
 Tag wie `v1.1.0` hat ein eigenes Git-Objekt. Der Workflow löst deshalb vor dem
