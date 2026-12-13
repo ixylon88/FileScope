@@ -165,7 +165,7 @@ Warnungen über ignorierte Runsettings-Abschnitte für andere Testadapter.
 Diese Meldungen ändern das Ergebnis des abschließenden vollständigen Laufs nicht.
 
 Der anschließende Dokumentationspatch verknüpft die vorhandenen
-[`Verify.ps1`-Beispiele](README.md#signatur) mit der
+[`Verify.ps1`-Beispiele](LIESMICH.md#signatur) mit der
 [Runsettings-Einrichtung und den Erklärungen zu Testmeldungen](docs/BUILD-RELEASE.md#optionale-beispieldateien-und-gemeinsame-einstellungen).
 Er ändert keine Tests oder Produktivdateien; die Anzahl bleibt bei **27 Core-,
 22 Präsentations- und 35 UI-Fällen** sowie **56 PowerShell-Prüfbedingungen**.

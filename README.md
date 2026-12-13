@@ -1,77 +1,79 @@
 # FileScope
 
-FileScope ist eine Windows-App, die Prüfsummen, digitale Signaturen und technische Dateieigenschaften in einer gemeinsamen Übersicht zusammenführt.
+**English** · [Deutsch](LIESMICH.md)
 
-## Auf einen Blick
+FileScope brings checksums, digital signatures and technical file properties together in one Windows app.
 
-- **Einzelne Dateien oder ganze Ordner analysieren:** Dateien und Ordner per Drag-and-drop hinzufügen oder auswählen; Ordner werden einschließlich Unterordnern eingelesen. Ein optionaler Regex-Aufnahmefilter begrenzt die Analyse auf passende Dateinamen oder Endungen.
-- **Prüfsummen berechnen:** MD5, SHA-1, SHA-256, SHA-384 und SHA-512 frei auswählen und gemeinsam berechnen.
-- **Digitale Signaturen prüfen:** Eingebettete Authenticode-Signaturen einschließlich Mehrfachsignaturen und auf Wunsch Katalogsignaturen prüfen, optional mit <u>Online-Sperrprüfung</u> der Zertifikate; Unterzeichner, Zertifikatsdaten und Zeitstempel anzeigen.
-- **Programmdateien einordnen:** Versions- und Herstellerangaben, Architektur und .NET-Plattform auslesen; auch ältere NE-/Win16-EXE und -DLL erkennen.
-- **Ergebnisse gezielt auswerten:** Über alle Angaben suchen, nach Analyse- und Signaturstatus filtern, sortieren und Details kopieren.
-- **Ergebnisse weiterverwenden:** Vorhandene Analysewerte mit frei wählbaren Feldern als CSV oder JSON exportieren, ohne die Quelldateien erneut zu analysieren.
-- **Ansicht anpassen:** Spalten und Hashdarstellung konfigurieren; Deutsch, Englisch oder vereinfachtes Chinesisch wählen.
-- **Windows x64** und **Windows on ARM64** wird unterstützt (Letzteres wurde auf Parallels getestet).
+## At a glance
 
-Die Quelldateien werden zur Analyse ausschließlich gelesen; untersuchte Programme werden dabei nicht ausgeführt. Nur die ausdrücklich gewählte Kontextmenü-Aktion zum Verschieben ändert Dateipfade.
+- **Analyze files or folders.** Drop them onto the window or select them in a dialog. FileScope includes subfolders. An optional regular expression limits the analysis to matching filenames or extensions.
+- **Calculate checksums.** Select any combination of MD5, SHA-1, SHA-256, SHA-384 and SHA-512 and calculate them in one pass.
+- **Verify digital signatures.** Check embedded Authenticode signatures, including multiple signatures per file, and optionally check catalog signatures. Enable <u>online certificate revocation checks</u> if needed. Inspect signers, certificates and timestamps.
+- **Identify executables.** Read version and vendor information, processor architecture and .NET platform. FileScope also recognizes legacy NE/Win16 EXE and DLL files.
+- **Review results.** Search across fields, filter by analysis and signature status, sort rows and copy details.
+- **Export results.** Choose the fields for a CSV or JSON export. FileScope uses existing results without analyzing the files again.
+- **Customize the view.** Configure columns and the hash format. Choose English, German or Simplified Chinese.
+- **Run on Windows x64 or Windows on ARM64.** The latter has been tested in Parallels.
 
-Die App basiert auf WPF und .NET 10. Die Projektmappe enthält **vier Produktionsprojekte und fünf MSTest-Projekte**. Der vollständige Quelltext liegt bei. Microsoft-Analyzer und MSTest werden für Entwicklung und Tests verwendet; die App benötigt keine zusätzlichen Bibliothekspakete zur Laufzeit.
+Analysis opens source files for reading only and never runs the programs it examines. Only an explicit move from the context menu changes a file's path.
 
-Für den Vergleich mehrerer Suchordner enthält die Projektmappe außerdem **DuplicateFinder**. Die zweite Windows-App findet bytegleiche Kopien, berücksichtigt NTFS-Zusatzdatenströme und kann Kopien anhand von Ordnerprioritäten in den Papierkorb verschieben. [DuplicateFinder starten und bedienen](docs/DUPLICATEFINDER.md)
+FileScope uses WPF and .NET 10. The solution includes **five production projects and five MSTest projects**. All source code is included. Development and testing use Microsoft analyzers and MSTest. The application requires no additional library packages at runtime.
 
-## Effiziente Dateianalyse – ein Lesedurchlauf für alle Prüfsummen
+The solution also includes **DuplicateFinder** for comparing several search folders. This second Windows app finds byte-for-byte matches, checks NTFS alternate data streams and can move copies to the Recycle Bin according to folder priorities. [Getting started with DuplicateFinder](docs/DUPLICATEFINDER.md)
 
-**FileScope ist darauf ausgelegt, vollständige Lesedurchläufe durch Dateien auf ein Minimum zu reduzieren.** Unabhängig davon, wie viele Prüfsummenalgorithmen aktiviert sind, liest FileScope den Dateiinhalt für die Analyse nur **ein einziges Mal vollständig**. Auf Windows verhindert die gewählte Freigabeart paralleles Schreiben/Löschen während der Analyse. 
+## One read pass for all checksums
 
-- **Ein gemeinsamer Lesedurchlauf:** MD5, SHA-1, SHA-256, SHA-384 und SHA-512 werden gleichzeitig aus denselben eingelesenen Datenblöcken berechnet. Auch bei fünf aktivierten Algorithmen ist nur ein vollständiger Lesedurchlauf erforderlich.
-- **Ein zentral verwalteter Datei-Handle:** Jede Datei wird für die Analyse einmal durch FileScope geöffnet. Der Stream bleibt während der Analyse geöffnet und wird für die Prüfsummenberechnung, die PE-/NE-Header-Analyse, die Windows-Versionsabfrage und die Windows-Signaturprüfung wiederverwendet. Für Versionsinformationen greift nur bei fehlender Handle-API die bisherige Pfad-Abfrage als Kompatibilitätslösung.
-- **Streaming statt vollständigem Laden:** Die Hashberechnung verarbeitet die Datei blockweise mit einem gemeinsamen 128-KiB-Puffer. Dadurch bleibt der Speicherbedarf weitgehend unabhängig von der Dateigröße.
-- **Gezielte zusätzliche Lesezugriffe:** Die optionale PE-/NE-Header-Analyse liest benötigte Headerbereiche erneut. `GetFileVersionInfoByHandle` erhält für Versionsinformationen denselben offenen Handle. Windows kann dabei zusätzliche Ressourcen und gegebenenfalls MUI-Sprachdateien lesen; Handle-Wiederverwendung bedeutet keine Garantie für nur einen Lesezugriff.
-- **Native Signaturprüfung:** Für Authenticode erhält `WinVerifyTrust` den bereits geöffneten Datei-Handle. Windows kann für die kryptografische Prüfung zusätzliche Leseoperationen ausführen, gegebenenfalls auch über den gesamten Dateiinhalt.
+**FileScope minimizes full reads of each file.** It makes **one complete pass** to calculate the selected checksums, regardless of the number of algorithms. On Windows, the sharing mode prevents concurrent writes and deletion during analysis.
 
-**Wichtig:** Die Aussage über den einmaligen vollständigen Lesedurchlauf bezieht sich auf die von FileScope selbst implementierte Prüfsummenberechnung. Optionale Metadaten- und Signaturprüfungen können weitere Lesezugriffe verursachen. Insbesondere lässt sich nicht garantieren, dass Windows intern jede Datei nur einmal liest. Weiterhin kann FileScope beim Einlesen verschiedener Hardlink-Pfade denselben Dateiinhalt mehrfach lesen.
+- **One shared pass.** MD5, SHA-1, SHA-256, SHA-384 and SHA-512 all use the same blocks of data. Even with all five enabled, hashing requires only one full read.
+- **One file handle.** FileScope opens each file once for analysis. It keeps the stream open for hashing, PE/NE header parsing, Windows version queries and Windows signature verification. Version queries fall back to a path only when the handle-based API is unavailable.
+- **Block processing.** All hash algorithms share a 128 KiB buffer, keeping memory usage largely independent of file size.
+- **Targeted extra reads.** Optional PE/NE analysis rereads the required header regions. `GetFileVersionInfoByHandle` receives the same open handle. Windows may read additional resources and MUI language files, even when it reuses the handle.
+- **Native signature verification.** For Authenticode, `WinVerifyTrust` receives the open file handle. Windows may perform additional reads for cryptographic verification, potentially reading the entire file.
 
-Durch die gemeinsame Verarbeitung eignet sich FileScope besonders für die Prüfsummenberechnung großer Dateien und umfangreicher Dateisammlungen.
+**The single-pass guarantee applies to FileScope's checksum calculation.** Optional metadata and signature checks can cause additional reads. Windows may read a file more than once internally. FileScope can also read the same content multiple times if you add several hard links to it.
 
-## Starten
+Sharing the read pass is particularly useful when hashing large files or large collections.
 
-Voraussetzung zum Bauen: Windows und das in [`global.json`](global.json) festgelegte **.NET SDK**. `rollForward: disable` verlangt genau die dort angegebene SDK-Version; andere SDKs können parallel installiert bleiben. Für Visual Studio den Workload **.NET-Desktopentwicklung** sowie eine kompatible Version verwenden. Es wird ein Workspace für Visual Studio Code mit vordefinierten Tasks mitgeliefert. Fertige self-contained Pakete benötigen kein installiertes SDK und keine separate Runtime.
+## Getting started
 
-Visual Studio:
+To build the solution, use Windows and the **.NET SDK** pinned in [`global.json`](global.json). The `rollForward: disable` setting requires that exact version. Other SDKs can remain installed alongside it. Use a compatible version of Visual Studio with the **.NET desktop development** workload, or open the supplied Visual Studio Code workspace with its predefined tasks. A self-contained package runs without a separately installed SDK or runtime.
 
-1. Klonen, oder herunterladen und das ZIP vollständig entpacken.
-2. `FileScope.sln` öffnen und `FileScope.App` als Startprojekt festlegen.
-3. Mit F5 starten.
+**Visual Studio**
 
-Visual Studio Code:
+1. Clone the repository or download and fully extract the ZIP archive.
+2. Open `FileScope.sln` and set `FileScope.App` as the startup project.
+3. Press F5.
 
-1. Klonen, oder herunterladen und das ZIP vollständig entpacken.
-1. `FileScope.code-workspace` öffnen
-1. Strg + Umschalt + B startet den vordefinierten Build task (Release); es gibt noch weitere Tasks.
-1. Der Ausgabeordner erscheint in der Konsole, dort die Exe ausführen.
+**Visual Studio Code**
 
-Alternativ im entpackten Hauptordner:
+1. Clone the repository or download and fully extract the ZIP archive.
+1. Open `FileScope.code-workspace`.
+1. Press **Ctrl+Shift+B** to run the default Release build. Other tasks are available below.
+1. Run the executable in the output directory shown in the terminal.
+
+You can also run these commands from the repository root.
 
 ```powershell
 dotnet build FileScope.sln -c Release
 dotnet run --project src/FileScope.App -c Release
 ```
 
-Oder mit dem mitgelieferten Skript:
+The included script can build and start the app in one step.
 
 ```powershell
 .\Build.ps1 -Run
 ```
 
-Das SDK stellt bei Bedarf die Microsoft-Framework-Referenzpakete wieder her. Für die erste Wiederherstellung kann eine Internetverbindung erforderlich sein.
+The SDK restores Microsoft framework reference packages as needed. The first restore may require an internet connection.
 
-Die App normal ohne Administratorrechte starten. Windows kann Drag-and-drop aus dem Explorer in ein manuell erhöht gestartetes Programm blockieren.
+Run the app with standard user privileges. Windows can block drag and drop from File Explorer into an elevated application.
 
-### VS-Code-Workspace-Tasks
+### VS Code workspace tasks
 
-In `FileScope.code-workspace` unter **Terminal → Task ausführen** nach `Solution:`, `FileScope:` oder `DuplicateFinder:` suchen. **Strg+Umschalt+B** baut die gesamte Solution. Alle Aufgaben verwenden `-Restore` und zeigen den Aufruf von `dotnet restore` als eigenen Schritt. Der Standard-Testtask **Solution: Verify** (`.\Verify.ps1 -Restore`) prüft beide Anwendungen. **FileScope: Verify** und **DuplicateFinder: Verify** prüfen die gewählte App samt ihren Abhängigkeiten.
+In `FileScope.code-workspace`, choose **Terminal → Run Task** and search for `Solution:`, `FileScope:` or `DuplicateFinder:`. **Ctrl+Shift+B** builds the entire solution. Each task uses `-Restore` and shows `dotnet restore` as a separate step. The default test task **Solution: Verify** (`.\Verify.ps1 -Restore`) checks both applications. **FileScope: Verify** and **DuplicateFinder: Verify** check the selected app and its dependencies.
 
-| Task hinter dem App-Namen | `FileScope:` | `DuplicateFinder:` |
+| Task after the app name | `FileScope:` | `DuplicateFinder:` |
 | --- | --- | --- |
 | `Build (Release)` | `.\Build.ps1 -Restore` | `.\Build.ps1 -Restore -Application DuplicateFinder` |
 | `Run (win-x64)` | — | `.\Build.ps1 -Restore -Application DuplicateFinder -Run -Runtime win-x64` |
@@ -80,18 +82,18 @@ In `FileScope.code-workspace` unter **Terminal → Task ausführen** nach `Solut
 | `Publish (win-x64)` | `.\Build.ps1 -Restore -Publish -Runtime win-x64` | `.\Build.ps1 -Restore -Application DuplicateFinder -Publish -Runtime win-x64` |
 | `Publish self-contained (win-x64)` | `.\Build.ps1 -Restore -Publish -Runtime win-x64 -SelfContained` | `.\Build.ps1 -Restore -Application DuplicateFinder -Publish -Runtime win-x64 -SelfContained` |
 
-Jede Aufgabe mit `win-x64` im Namen gibt es auch für `win-arm64`. Die Tasks starten Windows PowerShell im Repository. Für den Aufruf im Terminal eignet sich auch PowerShell 7. Das SDK aus `global.json` muss über `dotnet` erreichbar sein. Mit `-NoColor` oder `NO_COLOR` lassen sich die Skriptfarben abschalten.
+Each task with `win-x64` in its name also has a `win-arm64` variant. Tasks launch Windows PowerShell in the repository. You can also run the scripts from a PowerShell 7 terminal. The `dotnet` command must be able to find the SDK pinned in `global.json`. Use `-NoColor` or `NO_COLOR` to disable script colors.
 
-### GitHub-CI
+### GitHub CI
 
-Der Workflow **CI** prüft Pushes und Pull Requests für `dev`, `main` und `master`.
-Er kann außerdem unter **Actions → CI → Run workflow** manuell gestartet werden.
-`Verify.ps1` läuft auf Windows x64 und Windows ARM64, jeweils einschließlich der
-nativen Prüfungen und WPF-Tests. Das SDK stammt aus `global.json`.
+The **CI** workflow checks pushes and pull requests targeting `dev`, `main` and `master`.
+You can also start it manually under **Actions → CI → Run workflow**.
+Both Windows x64 and Windows ARM64 run `Verify.ps1`, including native checks and WPF tests.
+The workflow uses the SDK specified in `global.json`.
 
-Nach erfolgreicher Prüfung baut `Build.ps1` beide Anwendungen für x64 und ARM64, jeweils mit und ohne Runtime. Die acht ZIP-Downloads liegen 14 Tage lang als **Artifacts** beim Workflow-Lauf. [Build und Release-Plan](docs/BUILD-RELEASE.md)
+After verification, `Build.ps1` builds both apps for x64 and ARM64, each with and without the runtime. The eight Release ZIP files are available under **Artifacts** on the workflow run for 14 days. [Build and release plan (German)](docs/BUILD-RELEASE.md)
 
-### Windows-Ausgabe mit und ohne Runtime
+### Windows packages with and without the runtime
 
 ```powershell
 .\Build.ps1 -Publish -Runtime win-x64
@@ -100,269 +102,271 @@ Nach erfolgreicher Prüfung baut `Build.ps1` beide Anwendungen für x64 und ARM6
 .\Build.ps1 -Publish -Runtime win-arm64 -SelfContained
 ```
 
-Beide Apps veröffentlichen nach `artifacts/publish/<Produkt>/<Runtime>/`. Ohne `-Application` entsteht zum Beispiel `artifacts/publish/FileScope/win-x64/`, mit `-Application DuplicateFinder` entsprechend `artifacts/publish/DuplicateFinder/win-x64/`. Mit `-SelfContained` heißt der letzte Ordner etwa `win-x64_self-contained`. Vor jedem Publish wird ausschließlich dieser Ausgabeordner geleert. Den **gesamten** Ordner weitergeben, einschließlich `de` und `zh-Hans`; diese enthalten die Sprachressourcen. Ohne `-SelfContained` wird explizit framework-dependent veröffentlicht: Auf dem Zielrechner muss die passende **.NET 10 Desktop Runtime** installiert sein. Mit `-SelfContained` ist sie enthalten. Beide Varianten werden nicht getrimmt.
+Both apps publish to `artifacts/publish/<Product>/<Runtime>/`. Without `-Application`, an example path is `artifacts/publish/FileScope/win-x64/`. With `-Application DuplicateFinder`, it is `artifacts/publish/DuplicateFinder/win-x64/`. With `-SelfContained`, the last directory is named something like `win-x64_self-contained`. Each publish clears only its own output directory. Distribute the **entire** directory, including the `de` and `zh-Hans` language resources. Without `-SelfContained`, the script explicitly publishes a framework-dependent build. The target computer needs the matching **.NET 10 Desktop Runtime**. Use `-SelfContained` to bundle the runtime. Both variants disable trimming.
 
-Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt wird der vom festgelegten SDK bekannte Runtime-Patchstand. Das ist keine Suche nach einer beliebigen neuesten Online-Version. Ein SDK-Update wird bewusst in `global.json` vorgenommen und anschließend geprüft. Die Build-Dokumentation erläutert SDK und Runtime, die [tagbasierten Releases](docs/BUILD-RELEASE.md#tagbasierte-releases) und das geplante WiX-Setup.
+For self-contained builds, the script sets `TargetLatestRuntimePatch=true` to bundle the runtime patch version known to the pinned SDK. It does not search online for a newer version. Update the SDK deliberately in `global.json` and verify the change. The build guide covers the SDK and runtime, [tag-based releases](docs/BUILD-RELEASE.md#tagbasierte-releases) and the planned WiX installer.
 
-`Build.ps1 -Publish -Runtime win-arm64` kann auch auf Windows x64 bauen. Zum **Ausführen** wird dagegen ein passendes Windows-System benötigt. `-Run` startet nach einem Publish die erzeugte `FileScope.App.exe` bzw. `DuplicateFinder.App.exe`. Beim normalen Build startet es die gewählte Anwendung aus ihrem Build-Ordner. Beim Lösungsbuild übersetzt das Skript `-Runtime` ausschließlich in die passende `Platform`; `dotnet build FileScope.sln` erhält keinen RID. Die Plattform trennt die normalen Ausgabeordner, zum Beispiel `src/FileScope.App/bin/Arm64/Release/net10.0-windows`. `-Run` verwendet dieselbe Plattform ohne RID und findet dadurch genau diesen Build. Erst die gezielten Projektaufrufe für Publish und architekturspezifische Tests erhalten `--runtime`. Ohne `-Runtime` verwendet Verify beim Lösungsbuild `Any CPU`.
+You can run `Build.ps1 -Publish -Runtime win-arm64` on Windows x64. **Running** the result requires a compatible Windows system. After publishing, `-Run` starts the generated `FileScope.App.exe` or `DuplicateFinder.App.exe`. After a regular build, it launches the selected application from its build directory. For solution builds, the script maps `-Runtime` to the matching `Platform` and passes no runtime identifier (RID) to `dotnet build FileScope.sln`. The platform keeps output directories separate, for example `src/FileScope.App/bin/Arm64/Release/net10.0-windows`. Using the same platform without a RID lets `-Run` locate that build. Only project-level publish and architecture-specific test commands receive `--runtime`. Without `-Runtime`, Verify uses `Any CPU` for the solution build.
 
-**Plattformunterstützung**: Windows x64 und Windows ARM64. Die ARM64-Version wurde unter Windows 11 in Parallels Desktop erfolgreich getestet. Weitere Zielarchitekturen können über den Runtime-Parameter gewählt werden.
+**Supported platforms** include Windows x64 and Windows ARM64. The ARM64 version has been tested successfully on Windows 11 in Parallels Desktop. The runtime parameter can also select other target architectures.
 
-## Bedienung
+## Using FileScope
 
-| Funktion | Verhalten |
+| Feature | How it works |
 | --- | --- |
-| Menü ein-/ausklappen | Die Kopfzeile „Menü“ klappt die Befehlsleiste ein oder aus und schafft mehr Platz für die Ergebnistabelle. „Optionen“ bleibt oben rechts erreichbar. Drag-and-drop und die Fenster-Tastenkürzel funktionieren auch bei eingeklapptem Menü; Analyseauswahl und Aufnahmefilter bleiben erhalten. |
-| Dateien oder Ordner ablegen | Eine oder mehrere Dateien und/oder Ordner auf einen beliebigen Bereich des Fensters ziehen. Für Ordner bestätigt eine gemeinsame Rückfrage die Auswertung einschließlich Unterordnern; „Nein“ verwirft den gesamten Drop. Alternativ „Dateien öffnen“ / Ctrl+O oder „Ordner öffnen...“. |
-| Ordner öffnen... | Links oben neben „Dateien öffnen“. Einen Ordner auswählen und darin enthaltene Dateien einschließlich Unterordner analysieren, sofern sie zum Aufnahmefilter passen. Standardmäßig werden bereits geladene Pfade übersprungen. |
-| leeren & öffnen | Mit diesem Häkchen ersetzt FileScope die Liste nach erfolgreicher Ordnersuche und prüft auch bereits geladene Pfade erneut. Ein leerer Ordner ergibt eine leere Liste. Bei Abbruch oder wenn der gewählte Ordner nicht mehr erreichbar ist, bleiben die bisherigen Ergebnisse erhalten. Aufnahmefilter und Analyseoptionen bleiben erhalten. Bei „Dateien öffnen“ und Drag-and-drop werden Dateien weiterhin hinzugefügt. |
-| Dateiaufnahme (Regex) | Vor dem Hinzufügen nach Dateinamen einschließlich Endung auswählen. Gilt für Dateiauswahl, Ordner und Drag-and-drop; ausgeschlossene Dateien erscheinen nicht in der Tabelle und werden nicht analysiert. Leer bedeutet alle Dateien. Beispiele stehen unterhalb dieser Tabelle. |
-| Exportieren | In derselben Dateigruppe. Alle geladenen Dateien über „Speichern unter“ als CSV oder JSON exportieren, einschließlich durch Ansichtsfilter ausgeblendeter Zeilen. Exportiert werden vorhandene Ergebnisse, ohne erneute Analyse. |
-| Exportfelder | Unter Zahnrad → Optionen → Exportieren die gewünschten Felder anhaken. Die Auswahl wird gespeichert und ist unabhängig von der Sichtbarkeit der Tabellenspalten. |
-| CSV-Trennzeichen | Im selben Reiter Semikolon oder Komma wählen. Standard ist Semikolon; die Auswahl wird gespeichert und bleibt beim Sprachwechsel erhalten. |
-| Prüfoptionen | MD5, SHA-1, SHA-256, SHA-384 und SHA-512 separat auswählen. Beim ersten Start: SHA-256 und Signaturprüfung. Danach wird die gespeicherte Auswahl aller Prüf-Häkchen wiederhergestellt. |
-| Sichtbare Spalten | Hashspalten folgen sofort ihren Häkchen. Die Signatur- und Zertifikatsspalten folgen gemeinsam der Signaturprüfung. Dateieigenschaften und PE-Spalten folgen ihren jeweiligen Häkchen. Ausblenden behält bestehende Ergebnisse; neu gewählte Werte lassen sich mit „Alle neu prüfen“ berechnen. |
-| Änderungsdatum | Tabelle, Dateidetails und Export zeigen die letzte Änderung in UTC bis auf die Sekunde, etwa `17:42:00 UTC`. |
-| Verarbeitung | Ein Dateistream, ein gemeinsamer Lesedurchlauf für alle gewählten Hashes; Dateien werden nacheinander im Hintergrund bearbeitet. |
-| Zertifikate | Von Windows gemeldete primäre und zusätzliche eingebettete Authenticode-Signaturen jeweils prüfen; Unterzeichner, Inhaber, Aussteller, Seriennummer, Gültigkeitsdaten und Fingerabdrücke der gewählten Signatur anzeigen. |
-| Signaturauswahl | Sobald mindestens eine geladene Datei mehrere Signaturen hat, erscheint eine Auswahlspalte pro Zeile. Die Einträge nennen Signaturnummer, Unterzeichner und Dateisignatur-Hashalgorithmus. Auch dasselbe Zertifikat kann mehrfach vorkommen. Status, Zertifikatsdaten, Datum, Details, Suche und Sortierung folgen der Auswahl; keine erneute Analyse. Bei einzelnen Signaturen ist die Auswahl deaktiviert. |
-| Signaturzeitstempel | Authenticode-Gegensignatur oder RFC-3161-Zeitstempel in UTC. Fehlende, nicht auslesbare und nicht bestätigte Zeitstempel sind ausdrücklich beschriftet. |
-| Dateimetadaten | Zwei unabhängig gespeicherte Häkchen: „Dateieigenschaften“ und „PE-Header / Plattform“. Anfangs beide aus. Versionsfelder und Windows-Dateityp beziehungsweise PE-Maschinentyp, PE-Format und .NET-Plattform ermitteln. |
-| Katalogsignaturen prüfen | Bezieht registrierte Windows-Kataloge und mitgegebene <code>.cat</code>-Dateien ein. Die eigene Spalte zeigt den Prüfstatus, die Dateidetails nennen Katalogpfad, Mitglied und Herausgeber. Anfangs ausgeschaltet. |
-| Online-Sperrprüfung | Optional. Ohne Häkchen werden ausschließlich lokale/zwischengespeicherte Ketten- und Sperrinformationen verwendet. |
-| Alle neu prüfen | Alle geladenen Dateien mit der aktuellen Auswahl erneut verarbeiten, einschließlich ausgefilterter Dateien. Vorherige Ergebnisse dieser Dateien werden dabei ersetzt. |
-| Suche | Textsuche über Pfad, Größe, Datum, Hashwerte, Status, Zertifikatsangaben, Dateieigenschaften, PE-Angaben und Diagnose, ohne Groß-/Kleinschreibung. |
-| Filter | Textsuche, Analysestatus und Signaturstatus werden mit UND verknüpft. |
-| Windows-Explorer | Unter **Optionen → Einstellungen → Kontextmenü** aktiviert jede App ihren eigenen Befehl für das aktuelle Windows-Konto. Der Reiter zeigt den registrierten Programmpfad und kennzeichnet fehlende oder unvollständige Zuordnungen. **Diese Programmkopie für den Explorer verwenden** wählt die gerade laufende Kopie. **Speichern** übernimmt die Zuordnung. Ein eigener STA-Thread übernimmt die Explorer-Auswahl. **In FileScope prüfen** öffnet sie in einem neuen Fenster. FileScope ermittelt im Hintergrund, welche Startobjekte Ordner sind, und fragt vor der rekursiven Analyse nach. Namen, die sich nur in der Großschreibung unterscheiden, folgen der Einstellung ihres jeweiligen Verzeichnisses. Auch das Zurücksetzen auf Werkseinstellungen entfernt ihn. Unter Windows 11 steht er im klassischen Menü unter **Weitere Optionen anzeigen**. |
-| Dateikontextmenü | Rechtsklick auf eine Ergebniszeile: „Eigenschaften“ öffnet den Windows-Dateidialog, „Im Explorer anzeigen“ öffnet den übergeordneten Ordner und markiert genau diese Datei. Diese beiden Aktionen sind nur bei genau einer markierten Datei und ohne laufenden Job aktiviert. Über die Menütaste / Umschalt+F10 ist das Menü ebenfalls erreichbar. |
-| Dateien verschieben | Markierte Zeilen mit demselben abgeschlossenen Signatur-Prüfergebnis: Kontextmenü → „Markierte Dateien nach … verschieben“. Jede Datei wird in einen kurzen, lokalisierten Unterordner ihres eigenen übergeordneten Ordners verschoben. Vorhandene Ziele werden übersprungen. Ein Abschlussbericht nennt jedes Ergebnis. |
-| Alles außer gültigen Signaturen | Blendet ausschließlich den Status „gültig“ aus. Enthält auch unsignierte, ungeprüfte, nicht unterstützte und fehlgeschlagene Prüfungen. Bei mehreren Signaturen gilt die aktuelle Auswahl in der Zeile. „Prüfbedarf“ behält seine bisherige engere Bedeutung ohne unsignierte/ungeprüfte Dateien. |
-| Sortierung | Spaltenüberschrift anklicken; bei Bedarf mit Shift weitere Sortierspalten hinzufügen. Größen und Datumsfelder werden nach ihren Werten sortiert. |
-| Statusfelder | Verarbeitungs- und Signaturstatus verwenden dieselbe abgerundete `StatusBadge`-Komponente. Grün: fertig/gültig; Blau: Verarbeitung läuft; Gelb: abgebrochen oder Warnfall; Rot: Fehler/ungültige Prüfung; Grau: wartend, nicht geprüft oder keine eingebettete Signatur. Die übersetzte Beschriftung und der vollständige Tooltip bleiben maßgeblich. |
-| Tabelle | Schreibgeschützt und horizontal scrollbar. Zeilen ohne wechselnde Hintergrundfarben mit den nativen WPF-Tabellenvorlagen. Die ersten zwei Spalten der gewählten Reihenfolge bleiben links stehen. |
-| Scrollbalken | Beide Richtungen sind doppelt so dick, einschließlich Schieber und Maus-Trefffläche. Die nativen Fluent-Vorlagen werden nur quer zur Scrollrichtung skaliert: 24 statt 12 geräteunabhängige Pixel. Gilt auch für Listen, Detailfeld und Menüband. |
-| Spaltenreihenfolge | Zahnrad → Optionen: Alle 40 Spalten per Auf/Ab, ganz nach oben/unten oder Zurücksetzen anordnen, auch ausgeblendete Spalten. Verschieben der Tabellenüberschriften synchronisiert diese Liste. |
-| Spaltenbreiten | Automatisch nach Überschrift und sichtbarem Inhalt, mit Begrenzungen für die normalen Spalten. Der Pfad steht standardmäßig zuletzt und darf automatisch seine volle Inhaltsbreite nutzen. Unter Optionen → Spaltenreihenfolge lässt sich seine Automatik abschalten: dann startet er begrenzt breit und lässt sich manuell anpassen. |
-| Hashdarstellung | Unter Optionen: Hex groß, Hex klein, Hex mit Doppelpunkten, Base64 oder Base64url ohne Padding. Datei-Hashes und Zertifikatsfingerabdrücke wechseln sofort, auch in Details und Kopierausgabe. Die Suche findet Hex-Werte ohne Trennzeichen in jeder Darstellung sowie Ausschnitte des angezeigten Werts. Bei Base64 und Base64url zählt die Groß- und Kleinschreibung. Der Wechsel erfordert keine erneute Dateianalyse. |
-| Kopieren | Zeilen auswählen und Ctrl+C verwenden. Bei genau einer markierten Datei zeigt der Detailkopf nach „Kopieren:“ mit Abstand den vollständigen Pfad; der Detailtext ist markierbar. Bei keiner oder mehreren markierten Dateien bleiben Pfad und Detailtext leer. |
-| Tastaturnavigation in der Tabelle | **Strg+Pos1 / Strg+Ende** springen zur ersten bzw. letzten Tabellenzelle. **BildAuf / BildAb** bewegen sich um eine sichtbare Tabellenseite nach oben bzw. unten. Pos1 / Ende allein wechseln innerhalb der aktuellen Zeile zur ersten bzw. letzten Spalte. Die Ergebnisliste muss den Tastaturfokus haben. |
-| Abbrechen | Esc oder „Abbrechen“. Fertige Ergebnisse bleiben erhalten, noch offene Zeilen werden als abgebrochen markiert. |
-| Leeren / Clear | Ctrl+L oder „Leeren“. Entfernt alle Zeilen und Ansichtsfilter, sobald kein Vorgang mehr läuft. Der Aufnahmefilter bleibt erhalten. Während der Verarbeitung deaktiviert; bei Bedarf zuerst abbrechen und das Ende abwarten. |
-| Optionsdialog | Änderungen erscheinen sofort in der Vorschau. **Speichern** übernimmt die Auswahl. Beide Apps schreiben Optionen, Häkchen und Fenstergrößen im Hintergrund. Das Hauptfenster wartet beim Schließen auf ausstehende Schreibvorgänge. **Abbrechen**, **Esc** und das Fensterkreuz stellen den Stand beim Öffnen wieder her, einschließlich zuvor von Hand eingestellter Spaltenbreiten. |
-| Sprachen | Im Optionsfenster: Englisch, Deutsch, vereinfachtes Chinesisch. Umschalten ohne Neustart, auch bei bestehenden Ergebnissen und laufender Verarbeitung. |
-| Fenster | Normale Breite/Höhe und Maximierungszustand werden beim Schließen gespeichert. Ein minimiert geschlossenes Fenster merkt sich den letzten normalen/maximierten Zustand. Neustart zentriert auf dem Primärmonitor; zu große Maße werden auf dessen Arbeitsfläche begrenzt. |
-| Design | Hell/Dunkel unter **Optionen → Design** umschalten; die Auswahl wird gespeichert. Native Fluent-Controls ohne eigene Vorlagen für Zeilen/Zellen. |
-| Über FileScope | Info-Knopf im aufklappbaren Menü: Programmversion, Funktionsübersicht, Erklärung des gemeinsamen Lesedurchlaufs sowie Repository und MIT-Lizenz. |
-| Tastenkürzel | Tastatursymbol unter „Über“ oder **F1**: kompakte Übersicht für Aktionen, Navigation, Auswahl und Kopieren. Mit **Esc**, **Enter** oder „Schließen“ schließen. |
+| Collapse or expand the menu | Click the Menu header to hide the command bar and give the results more space. Options remains available at the top right. Drag and drop and window shortcuts still work. Your analysis choices and intake filter stay in place. |
+| Drop files or folders | Drag any number of files and folders onto any part of the window. One prompt covers all folders and their subfolders. Choosing No discards the entire drop. You can also use Add files (Ctrl+O) or Add folder. |
+| Add folder... | Next to Add files at the top left. Select a folder to analyze matching files in it and all its subfolders. By default, FileScope skips paths already in the list. |
+| Clear & open | Off by default. Checking this box restores the folder button's original behavior. After a successful scan, FileScope replaces the list and checks previously loaded paths again. An empty folder produces an empty list. Canceling or losing access to the chosen folder preserves the previous results. The intake filter and analysis options stay in place. The setting applies only to Add folder. Add files and drag and drop still append files. |
+| File intake (Regex) | Filter by filename, including the extension, before adding files. This applies to the file picker, folders and drag and drop. Excluded files stay out of the results and analysis. Leave the field blank to accept all files. See the examples below. |
+| Export | In the same Files group, use Save As to export all loaded files to CSV or JSON, including rows hidden by filters. FileScope exports existing results without running another analysis. |
+| Export fields | Click the gear and select the fields under Options → Export. FileScope saves your selection independently of the visible columns. |
+| CSV delimiter | Choose a semicolon or a comma on the same tab. The default is a semicolon. FileScope saves this choice across language changes. |
+| Analysis options | Select MD5, SHA-1, SHA-256, SHA-384 and SHA-512 individually. The first run enables SHA-256 and embedded signature verification. Subsequent runs restore all saved analysis checkboxes. |
+| Visible columns | Hash columns follow their checkboxes immediately. Signature and certificate columns follow the signature checkbox together. File properties and PE columns follow their respective checkboxes. Hiding a column preserves its results. Use Reanalyse all to calculate newly selected values. |
+| Modified date | The table, file details and exports show the last modification time in UTC to the nearest second, such as `17:42:00 UTC`. |
+| Processing | FileScope processes files sequentially in the background, using one stream per file and one shared read pass for all selected hashes. |
+| Certificates | FileScope verifies the primary and additional embedded Authenticode signatures reported by Windows. It shows the signer, subject, issuer, serial number, validity dates and thumbprints for the selected signature. |
+| Signature selection | When any loaded file has multiple signatures, a column with a selector for each row appears. Entries show the signature number, signer and file signature hash algorithm. The same certificate can appear more than once. Status, certificate information, date, details, search and sorting follow the selection without another analysis. For a single signature the selector is disabled. |
+| Signature timestamp | Shows the Authenticode countersignature or RFC 3161 timestamp in UTC. Missing, unreadable and unconfirmed timestamps have distinct labels. |
+| File metadata | Two independently saved checkboxes start off. File properties reads version fields and the Windows file type. EXE header / platform reads the PE machine type, PE format and .NET platform. |
+| Check catalog signatures | Includes registered Windows catalogs and supplied <code>.cat</code> files. A separate column shows verification status. The details identify the catalog path, member and publisher. Off by default. |
+| Online revocation check | Optional. With the box cleared, verification uses only local or cached chain and revocation information. |
+| Reanalyse all | Process every loaded file again with the current options, including files hidden by filters. This replaces their previous results. |
+| Search | Search paths, sizes, dates, hashes, statuses, certificate data, file properties, PE fields and diagnostics. Text matching is case-insensitive, with the Base64 exceptions described below. |
+| Filters | A row must match the search text, analysis status and signature status together. |
+| File Explorer | Under **Options → Settings → Context menu**, each app can register its own command for the current Windows account. The tab shows the registered executable path and flags missing or incomplete registrations. Choose **Use this copy for Explorer** to select the running copy and **Save** to apply it. A dedicated STA thread handles the Explorer selection. **Check in FileScope** opens it in a new window. In the background, FileScope identifies folders among the startup items and asks before scanning recursively. Names differing only in case follow the setting of their respective directories. Restoring factory defaults removes the command. On Windows 11, find it under **Show more options** in the classic context menu. |
+| File context menu | Right-click a result. Properties opens the Windows file properties dialog. Show in Explorer opens the parent folder with that file selected. Both require exactly one selected file and no active job. The Menu key or Shift+F10 also opens the menu. |
+| Move files | Select rows with the same completed signature result and choose **Move selected files to…** from the context menu. Each file moves to a short, localized subfolder under its own parent directory. FileScope skips existing destinations and reports the outcome for every file. |
+| All except valid signatures | Excludes only valid signatures. Includes unsigned and unchecked files, unsupported cases and failed checks. For multiple signatures, the current choice in each row applies. Needs attention is narrower and excludes unsigned and unchecked files. |
+| Sorting | Click a column header. Hold Shift to add more sort columns. Sizes and dates sort by their underlying values. |
+| Status badges | Processing and signature status use the same rounded `StatusBadge`. Green means complete or valid, blue means in progress, yellow indicates cancellation or a warning, red indicates an error or invalid result, and gray means pending, unchecked or no embedded signature. Use the localized label and full tooltip for the exact meaning. |
+| Results table | Read-only and horizontally scrollable. Rows use native WPF templates with a uniform background. The first two columns in your chosen order stay fixed on the left. |
+| Scrollbars | Both directions use double-width thumbs and mouse targets. Native Fluent templates scale only across the direction of travel to 24 device-independent pixels, twice the original 12. Lists, details and the command bar use the same sizing. |
+| Column order | Open Options with the gear. Arrange all 40 columns, including hidden ones, by moving them up, down, to the top or to the bottom, or reset their order. Dragging column headers updates this list. |
+| Column widths | Automatic sizing considers the header and visible content, with limits for ordinary columns. Path comes last by default and can grow to its full content width. Turn off automatic sizing under Options → Column order to start with a limited width and adjust it manually. |
+| Hash display | In Options, choose uppercase hex, lowercase hex, colon-separated hex, Base64 or unpadded Base64url. File hashes and certificate thumbprints update immediately, including in details and copied output. Search accepts unseparated hex in every format and substrings of the displayed value. Base64 and Base64url are case-sensitive. Changing formats requires no new analysis. |
+| Copy | Select rows and press Ctrl+C. With exactly one file selected, the details header shows the full path after the Copy label, separated by a gap. You can select the details text. With no selection or multiple files selected, the path and details stay blank. |
+| Keyboard navigation | With focus in the results, **Ctrl+Home / Ctrl+End** jump to the first or last cell. **Page Up / Page Down** move one visible page. Home / End alone jump to the first or last column in the current row. |
+| Cancel | Press Esc or choose Cancel. Completed results stay available. Remaining rows are marked as canceled. |
+| Clear | Press Ctrl+L or choose Clear to remove all rows and view filters while idle. The intake filter stays in place. During processing, cancel first and wait for the job to finish. |
+| Options dialog | Changes preview immediately. **Save** applies them. Both apps write settings, checkbox states and window sizes in the background. The main window waits for pending writes before closing. **Cancel**, **Esc** and the window close button restore the original settings, including manual column widths. |
+| Languages | Choose English, German or Simplified Chinese in Options. The language changes without restarting, even with existing results or a job in progress. |
+| Window | Closing saves normal width, height and maximized state. Closing while minimized retains the last normal or maximized state. On restart, the window is centered on the primary monitor and limited to its work area. |
+| Theme | Switch between Light and Dark under **Options → Theme**. FileScope saves your choice. The native Fluent controls use the standard row and cell templates. |
+| About FileScope | The info button in the expandable menu shows the program version, features, shared read pass, repository and MIT license. |
+| Keyboard shortcuts | Use the keyboard icon below About or press **F1** for a compact guide to actions, navigation, selection and copying. Press **Esc** or **Enter**, or choose Close. |
 
-### Dateien beim Hinzufügen filtern (Regex)
+The **Add folder** button appends files by default in preparation for a planned **Add** command in File Explorer. The Explorer command is not yet available. The existing **Check in FileScope** command opens a new window. **Clear & open** has no effect on it. Adding a folder to a running DuplicateFinder comparison is tracked separately in [#65](https://github.com/ixylon88/FileScope/issues/65).
 
-Das Feld **„Dateiaufnahme (Regex)“** in der Dateigruppe entscheidet, welche neuen Dateien in FileScope aufgenommen werden. Geprüft wird nur der **Dateiname einschließlich Endung**, ohne Ordnerpfad; Groß- und Kleinschreibung werden ignoriert. Das gilt für **„Dateien öffnen“**, **„Ordner öffnen...“** und **Drag-and-drop**, einschließlich Dateien in Unterordnern. Ordnernamen selbst werden nicht gefiltert. Ausgeschlossene Dateien werden nicht zur Analyse geöffnet und erscheinen weder in der Liste noch im Export.
+### Filter incoming files with a regular expression
 
-Ein **leeres Feld** nimmt alle Dateien auf. Der Aufnahmefilter gilt für die aktuelle Sitzung und bleibt beim Leeren der Liste sowie beim Zurücksetzen der Ansichtsfilter erhalten. Zum Abschalten den Inhalt dieses Feldes löschen. Eine Änderung betrifft nur künftige Aufnahmen; vorhandene Zeilen bleiben erhalten, und „Alle neu prüfen“ verarbeitet weiterhin alle geladenen Dateien. Während eines Vorgangs ist das Feld gesperrt.
+The **File intake (Regex)** field in the Files group controls which new files enter FileScope. It matches the **filename including its extension**, ignoring case and excluding the directory path. It applies to **Add files**, **Add folder** and **drag and drop**, including files in subfolders. Folder names are never filtered. Excluded files are never opened for file analysis and appear in neither the list nor the export.
 
-Die **Suche** über der Tabelle bleibt eine einfache Textsuche in bereits geladenen Ergebnissen. Sie und die Statusfilter beeinflussen nur die Ansicht.
+**Leave the field blank** to accept all files. The intake filter lasts for the current session and survives clearing the list and resetting view filters. Delete the pattern to disable it. Changes affect future additions only. Existing rows stay in place, and Reanalyse all still processes every loaded file. The field is locked during a job.
 
-| Gewünschte Aufnahme | Regex zum Einfügen |
+**Search** above the table performs a plain text search on loaded results. Search and status filters affect only the view.
+
+| Files to include | Regular expression to paste |
 | --- | --- |
-| Nur EXE-Dateien | `\.exe$` |
-| EXE- oder DLL-Dateien | `\.(exe\|dll)$` |
-| Dateiname enthält „setup“ | `setup` |
-| Dateiname beginnt mit „setup“ oder „install“ | `^(setup\|install)` |
-| Alle außer Dateinamen mit „setup“ | `^(?!.*setup).*$` |
-| Alle außer TMP- und BAK-Dateien | `^(?!.*\.(tmp\|bak)$).*$` |
-| Nur DLL-Dateien, deren Name weder „debug“ noch „test“ enthält | `^(?!.*(debug\|test)).*\.dll$` |
+| EXE files only | `\.exe$` |
+| EXE or DLL files | `\.(exe\|dll)$` |
+| Names containing “setup” | `setup` |
+| Names starting with “setup” or “install” | `^(setup\|install)` |
+| All names except those containing “setup” | `^(?!.*setup).*$` |
+| All files except TMP and BAK files | `^(?!.*\.(tmp\|bak)$).*$` |
+| DLL files whose names contain neither “debug” nor “test” | `^(?!.*(debug\|test)).*\.dll$` |
 
-Kurz erklärt: `\.` steht für einen echten Punkt, `$` für das Ende und `^` für den Anfang des Dateinamens. `.*` bedeutet beliebig viele Zeichen, `|` trennt Alternativen. Der negative Ausblick `(?!...)` schließt das darin beschriebene Muster aus. `\.exe$` passt deshalb auf `SETUP.EXE`, aber nicht auf `setup.exe.bak`. Das Feld verwendet .NET-Regulärausdrücke, keine Explorer-Platzhalter: statt `*.exe` wird `\.exe$` eingegeben. Auch Leerzeichen im Muster sind wirksam.
+The expression `\.` matches a literal dot. The anchors `$` and `^` mark the end and beginning of the filename. Use `.*` for any number of characters and `|` to separate alternatives. A negative lookahead `(?!...)` excludes the enclosed pattern. For example, `\.exe$` matches `SETUP.EXE` and rejects `setup.exe.bak`. The field uses .NET regular expressions. Enter `\.exe$` for the Explorer wildcard `*.exe`. Spaces in the pattern count.
 
-Ein ungültiges Muster wird direkt am Feld gemeldet; die Dateiaufnahme bleibt bis zur Korrektur gesperrt. Dauert eine Prüfung zu lange, wird die neue Aufnahme abgebrochen, ohne einen Teil ihrer Treffer hinzuzufügen. Bereits vorhandene Ergebnisse bleiben erhalten. Nach einer erfolgreichen Aufnahme nennt die Statusleiste auch die Zahl der durch den Filter ausgeschlossenen Kandidaten.
+An invalid expression shows an error next to the field and blocks intake until corrected. A match timeout cancels the entire addition before any matches are added. Previous results remain available. After successful intake, the status bar shows how many candidates the filter excluded.
 
-### Wenn eine App unerwartet beendet wird
+### If an app closes unexpectedly
 
-Reguläre CI-Builds (auch in der Konfiguration `Release`) und Vorabversionen wie `v1.2.3-rc.1` schreiben bei einer unbehandelten Ausnahme einen Textbericht und einen Windows-Minidump. FileScope verwendet `%LOCALAPPDATA%\FileScope\CrashReports`, DuplicateFinder `%LOCALAPPDATA%\DuplicateFinder\CrashReports`. Bei einem Speicherfehler versucht die App denselben Unterordner unter `%TEMP%`. Passt der Textbericht noch an den ersten Ort, der Dump aber nur an den zweiten, nennt der Dialog beide Pfade. Die Dateien bleiben lokal und können Dateipfade enthalten.
+Regular CI builds, including the `Release` configuration, and prereleases such as `v1.2.3-rc.1` write a text report and a Windows minidump on an unhandled exception. FileScope uses `%LOCALAPPDATA%\FileScope\CrashReports` and DuplicateFinder uses `%LOCALAPPDATA%\DuplicateFinder\CrashReports`. If a write fails, the app tries the same subdirectory under `%TEMP%`. If the report fits in the first location and the dump only in the second, the dialog shows both paths. These files stay local and may contain file paths.
 
-**Den ersten Dump lesen**
+**Reading your first dump**
 
-1. Öffne im Fehlerdialog den Textbericht. Unter der App-Version und der Windows-Thread-ID stehen die Ausnahme, ihre inneren Ausnahmen und der .NET-Aufrufstapel. Oft zeigt bereits der erste Eintrag aus FileScope oder DuplicateFinder, welche Funktion beteiligt war.
-2. Öffne die im Dialog genannte `.dmp` in WinDbg mit **Strg+D**. Kopiere aus dem Textbericht den Befehl hinter `WinDbg:` in das Befehlsfenster. Er zeigt den nativen Aufrufstapel genau des gemeldeten Threads. Mit `~` kannst du dir auch die anderen Threads anzeigen lassen.
-3. Vergleiche beide Ansichten. Der Dump hält den Prozess während der Fehlerbehandlung fest. Der Thread kann dort bereits auf den Dump-Schreiber warten. Der .NET-Aufrufstapel im Textbericht beschreibt, wo die Ausnahme ausgelöst wurde. Für die spätere Auswertung lohnt es sich, beide Dateien und das verwendete CI-Paket zusammen aufzubewahren.
+1. Open the text report from the error dialog. Below the app version and Windows thread ID, look for the exception, inner exceptions and .NET call stack. The first FileScope or DuplicateFinder entry often identifies the function involved.
+2. In WinDbg, press **Ctrl+D** to open the `.dmp` named in the dialog. Copy the command following `WinDbg:` in the text report into the command window. It shows the native call stack for the reported thread. Use `~` to list the other threads.
+3. Compare the two views. The dump captures the process during error handling. The thread may already be waiting for the dump writer. The .NET stack in the report shows where the exception originated. Keep both files and the corresponding CI package together for later analysis.
 
-[WinDbg-Dokumentation zu Dump-Dateien](https://learn.microsoft.com/windows-hardware/drivers/debugger/opening-a-crash-dump-file-using-windbg) · [Thread-IDs](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/thread-syntax) · [Aufrufstapel](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/k--kb--kc--kd--kp--kp--kv--display-stack-backtrace-)
+[Opening dumps in WinDbg](https://learn.microsoft.com/windows-hardware/drivers/debugger/opening-a-crash-dump-file-using-windbg) · [Thread IDs](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/thread-syntax) · [Call stacks](https://learn.microsoft.com/windows-hardware/drivers/debuggercmds/k--kb--kc--kd--kp--kp--kv--display-stack-backtrace-)
 
-Bei endgültigen Releases wie `v1.2.3` und standardmäßig bei lokalen Builds erscheint nur die Fehlermeldung. Bei der Untersuchung lesen beide Apps die Dateien. Zum Zeitpunkt eines Absturzes können bereits bestätigte Verschiebe- oder Papierkorbaktionen teilweise ausgeführt und ungespeicherte Ergebnisse verloren sein.
+Final releases such as `v1.2.3` and local builds with default settings display only the error message. Both apps use read access during analysis. At the time of a crash, previously confirmed moves or Recycle Bin operations may be partially complete, and unsaved results may be lost.
 
-### Wenn das Fenster nicht mehr reagiert
+### If the window stops responding
 
-Vor dem Beenden im **Task-Manager → Details** mit der rechten Maustaste auf den betroffenen Prozess klicken (`FileScope.App.exe` oder `DuplicateFinder.App.exe`) und **Abbilddatei erstellen** wählen. Der Task-Manager zeigt den Speicherort an. Das Abbild hält die Aufrufstapel der Threads zum Zeitpunkt des Hängers fest. Es kann auch die untersuchten Dateipfade enthalten und sollte privat bleiben. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
+Before ending the process, open **Task Manager → Details**, right-click `FileScope.App.exe` or `DuplicateFinder.App.exe` and choose **Create memory dump file**. Task Manager displays the location. The dump captures thread stacks at the time of the hang and may include paths to the files being analyzed. Keep it private. [Microsoft Learn](https://learn.microsoft.com/windows-hardware/drivers/debugger/task-manager-live-dump#create-a-memory-dump-for-a-user-mode-process)
 
-## Funktionen im Detail
+## Features in detail
 
-### Startanzeige
+### Startup
 
-Beim Start erscheint das orange FS-Symbol als kleiner Splashscreen. Sobald das Hauptfenster bereitsteht, blendet WPF ihn automatisch in etwa 300 ms aus. Es gibt keine künstliche Mindestanzeigedauer und keine zusätzliche Initialisierung für ein eigenes Splash-Fenster. Ein animiertes Einblenden ist beim eingebauten WPF-Splash nicht vorgesehen.
+The orange FS icon appears as a small splash screen at startup. Once the main window is ready, WPF fades the image out automatically over about 300 ms. There is no forced minimum display time or separate splash window to initialize. The built-in WPF splash screen does not support a fade-in animation.
 
-Ein langsamer erster Start kann unter anderem vom Laden der Runtime und der Assemblies sowie von JIT-Kompilierung abhängen; daraus allein lässt sich die Ursache in einer ARM64-VM nicht ableiten. Erst mehrere Kalt- und Warmstarts vergleichen. Der Splash macht den Start sichtbar, verkürzt ihn aber nicht. `ReadyToRun` kann JIT-Arbeit beim Start reduzieren, vergrößert dafür die Programmdateien; die Publish-Einstellungen bleiben unverändert. Siehe [WPF-Splashscreen](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/app-development/how-to-add-a-splash-screen-to-a-wpf-application) und [ReadyToRun](https://learn.microsoft.com/en-us/dotnet/core/deploying/ready-to-run).
+Loading the runtime and assemblies and compiling code just in time (JIT) can slow the first start. Compare several cold and warm starts before drawing conclusions about an ARM64 virtual machine. The splash screen makes startup visible without shortening it. `ReadyToRun` can reduce JIT work at startup at the cost of larger binaries. Publish settings remain unchanged. See [WPF splash screen](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/app-development/how-to-add-a-splash-screen-to-a-wpf-application) and [ReadyToRun](https://learn.microsoft.com/en-us/dotnet/core/deploying/ready-to-run).
 
-### Dateien im Explorer untersuchen
+### Inspect files in File Explorer
 
-Das Kontextmenü einer Ergebniszeile verwendet die nativen Fluent-Menüs und folgt dem gewählten Design und der Sprache. In beiden Apps hebt die Akzentfarbe den Menüeintrag unter dem Mauszeiger oder Tastaturfokus hervor. „Verschieben“ steht, sofern verfügbar, als erster Eintrag über einer Trennlinie. „Eigenschaften“ und „Im Explorer anzeigen“ sind nur bei genau einer markierten Datei aktiviert: Sie zeigen deren Windows-Eigenschaften bzw. springen direkt zum richtigen Ordner und markieren die Datei. Die Aktion startet die untersuchte Datei nicht. Freie Tabellenflächen und Spaltenüberschriften haben kein Dateimenü.
+The result row context menu uses native Fluent menus and follows the selected theme and language. In both apps the accent color highlights the item under the pointer or keyboard focus. When available, Move appears first, above a separator. Properties and Show in Explorer require exactly one selected file. They display its Windows properties or open the correct directory with the file selected. Neither runs the file. Column headers and empty table areas have no file menu.
 
-Wurde eine Datei inzwischen verschoben oder gelöscht oder verweigert Windows die Aktion, erscheint ein eigener Hinweis mit dem Pfad unter dem Analysestatus. Analyseergebnisse und Durchlaufstatistik bleiben erhalten. Ein erfolgreicher erneuter Aufruf oder „Leeren“ entfernt diesen Hinweis. Die Explorer-Anfrage läuft im Hintergrund; eine noch laufende Anfrage kann nicht doppelt gestartet werden. Windows darf für diese ausdrücklich angeforderten Shell-Aktionen eigene zusätzliche Dateizugriffe durchführen.
+If a file has moved, been deleted or Windows refuses the action, a separate message below the analysis status includes its path. Results and run statistics remain intact. A successful retry or Clear removes the message. The Explorer request runs in the background and cannot be started twice while pending. Windows may make additional file accesses for these explicit shell actions.
 
-### Signaturstatus filtern
+### Filter by signature status
 
-Im Dropdown **Signaturstatus** von FileScope und DuplicateFinder gibt es zehn Sammelfilter. Mit **Alle Signaturergebnisse** schränkt der Signaturstatus die Tabelle nicht ein. Für **Gültige Signaturen**, **Alles außer gültigen Signaturen** und **Prüfbedarf** stehen jeweils **Eingebettet**, **Katalog** und **Beide Quellen** zur Wahl. In FileScope zählt die in der Zeile ausgewählte eingebettete Signatur, in DuplicateFinder die primäre.
+The **Signature status** list in FileScope and DuplicateFinder offers ten combined filters. **All signature results** leaves the table unrestricted by signature status. Each of **Valid signatures**, **All except valid signatures** and **Needs attention** offers **Embedded**, **Catalog** and **Both sources**. FileScope uses the embedded signature selected in the row. DuplicateFinder uses the primary signature.
 
-| Sammelfilter | Wann eine Datei erscheint |
+| Combined filter | When a file appears |
 | --- | --- |
-| Gültige Signaturen | Mindestens ein Ergebnis der gewählten Quelle ist gültig. Bei „Beide Quellen“ genügt ein gültiger Nachweis aus einer der beiden Quellen. |
-| Alles außer gültigen Signaturen | Für die gewählte Quelle liegt kein gültiger Nachweis vor. Hier erscheinen auch ungeprüfte Dateien. |
-| Prüfbedarf | Mindestens ein Ergebnis der gewählten Quelle ist gelb oder rot. Dazu zählt auch eine unvollständige Katalogsuche. |
+| Valid signatures | At least one result from the selected source is valid. With Both sources, a valid result from either one is enough. |
+| All except valid signatures | There is no valid result from the selected source. This includes unchecked files. |
+| Needs attention | At least one result from the selected source is yellow or red. An incomplete catalog lookup qualifies. |
 
-Die **26 Einzelcodes** entsprechen den farbigen Statusanzeigen in der Tabelle. Jeder unterschiedliche Katalogcode erscheint einmal pro Datei. So kann eine Datei sowohl `11` (gültiger Treffer) als auch `1D` (Suche unvollständig) tragen. Beide Einzelcodes finden die Datei. Die Details nennen weiterhin jeden Katalogpfad und jedes Mitglied. Alle Filter verwenden die vorliegenden Analyseergebnisse.
+The **26 individual codes** match the colored badges in the table. Each distinct catalog code appears once per file. A file can have both `11` (valid match) and `1D` (incomplete lookup). Either code finds it. Details still list every catalog path and member. All filters use existing analysis results.
 
-Die Hexcodes gelten in allen drei Sprachen und erscheinen auch in der Kopierausgabe sowie in den Signatur- und Katalogfeldern des FileScope-Exports. Der native Rückgabecode steht separat unter „Windows-Vertrauenscode“. Die Zielordner in der Tabelle richten sich nach dem eingebetteten Code.
+The same hexadecimal codes apply in all three languages. They appear in copied data and in the signature and catalog fields in FileScope exports. The native return code appears separately as the Windows trust code. The destination folders below follow the embedded signature code.
 
-| Eingebettet | Katalog | Farbe | Signaturstatus | Zielordner Deutsch | Englisch | 简体中文 |
+| Embedded | Catalog | Color | Signature status | German folder | English | 简体中文 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0` | `10` | Grau | Nicht geprüft | — | — | — |
-| `1` | `11` | Grün | Gültig · Online-Sperrprüfung | `gueltig` | `valid` | `有效` |
-| `2` | `12` | Grün | Gültig · Sperrprüfung aus Cache | `gueltig` | `valid` | `有效` |
-| `3` | `13` | Grau | Datei bzw. gefundener Katalog ohne eigene Signatur | `ohnesig` | `unsigned` | `未签名` |
-| `4` | `14` | Rot | Ungültige Signatur / Prüfsumme | `unguelt` | `invalid` | `无效` |
-| `5` | `15` | Gelb | Nicht vertrauenswürdig | `unvertr` | `untrust` | `不受信任` |
-| `6` | `16` | Rot | Zertifikatszeitraum ungültig | `abgelauf` | `expired` | `已过期` |
-| `7` | `17` | Rot | Zertifikat gesperrt | `widerruf` | `revoked` | `已吊销` |
-| `8` | `18` | Gelb | Sperrstatus unbekannt | `unklar` | `unknown` | `吊销未知` |
-| `9` | `19` | Gelb | Signaturformat nicht unterstützt | `format` | `format` | `不支持格式` |
-| `A` | `1A` | Gelb | Windows erforderlich | `system` | `platform` | `不支持平台` |
-| `B` | `1B` | Rot | Signaturprüfung fehlgeschlagen | `fehler` | `failed` | `检查失败` |
-| — | `1C` | Grau | Suche abgeschlossen, kein passender Katalog gefunden | — | — | — |
-| — | `1D` | Gelb | Katalogsuche unvollständig | — | — | — |
+| `0` | `10` | Gray | Not checked | — | — | — |
+| `1` | `11` | Green | Valid · online revocation | `gueltig` | `valid` | `有效` |
+| `2` | `12` | Green | Valid · cached revocation | `gueltig` | `valid` | `有效` |
+| `3` | `13` | Gray | File or matching catalog has no signature of its own | `ohnesig` | `unsigned` | `未签名` |
+| `4` | `14` | Red | Invalid signature / digest | `unguelt` | `invalid` | `无效` |
+| `5` | `15` | Yellow | Not trusted | `unvertr` | `untrust` | `不受信任` |
+| `6` | `16` | Red | Certificate time invalid | `abgelauf` | `expired` | `已过期` |
+| `7` | `17` | Red | Certificate revoked | `widerruf` | `revoked` | `已吊销` |
+| `8` | `18` | Yellow | Revocation status unknown | `unklar` | `unknown` | `吊销未知` |
+| `9` | `19` | Yellow | Signature format unsupported | `format` | `format` | `不支持格式` |
+| `A` | `1A` | Yellow | Requires Windows | `system` | `platform` | `不支持平台` |
+| `B` | `1B` | Red | Signature check failed | `fehler` | `failed` | `检查失败` |
+| — | `1C` | Gray | Lookup complete, no matching catalog found | — | — | — |
+| — | `1D` | Yellow | Catalog lookup incomplete | — | — | — |
 
-### Dateien nach Signaturergebnis verschieben
+### Move files by signature result
 
-Eine oder mehrere Ergebniszeilen markieren und das Kontextmenü öffnen. Der erste Menüeintrag und seine Trennlinie sind nur vorhanden, wenn alle markierten Zeilen eine abgeschlossene Analyse und **denselben eingebetteten Signaturcode von `1` bis `B`** besitzen. Bei mehreren Signaturen zählt die aktuelle Signaturauswahl jeder Zeile. „Gültig (online)“ und „Gültig (offline)“ bilden getrennte Gruppen. Gemischte, ungeprüfte, wartende, abgebrochene oder insgesamt fehlgeschlagene Analysen bieten die Aktion nicht an. Ein Rechtsklick auf eine noch nicht markierte Zeile wählt diese allein aus; innerhalb einer bestehenden Mehrfachauswahl bleibt die Auswahl erhalten.
+Select one or more result rows and open the context menu. The first item and its separator appear only when every selected row has completed analysis and has **the same embedded signature code from `1` through `B`**. For multiple signatures, the current selection in each row counts. Valid online and valid offline results form separate groups. Mixed results, unchecked signatures and pending, canceled or failed analyses do not offer this action. Right-clicking an unselected row selects only that row. Right-clicking within an existing selection preserves it.
 
-Jede Datei kommt in einen Unterordner **ihres bisherigen direkten Elternordners**, etwa `C:\Pruefung\Unterordner\datei.exe` → `C:\Pruefung\Unterordner\widerruf\datei.exe`. Gleichnamige Dateien aus verschiedenen Ordnern bleiben damit getrennt. Die App-Sprache beim Start der Aktion bestimmt den Namen; jeder Name umfasst höchstens acht Zeichen. Das ist eine Begrenzung der Ordnernamen, keine Zusage zum DOS-8.3-Format.
+Each file moves to a subfolder of **its own immediate parent directory**. For example, in German, `C:\Pruefung\Unterordner\datei.exe` becomes `C:\Pruefung\Unterordner\widerruf\datei.exe`. Files with identical names in different directories stay separate. The application language at the start of the operation determines the folder name. The eight-character limit on each name does not guarantee DOS 8.3 compatibility.
 
-**Vorhandene Ziele werden niemals überschrieben.** Auch ein Zielpfad, der bereits als andere Ergebniszeile geladen ist, bleibt reserviert. FileScope erkennt den Statusordner in jeder unterstützten App-Sprache. Nach einem Wechsel von Englisch auf Deutsch bleibt etwa eine unsignierte Datei in `unsigned` und wird beim erneuten Verschieben als bereits einsortiert gemeldet. Symbolische Dateilinks und andere Datei-Reparse-Points werden mit Hinweis übersprungen, ebenso verlinkte Zielordner. Ein gewöhnlicher Hardlink wird als einzelner Pfad verschoben; seine anderen Namen bleiben erhalten.
+**Existing destinations are never overwritten.** A destination already loaded as another result row also stays reserved. FileScope recognizes status directories in every supported language. After switching from English to German, for example, an unsigned file in `unsigned` stays there and a repeat move reports that it is already filed. FileScope skips symbolic file links, other file reparse points and linked destination folders with a message. Moving a regular hard link moves that path only. Its other names remain intact.
 
-Vor dem Verschieben vergleicht FileScope die Dateikennung und die Änderungsdaten mit der Signaturprüfung. Über denselben Windows-Handle benennt es die bestätigte Datei um. Bei einer ersetzten oder geänderten Datei verwirft die Ergebniszeile die bisherigen Analysewerte und zeigt einen Hinweis zur erneuten Analyse. Fehlen verlässliche Identitätsdaten, überspringt FileScope die Datei.
+Before moving a file, FileScope compares its ID and change metadata with the values recorded during signature verification. It renames the verified file through the same Windows handle. If the file changed or was replaced, the row discards the old analysis values and prompts you to analyze it again. FileScope skips files without reliable identity data.
 
-Die Aktion läuft im Hintergrund und lässt sich zwischen Dateien abbrechen. Bereits ausgeführte Verschiebungen bleiben bestehen; es gibt kein automatisches Zurückverschieben. Erfolgreiche Zeilen erhalten sofort nach Abschluss des Vorgangs den neuen Pfad, behalten aber Analysewerte und ausgewählte Signatur. Explorer, Details, Suche und CSV/JSON-Export verwenden anschließend diesen Pfad. Zugriffsfehler betreffen nur die jeweilige Datei. Der skalierbare Abschlussdialog enthält Anzahl, Erfolge, übersprungene bzw. abgebrochene Einträge und Fehler mit Quell-/Zielpfaden; sein Text lässt sich markieren und kopieren. Dafür werden die Quelldateien nicht neu analysiert.
+The operation runs in the background and can be canceled between files. Completed moves remain in effect without automatic rollback. Once the operation finishes, successful rows show their new paths and retain their analysis values and selected signatures. Explorer, details, search and CSV/JSON exports then use those paths. Access errors affect only the file concerned. A resizable report lists totals, successful moves, skipped or canceled entries and errors, including source and destination paths. Its text is selectable and copyable. Generating the report requires no new analysis.
 
-#### Dateisperren und Volumegrenzen
+#### File locks and volume boundaries
 
-Ein Virenscanner oder Editor kann das Lesen einer Datei erlauben und zugleich das Umbenennen sperren. Meldet Windows einen Zugriffskonflikt, vermerkt FileScope den betroffenen Pfad und fährt ohne eigene Wartefrist oder automatische Wiederholung mit der nächsten Datei fort. Die Dauer des Windows-Aufrufs selbst kann variieren. Ein verweigerter Lesezugriff erscheint als Analysefehler. Fehlt die Bestätigung nach einem Verschiebeversuch, steht im Bericht **Ausgang unklar**. Vor einem neuen Versuch Quell- und Zielordner prüfen. [Windows-Freigaberegeln](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew)
+A virus scanner or editor may allow reads while blocking renames. When Windows reports a sharing conflict, FileScope records the path and continues with the next file without adding a delay or retrying automatically. The Windows call itself can take varying amounts of time. Denied read access appears as an analysis error. If a move attempt lacks confirmation, the report shows **Outcome unclear**. Check both directories before retrying. [Windows sharing rules](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew)
 
-Beim Verschieben in den Status-Unterordner erhält dieselbe Datei auf demselben **Volume** einen neuen Pfad. Im normalen Betrieb wird für diesen Namenswechsel kein Dateiinhalt kopiert. Bei einem Wechsel auf ein anderes Volume, etwa zwischen zwei Partitionen derselben Festplatte, kopiert Windows im Regelfall die Datei und löscht anschließend die Quelle. Scheitert dieser zweite Schritt, können zwei vollständige Kopien bestehen bleiben. FileScope bietet für seine Statusordner kein Ziel auf einem anderen Volume an. [Umbenennen innerhalb eines Volumes](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) · [Volumewechsel mit File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move#remarks)
+Moving a file into a status subfolder gives the same file a new path on the same **volume**. This rename normally copies no file data. Across volumes, even between partitions on one disk, Windows typically copies the file and then deletes the source. If deletion fails, two complete copies may remain. FileScope keeps its status folders on the source volume. [Renaming within a volume](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information) · [Cross-volume moves with File.Move](https://learn.microsoft.com/dotnet/api/system.io.file.move#remarks)
 
-**Atomar** beschreibt eine einzelne, unteilbare Änderung. **Dauerhaft** beschreibt, ob das Ergebnis nach einem Stromausfall erhalten bleibt. **Eine Transaktion über den ganzen Stapel** würde alle Dateien gemeinsam übernehmen oder alle Änderungen zurücknehmen. FileScope protokolliert und bestätigt jede Datei einzeln. Der normale Namenswechsel liefert keine pauschale Zusage „nach Stromausfall immer genau A oder B“ für NTFS, ReFS und exFAT. NTFS protokolliert Änderungen an Metadaten, übliches exFAT führt kein solches Journal. [Transaktionseigenschaften](https://learn.microsoft.com/windows/win32/cossdk/acid-properties) · [Dateisystemvergleich](https://learn.microsoft.com/windows/win32/fileio/filesystem-functionality-comparison#journaling-and-change-log)
+**Atomicity** means a single change is indivisible. **Durability** describes whether it survives a power failure. **A transaction covering the entire batch** would commit every file together or roll back all changes. FileScope records and confirms each file separately. A normal rename gives no blanket guarantee across NTFS, ReFS and exFAT that exactly one of the two paths will exist after power loss. NTFS journals metadata changes. Standard exFAT has no equivalent journal. [Transaction properties](https://learn.microsoft.com/windows/win32/cossdk/acid-properties) · [File system comparison](https://learn.microsoft.com/windows/win32/fileio/filesystem-functionality-comparison#journaling-and-change-log)
 
-### Nach einem unterbrochenen Verschiebevorgang
+### After an interrupted move
 
-Liegen mehrere offene Aufträge vor, zeigt FileScope beim nächsten Start eine gemeinsame Ablage mit Startzeit, Dateianzahl und erstem Quellpfad. Ein einzelner Bericht öffnet sich direkt. Jeder Bericht zeigt die ursprünglichen Pfade, die vorgesehenen Ziele und den letzten bestätigten Stand. **Ausgang unklar** bedeutet, dass die App den Vorgang angekündigt hat, aber keine Bestätigung speichern konnte. Vor einer neuen Verschiebung bitte Quell- und Zielordner prüfen. Auch am ursprünglichen Pfad kann inzwischen eine andere Datei liegen. **Beim nächsten Start wieder anzeigen** hebt den Bericht auf. **Bericht quittieren** entfernt nur diesen Bericht. Ein neuer Auftrag erfordert eine neue Auswahl.
+If several jobs are still open, FileScope shows an inbox at the next start with each job's start time, file count and first source path. A single report opens directly. Each report lists original paths, intended destinations and the last confirmed state. **Outcome unclear** means the app recorded its intent but could not save confirmation. Check both directories before moving again. A different file may now occupy the original path. **Show again next time** keeps the report. **Dismiss report** removes only that report. A new job requires a new selection.
 
-### Über FileScope
+### About FileScope
 
-Der **Über**-Knopf mit Info-Symbol öffnet einen Dialog über dem Hauptfenster. Er zeigt die Version des laufenden Programms einschließlich vorhandener Versionszusätze, eine kurze Funktionsliste und die genaue Bedeutung des gemeinsamen Dateizugriffs: FileScope öffnet jede Datei pro Analyse einmal; alle ausgewählten Hashes teilen sich einen vollständigen Lesedurchlauf. Header-, Versions- und Signaturprüfungen können zusätzlich lesen, Windows gegebenenfalls auch ergänzende Ressourcen.
+The **About** button with the info icon opens a dialog over the main window. It shows the running version, including any suffixes, a feature summary and an explanation of shared access. FileScope opens each file once per analysis. All selected hashes share a complete read pass. Header, version and signature checks may perform additional reads, and Windows may read other resources.
 
-Repository und Online-Lizenz werden erst beim Anklicken im Standardbrowser geöffnet. Der vollständige englische MIT-Lizenztext einschließlich Copyright ist außerdem aufklappbar und offline les- und kopierbar. Er stammt direkt aus der `LICENSE` im Repository, wird in die Anwendung eingebettet und zusätzlich in den Build-/Publish-Ordner kopiert. Kann der Browser nicht geöffnet werden, erscheint ein Hinweis im Dialog. Sprache und Design folgen der Anwendung; der Inhalt bleibt auch bei kleiner Fenstergröße scrollbar. **Schließen** oder Escape schließen den Dialog.
+The repository and online license open in your default browser only when you click their links. Expand the complete English MIT license and copyright to read and copy it offline. The app embeds the repository's `LICENSE` file and also copies it to the build or publish directory. The dialog displays a message if the browser cannot open. It follows the application language and theme, and its content scrolls even in a small window. Choose **Close** or press Escape to dismiss it.
 
-### Tastenkürzel
+### Keyboard shortcuts
 
-Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Der zweite Reiter **Schnellübersicht** erklärt unter **Dateien verschieben** das jeweilige Ziel, Dateisperren und Volumegrenzen. In DuplicateFinder erläutert **Bereinigen** zusätzlich beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
+The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the second tab, **Quick guide**, the **Moving files** section explains each app's destination, file locks and volume boundaries. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
-Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
+These shortcuts work in both apps when the results table has keyboard focus.
 
-| Tastenkürzel | Funktion |
+| Shortcut | Action |
 | --- | --- |
-| **Strg+Pos1 / Strg+Ende** | Zur ersten oder letzten Zelle der Tabelle springen. |
-| **BildAuf / BildAb** | In der Ergebnisliste nach oben oder unten blättern. |
-| **Pos1 / Ende** | Zur ersten oder letzten Zelle der aktuellen Zeile springen. |
-| **Pfeil auf/ab** | Zur vorherigen oder nächsten Zeile wechseln. |
-| **Umschalt+Pfeil auf/ab** | Die Zeilenauswahl erweitern oder verkleinern. |
-| **Strg+A** | Alle Zeilen der aktuellen gefilterten Ansicht auswählen. |
-| **Strg+C** | Die ausgewählten Zeilen mit Spaltenüberschriften kopieren. |
+| **Ctrl+Home / Ctrl+End** | Jump to the first or last cell in the table. |
+| **Page Up / Page Down** | Scroll up or down one page of results. |
+| **Home / End** | Jump to the first or last cell in the current row. |
+| **Up / Down** | Move to the previous or next row. |
+| **Shift+Up / Shift+Down** | Extend or shrink the row selection. |
+| **Ctrl+A** | Select all rows in the current filtered view. |
+| **Ctrl+C** | Copy selected rows with column headers. |
 
-In Textfeldern gelten die üblichen Textkürzel. So kopiert **Strg+C** in den Dateidetails den markierten Text. FileScope ergänzt **Strg+O** zum Öffnen, **Strg+L** zum Leeren und **Umschalt+F10 / Menütaste** für das Kontextmenü. Während eines Jobs ist „Leeren“ gesperrt und **Esc** bricht den Job ab. [Bedienung von DuplicateFinder](docs/DUPLICATEFINDER.md#ergebnisse-und-bedienung)
+Standard editing shortcuts work in text fields. For example, **Ctrl+C** copies the selected text in file details. FileScope also offers **Ctrl+O** to open files, **Ctrl+L** to clear and **Shift+F10 / Menu key** for the context menu. While a job is running, Clear is disabled and **Esc** cancels the job. [Using DuplicateFinder](docs/DUPLICATEFINDER.md#results-and-controls)
 
-### Helles und dunkles Design
+### Light and dark themes
 
-Unter **Optionen → Design** lässt sich während der Sitzung zwischen Hell und Dunkel wechseln. Die geöffneten Fenster, Hinweisfarben und Status-Badges passen sich an. Nach **Speichern** startet FileScope wieder im gewählten Design. Die Vorschau erhält Analyseergebnisse, Filter und Spaltenreihenfolge. Fehlt in älteren Einstellungen ein gültiger Designwert, bleibt das aktuelle Anwendungsdesign erhalten, beim regulären Start standardmäßig Hell.
+Switch between Light and Dark under **Options → Theme** during a session. Open windows, notification colors and status badges update immediately. After you choose **Save**, FileScope starts in the selected theme. Previewing a theme preserves results, filters and column order. If older settings lack a valid theme, the current theme stays in place. A normal startup defaults to Light.
 
-### Ordnersuche und Export
+### Folder scans and export
 
-Die Ordnersuche berücksichtigt auch versteckte Dateien. Verzeichnisverknüpfungen (Junctions und symbolische Links) innerhalb des ausgewählten Ordners werden übersprungen, damit keine Schleifen entstehen. Nicht lesbare Unterordner werden gemeldet; lesbare Geschwisterordner werden weiter durchsucht. Bereits vorhandene Pfade werden nicht erneut analysiert. „Abbrechen“ beendet die Suche ohne neue Zeilen; beim späteren Hinzufügen oder Analysieren bleiben bereits hinzugefügte Zeilen erhalten und können mit „Alle neu prüfen“ verarbeitet werden. „Leeren“ ist erst nach Abschluss oder beendetem Abbruch verfügbar und entfernt dann alle Zeilen.
+FileScope includes hidden files. It skips directory links (junctions and symbolic links) inside the selected folder to prevent loops. It reports unreadable subfolders and continues scanning readable siblings. When adding files, FileScope skips paths already loaded. With **Clear & open**, it scans the selected folder afresh and keeps the previous list until discovery and intake succeed. Canceling discovery adds no rows. When appending files or analyzing them, cancellation preserves rows already added. Use **Reanalyse all** to process them again. **Clear** removes all rows once the job has finished or cancellation has completed.
 
-Beim Ablegen von Ordnern zeigt eine MessageBox vor Beginn der Suche deren Anzahl und bis zu fünf Pfade an. „Ja“ bestätigt die rekursive Auswertung aller abgelegten Ordner, „Nein“ verwirft den gesamten Drop einschließlich direkt mit abgelegter Dateien. Reine Datei-Drops benötigen keine Rückfrage. Bei überlappenden Suchordnern listet FileScope jeden vollständig gelesenen Teilbaum einmal auf. Eine Datei, die auch einzeln ausgewählt wurde, zählt beim Namensfilter nur einmal.
+When you drop folders, a prompt shows their count and up to five paths before scanning starts. Yes confirms recursive analysis of all the folders. No discards the entire drop, including any individual files. Dropping files alone needs no confirmation. For overlapping folders, FileScope enumerates each fully read subtree once. A file also selected individually counts only once toward the filename filter.
 
-#### Symbolische Links, Junctions und Hardlinks
+#### Symbolic links, junctions and hard links
 
-| Linkart | Verhalten bei der Ordnersuche |
+| Link type | What happens during a folder scan |
 | --- | --- |
-| Verzeichnis-Symlink, Junction oder anderer Verzeichnis-Reparse-Point innerhalb eines Startordners | Wird gezählt und übersprungen. Damit werden auch Links zurück auf übergeordnete Ordner nicht rekursiv verfolgt. |
-| Ein ausdrücklich ausgewählter oder abgelegter Startordner ist selbst ein Verzeichnislink | Sein Ziel wird als Startordner durchsucht; Verzeichnislinks innerhalb dieses Baums werden weiterhin übersprungen. |
-| Symbolischer Link auf eine Datei | Bleibt ein eigener Dateipfad. Beim Analysieren wird sein Ziel geöffnet; ein nicht erreichbares oder zyklisch verlinktes Ziel erhält die übliche Fehlerdiagnose in seiner Zeile. |
-| Hardlink auf eine Datei | Jeder unterschiedliche Pfad bleibt eine eigene Zeile und wird separat analysiert. Eine Zusammenfassung anhand der physischen Datei-ID findet nicht statt. |
+| Directory symlink, junction or other directory reparse point inside a starting folder | Counted and skipped. Links to ancestor directories cannot cause recursive traversal. |
+| A starting folder explicitly selected or dropped is itself a directory link | The scan starts at the target and still skips directory links inside that tree. |
+| Symbolic link to a file | Keeps its own path. Analysis opens the target. An unreachable target or link cycle produces the usual diagnostic in the row. |
+| Hard link to a file | Each distinct path gets its own row and analysis. FileScope does not combine paths by physical file ID. |
 
-Unter Windows können Hardlinks keine Verzeichnisse referenzieren und daher keine rekursiven Verzeichnisschleifen erzeugen. Der Windows-Komponentenspeicher `WinSxS` verwendet viele solcher Dateiverknüpfungen. Beim Einlesen verschiedener Hardlink-Pfade kann FileScope denselben Dateiinhalt mehrfach lesen; die Größen dieser Zeilen dürfen deshalb nicht als tatsächlich zusätzlich belegter Speicherplatz interpretiert werden. Siehe [Microsoft: Hardlinks und Junctions](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions) und [Windows-Komponentenspeicher](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/manage-the-component-store).
+Windows hard links cannot reference directories, so they cannot introduce recursive directory loops. The Windows component store `WinSxS` makes extensive use of hard links. FileScope may read the same data more than once through different hard-link paths. Adding those row sizes does not tell you how much additional space they occupy. See [Microsoft's guide to hard links and junctions](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions) and [the Windows component store](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/manage-the-component-store).
 
-#### Dateiherkunft aus Zone.Identifier
+#### File origin from Zone.Identifier
 
-Ist genau eine Datei ausgewählt und ihr Detailfeld aufgeklappt, lesen FileScope und DuplicateFinder den benannten Datenstrom `Zone.Identifier` im Hintergrund. Der Hauptdatenstrom wird dafür nicht erneut geöffnet. Die Angaben stehen im kopierbaren Detailtext. Beim erneuten Aufklappen liest die App den aktuellen Stand.
+When you select exactly one file and expand its details, FileScope and DuplicateFinder read the named stream `Zone.Identifier` in the background without reopening the main stream. You can copy the information from the details. Expanding the panel again reads the latest values.
 
-Zuerst erscheinen `ReferrerUrl` und `HostUrl`, danach vorhandene Angaben zu `ZoneId`, `HostIpAddress`, `LastWriterPackageFamilyName` und `AppDefinedZoneId`. Weitere und mehrfach vorhandene Felder bleiben sichtbar. `ReferrerUrl` kann auch auf ein lokales Quellarchiv verweisen. Die Angaben stammen vom schreibenden Programm. [Microsoft zu Downloadquellen](https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/hunting-tip-of-the-month-browser-downloads/220454) · [Microsoft zum Format](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/mt243886(v=vs.85))
+The display starts with `ReferrerUrl` and `HostUrl`, followed by any available `ZoneId`, `HostIpAddress`, `LastWriterPackageFamilyName` and `AppDefinedZoneId` values. Additional fields and repeated entries remain visible. `ReferrerUrl` can also refer to a local source archive. The program that wrote the stream supplies the information. [Microsoft on download sources](https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/hunting-tip-of-the-month-browser-downloads/220454) · [Microsoft on the format](https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/mt243886(v=vs.85))
 
-Fehlt der Strom, entfällt der Herkunftsblock. Bei einem Lesefehler oder einem Strom größer als 1 MiB erscheint ein Hinweis. Die Größenbegrenzung gilt für die Textanzeige.
+If the stream is absent, the origin section is omitted. A read error or a stream larger than 1 MiB produces a notice. This size limit applies to text display.
 
-#### Diagnosedetails
+#### Diagnostic details
 
-Die Spalte **Diagnose** steht standardmäßig direkt hinter **Analyse**. Sie ist ausgeblendet, solange keine geladene Zeile Diagnosedetails enthält, und erscheint bei der ersten Diagnose automatisch. Maßgeblich sind die Diagnosen aller geladenen Zeilen, einschließlich ausgefilterter Zeilen und der jeweils ausgewählten Signatur. Die Statusleiste ergänzt die Anzahl betroffener Zeilen und bricht längere Meldungen um, damit der Hinweis sichtbar bleibt. Eine erneute Prüfung ohne Diagnosen oder „Leeren“ entfernt Spalte und Hinweis wieder. Gespeicherte Spaltenpositionen bleiben erhalten; **Optionen → Spaltenreihenfolge → Reihenfolge zurücksetzen** übernimmt die neue Standardposition. CSV-/JSON-Exportauswahl und Diagnosewerte bleiben von der automatischen Sichtbarkeit unabhängig.
+By default, **Diagnostic details** follows **Analysis**. The column appears automatically with the first diagnostic and stays hidden while no loaded row has one. All loaded rows count, including hidden ones, and the selected signature in each row applies. The status bar adds the number of affected rows and wraps long messages to keep the notice visible. A new analysis without diagnostics or **Clear** removes both the column and the notice. Saved positions stay intact. To adopt the new default position, choose **Options → Column order → Reset column order**. Automatic visibility is independent of diagnostic values and CSV/JSON field selection.
 
-#### Durchlaufstatistik
+#### Run statistics
 
-Die laufende Statusanzeige wird höchstens alle 100 ms aktualisiert. Sie nennt die aktuelle Datei und den Prüfschritt. Bei der eingebetteten Signatur und der Katalogsignatur zeigt ein kleiner, durchlaufender Balken direkt hinter dem Statustext die Wartezeit auf die Windows-Prüfung an. Das gilt für die Cacheprüfung und für die Online-Sperrprüfung. Der große Balken und das Taskleistensymbol zeigen währenddessen weiter den berechneten Gesamtfortschritt des Analysestapels. Sehr kurze Schritte können zwischen zwei Anzeigezeitpunkten liegen.
+The running status updates at most once every 100 ms and identifies the current file and analysis step. During embedded and catalog signature checks, a small indeterminate bar immediately after the status text indicates that the app is waiting for Windows. It appears for cached and online revocation checks. The main progress bar and taskbar icon continue to show calculated progress for the entire batch. Very short steps can fall between updates.
 
-Ist die gerade geprüfte Datei ausgewählt, zeigt ihr aufgeklappter Detailbereich ebenfalls den aktuellen Prüfschritt. Auch bei der Ordnersuche, beim Vorbereiten der Dateiliste, beim Export und beim Verschieben ist die kleine Warteanzeige sichtbar. Bei diesen Vorgängen läuft die Anzeige im Taskleistensymbol ebenfalls durch. Nach Abschluss oder Abbruch verschwinden die Anzeigen.
+If you select the file being analyzed, its expanded details also show the current step. The small activity indicator appears during folder discovery, file list preparation, export and moves. For those operations the taskbar indicator is also indeterminate. The indicators disappear on completion or cancellation.
 
-Filter und Sortierung pausieren während eines Jobs; die bestehende Auswahl bleibt erhalten und wird am Ende erneut angewendet. Abschluss und Abbruch übernehmen alle bis dahin fertigen Ergebnisse sofort, ohne auf den nächsten Anzeigetakt zu warten. Alle gewählten Hashes bleiben Teil desselben Lesedurchlaufs; pro Datenblock werden sie nacheinander berechnet, weshalb die Anzeige sie als eine Phase zusammenfasst.
+Filtering and sorting pause during a job. The existing choices are retained and reapplied at the end. Completion and cancellation immediately publish all finished results without waiting for another display update. All selected hashes use one read pass. Each block goes to the algorithms in sequence, so the display combines them into one phase.
 
-Nach einer Analyse zeigt die Statusleiste die **verarbeiteten Dateien**, die **Dauer** und die **Summe der bekannten Dateigrößen in Bytes** an. Die Dauer umfasst den Analysedurchlauf einschließlich der Signaturprüfung und ihrer Wartezeiten; die vorgelagerte Ordnersuche, Dateiaufnahme und ein späterer Export gehören nicht dazu. Der vorhandene Hinweis auf Diagnosedetails bleibt am Ende der Meldung stehen. Der Mittelpunkt ` · ` trennt sowohl die Durchlaufwerte als auch den optionalen Diagnosehinweis vom vorherigen Meldungsteil.
+After analysis, the status bar shows **files processed**, **elapsed time** and the **sum of known file sizes in bytes**. Elapsed time includes signature verification and its wait times. Folder discovery, file intake and later exports are excluded. The diagnostic notice stays at the end. A middle dot ` · ` separates the run values and the optional diagnostic notice from the preceding text.
 
-Beim Hinzufügen weiterer Dateien zählt nur der neue Durchlauf; „Alle neu prüfen“ bildet die Statistik für sämtliche geladenen Zeilen neu, unabhängig von Tabellenfiltern. Ein Abbruch zeigt die bis dahin abgeschlossenen Dateiergebnisse einschließlich Fehlerergebnissen an. Noch nicht abgeschlossene Dateien gehen nicht in die Summe ein. Fehlt eine Dateigröße, nennt die Statusleiste zusätzlich die Anzahl dieser Dateien. „Leeren“ entfernt die Statistik.
+When you add more files, only the new run counts. **Reanalyse all** recalculates statistics across all loaded rows regardless of table filters. On cancellation, the summary includes completed results, including errors, and excludes unfinished files. If sizes are missing, the status bar also shows how many files lack a size. **Clear** removes the statistics.
 
-Die Größen stammen aus den bereits ermittelten Ergebnissen; die Dateien werden dafür nicht erneut geöffnet. Die Summe zählt pro analysiertem Pfad und beschreibt weder den tatsächlich belegten Speicherplatz noch die insgesamt gelesenen I/O-Bytes. Unterschiedliche Hardlink-Pfade zählen daher jeweils mit ihrer Dateigröße.
+The sizes come from existing results without reopening files. The sum counts each analyzed path, including the full size for each separate hard-link path. It measures neither allocated storage nor total I/O bytes read.
 
-#### Langsame Dateien im Debugger eingrenzen
+#### Investigate slow files in the debugger
 
-Die Phase „Prüfsummen werden berechnet“ umfasst sowohl das Lesen als auch alle ausgewählten Hashalgorithmen. Der Text allein unterscheidet diese Zeiten nicht. Der Anzeigetakt verzögert den Worker nicht; er ersetzt keine Laufzeitmessung.
+The “Calculating checksums” phase covers reading and all selected hash algorithms. Its label cannot distinguish their individual timings. The display interval does not delay the worker. Measure execution time separately.
 
-| Haltepunkt | Was sich damit eingrenzen lässt |
+| Breakpoint | What to investigate |
 | --- | --- |
-| `FileAnalysisService.AnalyzeAsync`: `new FileStream(...)` | Öffnen der Datei; danach werden Länge und Änderungszeit abgefragt. |
-| `StreamChecksumService.ComputeAsync`: `await stream.ReadAsync(...)` | Warten auf den nächsten gelesenen Block. |
-| Direkt danach: `strategy.Append(...)` | Berechnen der ausgewählten Prüfsummen für diesen Block. |
-| `FileAnalysisService.AnalyzeAsync`: `properties.Inspect(...)`, `peHeaders.Inspect(...)`, `signatures.Inspect(...)` | Versions-/Dateieigenschaften, Programmheader oder native Signaturprüfung einschließlich gegebenenfalls Online-Sperrprüfung. |
+| `FileAnalysisService.AnalyzeAsync` at `new FileStream(...)` | Opening the file. Length and modification time are queried next. |
+| `StreamChecksumService.ComputeAsync` at `await stream.ReadAsync(...)` | Waiting for the next block of data. |
+| Immediately afterward at `strategy.Append(...)` | Computing the selected checksums for that block. |
+| `FileAnalysisService.AnalyzeAsync` at `properties.Inspect(...)`, `peHeaders.Inspect(...)`, `signatures.Inspect(...)` | Version data and file properties, executable headers or native signature verification, including online revocation checks if enabled. |
 
-Für Dateien von 200–300 KiB lässt sich der Haltepunkt auf der `ReadAsync`-Zeile bedingen mit `bytesRead == 0 && stream.Length >= 200 * 1024 && stream.Length <= 300 * 1024`. Für eine bestimmte Datei ist ein bedingter Haltepunkt im Analysedienst auf `fullPath == @"C:\Pfad\datei.exe"` eindeutiger. Mit F10 über die jeweilige Anweisung gehen, um den wartenden Aufruf zu identifizieren. Vergleichsmessungen anschließend ohne angehaltenen Debugger und mit denselben Prüfoptionen durchführen. Wenn weitere Programme dieselben Dateien langsam lesen, ist das ein Hinweis, auch den gemeinsamen Dateizugriff außerhalb FileScopes zu untersuchen; daraus allein folgt noch keine Ursache.
+For files between 200 and 300 KiB, set a conditional breakpoint on the `ReadAsync` line with `bytesRead == 0 && stream.Length >= 200 * 1024 && stream.Length <= 300 * 1024`. For a specific file, use a condition such as `fullPath == @"C:\Pfad\datei.exe"` in the analysis service. Step over each statement with F10 to identify the call that waits. Repeat timing comparisons with the same analysis options and without pausing in the debugger. If other programs also read those files slowly, investigate shared file access outside FileScope as well. That observation alone cannot establish a cause.
 
-Die native Tabellen-Navigation ist unter [Microsoft: Tastatur- und Mausverhalten des WPF-DataGrid](https://learn.microsoft.com/de-de/dotnet/desktop/wpf/controls/default-keyboard-and-mouse-behavior-in-the-datagrid-control) beschrieben. FileScope behält die eingebauten Strg+Pos1-/Strg+Ende-Kombinationen bei.
+Microsoft documents [default keyboard and mouse behavior in the WPF DataGrid](https://learn.microsoft.com/de-de/dotnet/desktop/wpf/controls/default-keyboard-and-mouse-behavior-in-the-datagrid-control). FileScope retains the built-in Ctrl+Home and Ctrl+End shortcuts.
 
-#### Exportformate
+#### Export formats
 
-Der vorgeschlagene Dateiname enthält die UTC-Zeit beim Öffnen des Speichern-Dialogs, beispielsweise `FileScope_2026-11-08T16-25-13Z.csv` beziehungsweise `.json`. `Z` kennzeichnet UTC; die Uhrzeit verwendet Bindestriche, weil Doppelpunkte in Windows-Dateinamen nicht zulässig sind. Das Format bleibt bei jedem Sprachwechsel gleich. Der Vorschlag kann im Dialog geändert werden.
+The suggested filename contains the UTC time when the Save dialog opened, for example `FileScope_2026-11-08T16-25-13Z.csv` or the same name ending in `.json`. The `Z` indicates UTC. Hyphens replace colons in the time because Windows forbids colons in filenames. The format is independent of the app language. You can edit the suggestion in the dialog.
 
-Der Exportdialog bietet CSV (`*.csv`, Standard) und JSON (`*.json`) als Dateitypen an. Ohne eingegebene Endung ergänzt der Dialog die Endung des gewählten Dateityps. Eine explizite Endung `.csv` oder `.json` bestimmt das Format, unabhängig von Groß-/Kleinschreibung. Andere Endungen werden mit einem Hinweis abgewiesen. Die Überschreibabfrage gilt für den tatsächlich zurückgegebenen Dateinamen; danach wird nichts umbenannt. FileScope schützt geladene Quelldateien auch dann, wenn der Zielpfad über eine Verzeichnisverknüpfung oder einen NTFS-Hardlink auf sie verweist. Erst nach erfolgreichem Schreiben übernimmt FileScope den fertigen Bericht aus der temporären Datei im Zielordner. Legt ein anderer Prozess die neu gewählte Zieldatei an oder bearbeitet er den zum Überschreiben freigegebenen Bericht während des Exports, bricht FileScope den Export mit einem Hinweis ab. Auch bei Abbruch oder Schreibfehlern bleibt ein vorhandener Bericht erhalten.
+The dialog offers CSV (`*.csv`, default) and JSON (`*.json`). If you omit the extension, it adds one for the chosen file type. An explicit `.csv` or `.json` extension determines the format regardless of case. Other extensions produce a message and prevent export. The overwrite prompt applies to the final path returned by the dialog, with no subsequent renaming. FileScope protects loaded sources even if the destination refers to one through a directory link or NTFS hard link. It writes a temporary file in the destination directory and commits the report only after a successful write. Export stops with a message if another process creates the new destination or edits the approved report during export. Cancellation and write errors also preserve the existing report.
 
-Alle **40 Felder** des Spaltenkatalogs sind auswählbar, auch PE-Maschinentyp, PE-Format und .NET-Plattform. Beim ersten Start sind alle Exportfelder gewählt. Die Auswahl wird als `ExportColumns` mit stabilen Spalten-IDs in der vorhandenen `settings.json` gespeichert; eine vollständig leere Auswahl bleibt leer und deaktiviert den Exportknopf. Reihenfolge, Sprache und Hashformat folgen den aktuellen Optionen. Pro Datei werden die Daten der jeweils ausgewählten Signatur exportiert. Es werden alle geladenen Zeilen in der Reihenfolge des Hinzufügens ausgegeben; Tabellenfilter und die Sortierung der Ansicht ändern diese Auswahl nicht. Fehlende Messergebnisse bleiben leer, Status und Diagnose bleiben erhalten.
+You can select all **40 fields** in the column catalog, including PE machine type, PE format and .NET platform. The first run selects every field. FileScope stores stable column IDs in `ExportColumns` in the existing `settings.json`. An empty selection stays empty and disables the Export button. Field order, language and hash display follow the current options. Each file contributes its selected signature. All loaded rows are exported in the order they were added, independently of table filters and sorting. Missing measurements stay blank. Status and diagnostic details are retained.
 
-Das CSV-Format verwendet **UTF-8 mit BOM**, standardmäßig **Semikolon** als Trennzeichen und CRLF als Zeilenenden. Unter Optionen → Exportieren lässt sich auch Komma wählen. `CsvDelimiter` wird in `settings.json` gespeichert; ältere Einstellungen ohne dieses Feld verwenden Semikolon. Die Wahl wird vor dem Export zusammen mit den Daten festgehalten, sodass ein späterer Optionswechsel eine laufende Ausgabe nicht verändert. Alle Felder stehen in doppelten Anführungszeichen; enthaltene Anführungszeichen werden verdoppelt. Zeilenumbrüche, Umlaute, chinesische Zeichen und Hashwerte bleiben erhalten.
+CSV uses **UTF-8 with a BOM**, a **semicolon** by default and CRLF line endings. You can choose a comma under Options → Export. FileScope stores `CsvDelimiter` in `settings.json`. Older settings without this field default to a semicolon. The delimiter and data are captured together before export, so later settings changes cannot affect a running export. Every field is enclosed in double quotes. Embedded double quotes are doubled. Line breaks, umlauts, Chinese characters and hashes are preserved.
 
-Excel berücksichtigt beim direkten Öffnen einer CSV regionale Einstellungen. Wenn die Spalten nicht richtig getrennt werden, über **Daten → Aus Text/CSV** importieren und das beim Export gewählte Trennzeichen einstellen. Für Hashes, Seriennummern sowie Versionsfelder den Datentyp Text wählen, damit Excel führende Nullen oder Versionsnummern nicht automatisch umformatiert. Siehe [Microsoft: Text- und CSV-Dateien importieren](https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files).
+Excel uses regional settings when opening a CSV directly. If the columns do not split correctly, choose **Data → From Text/CSV** and set the delimiter used for the export. Choose Text for hashes, serial numbers and version fields to preserve leading zeros and version formatting. See [Microsoft's guide to importing text and CSV files](https://support.microsoft.com/en-us/excel/get-started/import-or-export-text-txt-or-csv-files).
 
-JSON wird als eingerücktes Array von Objekten in **UTF-8 ohne BOM** geschrieben, ein Objekt pro geladener Datei. Die Eigenschaftsnamen sind stabile Spalten-IDs (z. B. `Name`, `SHA256`, `PeMachine`), unabhängig von der gewählten Sprache. Auswahl und Reihenfolge der Felder entsprechen CSV. Alle Werte sind Zeichenketten mit denselben Anzeigewerten wie im CSV-Export; fehlende Werte sind `""`. Damit bleiben führende Nullen, Versionsnummern und das gewählte Hashformat erhalten. Der CSV-Trennzeichenwähler beeinflusst JSON nicht.
+JSON uses an indented array of objects in **UTF-8 without a BOM**, one per loaded file. Property names are stable column IDs such as `Name`, `SHA256` and `PeMachine`, independent of language. Field selection and order match CSV. Every value is a string with the same display text as in CSV. Missing values appear as `""`. This preserves leading zeros, version numbers and the chosen hash format. The CSV delimiter has no effect on JSON.
 
 ```json
 [
@@ -370,287 +374,287 @@ JSON wird als eingerücktes Array von Objekten in **UTF-8 ohne BOM** geschrieben
 ]
 ```
 
-### Dateieigenschaften und Programm-Header
+### File properties and executable headers
 
-**Dateieigenschaften** liest die vorhandenen `VERSIONINFO`-Felder: Dateibeschreibung, Sprache, Datei- und Produktversion, Produktname, Hersteller, Originaldateiname, interner Name, Copyright, Marken und Kommentare. Fehlende Felder bleiben leer. „Dateityp“ kommt aus der Windows-Zuordnung der Dateiendung; es ist keine Inhaltsprüfung und kann von der tatsächlichen Datei abweichen. Ohne Windows wird die Endung angezeigt. Versionsfelder, Dateisprache und Windows-Typbezeichnung bleiben in ihrer Original-/Systemsprache; die Spaltenüberschriften wechseln mit der App-Sprache. Allgemeine Office-/PDF-Dokumenteigenschaften oder Bild-EXIF sind nicht Teil dieser Auswertung.
+**File properties** reads the available `VERSIONINFO` fields, including file description, language, file and product versions, product name, company, original filename, internal name, copyright, trademarks and comments. The file type comes from the Windows extension association and can differ from the actual content. Outside Windows, the extension is shown. Version fields, file language and the Windows type description keep their original or system language. Column headings follow the app language. This analysis excludes general Office and PDF document properties and image EXIF metadata.
 
-**EXE-Header / Plattform** prüft DOS-/PE-/NE-Kennung und liest den COFF-Maschinentyp, beispielsweise `i386 (0x014C)`, `AMD64 (x64)`, `ARM`, `ARM64` oder `Alpha`. Unbekannte Werte bleiben als Hexcode sichtbar. Die Erkennung richtet sich nach dem Dateiinhalt, nicht nach `.exe` oder `.dll`. Dateien ohne unterstützten PE- oder NE-Header liefern leere Header-Felder; beschädigte erkannte Header erhalten eine Diagnose.
+**EXE header / platform** checks the DOS, PE and NE identifiers and reads the COFF machine type, for example `i386 (0x014C)`, `AMD64 (x64)`, `ARM`, `ARM64` or `Alpha`. Unknown values remain visible in hexadecimal. Detection uses file contents regardless of a `.exe` or `.dll` extension. Files without a supported PE or NE header leave these fields blank. A recognized but damaged header produces a diagnostic.
 
-Die zusätzlichen Spalten zeigen `PE32`/`PE32+` und bei vorhandenen CLR-Headern die .NET-Plattform. Ein IL-only-i386-PE kann `AnyCPU`, `AnyCPU (32 Bit bevorzugt)` oder explizit `i386` sein. Native Dateien haben keine .NET-Plattform. Maschinentyp und CLR-Flags beschreiben die Header und sind keine Garantie für Lauffähigkeit auf einem bestimmten Windows-System. Es wird ausschließlich gelesen; keine Assembly wird geladen oder ausgeführt.
+Additional columns show `PE32` or `PE32+` and, where CLR headers are present, the .NET platform. An IL-only i386 PE can be `AnyCPU`, `AnyCPU (32-bit preferred)` or explicitly `i386`. Native files have no .NET platform. Machine type and CLR flags describe the headers without guaranteeing execution on a particular Windows system. The reader never loads or runs an assembly.
 
-**Windows-16-Bit-Dateien** verwenden NE (New Executable), nicht „PE16“. EXE und DLL werden als `NE (Win16)` mit `x86 (16-bit)` erkannt. NE enthält keinen COFF-Maschinentyp; deshalb wird kein PE-Hexcode erfunden. OS/2-, DOS-4.x- und Windows/386-Ziele bleiben unterscheidbar; bei Windows/386 und unbekannten Zielwerten wird keine 16-Bit-Codebreite unterstellt. Ein bloßes `MZ` am Dateianfang reicht nicht zur Win16-Erkennung, da auch PE, LE und LX einen DOS-Stub besitzen. Reine DOS-MZ-, LE- und LX-Dateien liefern weiterhin keine PE-/NE-Metadaten; ihre Prüfsummen sind davon unabhängig.
+**16-bit Windows files** use NE (New Executable). There is no “PE16” classification. EXE and DLL files are identified as `NE (Win16)` with `x86 (16-bit)`. NE has no COFF machine type, so no PE hexadecimal code is assigned. OS/2, DOS 4.x and Windows/386 targets stay distinct. For Windows/386 and unknown targets the reader assumes no 16-bit code width. The `MZ` prefix alone is insufficient to identify Win16 because PE, LE and LX files also have a DOS stub. Plain DOS MZ, LE and LX files still have no PE/NE metadata. Their checksums are independent of this classification.
 
-Die Werte erscheinen auch in Details, Kopierausgabe und Textsuche. Neu aktivierte Prüfungen gelten für den nächsten Durchlauf; für vorhandene Zeilen „Alle neu prüfen“ verwenden. Ein erwarteter Lesefehler einer optionalen Metadatenprüfung wird in der Diagnosespalte ergänzt; bereits berechnete Hashes und die übrigen Prüfungen bleiben erhalten. Die Verarbeitungsanzeige kann deshalb „Fertig“ zeigen, während eine optionale Auswertung eine Diagnose enthält.
+These values also appear in details, copied output and text searches. Newly enabled checks apply to the next run. Choose **Reanalyse all** for existing rows. An expected read error during an optional metadata check adds a diagnostic while retaining calculated hashes and other checks. The processing status can therefore show Completed while an optional check has a diagnostic.
 
-### Zertifikatsprüfung: genaue Bedeutung
+### What certificate verification means
 
-Die [Statustabelle mit Hexcodes, Farben und Verschiebegruppen](#dateien-nach-signaturergebnis-verschieben) führt alle angezeigten Ergebnisse auf.
+The [status table with hexadecimal codes, colors and destination folders](#filter-by-signature-status) lists every displayed result.
 
-Mit `WinVerifyTrust` prüft Windows die Integrität der signierten Inhalte und die Vertrauenskette des Unterzeichners nach der Authenticode-Richtlinie. Ein auslesbares Zertifikat allein belegt keine gültige Signatur. Windows berücksichtigt dabei auch unterstützte Signaturzeitstempel. Ein aktuell abgelaufenes Unterzeichnerzertifikat kann bei gültigem Zeitstempel trotzdem zu einer gültigen Signatur gehören.
+Windows uses `WinVerifyTrust` to verify the integrity of the signed content and the signer's trust chain under the Authenticode policy. A readable certificate alone cannot establish signature validity. Windows considers supported signature timestamps. A valid timestamp may allow a signature to remain valid even after the signing certificate has expired.
 
-**Bei PE-Dateien wie EXE und DLL schützt Authenticode nur bestimmte Bereiche.** Unter anderem sind das PE-Prüfsummenfeld und die Zertifikatstabelle vom Signatur-Hash ausgenommen. Zwei gültig signierte EXE-Dateien können sich daher byteweise unterscheiden, etwa durch unterschiedliche Signaturzeitstempel. Die SHA-256-Spalte von FileScope erfasst jedes Byte des Hauptdatenstroms, einschließlich der eingebetteten Signatur. [Microsoft Learn zur Signatur von PE-Dateien](https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures)
+**Authenticode covers specific regions of PE files such as EXEs and DLLs.** Among other exclusions, the signature hash omits the PE checksum field and the certificate table. Two validly signed executables can therefore differ byte for byte, for example because their signature timestamps differ. FileScope's SHA-256 column covers every byte of the main stream, including the embedded signature. [Microsoft Learn on PE signatures](https://learn.microsoft.com/en-us/windows/win32/secbp/understanding-pe-signatures)
 
-- **Gültig · Sperrprüfung aus Cache:** Windows hat unter der lokalen Vertrauensrichtlinie und den vorhandenen Cache-Daten erfolgreich geprüft. Dies ist keine Zusicherung aktueller Online-Sperrinformationen.
-- **Gültig · Online-Sperrprüfung:** Netzwerkzugriff für die Prüfung ist erlaubt. Windows darf trotzdem noch gültige Cache-Daten nutzen; eine frische Netzabfrage wird nicht erzwungen.
-- Meldet Windows `TRUST_E_BAD_DIGEST` (`0x80096010`), weicht der berechnete Hashwert vom signierten Wert ab. FileScope zeigt dafür „Ungültige Signatur / Prüfsumme“ an.
-- **Sperrstatus unbekannt:** Die benötigten Sperrinformationen fehlen oder sind nicht erreichbar. Dies wird nicht als „gültig“ dargestellt.
-- **Keine eingebettete Signatur** und **Signaturformat nicht unterstützt** bleiben getrennte Ergebnisse.
-- Fehlerhafte, nicht vertrauenswürdige, gesperrte und zeitlich ungültige Zertifikate erhalten getrennte Statuswerte. Der originale Windows-Rückgabecode wird als Hexwert angezeigt.
+- **Valid · cached revocation** means Windows successfully verified the signature using local trust policy and cached data. This gives no assurance of current online revocation information.
+- **Valid · online revocation** permits network access. Windows may still use valid cached data without making a fresh network request.
+- When Windows reports `TRUST_E_BAD_DIGEST` (`0x80096010`), the calculated hash differs from the signed value. FileScope displays “Invalid signature / digest”.
+- **Revocation status unknown** means the required revocation data is missing or unreachable. The app does not label this result valid.
+- **No embedded signature** and **Signature format unsupported** are separate results.
+- Faulty, untrusted, revoked and time-invalid certificates have distinct status values. The original Windows return code appears in hexadecimal.
 
-Der Umfang sind **die primäre und alle zusätzlichen eingebetteten Authenticode-Signaturen, die Windows über `WINTRUST_SIGNATURE_SETTINGS` meldet**. Jede wird separat geprüft, auch wenn die primäre Prüfung fehlschlägt. Text und Farbe des Signaturstatus folgen der ausgewählten Signatur. Die Tabelle zeigt deren Prüfstatus, kein pauschales „alle Signaturen gültig“. Zertifikate aus der Vertrauenskette und Zeitstempel-Unterzeichner werden nicht als zusätzliche Dateisignaturen angeboten. Signaturen innerhalb von Archiven, PDF-/Office-Signaturen sowie der Import eigenständiger CER/PFX-Zertifikate liegen außerhalb dieser Prüfung. Hashwerte können unabhängig davon für beliebige lesbare Dateien berechnet werden. „Keine eingebettete Signatur“ bedeutet deshalb nicht, dass eine Datei niemals anderweitig signiert ist.
+The check covers **the primary and all additional embedded Authenticode signatures that Windows reports through `WINTRUST_SIGNATURE_SETTINGS`**. Each is verified independently, even if the primary one fails. The status text and color refer only to the selected signature. Chain certificates and timestamp signers are excluded from the list of file signatures. This check does not examine signatures inside archives, PDF or Office signatures, or standalone CER/PFX imports. Hashing is available for any readable file. A file with “No embedded signature” may still be signed by other means.
 
-**Katalogsignaturen.** Das Häkchen „Katalogsignaturen prüfen“ durchsucht die registrierten Windows-Kataloge und die `.cat`-Dateien, die du direkt oder über einen Ordner hinzugefügt hast. Der Dateinamenfilter darf beispielsweise nur DLLs aufnehmen. Mitgegebene Kataloge können diese DLLs trotzdem beschreiben. Kommt ein Katalog später hinzu, berücksichtigt „Alle neu prüfen“ ihn auch für bereits geladene Dateien. „Leeren“ verwirft die mitgegebenen Katalogpfade.
+**Catalog signatures.** Enable Check catalog signatures to search registered Windows catalogs and `.cat` files supplied directly or through folders. Even when the filename filter admits only DLLs, supplied catalogs can still describe them. If you add a catalog later, choose Reanalyse all to include it for files already loaded. Clear discards the supplied catalog paths.
 
-Die Spalte **Katalogsignatur** zeigt das Ergebnis der Mitgliedsprüfung. In den Dateidetails und im auswählbaren Exportfeld stehen Quelle, Katalogpfad, Mitgliedskennung sowie verfügbare Unterzeichner- und Vertrauensangaben. Ein Katalog kann einen Mitgliedseintrag enthalten und selbst unsigniert sein. Eine unvollständige Suche ist eigens gekennzeichnet, auch neben einem Treffer. Für eine DLL können daher nebeneinander `3 | Keine eingebettete Signatur` und eine gültige Katalogsignatur stehen. Filter und Verschiebegruppe beziehen sich auf die eingebettete Signatur. [Microsoft Learn zur Katalogprüfung](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)
+The **Catalog signature** column shows the membership check result. File details and the optional export field list the source, catalog path, member ID and available signer and trust information. A catalog can contain a matching entry and itself be unsigned. An incomplete lookup has a separate indicator, even alongside a match. A DLL can therefore show both `3 | No embedded signature` and a valid catalog signature. Filters can use either or both sources. The move group follows the embedded signature. [Microsoft Learn on catalog verification](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)
 
-**Zum Datum:** „Gültig ab“ ist der Gültigkeitsbeginn des Zertifikats. Ein X.509-Zertifikat enthält kein allgemeines separates Feld für das Datum seiner eigenen Unterzeichnung. Die Spalte zeigt stattdessen die Zeit aus dem Zeitstempel der Dateisignatur: ältere PKCS#9-Gegensignaturen oder RFC-3161-Token. Ein Zeitstempel bestätigt bei erfolgreicher Prüfung, dass die Signatur zu dieser Zeit bereits vorlag; er ist nicht zwingend der exakte Moment der ursprünglichen Unterzeichnung. Selbst angegebene `signingTime`-Attribute des Dateisignierers, die aktuelle Uhrzeit und der Gültigkeitsbeginn werden nicht als Ersatz verwendet.
+**Interpreting dates.** Valid from marks the beginning of the certificate's validity period. An X.509 certificate has no general separate field for the date the certificate itself was signed. The file signature timestamp column reads older PKCS#9 countersignatures or RFC 3161 tokens. A verified timestamp confirms that the signature existed by that time. The original signing may have happened earlier. FileScope never substitutes the file signer's self-reported `signingTime` attribute, the current time or the start of certificate validity.
 
-Die Beschriftung „bestätigt“ verlangt einen erfolgreichen Windows-Prüfstatus, einen fehlerfrei geprüften Gegensignierer und einen ausgelesenen Zeitstempel, der zur von Windows verwendeten Prüfzeit passt. Andernfalls bleibt ein lesbares Datum „nicht bestätigt“; das ist keine Behauptung, dass der Zeitstempel ungültig sei. Offline fehlende Vertrauens-/Sperrinformationen können eine Bestätigung verhindern.
+The “verified” label requires successful Windows verification, an error-free countersigner check and a readable timestamp matching the verification time used by Windows. Otherwise, a readable date remains “not confirmed”. That label alone says nothing about whether the timestamp is invalid. Missing trust or revocation data offline can prevent confirmation.
 
-Die angezeigten Zertifikatsfingerabdrücke beziehen sich auf das Zertifikat; die Hashspalten beziehen sich auf die Datei. Der Zertifikatssignaturalgorithmus ist ebenfalls der Algorithmus des Zertifikats und nicht automatisch der Dateisignatur. MD5/SHA-1 sind für den Vergleich vorhandener/älterer Prüfsummen enthalten; SHA-256 ist voreingestellt.
+Certificate thumbprints describe the certificate. Hash columns describe the file. The certificate signature algorithm may differ from the file signature algorithm. MD5 and SHA-1 are available for comparison with existing or legacy checksums. SHA-256 is the default.
 
-Dateien werden nur gelesen. Während der Analyse bleibt derselbe Lesehandle offen; auf Windows verhindert die Freigabeart paralleles Schreiben/Löschen. Der native Prüfer erhält denselben Handle. Die untersuchten Programme werden nicht gestartet, Archive nicht entpackt und Zertifikate nicht installiert. Bei eingeschalteter Online-Sperrprüfung kann Windows Zertifizierungsstellen kontaktieren.
+Analysis uses read-only access. The same handle stays open throughout analysis and passes to the native verifier. On Windows the sharing mode prevents concurrent writing and deletion. FileScope never runs the programs it examines, extracts archives or installs certificates. With online revocation checking enabled, Windows may contact certificate authorities.
 
-## Architektur
+## Architecture
 
-### KISS: einfache Infrastruktur
+### Keeping the infrastructure simple
 
-FileScope orientiert sich am KISS-Prinzip („Keep It Simple“): Die Infrastruktur bleibt dem überschaubaren Aufgabenbereich der Anwendung angemessen. Schnittstellen und Entwurfsmuster erfüllen konkrete Aufgaben, etwa austauschbare Analyseverfahren, die Trennung von WPF und Geschäftslogik oder gezielte Tests.
+FileScope follows the KISS principle (“Keep It Simple”). Its infrastructure reflects the application's limited scope. Interfaces and design patterns serve specific purposes, such as interchangeable analysis methods, separation of WPF from business logic and focused tests.
 
-- **Abhängigkeiten:** Konstruktor-Injektion und die direkte Zusammenstellung in `App.OnStartup` machen die Abhängigkeiten sichtbar. Dafür werden weder ein DI-Container noch ein Generic Host benötigt.
-- **Einstellungen:** `UserPreferences`, `AnalysisPreferences` und `WindowPreferences` sind bereits die Datenmodelle. `PreferencesStore` übernimmt über `IPreferencesStore` das Laden und Speichern dieser Daten als JSON mit `System.Text.Json`; `OptionsViewModel` koordiniert die Bedienung und Speicherung. Für die lokale Einstellungsdatei genügt diese Aufteilung. Eine zusätzliche Konfigurationsschicht mit `Microsoft.Extensions.Configuration` oder weitere Vermittler im Composition Root bringen für den aktuellen Funktionsumfang keinen erkennbaren Nutzen.
-- **Fehlerdiagnose:** Ein Logging-Framework wird derzeit nicht verwendet. Analysefehler und optionale Metadatenprobleme erscheinen in den Ergebniszeilen und Diagnosedetails; Einstellungsfehler werden im Optionsfenster gemeldet. So bleiben diese Fehler unmittelbar bei der betreffenden Aktion sichtbar.
+- **Dependencies.** Constructor injection and explicit wiring in `App.OnStartup` make dependencies visible without a DI container or Generic Host.
+- **Settings.** `UserPreferences`, `AnalysisPreferences` and `WindowPreferences` serve as the data models. `PreferencesStore` implements `IPreferencesStore` to load and save JSON using `System.Text.Json`. `OptionsViewModel` coordinates the UI and persistence. This is sufficient for the local settings file. An additional `Microsoft.Extensions.Configuration` layer or more intermediaries in the composition root would add little value for the current feature set.
+- **Diagnostics.** The application currently has no logging framework. Result rows and diagnostic details show analysis errors and optional metadata issues. The Options window reports settings errors. Each problem appears close to the action that caused it.
 
-Automatisierte Tests und Logging erfüllen unterschiedliche Aufgaben: Tests prüfen bekannte Fälle und schützen vor Regressionen. Ein Laufzeitprotokoll kann zusätzlich helfen, zeitabhängige oder rechnerspezifische Fehler nachzuvollziehen, die sich in der Testumgebung nicht reproduzieren lassen. Auch umfangreiche Tests ersetzen diese Beobachtungsmöglichkeit nicht. Gezieltes Logging lässt sich ergänzen, sobald ein konkreter Diagnosebedarf dies rechtfertigt.
+Automated tests cover known cases and guard against regressions. Runtime logs can help investigate timing problems or machine-specific issues that cannot be reproduced in a test environment. Even extensive testing cannot provide that visibility. Targeted logging can be added when there is a specific diagnostic need.
 
-### Projekte und Entwurfsmuster
+### Projects and design patterns
 
-| Projekt / Komponente | Aufgabe |
+| Project or component | Responsibility |
 | --- | --- |
-| `FileScope.App` | WPF-Fenster, gruppiertes Menüband aus nativen Controls, DataGrid, ViewModels, Commands, Lokalisierung, Dateiauswahldialog und Drag-and-drop-Behavior. |
-| `FileScope.Shared` | Gemeinsame Signaturcodes, Tabellenfilter, Katalogdarstellung und Übersetzungen. Die Windows-Ausgabe enthält zusätzlich Fluent-Stile, Farbpaletten, Statusfelder, die aufklappbaren Dateidetails und die Dialoge für Programminformationen und Tastenkürzel. |
-| `FileScope.Core` | Geschäftslogik: Modelle, Analysevertrag, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
-| `MainViewModel` | Koordiniert Benutzeraktionen, Status und gefilterte Ergebnisansicht. Berechnet selbst keine Hashwerte. |
-| `FileAnalysisService` | Orchestriert Dateizugriff, Prüfsummen, optionale Metadatenprüfer und Signaturstrategie. Liefert typisierte Resultate ohne UI-Texte zurück. |
-| `IChecksumStrategy` / Factory | Strategy und Factory für inkrementelle Hashberechnungen. Pro Datei werden neue, anschließend entsorgte Strategieinstanzen erzeugt. |
-| `IFilePropertiesInspector` / `IPeHeaderInspector` | Getrennte, injizierte Strategien für VERSIONINFO/Dateityp und PE-/CLR-Header. Ergebnisse sind UI-unabhängige Core-Modelle. |
-| `ISignatureInspector` | Austauschschnittstelle für Signaturprüfung; implementiert durch `WindowsAuthenticodeInspector`. |
-| `App.xaml.cs` | Composition Root: Abhängigkeiten werden per Konstruktor injiziert. Kein Service Locator und kein DI-Container erforderlich. |
-| `RelayCommand` / `AsyncRelayCommand` | Command Pattern; asynchrone Ausführung mit Fehlerbehandlung und Schutz vor Mehrfachstart. |
-| `FileDropBehavior` | Übersetzt Drag-and-drop-Ereignisse in ein ViewModel-Command. Auch über Textfeldern und Tabelle wirksam. |
-| `OptionsViewModel` / `OptionsWindow` | Lokalisierte Optionen, vollständige Spaltenreihenfolge und Command-basierte Verschiebung. |
-| `AboutWindow` / `IExternalLinkService` | Reine Programminformationen, Version aus der App-Assembly und eingebetteter Lizenztext. Ein kleiner austauschbarer Dienst öffnet HTTPS-Projektlinks; UI-Prüfungen ersetzen ihn, ohne einen Browser zu starten. |
-| `ShortcutsDialog` | Gemeinsame lokalisierte Übersicht und Bindung an `ApplicationCommands.Help` für Knopf und F1. Jede App ergänzt ihre eigenen Aktionen. Beide Ergebnistabellen verwenden denselben WPF-Stil für Zeilenauswahl und Kopieren mit Spaltenüberschriften. |
-| `IThemeService` / `ThemeService` | WPF-unabhängiger Vertrag für das Design; die konkrete Implementierung koordiniert die Farbpalette mit dem nativen Fluent-`ThemeMode`. |
-| `IFileMoveService` / `FileMoveService` | Verschiebt Dateien ohne Überschreiben und liefert pro Datei ein sprachneutrales Ergebnis; keine WPF-Abhängigkeit. |
-| `SignatureMoveSelection` / `FileMoveReport` | Prüfen die Signaturgruppe und formatieren Zielnamen sowie Bericht in der gewählten Sprache. |
-| `SignatureGroup` | Gemeinsame, WPF-unabhängige Zuordnung für feste Statuscodes, lokalisierte Anzeige und Verschiebegruppen; unterscheidet gültige Online-/Cache-Ergebnisse. |
-| `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.Shared` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
-| `IFileShellService` / `FileShellService` | Öffnet auf ausdrücklichen Benutzerwunsch Windows-Dateieigenschaften oder markiert die Datei im Explorer. UI-Prüfungen ersetzen den Dienst, ohne Shell-Fenster zu starten. |
-| `ColumnLayoutBehavior` | Überträgt stabile Spalten-IDs auf die `DisplayIndex`-Werte und synchronisiert manuelles Verschieben zurück; koordiniert die begrenzte automatische Breitenmessung. |
-| `StatusBadge` / `StatusToneConverter` | Wiederverwendbares UI-Element mit Text und Farbrolle. Eine zentrale Zuordnung übersetzt Verarbeitungs- und Signaturzustände in diese Rollen; Rundung, Abstände und Palette sind im gemeinsamen Control definiert. |
-| `DigestFormatter` | Formatiert die vorhandenen Digest-Bytes; `FileRowViewModel` hält die dargestellten Werte im Cache. Die Core-Ergebnisse bleiben unverändert. |
-| `IPreferencesStore` / `PreferencesStore` | Speichert kleine Benutzereinstellungen über eine temporäre Datei mit anschließendem Ersetzen der Zieldatei. |
-| `BindingProxy` | Liefert den Fenster-DataContext an DataGrid-Spalten, die selbst keinen DataContext erben. Damit bleibt die Sichtbarkeit per Binding an die Prüfoptionen gekoppelt. |
-| `CellBoundTemplateColumn` | Bindet den Inhalt der drei Vorlagenspalten ausdrücklich an den `DataContext` der jeweiligen Zelle. Die Bindung benötigt dadurch keine Suche nach einem übergeordneten Element und folgt dem Zeilenwechsel beim Recycling. Native Templates, Sortierung und Kopierbindungen bleiben erhalten. |
+| `FileScope.App` | WPF windows, grouped command bar with native controls, DataGrid, view models, commands, localization, file picker and drag-and-drop behavior. |
+| `FileScope.Shared` | Shared signature codes, table filters, catalog presentation and translations. The Windows build also includes Fluent styles, palettes, status badges, expandable file details, About and keyboard shortcut dialogs. |
+| `FileScope.Core` | Models, analysis contract, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
+| `MainViewModel` | Coordinates user actions, status and the filtered results view. Delegates hash computation. |
+| `FileAnalysisService` | Coordinates file access, checksums, optional metadata inspectors and the signature strategy. Returns typed results without UI text. |
+| `IChecksumStrategy` / Factory | Strategy and Factory for incremental hashing. Each file gets fresh strategy instances that are disposed of afterward. |
+| `IFilePropertiesInspector` / `IPeHeaderInspector` | Separate injected strategies for VERSIONINFO and file type, and for PE/CLR headers. Results are UI-independent Core models. |
+| `ISignatureInspector` | Replaceable signature verification interface implemented by `WindowsAuthenticodeInspector`. |
+| `App.xaml.cs` | Composition root. Constructor injection supplies dependencies without a service locator or DI container. |
+| `RelayCommand` / `AsyncRelayCommand` | Command pattern with error handling and protection against concurrent starts during asynchronous execution. |
+| `FileDropBehavior` | Converts drag-and-drop events into a view model command, including over text fields and the table. |
+| `OptionsViewModel` / `OptionsWindow` | Localized settings, full column order and command-based reordering. |
+| `AboutWindow` / `IExternalLinkService` | Program information, version from the app assembly and embedded license. A small replaceable service opens HTTPS project links. UI tests substitute it to avoid launching a browser. |
+| `ShortcutsDialog` | Shared localized overview and `ApplicationCommands.Help` binding for the button and F1. Each app contributes its own actions. Both results tables use the same WPF style for row selection and copying with headers. |
+| `IThemeService` / `ThemeService` | WPF-independent theme contract. The implementation coordinates the color palette with the native Fluent `ThemeMode`. |
+| `IFileMoveService` / `FileMoveService` | Moves files without overwriting and returns a language-neutral result for each file. No WPF dependency. |
+| `SignatureMoveSelection` / `FileMoveReport` | Check the signature group and format destination names and the report in the selected language. |
+| `SignatureGroup` | Shared, WPF-independent mapping for stable status codes, localized display and move groups. Distinguishes valid online and cached results. |
+| `IFileMoveReportService` / `ReportDialog` | The replaceable service opens the shared report dialog from `FileScope.Shared`. FileScope displays selectable report text. DuplicateFinder shows a virtualized list of affected paths. Manual recycling requires explicit confirmation in this dialog. |
+| `IFileShellService` / `FileShellService` | Opens Windows file properties or selects a file in Explorer on explicit request. UI tests substitute the service to avoid launching shell windows. |
+| `ColumnLayoutBehavior` | Maps stable column IDs to `DisplayIndex` values, synchronizes manual moves back to the list and coordinates automatic width limits. |
+| `StatusBadge` / `StatusToneConverter` | Reusable UI element with text and a color role. A central mapping assigns roles to processing and signature states. The shared control defines corner rounding, spacing and palette. |
+| `DigestFormatter` | Formats existing digest bytes. `FileRowViewModel` caches displayed values while Core results stay unchanged. |
+| `IPreferencesStore` / `PreferencesStore` | Saves small user settings to a temporary file and then replaces the destination file. |
+| `BindingProxy` | Supplies the window's data context to DataGrid columns that cannot inherit one, keeping visibility bound to the analysis options. |
+| `CellBoundTemplateColumn` | Explicitly binds the content of the three template columns to each cell's `DataContext`. This avoids an ancestor lookup and follows the row when WPF recycles the cell. Native templates, sorting and clipboard bindings stay intact. |
 
-Bei `AboutWindow.Create(width: 800, height: 640)` und `ShortcutsWindow.Create(height: 600)` lässt sich die Startgröße pro Aufruf in WPF-Einheiten wählen. Ohne gespeicherte Nutzergröße gilt pro Maß die Vorgabe am Aufruf, bei ausgelassenen Maßen der XAML-Standard. Sobald der Nutzer einen Dialog in der Größe ändert oder maximiert, hat seine Einstellung beim nächsten Öffnen Vorrang. Beide Apps speichern „Über“ und „Tastenkürzel“ getrennt. Die Fenster berücksichtigen ihre Mindestgröße und den verfügbaren Arbeitsbereich.
+Calls such as `AboutWindow.Create(width: 800, height: 640)` and `ShortcutsWindow.Create(height: 600)` can set the initial size in WPF units. Without a saved size, each dimension uses its argument or the XAML default if omitted. Once the user resizes or maximizes a dialog, the saved setting takes precedence the next time. Both apps store About and Keyboard shortcuts separately. The windows respect minimum sizes and the available work area.
 
-Für die gemeinsame Startgröße von „Über“ und die Startgröße jedes Optionsfensters sind `Width` und `Height` am jeweiligen Wurzelelement `Window` maßgeblich. [Über](src/FileScope.Shared/Dialogs/AboutDialog.xaml) · [Optionen in FileScope](src/FileScope.App/OptionsWindow.xaml) · [Optionen in DuplicateFinder](src/DuplicateFinder.App/OptionsWindow.xaml)
+The `Width` and `Height` of the root `Window` define the shared initial size for About and each Options window's starting size. [About](src/FileScope.Shared/Dialogs/AboutDialog.xaml) · [FileScope options](src/FileScope.App/OptionsWindow.xaml) · [DuplicateFinder options](src/DuplicateFinder.App/OptionsWindow.xaml)
 
-MVVM trennt View, ViewModel und Domänenmodelle. Code-behind beschränkt sich auf Darstellungsaufgaben: Fensterlebenszyklus einschließlich Größenwiederherstellung, Öffnen der Options- und Infodialoge, Anzeige fester Programminformationen und Sichtbarhalten der ausgewählten Listenzeile. Der Infodialog benötigt dafür kein zusätzliches ViewModel; Browseraufrufe liegen hinter `IExternalLinkService`. `INotifyPropertyChanged` sowie `ICollectionView` aktualisieren und filtern die Darstellung.
+MVVM separates the view, view model and domain models. Code-behind handles presentation tasks such as the window lifecycle and size restoration, opening Options and About, displaying fixed program information and keeping the selected row visible. About needs no separate view model. Browser calls go through `IExternalLinkService`. The UI uses `INotifyPropertyChanged` and `ICollectionView` for updates and filtering.
 
-In FileScope und DuplicateFinder binden Aktionsschaltflächen an `ICommand`. `CanExecute` steuert die Verfügbarkeit eines Befehls auch für zugehörige Tastenkürzel. Beide Apps verwenden die gemeinsamen Klassen `RelayCommand` und `AsyncRelayCommand` sowie vorhandene WPF-Befehle wie `ApplicationCommands.Help`. Befehle für das Öffnen und Schließen eines Dialogs können im Fenster liegen. Auswahlwechsel und Fensterereignisse bleiben bei den zuständigen WPF-Steuerelementen.
+Action buttons in both apps bind to `ICommand`. The command's `CanExecute` also controls its keyboard shortcuts. Both apps use the shared `RelayCommand` and `AsyncRelayCommand` classes and built-in WPF commands such as `ApplicationCommands.Help`. Commands that open or close dialogs can live in the window. Selection changes and window events stay with the relevant WPF controls.
 
-Das Menüband ist eine gruppierte native WPF-Befehlsleiste im Fluent-Stil, **kein zusätzlicher Ribbon-Control-Anbieter**. Der WPF-Tabellentyp heißt `DataGrid`; `DataGridView` gehört zu Windows Forms.
+The command bar groups native WPF controls styled with Fluent, **without a third-party ribbon control**. The WPF table is `DataGrid`. The `DataGridView` control belongs to Windows Forms.
 
-Die Kernbibliothek zielt auf `net10.0`; ihre Hash- und Orchestrierungslogik lässt sich auch ohne Windows verwenden. Die WPF-App zielt auf `net10.0-windows`. Die native Authenticode-Strategie meldet außerhalb von Windows ausdrücklich „UnsupportedPlatform“.
+The core library targets `net10.0`. Its hashing and orchestration logic also runs outside Windows. The WPF app targets `net10.0-windows`. On other platforms, the native Authenticode strategy explicitly reports “UnsupportedPlatform”.
 
-### Dateiaufnahme und Verarbeitung
+### File intake and processing
 
-`FileNameFilter` prüft Dateinamen im Core ohne Inhaltszugriff. Das Haupt-ViewModel verwendet für Dateiauswahl, Ordnersuche und Drag-and-drop denselben Aufnahmeweg. Ein aktives Muster wird einmal erstellt und für die ganze Aufnahme unverändert verwendet: ohne Groß-/Kleinschreibung, kulturunabhängig und mit 100 ms Zeitlimit pro Abgleich. Negative Ausblicke ermöglichen Ausschlüsse. Die Prüfung läuft im Hintergrund vor dem Anlegen neuer Zeilen; ein Abbruch oder Regex-Timeout während dieser Prüfung liefert keine Teilauswahl. Die anschließende Pfadnormalisierung, Deduplizierung und Analyse bleiben getrennte Arbeitsschritte. Ohne Muster bleibt die bestehende, portionsweise Dateiaufnahme erhalten.
+In Core, `FileNameFilter` checks filenames without reading file content. The main view model uses the same intake path for the file picker, folder scans and drag and drop. It creates the active expression once per intake, using case-insensitive, culture-invariant matching with a 100 ms timeout per match. Negative lookaheads support exclusions. Filtering runs in the background before creating rows. Cancellation or a regex timeout at this stage produces no partial selection. Path normalization, deduplication and analysis follow as separate steps. With no pattern, intake continues in batches as usual.
 
-Ein Hintergrund-Task verarbeitet den gesamten Analysedurchlauf. `AnalysisProgressBuffer` hält unter einer kurzen Sperre alle noch nicht übernommenen Resultate und nur den letzten Fortschrittsstand der aktuellen Datei. `Report` stellt keine Dispatcher-Aufträge ein. Ein `DispatcherTimer` mit Hintergrundpriorität leert den Puffer in `MainViewModel.StatusUpdateInterval` (100 ms); alle Änderungen an Zeilen, Bindungen und Status bleiben auf dem WPF-Thread. Die Taktzeit ist ein Mindestabstand, keine Echtzeitgarantie. Bei Abschluss oder Abbruch wird der Puffer unmittelbar übernommen; ein geschlossener Puffer verwirft verspätete Meldungen. Die gefilterte/sortierte Ansicht wird am Ende einmal erneuert, statt nach jeder Datei die gesamte Liste zu durchsuchen.
+One background task processes the entire analysis run. Under a short lock, `AnalysisProgressBuffer` holds all unpublished results and just the latest progress for the current file. Calling `Report` queues no dispatcher work. A background-priority `DispatcherTimer` drains the buffer at `MainViewModel.StatusUpdateInterval` (100 ms). All row, binding and status updates stay on the WPF thread. The interval is a minimum gap, with no real-time guarantee. Completion and cancellation drain the buffer immediately. Once closed, it ignores late messages. The filtered and sorted view refreshes once at the end, avoiding a full list search after each file.
 
-Während der Verarbeitung sind neue Dateiaufnahmen, Prüfoptionen und „Leeren“ gesperrt. Eine aktive native Windows-Signaturprüfung ist nicht mitten im Aufruf abbrechbar; „Abbrechen“ wartet auf deren Rückkehr. Danach ist „Leeren“ wieder verfügbar. Das Fenster bleibt bedienbar.
+During processing, file intake, analysis options and Clear are disabled. An active native Windows signature call must return before cancellation can complete. Clear then becomes available again. The window remains responsive.
 
-Mehrfach abgelegte **normalisierte Pfade** werden unter Windows ohne Beachtung der Groß-/Kleinschreibung dedupliziert. Unterschiedliche Pfade mit demselben Dateiinhalt bleiben separate Zeilen. Ordner werden über „Ordner öffnen...“ oder nach Bestätigung per Drag-and-drop mit derselben `IFolderScanner`-Strategie rekursiv eingelesen. `IConfirmationService` kapselt die MessageBox außerhalb des ViewModels und wird im Composition Root injiziert. Bei einem gemischten Drop werden erst nach abgeschlossener Suche Dateien hinzugefügt; ein Suchabbruch verwirft auch die direkt mit abgelegten Dateien. Ein nicht mehr zugänglicher Startordner wird gemeldet, während die übrigen Startordner weiter durchsucht werden. Sind sämtliche Prüf-Häkchen abgewählt, werden nur Pfad, Dateigröße und Änderungsdatum ermittelt.
+FileScope deduplicates repeated **normalized paths**. On Windows, names that differ only in case follow each parent directory's case rules. Distinct paths with identical content keep separate rows. Add folder and confirmed folder drops use the same recursive `IFolderScanner` strategy. The composition root injects `IConfirmationService` to keep the message box outside the view model. For a mixed drop, file intake starts after discovery completes. Canceling discovery also discards individually dropped files. An inaccessible starting folder is reported and the other roots are still scanned. With all analysis checkboxes cleared, FileScope collects only path, size and modification time.
 
-`MainViewModel` misst jeden Analysedurchlauf mit `Stopwatch` und hält dessen Abschlusswerte als unveränderliche `AnalysisRunSummary` fest. Die UI-unabhängige Präsentationsklasse summiert vorhandene Ergebnisse, unterscheidet unbekannte Größen von leeren Dateien und formatiert den Abschluss in der gewählten Sprache. `decimal` erhält ganzzahlige Bytesummen auch oberhalb der `Int64`-Grenze exakt. Ein Sprachwechsel formatiert denselben Schnappschuss neu, ohne Zeit oder Größen erneut zu ermitteln.
+The `MainViewModel` times each analysis run with `Stopwatch` and stores the final values in an immutable `AnalysisRunSummary`. This UI-independent presentation class totals existing results, distinguishes unknown sizes from empty files and formats the summary in the selected language. Using `decimal` preserves exact integer byte totals even above the `Int64` limit. A language change reformats the same snapshot without measuring time or sizes again.
 
-### Prüfoptionen und Einstellungen
+### Analysis options and settings
 
-Die gewählten Prüfoptionen gelten als unveränderlicher Schnappschuss für einen Durchlauf. Ein späterer Sprach- oder Hashformatwechsel verändert keine Analysewerte. Die Auswahl im Hauptfenster (fünf Hash-Häkchen, eingebettete Signaturprüfung, Katalogprüfung, Online-Sperrprüfung, Dateieigenschaften und PE-Header) wird bei jeder Änderung gespeichert. Im Optionsdialog schreibt erst **Speichern** die dort gewählten Werte für Sprache, Design, Hashformat, Pfadbreite, Spaltenreihenfolge und Export in `%LOCALAPPDATA%\FileScope\settings.json`. Ergebnisse und manuell veränderte Breiten gelten nur für die laufende Sitzung. Bei einem unlesbaren Einzelwert gilt der Standardwert für diese Einstellung. Das gilt auch für jedes Häkchen unter `Analysis`. Beim nächsten Speichern bleiben die übrigen Werte, zusätzliche JSON-Felder und unabhängige Änderungen aus anderen Fenstern erhalten. Schreibfehler werden im Optionsfenster angezeigt.
+Analysis uses an immutable snapshot of the selected options for each run. Later language or hash format changes leave analysis values intact. Changes to the five hash checkboxes, embedded signatures, catalog checks, online revocation, file properties and PE headers are saved immediately. In Options, only **Save** writes the selected language, theme, hash format, path width setting, column order and export options to `%LOCALAPPDATA%\FileScope\settings.json`. Results and manually adjusted widths last for the current session. An unreadable value falls back to its own default, including individual checkboxes under `Analysis`. The next save preserves other values, additional JSON fields and independent changes from other windows. The Options window reports write errors.
 
-Auch eine vollständig abgewählte Prüfauswahl wird gespeichert. Die Online-Sperrprüfung lässt sich wählen, sobald die eingebettete Signaturprüfung oder die Katalogprüfung aktiv ist. Sind beide abgeschaltet, bleibt die Einstellung gespeichert. „Leeren“ setzt die Prüf-Häkchen nicht zurück.
+The app also saves a selection with every check disabled. You can select online revocation checking when embedded or catalog verification is enabled. If both are disabled, the setting stays saved. Clear leaves analysis checkboxes unchanged.
 
-Im Code liegen die Bindungswerte in `MainViewModel`: `ChecksumOptions[*].IsSelected`, `InspectCertificates`, `OnlineRevocation`, `InspectFileProperties` und `InspectPeHeader`. Die Startwerte sind zentral in `AnalysisPreferences` in `Services/PreferencesStore.cs` definiert. Ältere Einstellungen ohne den Abschnitt `Analysis` verwenden die bisherigen Standards. Fehlende neue Metadaten-Häkchen sind ausgeschaltet; alle bisherigen Einstellungen bleiben erhalten. `OptionsViewModel` speichert alle Bereiche gemeinsam, damit eine Änderung der Prüf-Häkchen keine anderen Einstellungen überschreibt.
+The relevant bindings in `MainViewModel` are `ChecksumOptions[*].IsSelected`, `InspectCertificates`, `InspectCatalogs`, `OnlineRevocation`, `InspectFileProperties` and `InspectPeHeader`. The `AnalysisPreferences` model in `Services/PreferencesStore.cs` defines the defaults centrally. Older settings without an `Analysis` section retain the previous defaults. New metadata options default to off when missing, preserving existing settings. The `OptionsViewModel` saves all sections together to prevent a checkbox change from overwriting unrelated preferences.
 
-Unter **Optionen → Einstellungen → Werkseinstellungen** setzt **Werkseinstellungen wiederherstellen…** nach einer Rückfrage die Einstellungen von FileScope auf die Werte des ersten Starts zurück. Das umfasst auch die Prüfoptionen, die Spalten- und Exportauswahl und alle gespeicherten Fenstergrößen. Nach erfolgreichem Zurücksetzen schließt sich das Optionsfenster.
+Under **Options → Settings → Factory defaults**, choose **Restore factory defaults…** and confirm to restore FileScope's first-run settings. This includes analysis options, column and export selections and all saved window sizes. The Options window closes after a successful reset.
 
-#### Fenstergröße der Optionen
+#### Options window size
 
-Das Optionsfenster speichert seine normale Breite/Höhe und den Maximierungszustand auch beim Abbrechen separat unter `OptionsWindow` in `settings.json`. Beim erneuten Öffnen (auch nach einem Programmneustart) werden diese Werte wiederhergestellt. Minimiertes Schließen erhält die letzte normale bzw. maximierte Ansicht. Ältere Einstellungen verwenden weiterhin die Standardgröße; die Größe wird wie beim Hauptfenster auf die verfügbare primäre Arbeitsfläche begrenzt. Die Position bleibt auf das Besitzerfenster zentriert.
+Even on cancellation, the Options window saves its normal width, height and maximized state separately under `OptionsWindow` in `settings.json`. These values are restored on reopening, including after an application restart. Closing while minimized preserves the last normal or maximized state. Older settings use the default size. As with the main window, the size is limited to the primary work area. The dialog stays centered on its owner.
 
-#### Theme-Umschaltung
+#### Theme switching
 
-`IThemeService` und `AppTheme` liegen getrennt von der WPF-Implementierung. Dadurch können die Präsentationstests `OptionsViewModel` mit einem kontrollierten Testdienst ausführen, ohne WPF einzubinden. `ThemeService` ersetzt auf dem UI-Dispatcher ausschließlich die eigene Palette und aktualisiert zugleich `Application.ThemeMode`; die übrigen Ressourcen bleiben erhalten. Auch beim ersten Einsatz ohne Palette werden beide Teile synchronisiert. Ein erneuter Aufruf mit demselben bereits initialisierten Design erzeugt keine neuen Ressourcen.
+The `IThemeService` interface and `AppTheme` are independent of the WPF implementation. This lets presentation tests exercise `OptionsViewModel` with a controlled test service without bringing in WPF. On the UI dispatcher, `ThemeService` replaces only its own palette and updates `Application.ThemeMode` at the same time. Other resources remain in place. Both parts synchronize even on first use without an existing palette. Reapplying an initialized theme creates no new resources.
 
-Die beiden XAML-Paletten stellen dieselben Ressourcenschlüssel bereit. `DynamicResource` aktualisiert bestehende Text- und Badge-Farben beim Austausch. Beim Öffnen merkt sich `OptionsViewModel` die Auswahl. Der Dialog wendet das gewählte Design sofort an. Scheitert das Speichern, bleibt der Dialog mit der Vorschau und einem Fehlerhinweis geöffnet. Man kann **Speichern** erneut versuchen oder **Abbrechen** wählen.
+Both XAML palettes provide the same resource keys. When the palette changes, `DynamicResource` updates existing text and badge colors. The `OptionsViewModel` records the selection when the dialog opens and previews the chosen theme immediately. If saving fails, the dialog stays open with the preview and an error message. You can retry **Save** or choose **Cancel**.
 
-### Tabellendarstellung
+### Table presentation
 
-`MainViewModel` hält die Zeilen mit Diagnosedetails in einer eigenen Menge. Änderungen am Analyseergebnis und an der Signaturauswahl aktualisieren diese Menge, ohne für jede Änderung die ganze Tabelle zu durchsuchen. `ShowDiagnosticColumn` steuert die Spaltensichtbarkeit über den vorhandenen `BindingProxy`; `DiagnosticRowCount` liefert die Anzahl für den lokalisierten Statustext. Die Filteransicht verändert diese Menge nicht.
+The `MainViewModel` keeps a separate set of rows with diagnostic details. Changes to analysis results and signature selection update the set without searching the entire table each time. The `ShowDiagnosticColumn` property controls visibility through the existing `BindingProxy`. The `DiagnosticRowCount` property supplies the count for the localized status. Filtering leaves this set unchanged.
 
-Neue Spalten werden bei einer bereits gespeicherten Reihenfolge hinten ergänzt und lassen sich unter Optionen einsortieren. Die Signaturauswahlspalte bleibt bei aktiver Signaturprüfung sichtbar, solange irgendeine geladene Datei mehrere Signaturen hat, auch wenn diese gerade ausgefiltert ist. Nach Leeren oder einer erneuten Analyse ohne Mehrfachsignaturen verschwindet sie.
+With an existing saved order, new columns are appended and can be repositioned in Options. When signature checking is enabled, the signature selector column stays visible as long as any loaded file has multiple signatures, even if filtered out. It disappears after clearing the list or after a new analysis finds no multiple signatures.
 
-Die Breitenautomatik misst den sichtbaren Inhalt und wächst bei Bedarf bis zur jeweiligen Obergrenze. Die Pfadspalte bildet eine ausdrücklich einstellbare Ausnahme: `PathAutoWidth` ist standardmäßig aktiv und erlaubt ihre volle Inhaltsbreite. Ausgeschaltet startet die Spalte bei 320 geräteunabhängigen Pixeln, bleibt auf 600 begrenzt und ist mit der Maus anpassbar. `ColumnLayoutBehavior` reagiert unmittelbar auf das Häkchen, ohne die Breiten anderer Spalten zurückzusetzen. Die Wahl wird gespeichert; ältere Einstellungen ohne dieses Feld aktivieren die Automatik.
+Automatic sizing measures visible content and grows each column up to its limit. The Path column has a separate setting. By default `PathAutoWidth` lets it use its full content width. When disabled, Path starts at 320 device-independent pixels, has a maximum of 600 and can be resized with the mouse. The `ColumnLayoutBehavior` responds immediately to the checkbox without resetting other widths. The app saves this choice. Older settings without this field enable automatic sizing.
 
-Ein Sprach-/Formatwechsel, „Leeren“ oder „Breiten neu anpassen“ startet die automatische Messung neu und erlaubt auch schmalere Spalten. Eine Pfadspalte mit ausgeschalteter Automatik behält dabei ihre manuelle Breite. Das Filtern allein setzt manuell gewählte Breiten nicht zurück. Der Pfad steht sowohl im XAML als auch im Standard-Spaltenkatalog zuletzt. Bereits gespeicherte Reihenfolgen bleiben erhalten; „Reihenfolge zurücksetzen“ stellt die Standardposition wieder her. Auch die ausgeschaltete Breitenautomatik bleibt beim Zurücksetzen der Reihenfolge erhalten.
+Changing the language or format, clearing the list or choosing Fit column widths restarts measurement and allows columns to shrink. A manually sized Path column retains its width. Filtering alone preserves manual widths. Path comes last in XAML and in the default column catalog. Existing orders stay intact. Reset column order restores the default position while preserving the choice to disable automatic path sizing.
 
-Das Dateikontextmenü liegt im `DataGridRow`-Stil und verwendet die nativen WPF-Vorlagen. Der vorhandene `BindingProxy` bindet den Popup-DataContext direkt an das Haupt-ViewModel. Die Commands lesen die vom DataGrid synchronisierte Auswahl; sie erhalten keinen Zeilencontainer als Parameter. So kann ein Sprachwechsel mit `RowsView.Refresh()` einen offenen Menüeintrag nicht durch einen wiederverwendeten `PlacementTarget.DataContext` an eine falsche oder getrennte Zeile binden. Die Verschiebeaktion verwendet die markierte Gruppe; `SingleSelectedRow` erlaubt die beiden Shell-Aktionen und den Detailbereich nur für genau eine Datei. Rechtsklick auf eine bisher nicht markierte Zeile wählt diese allein, innerhalb einer vorhandenen Mehrfachauswahl bleibt die Gruppe erhalten. Shell-Fehler werden getrennt vom Analysestatus gehalten. Eine verspätete Explorer-Antwort wird nach Entfernen der Zeile oder Schließen des Fensters verworfen.
+The `DataGridRow` style supplies the file context menu using native WPF templates. The existing `BindingProxy` binds the popup's data context directly to the main view model. Commands read the selection synchronized by the DataGrid and take no row container parameter. When a language change triggers `RowsView.Refresh()`, a recycled `PlacementTarget.DataContext` cannot bind an open menu item to the wrong or a disconnected row. Move uses the selected group. The `SingleSelectedRow` property enables both shell actions and the details panel only for exactly one file. Right-clicking an unselected row selects it alone. Within an existing selection the group stays intact. Shell errors are separate from analysis status. Late Explorer responses are discarded after row removal or window closure.
 
-Beim horizontalen Scrollen kann WPF für `CellsPanelHorizontalOffset` einen geringfügig negativen Wert berechnen. Die Fluent-Vorlage bindet diesen Wert direkt an die Breite ihres internen „Alles auswählen“-Knopfs, auch bei ausgeblendeten Zeilenüberschriften. `DataGridScrollFix` ergänzt beim Laden der Tabelle ausschließlich für diese Bindung eine Begrenzung auf null. Positive Breiten bleiben erhalten; die native Vorlage, fixierte Spalten, Virtualisierung und automatische Spaltenbreiten bleiben bestehen. Die Binding-Fehlerausgabe wird nicht abgeschaltet.
+Horizontal scrolling can make WPF compute a slightly negative `CellsPanelHorizontalOffset`. The Fluent template binds that number directly to the width of its internal Select All button, even with row headers hidden. When the table loads, `DataGridScrollFix` adds a lower bound of zero to this binding alone. Positive widths, the native template, frozen columns, virtualization and automatic sizing remain intact. Binding error reporting stays enabled.
 
-### Ordnersuche und Exportstrategien
+### Folder scanning and export strategies
 
-Die Exportarchitektur verwendet **Strategy**: `ResultExporter` implementiert `IResultExporter`, wählt die registrierte `IResultExportStrategy` anhand des Formats und übernimmt temporäre Datei, atomaren Austausch, Abbruch und Aufräumen. `CsvExportStrategy` und `JsonExportStrategy` schreiben nur in den bereitgestellten Stream. Die Strategien werden in `App.OnStartup` zusammengestellt. `ResultExportTable` enthält stabile IDs, übersetzte Überschriften und Werte, ohne WPF-Abhängigkeit. `ResultExportProjection` erfasst Zeilenzustand, Spalten und Sprache beim Start. Formatierung und Schreiben laufen im Hintergrund. Neue Exportfelder werden im zentralen Katalog `ColumnOption.CreateDefaults` ergänzt. Die Ordnersuche liegt getrennt in `IFolderScanner` / `FolderScanner`.
+Export uses the **Strategy** pattern. The `ResultExporter` implements `IResultExporter`, selects a registered `IResultExportStrategy` by format and handles the temporary file, atomic replacement, cancellation and cleanup. Both `CsvExportStrategy` and `JsonExportStrategy` write only to the stream provided. The application assembles these strategies in `App.OnStartup`. The `ResultExportTable` holds stable IDs, translated headers and values without a WPF dependency. The `ResultExportProjection` captures row state, columns and language at the start. Formatting and writing run in the background. Add export fields in the central `ColumnOption.CreateDefaults` catalog. Folder scanning is separate in `IFolderScanner` / `FolderScanner`.
 
-### Verschieben und Abschlussbericht
+### Moving files and reporting results
 
-`MainViewModel` erhält die Mehrfachauswahl aus den Ereignissen der Tabelle und prüft sie mit der WPF-unabhängigen Klasse `SignatureMoveSelection`. Beim Start hält es Auswahl, Zielordner und bereits geladene Pfade als Momentaufnahme fest. `IFileMoveService` verarbeitet diese Daten im Hintergrund; `FileMoveService` nutzt `File.Move(..., overwrite: false)`. Die Prüfung auf ein vorhandenes Ziel ist nur eine Vorprüfung: Auch der eigentliche Verschiebeaufruf erlaubt kein Ersetzen. Der Dienst behandelt erwartete Dateisystemfehler pro Datei und liefert bei Abbruch bereits ausgeführte sowie noch nicht ausgeführte Einträge gemeinsam zurück.
+The `MainViewModel` receives the selection from table events and checks it with the WPF-independent `SignatureMoveSelection` class. It captures the selection, destination folder and loaded paths at the start. The `IFileMoveService` runs in the background. For verified moves on Windows, `FileMoveService` calls `WindowsFileRename.Move` on the verified handle. The path-based operation uses `File.Move(..., overwrite: false)`. Both the preliminary check and the move itself prohibit overwriting. The service handles expected file system errors per file. On cancellation, it returns completed and pending entries together.
 
-`SignatureGroup.From` bildet den angezeigten Signaturstatus und den Prüfmodus auf eine gemeinsame Gruppe ab. Sowohl `FileRowViewModel.SignatureText` als auch `SignatureMoveSelection` verwenden diese Zuordnung. Nur bei gültigen Signaturen gehört der Online-/Cache-Modus zur Gruppengleichheit; andere Ergebnisse werden unabhängig vom Modus gruppiert. Die Codes sind ausdrücklich zugewiesen und hängen weder von der Reihenfolge des Core-Enums noch von einem nativen Fehlercode ab. Unbekannte Werte erhalten keine Gruppe und bieten kein Verschieben an.
+The `SignatureGroup.From` method maps the displayed signature status and check mode to a common group. Both `FileRowViewModel.SignatureText` and `SignatureMoveSelection` use this mapping. Only valid signatures distinguish online and cached modes for grouping. Other results group independently of mode. Codes are explicitly assigned and independent of Core enum order and native error codes. Unknown values have no group and cannot be moved.
 
-Nach der Rückkehr aktualisiert `FileRowViewModel.Relocate` ausschließlich den Pfad der Zeile und ihres Analyseergebnisses. Hashes und Signaturauswahl bleiben erhalten; die Pfadmenge zur Duplikaterkennung wird mitgeführt. `IFileMoveReportService` öffnet den Bericht erst nach Ende des Jobs auf dem UI-Thread. Die kleine Informationsansicht braucht kein eigenes ViewModel: `FileMoveReport` formatiert ihre unveränderlichen Ergebnisse, während Sprache und Fluent-Design auch im geöffneten Dialog umschaltbar bleiben. Die konkreten Dienste werden wie die bestehenden Abhängigkeiten in `App.OnStartup` zusammengestellt.
+On return, `FileRowViewModel.Relocate` updates the path in the row and its analysis result. It preserves hashes and signature selection and keeps the path set for duplicate detection in sync. The `IFileMoveReportService` opens the report on the UI thread after the job ends. This small information view needs no dedicated view model. The `FileMoveReport` formats immutable results, and you can still switch language and Fluent theme while the dialog is open. As with the other dependencies, `App.OnStartup` assembles the concrete services.
 
-Beide Anwendungen verwenden ein gemeinsames Vorgangsjournal aus `FileScope.Core`. Vor der ersten Verschiebung übernimmt der jeweilige Dienst die Auswahl in eine eigene Liste. Aus ihr schreibt er die Quellpfade ins Journal und arbeitet sie in derselben Reihenfolge ab. Bei der automatischen Bereinigung hält DuplicateFinder in dieser Liste auch die vorgesehenen Vergleichsdateien fest. Unmittelbar vor dem Dateisystem- oder Papierkorbaufruf schreibt sie den aktuellen Eintrag und nach der Rückkehr das Ergebnis. Jede dieser Schreiboperationen leert auch den Dateipuffer. Bei einem Schreibfehler stoppt der Stapel vor der nächsten Datei. FileScope speichert pro bearbeiteter Datei auch den Ergebniscode und den vom Verschiebedienst gemeldeten Zielpfad. Beim Wiederöffnen erscheint der Grund in der aktuellen Sprache. Bei älteren übersprungenen Einträgen zeigt der Bericht den gespeicherten Quellpfad. Eine unvollständige letzte Zeile lässt die früheren Einträge gültig.
+Both apps use a common operation journal from `FileScope.Core`. Before the first move, each service copies the selection into a private list, writes its source paths to the journal and processes them in the same order. For automatic cleanup, DuplicateFinder also captures the reference copies in that list. The service records the current entry immediately before calling the file system or Recycle Bin and records the result on return. Each write flushes the file buffer. A write error stops the batch before the next file. FileScope also saves the outcome code and the destination reported by the move service for each processed file. Reopening a report displays the reason in the current language. Older skipped entries show the saved source path. An incomplete final line leaves earlier entries valid.
 
-Jeder Auftrag hat eine eigene Datei unter `%LOCALAPPDATA%\FileScope\Operations` beziehungsweise `%LOCALAPPDATA%\DuplicateFinder\Operations`. Ein exklusiver Lese- oder Schreibzugriff schützt aktive Aufträge und bereits geöffnete Berichte vor anderen Instanzen. Suchen, Hashen und Vergleichen benötigen kein Journal.
+Each job has a separate file under `%LOCALAPPDATA%\FileScope\Operations` or `%LOCALAPPDATA%\DuplicateFinder\Operations`. Exclusive read or write access protects active jobs and open reports from other instances. Searching, hashing and comparing need no journal.
 
-### Programmheader
+### Executable headers
 
-Die NE-Erweiterung liest den festen Header und prüft die Grenzen von Segment- und Einsprungtabellen. Sie durchsucht weder Nutzdaten noch Ressourcen und übernimmt den vorhandenen Stream samt Positionswiederherstellung. `NeHeaderReader` kapselt das NE-Layout getrennt vom vorhandenen PE-/CLR-Parser. Die internen Namen `InspectPeHeader`, `PeMachine` und `PeFormat` bleiben für gespeicherte Einstellungen und Exporte bestehen. Die sichtbaren Bezeichnungen sind nun „EXE-Header / Plattform“, „Architektur“ und „Programmformat“. CSV und JSON enthalten die erkannten NE-Werte automatisch. VERSIONINFO wird getrennt durch die Windows-API ausgewertet; ein eigener Parser für Win16-Versionsressourcen ist nicht erforderlich.
+NE support reads the fixed header and checks the bounds of the segment and entry tables. It skips payloads and resources, reuses the current stream and restores its position. The `NeHeaderReader` isolates the NE layout from the PE/CLR parser. Internal names `InspectPeHeader`, `PeMachine` and `PeFormat` remain stable for settings and exports. The UI labels are “EXE header / platform”, “Architecture” and “Executable format”. CSV and JSON include recognized NE values automatically. The Windows API reads VERSIONINFO separately, so no dedicated Win16 version resource parser is needed.
 
-### Native Windows-API-Anbindung (P/Invoke)
+### Native Windows APIs (P/Invoke)
 
-Die Windows-Anbindung besteht aus C#-Deklarationen und Aufrufen nativer Systemfunktionen über P/Invoke. Die verschachtelten `Native`-Klassen bündeln die Importdeklarationen und Speicherlayouts; die Inspector-Klassen übersetzen deren Ergebnisse in die Core-Modelle. Die untersuchten EXE-/DLL-Dateien werden dabei als Daten gelesen. Geladen werden die benötigten Windows-Systembibliotheken aus `System32`.
+The Windows integration uses C# declarations and P/Invoke calls to native system functions. Nested `Native` classes group imports and memory layouts. Inspector classes convert results into Core models. EXEs and DLLs under analysis are read as data. The required Windows libraries load from `System32`.
 
-| Aufgabe | Windows-API / Systembibliothek | Zuständige Klasse |
+| Task | Windows API and system library | Responsible class |
 | --- | --- | --- |
-| Eingebettete Signaturen prüfen | `WinVerifyTrust` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
-| Katalogzuordnungen finden und prüfen | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` und `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
-| Unterzeichner, Zertifikate und Zeitstempelattribute aus dem Prüfzustand lesen | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
-| Versionsressourcen vom offenen Handle lesen und Felder abfragen | `GetFileVersionInfoByHandle`, `VerQueryValueW` in `version.dll` | `WindowsFileVersionReader` |
-| Sprachname abfragen und Versionspuffer freigeben | `VerLanguageNameW`, `LocalFree` in `kernel32.dll` | `WindowsFileVersionReader` |
-| Nativen Dateizeiger bei Versions- und Katalogprüfungen sichern und zurücksetzen | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
-| Registrierte Bezeichnung einer Dateiendung abfragen | `SHGetFileInfoW` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FilePropertiesInspector` |
-| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` im WPF-Teil von `FileScope.Shared`, für beide Apps |
+| Verify embedded signatures | `WinVerifyTrust` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
+| Locate and verify catalog membership | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` and `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
+| Read signers, certificates and timestamp attributes from verification state | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
+| Read version resources from the open handle and query fields | `GetFileVersionInfoByHandle`, `VerQueryValueW` in `version.dll` | `WindowsFileVersionReader` |
+| Query the language name and free the version buffer | `VerLanguageNameW`, `LocalFree` in `kernel32.dll` | `WindowsFileVersionReader` |
+| Save and restore the native file pointer during version and catalog checks | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
+| Look up the registered description for an extension | `SHGetFileInfoW` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FilePropertiesInspector` |
+| Show properties and select a file in Explorer | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in the WPF part of `FileScope.Shared` for both apps |
 
-Die meisten Importe verwenden `LibraryImport` mit zur Übersetzungszeit erzeugtem Marshalling-Code. `SHGetFileInfoW` verwendet bewusst `DllImport`, weil `SHFILEINFOW` die beiden Zeichenfelder direkt in der Struktur enthält und deren `ByValTStr`-Marshalling hier nicht vom Quellcodegenerator unterstützt wird. `GetFileVersionInfoByHandle` wird einmalig mit `NativeLibrary.TryLoad` / `TryGetExport` aufgelöst und als Delegate zwischengespeichert; so bleibt ein fehlender Export als Kompatibilitätsfall behandelbar.
+Most imports use `LibraryImport` with compile-time generated marshaling code. The `SHGetFileInfoW` declaration deliberately uses `DllImport` because `SHFILEINFOW` embeds two character arrays directly in the structure and the source generator does not support the required `ByValTStr` marshaling here. The app resolves `GetFileVersionInfoByHandle` once with `NativeLibrary.TryLoad` / `TryGetExport` and caches it as a delegate, allowing a missing export to be handled as a compatibility case.
 
-#### Besitz und Lebensdauer nativer Ressourcen
+#### Ownership and lifetime of native resources
 
-| Ressource | Besitz und Freigabe |
+| Resource | Ownership and cleanup |
 | --- | --- |
-| `FileStream` und sein Datei-Handle | `FileAnalysisService` öffnet und schließt den Stream. Die Strategien leihen ihn nur aus und laufen nacheinander. Der Aufrufer darf ihn während einer Prüfung weder schließen noch gleichzeitig anderweitig verwenden. |
-| `WINTRUST_FILE_INFO`, dessen UTF-16-Pfad und `WINTRUST_SIGNATURE_SETTINGS` | `WindowsAuthenticodeInspector` reserviert die Eingabeblöcke. Im `finally` räumt `DestroyStructure` den marshalierten Pfad auf; `FreeHGlobal` gibt die selbst reservierten Blöcke frei. |
-| WinTrust-Prüfzustand und daraus geliehene Zeiger | Windows besitzt die Unterzeichner- und Zertifikatsstrukturen. Nach jeder Signatur schließt `WTD_STATEACTION_CLOSE` den Prüfzustand, auch nach einer fehlgeschlagenen Prüfung. Bis dahin werden benötigte Werte in verwaltete Strings, Bytearrays und Modelle kopiert. |
-| Versionspuffer und Zeiger aus `VerQueryValueW` | Der von Windows gelieferte Puffer wird nach dem Kopieren mit `LocalFree` freigegeben, auch wenn ein fehlgeschlagener Aufruf Speicher geliefert hat. Zeiger auf einzelne Felder gehören zum Gesamtpuffer und werden nicht einzeln freigegeben. |
-| Geladene `version.dll` für den zwischengespeicherten Delegate | Eine Bibliotheksreferenz bleibt für die Prozesslebensdauer erhalten. Fehlt der Export oder scheitert die Einrichtung des Delegates, wird diese Referenz wieder freigegeben. |
-| Shell-Elementliste (PIDL) für den Explorer-Aufruf | `SHParseDisplayName` liefert den Speicher. `FileShellService` gibt ihn im `finally` mit `Marshal.FreeCoTaskMem` frei und gleicht erfolgreiche COM-Initialisierung auf demselben Thread mit `CoUninitialize` aus. |
+| `FileStream` and its file handle | The `FileAnalysisService` opens and closes the stream. Strategies borrow it and run sequentially. The caller must keep it open and avoid concurrent use during a check. |
+| `WINTRUST_FILE_INFO`, its UTF-16 path and `WINTRUST_SIGNATURE_SETTINGS` | The `WindowsAuthenticodeInspector` allocates the input blocks. Inside `finally`, `DestroyStructure` cleans up the marshaled path and `FreeHGlobal` releases the allocated blocks. |
+| WinTrust state and pointers borrowed from it | Windows owns the signer and certificate structures. After each signature, `WTD_STATEACTION_CLOSE` closes the state even if verification failed. Required values are copied into managed strings, byte arrays and models before closing. |
+| Version buffer and pointers from `VerQueryValueW` | After copying the data, `LocalFree` releases the Windows buffer, including any memory returned on failure. Field pointers belong to the buffer and require no individual cleanup. |
+| Loaded `version.dll` for the cached delegate | One library reference lives for the lifetime of the process. A missing export or failure to set up the delegate releases that reference. |
+| Shell item ID list (PIDL) for Explorer | The `SHParseDisplayName` function supplies the memory. In `finally`, `FileShellService` releases it with `Marshal.FreeCoTaskMem` and balances successful COM initialization on the same thread with `CoUninitialize`. |
 
-`WINTRUST_FILE_INFO` enthält einen rohen Handle-Wert. `GC.KeepAlive(stream)` hält deshalb den verwalteten Besitzer bis nach dem nativen Aufruf und dem Aufräumen erreichbar; gegen ein ausdrückliches, gleichzeitiges `Dispose` durch einen anderen Aufrufer schützt dies nicht. Die Lebensdauer des WinTrust-Prüfzustands und die des Datei-Handles sind getrennt. Siehe [WINTRUST_DATA: Prüfzustand schließen](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data) und [GetFileVersionInfoByHandle: Pufferfreigabe](https://learn.microsoft.com/en-us/windows/win32/menurc/getfileversioninfobyhandle).
+Since `WINTRUST_FILE_INFO` stores a raw handle value, `GC.KeepAlive(stream)` keeps the managed owner reachable until the native call and cleanup have finished. Another caller could still explicitly call `Dispose` concurrently. The WinTrust state and file handle have independent lifetimes. See [closing WINTRUST_DATA state](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data) and [freeing the GetFileVersionInfoByHandle buffer](https://learn.microsoft.com/en-us/windows/win32/menurc/getfileversioninfobyhandle).
 
-#### Datenlayout, Rückgabewerte und Abbruch
+#### Data layout, return values and cancellation
 
-Die Interop-Strukturen verwenden `LayoutKind.Sequential` und die native Standardausrichtung. `DWORD` und Windows-`BOOL` bleiben 32 Bit breit, Handles und Zeiger folgen der Prozessarchitektur. `FILETIME` wird durch zwei `DWORD`-Felder abgebildet, damit seine Ausrichtung erhalten bleibt. Die Strukturgrößen und wichtige Feldabstände werden in `CoreChecks` kontrolliert. Vor dem Kopieren von Versionsstrings werden Zeiger und Längen gegen den zurückgegebenen Puffer geprüft; bei `VerQueryValueW` zählen Stringlängen UTF-16-Zeichen, die Länge der Übersetzungstabelle dagegen Bytes. Siehe [VerQueryValueW](https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verqueryvaluew).
+Interop structures use `LayoutKind.Sequential` and default native alignment. Both `DWORD` and Windows `BOOL` remain 32 bits wide. Handles and pointers match the process architecture. Two `DWORD` fields preserve the alignment of `FILETIME`. Tests in `FileScope.Core.Tests` check structure sizes and important field offsets. Before copying version strings, the reader checks pointers and lengths against the returned buffer. For `VerQueryValueW`, string lengths count UTF-16 characters and the translation table length counts bytes. See [VerQueryValueW](https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verqueryvaluew).
 
-`WinVerifyTrust` liefert seinen Prüfstatus unmittelbar als `LONG`; ausschließlich `0` bedeutet Erfolg. Der Code verwendet dafür weder `GetLastError` noch einen allgemeinen HRESULT-Erfolgstest. Bei der Versionsabfrage und den Dateizeigerfunktionen gilt dagegen der BOOL-/LastError-Vertrag: Ein Fehlercode wird direkt nach dem fehlgeschlagenen Aufruf gesichert. Erwartete Fehler optionaler Metadaten werden als Diagnose zurückgegeben, während bereits berechnete Hashes erhalten bleiben. Siehe [WinVerifyTrust: Rückgabewert](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust).
+The `WinVerifyTrust` function returns its status directly as a `LONG`. Only `0` indicates success. The code uses neither `GetLastError` nor a general HRESULT success test here. Version and file pointer queries use the BOOL/LastError contract, capturing an error code immediately after a failed call. Expected errors in optional metadata produce diagnostics while calculated hashes remain intact. See [WinVerifyTrust return values](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust).
 
-Native Prüfaufrufe laufen synchron. Abbruchwünsche werden an den vorgesehenen Grenzen vor bzw. nach diesen Aufrufen ausgewertet; ein laufender Windows-Aufruf wird nicht gewaltsam unterbrochen. Die Freigabe eigener Speicherblöcke, das Schließen des Prüfzustands und die Wiederherstellung der Position nach Versionsabfragen liegen deshalb in `finally`-Blöcken.
+Native verification calls run synchronously. Cancellation is checked at defined boundaries before or after these calls. Windows calls already in progress run to completion. The code uses `finally` blocks to free allocated memory, close verification state and restore the position after version queries.
 
-#### Signaturmetadaten und Online-Sperrprüfung
+#### Signature metadata and online revocation checks
 
-`WINTRUST_SIGNATURE_SETTINGS` wählt die eingebetteten Signaturen einzeln aus. Die erste Prüfung ermittelt zusätzlich die Anzahl weiterer Signaturen; jede Prüfung erhält einen eigenen WinTrust-Zustand. Das Auslesen eines Zertifikats hebt einen negativen Prüfstatus nicht auf. `AuthenticodeTimestampReader` verarbeitet ausschließlich kopierte ASN.1-Metadaten; die Vertrauensentscheidung stammt weiterhin aus der Windows-Prüfung.
+The `WINTRUST_SIGNATURE_SETTINGS` structure selects each embedded signature individually. The first check also retrieves the number of additional signatures. Every check has its own WinTrust state. Reading a certificate cannot override a negative verification result. The `AuthenticodeTimestampReader` processes only copied ASN.1 metadata. Windows still makes the trust decision.
 
-Die Sperrprüfung bleibt in beiden Modi aktiv. Für `OfflineCache` setzt der Inspector zusätzlich `WTD_CACHE_ONLY_URL_RETRIEVAL` (`0x1000`). Im Online-Modus entfällt dieses Flag: Windows darf Netzwerkzugriffe ausführen und weiterhin gültige Cache-Daten verwenden. Die gesetzten Provider-Flags prüfen die Zertifikatskette ohne Stammzertifikat und schließen MD2-/MD4-Signaturen aus. Siehe [WINTRUST_DATA: Provider-Flags](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data).
+Revocation checking stays active in both modes. For `OfflineCache`, the inspector adds `WTD_CACHE_ONLY_URL_RETRIEVAL` (`0x1000`). Online mode omits this flag, allowing Windows to access the network and use still-valid cached data. The provider flags check the chain excluding its root and exclude MD2 and MD4 signatures. See [WINTRUST_DATA provider flags](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data).
 
-#### Versionsressourcen
+#### Version resources
 
-`IFilePropertiesInspector` erhält denselben `FileStream` wie die Prüfsummen- und Signaturprüfung. `WindowsFileVersionReader` kapselt `GetFileVersionInfoByHandle`, die Auswertung des zurückgegebenen Puffers und dessen Freigabe. Die Auswahl der Sprach-/Codepage-Tabelle und die MUI-Flags folgen der bisherigen .NET-Abfrage. Normale Dateien ohne Versionsressourcen bleiben ohne Metadatenfehler. Native Lesefehler erhalten eine Diagnose; sie lösen keine zweite Pfad-Abfrage aus. Auf anderen Betriebssystemen oder bei fehlendem Windows-Export bleibt `FileVersionInfo.GetVersionInfo(path)` als Kompatibilitätslösung erhalten.
+The `IFilePropertiesInspector` receives the same `FileStream` used for checksums and signatures. The `WindowsFileVersionReader` encapsulates `GetFileVersionInfoByHandle`, parsing the returned buffer and freeing it. Language and code page selection and the MUI flags follow the earlier .NET query. An ordinary file without version resources produces no metadata error. Native read errors produce a diagnostic without a second path-based query. For other operating systems or a missing Windows export, `FileVersionInfo.GetVersionInfo(path)` remains available as a compatibility fallback.
 
-Bei NE-Dateien kann Windows den nativen Dateizeiger verschieben, obwohl `FileStream.Position` unverändert bleibt. Beim Ausleihen über `SafeFileHandle` synchronisiert .NET zunächst den nativen Dateizeiger mit der verwalteten Position. Der Inspector sichert diesen synchronisierten Zustand und stellt beide Positionen nach der Versionsabfrage wieder her, auch beim Abbruch oder einem Lesefehler. Der geliehene Stream bleibt geöffnet.
+With NE files, Windows can move the native file pointer while `FileStream.Position` remains unchanged. When lending the handle via `SafeFileHandle`, .NET first synchronizes the native pointer with the managed position. The inspector saves this synchronized state and restores both positions after the version query, even after cancellation or a read error. The borrowed stream stays open.
 
-#### Dateityp und COM-Initialisierung
+#### File type and COM initialization
 
-Für die Dateitypbezeichnung kombiniert `ReadWindowsType` `SHGFI_TYPENAME` mit `SHGFI_USEFILEATTRIBUTES` und übergibt nur die Endung sowie `FILE_ATTRIBUTE_NORMAL`. Damit wird die registrierte Zuordnung abgefragt; der Aufruf benötigt weder die Quelldatei noch ein Dateisymbol. Die COM-Initialisierung gilt für den aufrufenden Thread. Sowohl `S_OK` als auch `S_FALSE` werden durch `CoUninitialize` ausgeglichen. Bei `RPC_E_CHANGED_MODE` nutzt der Code den vorhandenen COM-Kontext, ohne eine eigene erfolgreiche Initialisierung zu behaupten oder diesen fremden Kontext herunterzufahren. Siehe [SHGetFileInfoW](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetfileinfow) und [CoInitializeEx](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializeex).
+To query the type description, `ReadWindowsType` combines `SHGFI_TYPENAME` with `SHGFI_USEFILEATTRIBUTES` and passes only the extension and `FILE_ATTRIBUTE_NORMAL`. Looking up the registered association requires neither the source file nor an icon. COM initialization applies to the calling thread. Both `S_OK` and `S_FALSE` are balanced with `CoUninitialize`. For `RPC_E_CHANGED_MODE`, the code uses the existing COM context without claiming ownership or shutting it down. See [SHGetFileInfoW](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetfileinfow) and [CoInitializeEx](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializeex).
 
-#### Dateikontextmenü und Explorer
+#### File context menu and Explorer
 
-Die Dateieigenschaften werden mit `SHObjectProperties` (`SHOP_FILEPATH`) auf dem WPF-Thread und mit dem Hauptfenster als Besitzer geöffnet. Die Pfadauflösung für den Explorer läuft dagegen zusammen mit der Auswahl auf einem COM-initialisierten Hintergrundthread. Bei `SHOpenFolderAndSelectItems` bedeutet `cidl = 0`, dass die PIDL die auszuwählende Datei bezeichnet; Windows öffnet deren übergeordneten Ordner. Damit entfällt das Zusammensetzen einer Explorer-Befehlszeile. Die Importe verwenden `LibraryImport`, UTF-16-Pfade und `System32`-Suchpfade; `IntPtr` bleibt für x64 und ARM64 passend. Siehe [SHObjectProperties](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shobjectproperties), [SHParseDisplayName](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shparsedisplayname) und [SHOpenFolderAndSelectItems](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems).
+The app opens properties with `SHObjectProperties` (`SHOP_FILEPATH`) on the WPF thread, with the main window as owner. Explorer path resolution and selection run on a COM-initialized background thread. For `SHOpenFolderAndSelectItems`, `cidl = 0` makes the PIDL identify the file to select. Windows opens the parent folder. This avoids building an Explorer command line. Imports use `LibraryImport`, UTF-16 paths and `System32` search paths. The `IntPtr` type fits both x64 and ARM64. See [SHObjectProperties](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shobjectproperties), [SHParseDisplayName](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shparsedisplayname) and [SHOpenFolderAndSelectItems](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems).
 
-Die einzelnen Aufrufe haben folgende Verträge:
+The following table summarizes the contract of each call.
 
-| Aufruf | Verwendung in FileScope | Rückgabe und Lebensdauer |
+| Call | Use in FileScope | Return value and lifetime |
 | --- | --- | --- |
-| `SHObjectProperties` | Geliehener Fenster-Handle, `SHOP_FILEPATH = 0x2`, vollständiger Dateipfad und `null` für die Standard-Eigenschaftsseite. | Windows-`BOOL` mit 32 Bit: ungleich null bedeutet, dass der Eigenschaften-Befehl erfolgreich aufgerufen wurde. Der Fenster-Handle bleibt Eigentum von WPF. |
-| `SHParseDisplayName` | Löst den Pfad in eine absolute Shell-Elementliste (PIDL) auf. Bindungskontext und Attributmaske sind null bzw. `0`; es werden keine Attribute abgefragt. | `HRESULT`; bei Erfolg erhält der Aufrufer den PIDL-Speicher und muss ihn freigeben. |
-| `SHOpenFolderAndSelectItems` | Erhält die Datei-PIDL, `cidl = 0`, kein Array von Unterelementen und Flags `0` für die normale Auswahl. | `HRESULT`; die PIDL wird nur ausgeliehen und bleibt bis zum Ende des Aufrufs gültig. |
-| `CoInitializeEx` | Initialisiert COM auf dem ausführenden Hintergrundthread mit `COINIT_MULTITHREADED = 0` (MTA); der reservierte Parameter ist null. | `S_OK = 0` und `S_FALSE = 1` gelten als Erfolg. Auch `S_FALSE` muss durch einen eigenen `CoUninitialize`-Aufruf ausgeglichen werden. |
-| `CoUninitialize` | Gleicht die erfolgreiche Initialisierung im `finally` auf demselben Thread aus. | Kein Rückgabewert; wird auch nach fehlgeschlagener Pfadauflösung oder Auswahl ausgeführt, jedoch nicht nach fehlgeschlagener Initialisierung. |
-| `Marshal.FreeCoTaskMem` | Verwalteter Aufruf der COM-Speicherfreigabe für die PIDL im `finally`, vor `CoUninitialize`. | Gibt den COM-Speicher frei; `IntPtr.Zero` ist zulässig. Dies schließt weder eine Datei noch das Explorer-Fenster. |
+| `SHObjectProperties` | Borrowed window handle, `SHOP_FILEPATH = 0x2`, full file path and `null` for the default property page. | A nonzero 32-bit Windows `BOOL` means the properties command was invoked successfully. WPF retains ownership of the window handle. |
+| `SHParseDisplayName` | Resolves a path to an absolute shell item ID list (PIDL). The binding context is null and the attribute mask is `0`. No attributes are requested. | Returns an `HRESULT`. On success the caller owns the PIDL memory and must release it. |
+| `SHOpenFolderAndSelectItems` | Receives the file PIDL, `cidl = 0`, no child item array and flags `0` for normal selection. | Returns an `HRESULT`. The call borrows the PIDL, which must stay valid until it returns. |
+| `CoInitializeEx` | Initializes COM on the worker thread with `COINIT_MULTITHREADED = 0` (MTA) and a null reserved parameter. | Both `S_OK = 0` and `S_FALSE = 1` indicate success. Even `S_FALSE` needs a matching `CoUninitialize` call. |
+| `CoUninitialize` | Balances successful initialization in `finally` on the same thread. | Returns no value. Runs even if path resolution or selection failed, provided initialization succeeded. |
+| `Marshal.FreeCoTaskMem` | Managed call to free COM memory for the PIDL in `finally` before `CoUninitialize`. | Releases the memory and accepts `IntPtr.Zero`. Neither the file nor the Explorer window is closed by this call. |
 
-Der gesamte Explorer-Auftrag läuft in einem synchronen `Task.Run`-Delegaten ohne `await` im Inneren. Damit bleiben COM-Initialisierung, Pfadauflösung, Auswahl und Freigabe auf demselben Thread. Der Dienst behandelt jedes negative `HRESULT` als Fehlschlag und gibt `false` zurück. Dies gilt hier auch für `RPC_E_CHANGED_MODE`: Anders als die oben beschriebene Dateitypabfrage setzt dieser Auftrag einen erfolgreich initialisierten MTA-Kontext voraus. Nach gescheiterter Initialisierung wird kein `CoUninitialize` aufgerufen. Die Shell-Importe verwenden keinen `GetLastError`-Vertrag. Siehe [CoInitializeEx](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializeex) und [CoUninitialize](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-couninitialize).
+The entire Explorer request runs in a synchronous `Task.Run` delegate without an internal `await`. COM initialization, path resolution, selection and cleanup therefore stay on one thread. The service returns `false` for any negative `HRESULT`. This includes `RPC_E_CHANGED_MODE` because this request requires a successfully initialized MTA context, unlike the file type query described above. Failed initialization is never followed by `CoUninitialize`. The shell imports do not use the `GetLastError` contract. See [CoInitializeEx](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializeex) and [CoUninitialize](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-couninitialize).
 
-Die PIDL enthält die Shell-Identität des Elements und ist kein geöffneter Datei-Handle. Ihr Speicher stammt aus dem COM-Task-Allocator; deshalb wird er mit `Marshal.FreeCoTaskMem` freigegeben. Der gemeinsame Analyse-Handle wird für diese Benutzeraktionen nicht übernommen. Die Shell darf zusätzliche Dateizugriffe durchführen. Ein erfolgreicher Dienstaufruf bestätigt das native Ergebnis; FileScope überwacht anschließend nicht, ob oder wie lange die Auswahl im Explorer sichtbar bleibt. Siehe [PIDL-Speicherfreigabe](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-ilfree#remarks) und [Marshal.FreeCoTaskMem](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.marshal.freecotaskmem).
+A PIDL records the item's shell identity without opening a file handle. Its memory comes from the COM task allocator and is released with `Marshal.FreeCoTaskMem`. These explicit user actions do not reuse the shared analysis handle. The shell may perform additional file accesses. A successful service call confirms the native result. FileScope does not monitor whether the selection stays visible in Explorer or for how long. See [releasing PIDL memory](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-ilfree#remarks) and [Marshal.FreeCoTaskMem](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.marshal.freecotaskmem).
 
-### Splashscreen und Bildressourcen
+### Splash screen and image resources
 
-`Resources/FileScopeSplash.png` ist die unveränderte 256-Pixel-PNG-Variante aus dem vorhandenen App-Icon; dessen Vorlage ist `docs/Oranges FS-App-Symbol.png`. Die Build-Aktion `SplashScreen` bettet das Bild ein und lässt WPF den frühen Aufruf `Show(true)` vor `App.InitializeComponent()` erzeugen. Es braucht weder eine lose PNG-Datei neben der EXE noch einen eigenen Startup-Thread. Die automatische Ausblendung übernimmt WPF; Verzögerungen vor dem verwalteten Programmeinstieg kann dieser Splash noch nicht überbrücken.
+The file `Resources/FileScopeSplash.png` is the unchanged 256-pixel PNG variant from the app icon, based on `docs/Oranges FS-App-Symbol.png`. The `SplashScreen` build action embeds the image. WPF generates an early `Show(true)` call before `App.InitializeComponent()`. No separate PNG beside the executable or dedicated startup thread is needed. WPF handles the automatic fade-out. The splash cannot cover delays before managed execution begins.
 
-Icon und Splash lassen sich aus derselben Vorlage erneuern:
+Use the same source image to regenerate the icon and splash screen.
 
 ```powershell
 .\docs\build-icon.ps1 -InputPng '.\docs\Oranges FS-App-Symbol.png' -OutputIco '.\src\FileScope.App\Resources\FileScope.ico' -OutputSplash '.\src\FileScope.App\Resources\FileScopeSplash.png'
 ```
 
-### Sprachressourcen
+### Language resources
 
-Gemeinsame Beschriftungen wie **Speichern**, **Abbrechen** und die Designauswahl stehen in `src/FileScope.Shared/Resources`. Die Texte für das jeweilige Produkt liegen in `src/FileScope.App/Resources` und `src/DuplicateFinder.App/Resources`. So kann beispielsweise der gemeinsame Über-Dialog für jede App eine eigene Funktionsbeschreibung anzeigen.
+Shared labels such as **Save**, **Cancel** and theme selection live in `src/FileScope.Shared/Resources`. Product-specific text lives in `src/FileScope.App/Resources` and `src/DuplicateFinder.App/Resources`. This lets the shared About dialog display a different feature description for each app.
 
-| Datei | Sprache |
+| File | Language |
 | --- | --- |
-| `Strings.resx` | Englisch, Fallback |
-| `Strings.de.resx` | Deutsch |
-| `Strings.zh-Hans.resx` | Vereinfachtes Chinesisch |
+| `Strings.resx` | English, fallback |
+| `Strings.de.resx` | German |
+| `Strings.zh-Hans.resx` | Simplified Chinese |
 
-`LocExtension` bindet XAML-Texte an den `LocalizationService`. Status- und Fehlercodes bleiben in der Kernbibliothek sprachneutral. Vorhandene Zeilen und Filterauswahlen werden beim Umschalten aktualisiert. Technische Ausnahmebeschreibungen von Betriebssystem/.NET und originale Zertifikatsfelder bleiben unverändert. Der Start verwendet die Windows-UI-Sprache, sofern unterstützt, sonst Englisch.
+The `LocExtension` binds XAML text to `LocalizationService`. Core status and error codes are language-neutral. Existing rows and filter selections update when the language changes. Technical exception messages from the operating system or .NET and original certificate fields stay unchanged. The app starts in the Windows UI language when supported, otherwise in English.
 
-### Verwendete Entwurfsmuster
+### Design patterns in use
 
-| Entwurfsmuster | Umsetzung in FileScope | Zweck |
+| Design pattern | Implementation in FileScope | Purpose |
 | --- | --- | --- |
-| **Strategy** | `IChecksumStrategy`, `ISignatureInspector`, `IFilePropertiesInspector`, `IPeHeaderInspector` sowie `IResultExportStrategy` mit `CsvExportStrategy` und `JsonExportStrategy` | Analyse- und Exportverfahren lassen sich hinter gemeinsamen Verträgen austauschen. Die Orchestrierung muss ihre Einzelheiten nicht kennen. |
-| **Factory (einfache Fabrik)** | `IChecksumStrategyFactory` / `ChecksumStrategyFactory.Create` | Erzeugt für den gewählten Hashalgorithmus eine neue, passend konfigurierte Strategie. Der zustandsbehaftete Hash wird nicht zwischen Dateien geteilt. |
-| **Command** | `RelayCommand` und `AsyncRelayCommand` implementieren `ICommand` | Buttons, Tastenkürzel und Drag-and-drop lösen ViewModel-Aktionen aus. Ausführbarkeit und Schutz vor parallelem Mehrfachstart liegen im Command. |
-| **Observer** | `INotifyPropertyChanged`, `ObservableCollection` und Ereignisse wie `CultureChanged`, `ColumnOrderChanged` und `SignatureSelectionChanged` | Oberfläche und abhängige Komponenten reagieren auf Zustandsänderungen. Auch die Diagnoseanzeige wird aus den Zeilenereignissen aktualisiert. |
-| **Adapter** | `WindowsAuthenticodeInspector`, `FilePropertiesInspector`, `FilePickerService` und `ConfirmationService` | Übersetzen Windows-/WPF-Aufrufe und deren Ergebnisse in die von der Anwendung verwendeten Schnittstellen und Modelle. |
-| **Fassade** | `IFileAnalysisService` / `FileAnalysisService.AnalyzeAsync` | Bietet einen gemeinsamen Einstieg für Dateizugriff, Hashberechnung, Metadaten und Signaturprüfung und führt deren Ergebnisse zusammen. |
+| **Strategy** | `IChecksumStrategy`, `ISignatureInspector`, `IFilePropertiesInspector`, `IPeHeaderInspector` and `IResultExportStrategy` with `CsvExportStrategy` and `JsonExportStrategy` | Analysis and export methods can be exchanged behind common contracts. The orchestration code stays independent of their details. |
+| **Factory (simple factory)** | `IChecksumStrategyFactory` / `ChecksumStrategyFactory.Create` | Creates a fresh, configured strategy for the selected algorithm. Each file has its own hash state. |
+| **Command** | `RelayCommand` and `AsyncRelayCommand` implement `ICommand` | Buttons, shortcuts and drag and drop trigger view model actions. The command determines availability and guards against concurrent starts. |
+| **Observer** | `INotifyPropertyChanged`, `ObservableCollection` and events such as `CultureChanged`, `ColumnOrderChanged` and `SignatureSelectionChanged` | The UI and dependent components respond to state changes. Row events also update diagnostics. |
+| **Adapter** | `WindowsAuthenticodeInspector`, `FilePropertiesInspector`, `FilePickerService` and `ConfirmationService` | Translate Windows and WPF calls and results into application interfaces and models. |
+| **Facade** | `IFileAnalysisService` / `FileAnalysisService.AnalyzeAsync` | Provides one entry point for file access, hashing, metadata and signature verification and combines the results. |
 
-Ergänzend strukturieren **MVVM** als Architekturmuster und **Dependency Injection über Konstruktoren** die Anwendung. `App.OnStartup` bildet den **Composition Root**, an dem die konkreten Komponenten zusammengestellt werden; die Tests können dort eingesetzte Dienste durch Testimplementierungen ersetzen.
+The application also uses **MVVM** for its architecture and **constructor injection** for dependencies. The **composition root** at `App.OnStartup` assembles the concrete components. Tests can replace those services with test implementations.
 
-## Erweitern
+## Extending FileScope
 
 ### Code
 
-**Weiterer Hash:** `ChecksumAlgorithm` erweitern, die Factory um eine passende `IChecksumStrategy` ergänzen und eine Option/Spalte im App-Projekt hinzufügen. `StreamChecksumService` muss dabei nicht geändert werden.
+**Add a hash algorithm.** Extend `ChecksumAlgorithm`, add the corresponding `IChecksumStrategy` to the factory and add an option and column to the app project. The existing `StreamChecksumService` works unchanged.
 
-**Andere Signaturprüfung:** `ISignatureInspector` implementieren und im Composition Root austauschen oder eine zusammengesetzte Strategie einfügen. Neue, dauerhaft benötigte Resultatfelder gehören in die Core-Modelle.
+**Change signature verification.** Implement `ISignatureInspector` and replace it at the composition root or introduce a composite strategy. Add any permanent result fields to the Core models.
 
-**Weitere Sprache:** Gleichnamige Schlüssel in `Strings.<culture>.resx` ergänzen, die Sprache in `LocalizationService.Languages` aufnehmen und gegebenenfalls die Startsprachauswahl erweitern.
+**Add a language.** Supply matching keys in `Strings.<culture>.resx`, register the language in `LocalizationService.Languages` and extend startup language selection if necessary.
 
-### Überprüfung
+### Verification
 
 ```powershell
 .\Verify.ps1
@@ -658,110 +662,110 @@ Ergänzend strukturieren **MVVM** als Architekturmuster und **Dependency Injecti
 .\Verify.ps1 -Runtime win-arm64
 ```
 
-Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle fünf MSTest-Projekte. Mit `-Application FileScope` laufen die drei FileScope-Testprojekte, mit `-Application DuplicateFinder` die beiden DuplicateFinder-Testprojekte. Die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
+By default, `Verify.ps1` builds the whole solution and runs all five MSTest projects on Windows. The `-Application FileScope` option runs the FileScope core, relevant presentation and FileScope UI tests. The `-Application DuplicateFinder` option runs both core suites, the shared and DuplicateFinder presentation tests and the DuplicateFinder UI tests. Every run includes the shared PowerShell checks. ARM64 tests require Windows on ARM64. TRX reports are available under `artifacts/test-results/<Run-ID>` and as CI artifacts even when tests fail.
 
-In **Visual Studio** lassen sich dieselben C#-Tests im **Test-Explorer** einzeln
-ausführen und debuggen. Auf Windows können alle C#-Tests auch direkt gestartet
-werden:
+In **Visual Studio**, you can run and debug individual C# tests
+in **Test Explorer**. On Windows, you can also run the entire C# suite
+directly from the command line.
 
 ```powershell
 dotnet test --solution FileScope.sln -c Release
 ```
 
-**MSTest** passt durch die Integration in Visual Studio und Konsole, eingebaute
-STA-Unterstützung unter Windows und die gebündelte Werkzeugkonfiguration über
-`MSTest.Sdk` zu diesem Projekt. Die
-[Begründung und Aufgaben des eigenen WPF-Testhosts](docs/BUILD-RELEASE.md#mstest-in-visual-studio-und-konsole)
-sind in der weiterführenden Dokumentation erläutert.
+**MSTest** integrates with Visual Studio and the command line, offers native
+STA support on Windows and centralizes tool configuration through
+`MSTest.Sdk`. The build guide explains
+[why the project uses its own WPF test host](docs/BUILD-RELEASE.md#mstest-in-visual-studio-und-konsole)
+and what the host does.
 
-Die UI-Prüfungen laden echtes WPF-XAML und arbeiten mit den tatsächlichen
-ViewModels, Bindungen und einem STA-Dispatcher. Injizierte Testdienste liefern
-kontrollierte Analyseergebnisse und Dialogantworten. So werden unter anderem
-Abbruch, Sprach- und Designwechsel, Kontextmenüs, Optionsdialog und
-Spaltendarstellung geprüft. Jeder Test kann unabhängig ausgewählt werden;
-verbliebene Fenster werden auch nach einem Fehler geschlossen.
+UI tests load real WPF XAML and use the actual view models, bindings
+and an STA dispatcher. Injected test services supply controlled analysis
+results and dialog responses. These tests cover cancellation, language
+and theme changes, context menus, the Options dialog and column display.
+Each test can run independently. The host closes any remaining windows
+even after a failure.
 
-Zusätzlich prüfen statische MSTest-Tests Übersetzungsschlüssel und Platzhalter,
-Theme-Ressourcen, Spaltenzuordnung und Startbild, ohne ein WPF-Fenster zu öffnen.
-Sie laufen mit den Präsentationstests; Python wird dafür nicht mehr benötigt.
-Die [Aufteilung zwischen Build, Konsistenz- und Verhaltenstests](docs/BUILD-RELEASE.md#build-konsistenz-und-verhalten)
-beschreibt die Zuständigkeiten der einzelnen Prüfungen.
+Static MSTest checks also verify translation keys and placeholders,
+theme resources, column mappings and the splash image without opening
+a WPF window. They run with the presentation tests and no longer require Python.
+The guide to [build, consistency and behavior tests](docs/BUILD-RELEASE.md#build-konsistenz-und-verhalten)
+explains the responsibilities of each check.
 
-Seit der MSTest-Umstellung zählen die C#-Gruppen **Testfälle einschließlich
-Datenzeilen**. Ein Testfall kann mehrere Prüfbedingungen enthalten. Die früheren
-Assertion-Zahlen sind deshalb nicht direkt mit diesen Zahlen vergleichbar.
-Aktueller Ausführungsstand:
+Since the move to MSTest, the C# totals count **test cases including
+data rows**. One case may contain several assertions, so the previous
+assertion counts are not directly comparable.
+The following table summarizes the current coverage.
 
-| Gruppe | Testfälle und aktueller Ausführungsstand |
+| Group | Test cases and current coverage |
 | --- | --- |
-| PowerShell-Skripte | **137 Prüfbedingungen unter Linux bestanden**, darunter VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen. |
-| Core | **69 Fälle** für Änderungen am freigegebenen Exportziel, das Verschieben geprüfter Dateiversionen, die Unterscheidung von Verzeichnissen mit abweichender Groß- und Kleinschreibung, den Schutz geladener Quellen und zwischenzeitlich belegter Exportziele, das Vorgangsjournal, Prüfsummen, Dateisuche, Exporte, PE/NE, Metadaten und Signaturen. Die Verschiebetests beenden den Prozess unmittelbar vor oder nach dem Verschieben einer Datei. Weitere Fälle prüfen widersprüchliche Journaleinträge, eine inzwischen belegte Zieldatei und den Erhalt von NTFS-Zusatzdatenströmen beim erneuten Verschieben einer zuvor gesperrten Datei. Geprüft werden auch die Zuordnung der Hashalgorithmen bei Signaturen und Katalogen, die Katalogsuche, das Wiederherstellen des Dateizeigers, der Erhalt der Prüfsummen bei Katalogfehlern und das Aufräumen bei vorübergehenden und anhaltenden Windows-Dateisperren. |
-| Präsentation, Einstellungen und Ressourcen | **62 Fälle**, darunter die Statusordner nach einem Sprachwechsel, der verzögert formatierte Export nach einem Sprachwechsel, der Neustart nach einem ungültigen Einzelwert und Änderungen aus zwei Fenstern, die Übergabe großer Dateiauswahlen zwischen beiden Apps, die bedarfsgerechte Darstellung und Suche von Prüfsummen und Zertifikatsfingerabdrücken, Optionsvorschau, Rücknahme und Schreibfehler sowie die Filter für beide Signaturquellen und ihre Hexcodes in drei Sprachen, Katalogdetails in Suche und Export, Detailtexte beim Phasenwechsel und 15 Konsistenzprüfungen einschließlich der XAML-Textschlüssel und Button-Commands beider Anwendungen. |
-| WPF / UI / MVVM | **67 Fälle** für den Ordnerwechsel mit und ohne Leeren, das Öffnen eines Ordnerbaums mit verzögertem Verzeichniszugriff und echten SHA-256-Ergebnissen in der Tabelle, das Scrollen mit offenem Signaturhinweis, die Texteingabe während einer Suche über 50.000 Zeilen, den wieder geöffneten Verschiebebericht, die erneute Analyse einer ersetzten Datei, das Schließen bei ausstehenden Speichervorgängen, zwei gleichzeitige Explorer-Aufrufe bei offenem Fenster, den Abbruch bei langsamer Ordnererkennung, die Explorer-Mehrfachauswahl, die Kontextmenü-Einstellungen, den Export bei ausgeblendeten Quellzeilen und verknüpften Ordnern, Wiederanlaufberichte bei mehreren gleichzeitig geöffneten Instanzen, Oberfläche und Bedienabläufe, einschließlich Katalog-Badges, eigenständig ladbarer Optionsfußzeile, Abbrechen mit manuellen Spaltenbreiten, Katalogauswahl mit aktivem Einlesefilter, Leerzeichen im Tabellenfilter, der Detailanzeige während einer laufenden Analyse, des Signaturwechsels in einer gefilterten Tabellenzeile und großer Mehrfachauswahlen beim Verschieben. Ein Test mit 1.500 Dateizeilen prüft Mausrad und Scrollbalken beim Auf- und Zuklappen von Menü und Dateidetails. |
-| DuplicateFinder / Core und Windows-Integration | **124 Fälle** für beide Bereinigungsregeln, ausgetauschte Referenzkopien, gemischte Explorer-Auswahlen in beiden Reihenfolgen, die Dateierkennung vor einer manuellen Papierkorbaktion, Einstellungen nach einem Neustart, leere NTFS-Dateien mit unterschiedlichen Herkunftsdaten, verschachtelte Ordnerprioritäten, beschädigte und gesperrte Wiederherstellungsdateien, gezielte Explorer-Suchläufe, die Online-Sperrprüfung, den Fortschritt bei Bytevergleichen und Abbrüchen in Haupt- und Zusatzdatenströmen, die Kandidatenzahl über verschiedene Dateigrößen, Prüfsummenaufrufe bei bytegenau gleicher Größe, Änderungen vor dem Lesen, die Verzeichnisauflistung ohne Einzeldateizugriffe, gesperrte Größenkandidaten, die sichere manuelle Auswahl von Einzeldateien, beschädigte Hash-Auswahlen, Migration und Speicherung der Suchordner, den Erhalt der priorisierten Kopien bei hartem Prozessabbruch, die Journalpflicht vor dem Papierkorbaufruf, unbestätigte Übergaben, Größenvorauswahl beim Auflisten, überlappende Suchordner, Suchläufe mit ausschließlich einmaligen Dateigrößen, Fortschritt der Dateisuche, Hash-Vorauswahl, ausgefallene Vergleichsdateien, Bereinigung bestätigter Kopien bei unlesbaren NTFS-Zusatzdatenströmen, Katalogzuordnung, Dateisperren und Abbruch bei der letzten Prüfung vor der Übergabe an den Papierkorb. Die Windows-Tests tauschen eine Datei am ausgewählten Pfad aus und prüfen, dass die höher priorisierte Kopie auch dann geschützt bleibt, wenn ein zweiter Auftrag sie gleichzeitig verschieben will. |
-| DuplicateFinder / WPF | **92 Fälle** für beide Gruppenfilter, die Tastaturnavigation beim Entfernen des letzten Häkchens, die Bereinigungsregel samt Vorschau, die F1-Schnellübersicht, das Entprellen und Abbrechen laufender Tabellenfilter, die Warnung vor der letzten bekannten Kopie, die gezielte Aktualisierung der Ergebnistabelle nach Papierkorbaktionen, den Hintergrundaufbau der Prüfkandidaten-Übersicht, den Abbruch während der Vorbereitung, das Schließen bei gesperrter Einstellungsdatei, die Hardlink-Prüfung beim Aufklappen der Dateidetails einschließlich des erneuten Versuchs nach einem Lesefehler, den Hinweis auf beschädigte Wiederherstellungsdateien, die Explorer-Optionen, das Wiederholen einer Auswahl, die Wiederherstellung der minimierten Prüfkandidaten-Übersicht bei mehrfachem Klicken, Schließen und Scanende, die Übersicht während und nach dem Scan, das gespeicherte Schließverhalten, die Statuscodes im Debug-Build in drei Sprachen, den Fortschritt der Prüfsummen-, Signatur- und Katalogphasen, einen Abbruch zwischen Scanende und Tabellenaktualisierung, das Bearbeiten der Suchordner aus mehreren Fenstern, den Wechsel von Explorer-Startobjekten zu gespeicherten Suchordnern bei gleichzeitigen Änderungen und Lesefehlern, das Öffnen und Quittieren von Wiederanlaufberichten bei mehreren Instanzen, das Scrollen durch teilweise aufgeklappte Gruppen, die gezeichnete Pfeilrichtung beim Aufklappen von unten nach oben, die Pfeilposition bei breiten Spalten, die Ausrichtung der Dateizeilen nach Papierkorbaktionen und erneutem Scan bei aktivem Duplikatfilter, die Anordnung der Aktionen im einklappbaren Menü, das Auf- und Zuklappen gefilterter Duplikatgruppen auch außerhalb des Bildschirms, die Leertaste in Gruppenkopf und Dateizelle, Dateipfade in wiederverwendeten Tabellenzeilen, den Bericht nach teilweise ausgeführter Bereinigung, das Entfernen aller Häkchen bei aktiver Filterung, Markierungen und manuelle Auswahl von Einzeldateien, gefilterte Bereinigungspläne, Erhalt der Tabellenansicht bei Abbruch und Papierkorbfehlern, bedarfsgerechte Hashdarstellung, Dateidetails bei Format- und Sprachwechsel, Katalog-Badges und Diagnosefilter, Commands, Darstellungsoptionen, erneutes Speichern oder Abbrechen nach einem Schreibfehler, Fensterzustand, Designertexte, geteilte Dialoge, Tastaturauswahl und Kopieren sowie das Dateikontextmenü mit Papierkorbbestätigung und lange Pfadlisten im Berichtsdialog. |
+| PowerShell scripts | **137 checks passed on Linux**, including VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings. |
+| Core | **69 cases** covering changes to an approved export destination, moving verified file versions, distinguishing directories that differ only in case, protecting loaded sources and destinations claimed during export, the operation journal, checksums, file discovery, exports, PE/NE, metadata and signatures. Move tests terminate the process immediately before or after a move. Other cases cover conflicting journal entries, a newly occupied destination and preservation of NTFS alternate streams when retrying a previously locked file. Tests also verify hash algorithm mapping for signatures and catalogs, catalog lookup, file pointer restoration, preservation of checksums after catalog errors and cleanup under temporary and persistent Windows file locks. |
+| Presentation, settings and resources | **62 cases** covering status folders after language changes, deferred export formatting after a language change, restart with an invalid setting, edits from two windows, large file selections transferred between apps, on-demand display and search of checksums and certificate thumbprints, settings preview, rollback and write failures. They also check filters for both signature sources and their hexadecimal codes in three languages, catalog details in search and export, and details during phase changes. The 15 consistency checks include XAML text keys and button commands in both apps. |
+| WPF / UI / MVVM | **67 cases** covering folder changes with and without clearing, opening a directory tree with delayed access and real SHA-256 results in the grid, scrolling with a signature hint open, text entry during a search across 50,000 rows, reopening a move report, reanalyzing a replaced file, closing with pending writes, two simultaneous Explorer invocations with a window open, cancellation during slow folder detection, Explorer multi-selection, context menu settings, exporting with hidden source rows and linked directories, and recovery reports across multiple instances. UI scenarios include catalog badges, an independently loadable Options footer, cancellation with manual column widths, catalog selection with an active intake filter, spaces in the table filter, details during analysis, signature changes in filtered rows and large multi-file moves. A 1,500-row test exercises the mouse wheel and scrollbars while expanding and collapsing the menu and file details. |
+| DuplicateFinder / Core and Windows integration | **124 cases** covering both cleanup rules, replaced reference copies, mixed Explorer selections in both orders, file identification before manual recycling, settings after restart, empty NTFS files with different origin data, nested folder priorities, damaged or locked recovery files, targeted Explorer scans, online revocation, byte comparison progress, cancellation in main and alternate streams, candidate counts across file sizes, hashing only exact size matches, changes before reading, directory enumeration without opening individual files, locked size candidates, safe manual selection of single files, corrupted hash selections, search folder migration and persistence, retention of priority copies after abrupt termination, mandatory journaling before recycling, unconfirmed handoffs, size filtering during enumeration, overlapping search folders, scans with only unique sizes, discovery progress, hash preselection, failed comparison files, cleanup of confirmed copies when NTFS alternate streams cannot be read, catalog membership, file locks and cancellation at the final check before recycling. Windows tests replace a file at the selected path and check that the higher-priority copy remains protected during a concurrent attempt to move it. |
+| DuplicateFinder / WPF | **92 cases** covering both group filters, keyboard navigation when clearing the last check, cleanup rules and previews, the F1 quick guide, debouncing and canceling active table filters, the last-known-copy warning, targeted table updates after recycling, preparing the candidate overview in the background, cancellation during preparation, closing with a locked settings file, checking hard links when expanding details and retrying after read failure, damaged recovery file notices, Explorer settings and repeating a selection. Tests cover restoring the minimized candidate overview on repeated clicks, closure and scan completion, its contents during and after scans, saved closing behavior, Debug status codes in three languages, checksum, signature and catalog progress, cancellation between scan completion and table refresh, editing search folders in multiple windows, switching from Explorer startup items to saved folders during concurrent changes and read failures, and opening and dismissing recovery reports across instances. Table scenarios include scrolling through partly expanded groups, chevron direction when expanding upward, chevron position with wide columns, row alignment after recycling and rescanning with an active duplicate filter, the collapsible menu layout, expanding and collapsing filtered groups off screen, Space on headers and cells, paths in recycled rows, partial cleanup reports, clearing all checks with active filters, marking and manually selecting single files, filtered cleanup plans, preserving the view on cancellation and recycling errors, on-demand hash display, details after format and language changes, catalog badges, diagnostic filters, commands, display options, retry or cancel after a write failure, window state, designer text, shared dialogs, keyboard selection and copying, context menu recycling confirmation and long path lists in reports. |
 
-Die Suite umfasst **414 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **417**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+The suite contains **414 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **417**. Both apps also test changes to a selection after submission and actual file transfers without confirmation. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
-Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
-Beispieldateien und der Einrichtung stehen in
-[`docs/BUILD-RELEASE.md`](docs/BUILD-RELEASE.md#mstest-in-visual-studio-und-konsole),
-der genaue Ausführungsstand in [`VALIDATION.md`](VALIDATION.md).
-`tests/ScriptChecks.ps1` lässt sich weiterhin separat ohne SDK starten.
+The counts are updated when tests change. For platforms, optional sample
+files and setup, see
+[`docs/BUILD-RELEASE.md`](docs/BUILD-RELEASE.md#mstest-in-visual-studio-und-konsole).
+The detailed execution record is in [`VALIDATION.md`](VALIDATION.md).
+You can still run `tests/ScriptChecks.ps1` separately without an SDK.
 
-**Optional:** Die folgenden Tests verwenden zusätzliche eigene Beispieldateien.
-Dieselben Dateien lassen sich auch für den Visual-Studio-Test-Explorer und
-`dotnet test` hinterlegen. Die Zuordnung der Parameter und die Einrichtung
-beschreibt [Optionale Beispieldateien und gemeinsame Einstellungen](docs/BUILD-RELEASE.md#optionale-beispieldateien-und-gemeinsame-einstellungen).
-Ohne diese Angaben werden die beiden Tests ausdrücklich übersprungen;
-[die Bedeutung der Testmeldungen](docs/BUILD-RELEASE.md#übersprungene-tests-und-visual-studio-meldungen)
-ist dort ebenfalls erklärt.
+**Optional sample files.** The following tests use files you supply.
+You can configure the same files for Visual Studio Test Explorer and
+`dotnet test`. The guide covers the parameter mapping and setup under
+[optional files and shared settings](docs/BUILD-RELEASE.md#optionale-beispieldateien-und-gemeinsame-einstellungen).
+Without these parameters, both tests are explicitly skipped.
+The guide also explains [test output and skip messages](docs/BUILD-RELEASE.md#übersprungene-tests-und-visual-studio-meldungen)
+in Visual Studio.
 
-#### Signatur
+#### Signature
 
-Eine bekannte Datei mit eingebetteter Authenticode-Signatur angeben:
+Supply a known file with an embedded Authenticode signature.
 
 ```powershell
 .\Verify.ps1 -SignedFile 'C:\Pfad\zur\signierten-datei.exe'
 ```
 
-Der optionale Test liest diese Datei und prüft, dass Unterzeichnerdaten sowie der native Prüfrückgabecode ermittelt werden. Er verändert und startet sie nicht. Vertrauenswürdigkeit wird nicht pauschal angenommen, weil sie vom Rechner, den Stammzertifikaten und Sperrinformationen abhängt.
+The optional test reads this file to check that signer metadata and the native return code are available. It never changes or runs the file. The test makes no blanket trust assumption because trust depends on the machine, root certificates and revocation data.
 
-Der entsprechende Parameter in der `.runsettings`-Datei heißt ebenfalls `SignedFile`.
+The matching parameter in the `.runsettings` file is also called `SignedFile`.
 
 #### Version
 
-`Verify.ps1` vergleicht unter Windows die neue Abfrage mit `FileVersionInfo`, einschließlich Sprache, PE-/NE-Ressourcen und fehlenden Versionsdaten. Die Prüfungen verwenden absichtlich einen nicht existierenden Dateinamen, um einen unbemerkten Rückgriff auf diesen Pfad auszuschließen, und kontrollieren beide Dateipositionen sowie den nächsten Lesezugriff. Eigene Dateien können zusätzlich angegeben werden:
+On Windows, `Verify.ps1` compares the handle-based query with `FileVersionInfo`, covering language, PE/NE resources and missing version data. Tests deliberately use a nonexistent filename to detect silent path fallback. They verify both file positions and the next read. You can also supply your own files.
 
 ```powershell
 .\Verify.ps1 -VersionFile "D:\Testdateien\VBRUN300.DLL", "D:\Testdateien\DMSGEW.EXE"
 ```
 
-Der Skriptparameter `-VersionFile` entspricht `VersionFiles` in der
-`.runsettings`-Datei; dort werden die Pfade als JSON-Array hinterlegt.
+The `-VersionFile` script parameter corresponds to `VersionFiles` in the
+`.runsettings` file, where paths are stored as a JSON array.
 
-Der tatsächliche Ausführungsstand der mitgelieferten Version steht in [`VALIDATION.md`](VALIDATION.md).
+For the actual results for the supplied version, see [`VALIDATION.md`](VALIDATION.md).
 
-### Code-Stil
+### Code style
 
-Die `.editorconfig` ist nach Themen und Regel-IDs geordnet; jede Einstellung trägt einen kurzen Kommentar. [Einstellungen und Erklärungen nebeneinander](docs/EDITORCONFIG.md). Die engeren Testausnahmen stehen in `tests/.editorconfig`.
+The `.editorconfig` file groups settings by topic and rule ID, with a short comment for each setting. See [settings and explanations side by side](docs/EDITORCONFIG.md). Narrower test exceptions are in `tests/.editorconfig`.
 
-### Technische Referenzen
+### Technical references
 
-- [.NET-Supportübersicht](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)
+- [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)
 - [WPF in .NET 10](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/whats-new/net100)
-- [Fluent-Theme und ThemeMode](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/whats-new/net90)
-- [Mehrere Signaturen: WINTRUST_SIGNATURE_SETTINGS](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_signature_settings)
-- [Authenticode-Zeitstempel](https://learn.microsoft.com/en-us/windows/win32/seccrypto/time-stamping-authenticode-signatures)
+- [Fluent theme and ThemeMode](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/whats-new/net90)
+- [Multiple signatures with WINTRUST_SIGNATURE_SETTINGS](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_signature_settings)
+- [Authenticode timestamps](https://learn.microsoft.com/en-us/windows/win32/seccrypto/time-stamping-authenticode-signatures)
 - [WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust)
-- [WINTRUST_DATA und Offline-Flags](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data)
-- [WINTRUST_FILE_INFO und Dateihandle](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_file_info)
+- [WINTRUST_DATA and offline flags](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_data)
+- [WINTRUST_FILE_INFO and the file handle](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/ns-wintrust-wintrust_file_info)
 
 - [FileVersionInfo](https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.fileversioninfo?view=net-10.0)
 - [GetFileVersionInfoByHandle](https://learn.microsoft.com/en-us/windows/win32/menurc/getfileversioninfobyhandle)
 - [VerQueryValueW](https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-verqueryvaluew)
-- [PE- und COFF-Format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
-- [Windows-Dateityp: SHGetFileInfoW](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetfileinfow)
-- [VS-Code-Workspace-Tasks](https://code.visualstudio.com/docs/editing/workspaces/multi-root-workspaces)
+- [PE and COFF format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
+- [Windows file types with SHGetFileInfoW](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetfileinfow)
+- [VS Code workspace tasks](https://code.visualstudio.com/docs/editing/workspaces/multi-root-workspaces)
 
-NE-Layoutreferenzen: [Open Watcom: exeos2.h](https://github.com/open-watcom/open-watcom-v2/blob/master/bld/watcom/h/exeos2.h), [Wine: IMAGE_OS2_HEADER](https://github.com/wine-mirror/wine/blob/master/include/winnt.h).
+For the NE layout, see [Open Watcom exeos2.h](https://github.com/open-watcom/open-watcom-v2/blob/master/bld/watcom/h/exeos2.h) and [Wine IMAGE_OS2_HEADER](https://github.com/wine-mirror/wine/blob/master/include/winnt.h).
