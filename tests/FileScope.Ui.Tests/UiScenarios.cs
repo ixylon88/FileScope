@@ -1828,12 +1828,17 @@ public sealed partial class UiTests
         using var cancelled = CreateMainViewModel(new ImmediateAnalysis(), new TestPicker { Folder = root }, strings,
             CreateOptions(strings), scanner: cancelledScanner);
         cancelled.IntakePattern = @"\.bin$";
+        cancelled.BrowseCommand.Execute(new[] { Path.Combine(root, "old.bin") });
+        PumpUntil(() => cancelled.IsIdle);
+        var oldRow = cancelled.Rows.Single();
+        cancelled.ClearBeforeOpeningFolder = true;
         cancelled.AddFolderCommand.Execute(null);
         PumpUntil(() => cancelledScanner.Started.Task.IsCompleted);
         cancelled.CancelCommand.Execute(null);
         cancelledScanner.Release.TrySetResult();
         PumpUntil(() => !cancelled.IsBusy);
-        Assert.IsTrue(cancelled.Rows.Count == 0 && cancelled.CanAddFiles && !cancelled.HasIntakeFilterError && !cancelled.HasError,
+        Assert.AreSame(oldRow, cancelled.Rows.Single());
+        Assert.IsTrue(cancelled.CanAddFiles && !cancelled.HasIntakeFilterError && !cancelled.HasError,
             "cancelling a filtered scan discards late filenames and leaves the filter reusable");
     }
 

@@ -729,4 +729,7 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>In FileScope prüfen</value>
   </data>
+  <data name="ClearBeforeOpeningFolder" xml:space="preserve">
+    <value>leeren &amp; öffnen</value>
+  </data>
 </root>

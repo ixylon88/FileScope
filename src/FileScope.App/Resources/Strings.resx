@@ -729,4 +729,7 @@ Continue? Choosing “No” cancels the entire drop.</value>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>Check in FileScope</value>
   </data>
+  <data name="ClearBeforeOpeningFolder" xml:space="preserve">
+    <value>Clear &amp; open</value>
+  </data>
 </root>

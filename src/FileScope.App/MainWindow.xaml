@@ -60,12 +60,16 @@
                     <Label Content="{loc:Loc AddFiles}" VerticalAlignment="Center" Padding="0" />
                   </StackPanel>
                 </Button>
-                <Button x:Name="AddFolderButton" Command="{Binding AddFolderCommand}" Style="{StaticResource BandButton}" BorderBrush="{DynamicResource SystemFillColorAttentionBrush}" Background="{DynamicResource SystemFillColorAttentionBrush}" Foreground="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" d:BorderBrush="SkyBlue" d:Background="SkyBlue" ToolTip="{loc:Loc AddFolderTip}" >
-                  <StackPanel Orientation="Horizontal">
-                    <Label FontFamily="Segoe MDL2 Assets" Content="&#xE838;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
-                    <Label Content="{loc:Loc AddFolder}" VerticalAlignment="Center" Padding="0" />
-                  </StackPanel>
-                </Button>
+                <StackPanel>
+                  <Button x:Name="AddFolderButton" Command="{Binding AddFolderCommand}" Style="{StaticResource BandButton}" BorderBrush="{DynamicResource SystemFillColorAttentionBrush}" Background="{DynamicResource SystemFillColorAttentionBrush}" Foreground="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" d:BorderBrush="SkyBlue" d:Background="SkyBlue" ToolTip="{loc:Loc AddFolderTip}" >
+                    <StackPanel Orientation="Horizontal">
+                      <Label FontFamily="Segoe MDL2 Assets" Content="&#xE838;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />
+                      <Label Content="{loc:Loc AddFolder}" VerticalAlignment="Center" Padding="0" />
+                    </StackPanel>
+                  </Button>
+                  <CheckBox x:Name="ClearBeforeOpeningFolderBox" Content="{loc:Loc ClearBeforeOpeningFolder}"
+                            IsChecked="{Binding ClearBeforeOpeningFolder}" IsEnabled="{Binding IsIdle}" Margin="0,4,8,0" />
+                </StackPanel>
                 <Button x:Name="ExportButton" Command="{Binding ExportCommand}" Style="{StaticResource BandButton}" ToolTip="{loc:Loc ExportTip}" >
                   <StackPanel Orientation="Horizontal">
                     <Label FontFamily="Segoe MDL2 Assets" Content="&#xEDE1;" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Padding="0" />

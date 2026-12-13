@@ -18,6 +18,68 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
+    public async Task ClearAndOpenReplacesOnlyAfterPickingAndReadingTheFolder()
+    {
+        var root = Directory.CreateTempSubdirectory("FileScope-replace-");
+        try
+        {
+            var a = root.CreateSubdirectory("A").FullName;
+            var b = root.CreateSubdirectory("B").FullName;
+            var first = Path.Combine(a, "first.bin");
+            var second = Path.Combine(b, "second.bin");
+            File.WriteAllText(first, "a");
+            File.WriteAllText(second, "b");
+            File.WriteAllText(Path.Combine(b, "ignored.txt"), "ignored");
+            await WpfTestHost.RunAsync((app, strings) =>
+            {
+                var picker = new TestPicker { Folder = a, Files = [first] };
+                using var vm = CreateMainViewModel(new ImmediateAnalysis(), picker, strings, CreateOptions(strings));
+                vm.IntakePattern = @"\.bin$";
+                vm.InspectCertificates = false;
+                var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+                window.Show();
+                window.Width = window.MinWidth;
+                DrainDispatcher();
+                var box = (CheckBox)window.FindName("ClearBeforeOpeningFolderBox");
+                var button = (Button)window.FindName("AddFolderButton");
+                Assert.AreSame(button.Parent, box.Parent);
+                Assert.IsTrue(box.TranslatePoint(new(), button).Y >= button.ActualHeight);
+                Assert.IsFalse(box.IsChecked == true);
+                OpenFolder();
+                picker.Folder = b;
+                OpenFolder();
+                var original = vm.Rows.ToArray();
+                Assert.HasCount(2, original);
+
+                box.SetCurrentValue(CheckBox.IsCheckedProperty, true);
+                DrainDispatcher();
+                Assert.IsTrue(vm.ClearBeforeOpeningFolder);
+                picker.Folder = null;
+                OpenFolder();
+                Assert.IsTrue(vm.Rows.SequenceEqual(original));
+                picker.Folder = b;
+                OpenFolder();
+                Assert.AreEqual(second, vm.Rows.Single().FullPath);
+                Assert.AreEqual(@"\.bin$", vm.IntakePattern);
+                Assert.IsFalse(vm.InspectCertificates);
+                vm.BrowseCommand.Execute(null);
+                PumpUntil(() => vm.IsIdle);
+                Assert.HasCount(2, vm.Rows);
+                vm.DropFilesCommand.Execute(new[] { Path.Combine(root.FullName, "dropped.bin") });
+                PumpUntil(() => vm.IsIdle);
+                Assert.HasCount(3, vm.Rows);
+
+                void OpenFolder()
+                {
+                    vm.AddFolderCommand.Execute(null);
+                    PumpUntil(() => vm.IsIdle);
+                }
+            });
+        }
+        finally { await TestDirectory.DeleteAsync(root.FullName); }
+    }
+
+    [TestMethod]
     public async Task OpenFolderDisplaysRealChecksumsAfterASlowDirectoryRead()
     {
         var root = Directory.CreateTempSubdirectory("FileScope-open-folder-");
