@@ -530,4 +530,10 @@
   <data name="CrashEditorFailed" xml:space="preserve">
     <value>The editor could not be opened.</value>
   </data>
+  <data name="QuickGuide" xml:space="preserve">
+    <value>Quick guide</value>
+  </data>
+  <data name="HelpTitle" xml:space="preserve">
+    <value>Help</value>
+  </data>
 </root>

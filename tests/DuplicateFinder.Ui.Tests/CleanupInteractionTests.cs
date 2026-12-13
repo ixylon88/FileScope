@@ -58,6 +58,7 @@ public sealed partial class WindowTests
         WpfTestHost.PumpUntil(() => !window.IsVisible);
         var reopened = ShowResults(new ResultsViewModel(), theme, Store.Load());
         Assert.IsTrue(((RadioButton)reopened.FindName("MainStreamOnly")).IsChecked);
+        ShortcutDialogChecks.CheckF1(reopened);
 
         void CheckPreview(CleanupRule rule, int filtered, int total)
         {

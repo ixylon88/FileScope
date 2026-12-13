@@ -264,11 +264,7 @@ public sealed partial class UiTests
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
             PumpUntil(() => opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible));
             Assert.IsTrue(opened, "invoking the real shortcuts button opens an owned modal dialog and Close returns");
-            opened = false;
-            CloseNextModal();
-            ((RoutedCommand)help.Command).Execute(null, main);
-            Assert.IsTrue(opened && !app.Windows.OfType<ShortcutsDialog>().Any(window => window.IsVisible),
-                "the F1-bound routed command opens and closes the same owned help dialog");
+            ShortcutDialogChecks.CheckF1(main);
 
             var saves = store.SaveCount;
             shortcuts.Show();
