@@ -235,6 +235,12 @@ Microsoft-Referenzen:
 
 ## SDK, Runtime und Reproduzierbarkeit
 
+`Build.ps1` und `Verify.ps1` zeigen zuerst die geforderte SDK-Version, den Pfad
+zu `dotnet` und die Ausgabe von `dotnet --list-sdks`. Erst danach prüft
+`dotnet --version` die SDK-Auswahl für das Repository. Fehlt ein erwartetes SDK,
+zeigt `where.exe dotnet` unter Windows die Suchreihenfolge. Ein x86-Host
+listet beispielsweise nur x86-SDKs auf, auch bei `-Runtime win-x64`.
+
 - `global.json` legt die vollständige **SDK-Version** mit `rollForward: disable`
   fest. Maßgeblich ist die dort eingetragene Version; ein fehlendes SDK wird
   gemeldet und nicht automatisch durch eine andere Version ersetzt. Weitere SDKs

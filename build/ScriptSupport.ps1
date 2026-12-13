@@ -44,9 +44,22 @@ function Initialize-BuildEnvironment {
     param([string]$RepositoryRoot)
 
     $sdk = (Get-Content -LiteralPath (Join-Path $RepositoryRoot 'global.json') -Raw | ConvertFrom-Json).sdk.version
-    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    Write-BuildMessage "global.json requires .NET SDK $sdk"
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if (-not $dotnetCommand) {
         throw "Install .NET SDK $sdk from global.json, then open a new terminal."
     }
+    if ($dotnetCommand.CommandType -eq 'Application') {
+        Write-BuildMessage "Using $($dotnetCommand.Path)"
+    }
+
+    # A failed --version writes the SDK list to stdout, which the assignment below captures.
+    $installed = @(Invoke-DotNet -Name 'SDK discovery' -Arguments @('--list-sdks'))
+    foreach ($entry in $installed) { Write-BuildMessage "  $entry" }
+    if ($installed.Count -eq 0) {
+        Write-BuildMessage 'This dotnet host found no .NET SDKs. Check PATH and host architecture.' -Kind Warning
+    }
+
     # Unlike --info, --version fails if the SDK selected by global.json is absent.
     $version = Invoke-DotNet -Name "SDK selection (required: $sdk)" -Arguments @('--version')
     Write-BuildMessage "Selected .NET SDK: $version"
