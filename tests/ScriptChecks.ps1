@@ -16,7 +16,8 @@ function Check {
 }
 
 function Invoke-Scenario {
-    param([string]$Script, [hashtable]$Parameters, [string]$FailAt = '')
+    param([string]$Script, [hashtable]$Parameters, [string]$FailAt = '',
+        [string[]]$InstalledSdks = @('test SDK [C:\Program Files\dotnet\sdk]'))
     $scenarioState = [pscustomobject]@{
         Calls = [System.Collections.Generic.List[object]]::new()
         FailurePoint = $FailAt
@@ -49,6 +50,7 @@ function Invoke-Scenario {
             throw 'NETSDK1134: A solution build cannot specify a runtime identifier.'
         }
         $global:LASTEXITCODE = if ($name -eq $scenarioState.FailurePoint) { 23 } else { 0 }
+        if ($arguments[0] -eq '--list-sdks') { $InstalledSdks }
         if ($arguments[0] -eq '--version') { 'test SDK' }
     }
     $before = (Get-Location).Path
@@ -290,6 +292,8 @@ try {
     }
 
     $result = Invoke-Scenario 'Verify.ps1' @{ Application = 'All' }
+    Check ($result.Log.Contains('test SDK [C:\Program Files\dotnet\sdk]') -and
+        $result.Log.Contains('Selected .NET SDK: test SDK')) 'a successful run shows both the SDK list and the selected version'
     $build = @($result.Calls | Where-Object Name -eq 'build')
     $suites = @($result.Calls | Where-Object { $_.Arguments[0] -eq 'test' })
     Check ($result.Error -eq '' -and $build.Count -eq 1 -and $build[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
@@ -335,7 +339,22 @@ try {
     }
     finally { Pop-Location }
 
-    foreach ($failure in @('--version', 'build', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests')) {
+    $requiredSdk = (Get-Content -LiteralPath (Join-Path $fixture 'global.json') -Raw | ConvertFrom-Json).sdk.version
+    $otherSdks = @('8.0.100 [C:\Program Files\dotnet\sdk]', '9.0.200 [C:\Program Files\dotnet\sdk]')
+    foreach ($entryPoint in @('Build.ps1', 'Verify.ps1')) {
+        $result = Invoke-Scenario $entryPoint @{} '--version' -InstalledSdks $otherSdks
+        $selection = $result.Log.IndexOf('dotnet --version')
+        Check ($selection -gt 0 -and ($result.Calls.Name -join ',') -eq '--list-sdks,--version' -and
+            $result.Error -like '*exit 23*') "$entryPoint lists SDKs first and stops on selection failure"
+        $diagnostics = $result.Log.Substring(0, $selection)
+        Check ($diagnostics.Contains($requiredSdk) -and $diagnostics.Contains($otherSdks[0]) -and
+            $diagnostics.Contains($otherSdks[1])) "$entryPoint shows the required version and both SDK paths before selection"
+    }
+    $result = Invoke-Scenario 'Build.ps1' @{} '--version' -InstalledSdks @()
+    Check ($result.Log.Contains('[WARNING] This dotnet host found no .NET SDKs') -and
+        $result.Error -like '*exit 23*') 'an empty SDK list gives an explicit warning and preserves the selection failure'
+
+    foreach ($failure in @('--list-sdks', '--version', 'build', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests')) {
         $result = Invoke-Scenario 'Verify.ps1' @{} $failure
         Check ($result.Error -like '*exit 23*' -and $result.Calls[-1].Name -eq $failure -and -not $result.Log.Contains('[SUCCESS]')) "failure stops verification immediately: $failure"
         Check ($result.LocationRestored -and @(Get-ChildItem -LiteralPath (Split-Path $preserved -Parent)).Count -eq 1) "failure restores location and cleans temporary files: $failure"
