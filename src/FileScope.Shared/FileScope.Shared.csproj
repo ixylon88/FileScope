@@ -11,8 +11,6 @@
   
   <ItemGroup>
     <ProjectReference Include="../FileScope.Core/FileScope.Core.csproj" />
-    <ProjectReference Include="../../build/FileScope.Analyzers/FileScope.Analyzers.csproj"
-                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <InternalsVisibleTo Include="FileScope.Ui.Tests" />
     <InternalsVisibleTo Include="DuplicateFinder.Ui.Tests" />
   </ItemGroup>

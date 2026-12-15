@@ -164,16 +164,25 @@ Beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windo
 
 ### Architekturprüfungen
 
-Der Compiler lädt [FileScope.Analyzers](build/FileScope.Analyzers/SharedBoundaryAnalyzer.cs) beim Bauen beider Zielplattformen von `FileScope.Shared`. Die CI prüft vor der Veröffentlichung, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
+Während der Umstellung in [#85](https://github.com/ixylon88/FileScope/issues/85) meldet Roslyn die folgenden Regeln als **Warnungen**. Die Produktionsprojekte laden den Analyzer nur beim Kompilieren. Die CI prüft, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
 
-| Regel | Was den Build stoppt |
+| Regel | Was Roslyn meldet |
 | --- | --- |
-| `FSARCH001` | Direkte Methodenaufrufe aus den beiden Core-Bibliotheken und die Übergabe solcher Methoden als Delegates, auch an `Task.Run`. Gemeinsame Ergebnistypen bleiben nutzbar. |
-| `FSARCH004` | Direkter Zugriff auf Dateien und Ordner in `Controls`, `Dialogs` und `Presentation` über die geprüften `System.IO`-APIs. Die Aufbereitung von Pfaden und das Lesen eingebetteter Ressourcen aus vorhandenen Streams bleiben möglich. |
+| `FSARCH001` | Gemeinsamer Code ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
+| `FSARCH002` | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
+| `FSARCH003` | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. |
+| `FSARCH004` | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
+| `FSARCH005` | Eine portable Schicht verweist auf WPF-Assemblies. |
 
-Bei den neun bestehenden Verwendungen für Herkunftsdaten, Journalberichte und den Pfadvergleich im Explorer stehen lokal begrenzte Ausnahmen für [#85](https://github.com/ixylon88/FileScope/issues/85). Beim Verlagern eines Aufrufs in die Anwendung entfällt die zugehörige Ausnahme.
+Das Diagramm zeigt den aktuellen Stand. Im Zielbild verwenden UI, Präsentation und Core gemeinsame Datenstrukturen aus `FileScope.Contracts`. Die Apps koordinieren die Arbeit. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für die geplanten Bibliotheken `FileScope.Contracts`, `FileScope.UI` und `FileScope.Presentation` lassen sich bereits mit kleinen C#-Beispielen testen.
 
-[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln an kleinen C#-Beispielen und verfolgt die in den Produktionsprojekten deklarierten Verweise über Zwischenschritte hinweg. Der Test berücksichtigt auch bedingte Verweise, prüft die Core-Projekte auf WPF-Abhängigkeiten und meldet bei unerlaubten Verbindungen den Projektpfad.
+**Eine Regel verschärfen.** Sobald beide Zielplattformen und beide Apps die Regel erfüllen, entferne ihre ID aus `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Künftige Verstöße gegen diese Regel stoppen den Build. Für einen einmaligen strengen Prüflauf ohne Änderung der Projektdateien verwende
+
+```powershell
+dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
+```
+
+Dieser Prüflauf schlägt erwartungsgemäß fehl, solange `FileScope.Shared` noch auf `FileScope.Core` verweist und selbst Herkunftsdaten liest, Journale bearbeitet oder den Pfadvergleich im Explorer anfordert. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln und ihre Schweregrade. Fehlgeschlagene Tests, zyklische Projektverweise und die bisherige Behandlung anderer Warnungen bleiben von der Umstellung unberührt.
 
 ### Gemeinsame Dienste
 
@@ -407,7 +416,7 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 | Testprojekt | Testfälle |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 18 |
+| `FileScope.Architecture.Tests` | 49 |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
@@ -418,7 +427,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **443 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **446**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **474 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **477**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace FileScope.Analyzers;
 
-/// <summary>Checks the operations of FileScope.Shared, including method groups passed to delegates.</summary>
+/// <summary>Checks shared UI and presentation code, including method groups passed to delegates.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp, LanguageNames.VisualBasic)]
 public sealed class SharedBoundaryAnalyzer : DiagnosticAnalyzer
 {
@@ -25,8 +25,14 @@ public sealed class SharedBoundaryAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterOperationAction(Check, OperationKind.Invocation, OperationKind.MethodReference,
-            OperationKind.ObjectCreation, OperationKind.PropertyReference);
+        context.RegisterCompilationStartAction(start =>
+        {
+            if (start.Compilation.AssemblyName is "FileScope.Shared" or "FileScope.UI" or "FileScope.Presentation")
+            {
+                start.RegisterOperationAction(Check, OperationKind.Invocation, OperationKind.MethodReference,
+                    OperationKind.ObjectCreation, OperationKind.PropertyReference);
+            }
+        });
     }
 
     private static void Check(OperationAnalysisContext context)
@@ -60,7 +66,7 @@ public sealed class SharedBoundaryAnalyzer : DiagnosticAnalyzer
         for (var current = scope; !current.IsGlobalNamespace; current = current.ContainingNamespace)
         {
             if (current.ToDisplayString() is "FileScope.Shared.Controls" or "FileScope.Shared.Dialogs"
-                or "FileScope.Shared.Presentation")
+                or "FileScope.Shared.Presentation" or "FileScope.UI" or "FileScope.Presentation")
             {
                 return true;
             }

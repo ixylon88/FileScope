@@ -164,16 +164,25 @@ Both core libraries target `net10.0` and both WPF apps target `net10.0-windows`.
 
 ### Architecture checks
 
-The compiler loads [FileScope.Analyzers](build/FileScope.Analyzers/SharedBoundaryAnalyzer.cs) when building both targets of `FileScope.Shared`. Before publishing, CI checks that the app packages contain neither the analyzer nor Roslyn DLLs.
+During the migration in [#85](https://github.com/ixylon88/FileScope/issues/85), Roslyn reports the following rules as **warnings**. Production projects load the analyzer only at compile time. CI checks that the app packages contain neither the analyzer nor Roslyn DLLs.
 
-| Rule | What stops the build |
+| Rule | What Roslyn reports |
 | --- | --- |
-| `FSARCH001` | Direct calls to methods in either Core library and references to those methods as delegates, including those passed to `Task.Run`. Shared result types remain usable. |
-| `FSARCH004` | Direct file and directory access in `Controls`, `Dialogs` and `Presentation` through the checked `System.IO` APIs. Formatting paths and reading embedded resources from existing streams remain supported. |
+| `FSARCH001` | Shared code calls Core methods or passes them as delegates, for example to `Task.Run`. |
+| `FSARCH002` | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
+| `FSARCH003` | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. |
+| `FSARCH004` | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
+| `FSARCH005` | A portable layer references WPF assemblies. |
 
-The nine existing uses for file origins, journal reports and Explorer path comparison have local exceptions tracked in [#85](https://github.com/ixylon88/FileScope/issues/85). Remove each exception when moving its call into the application.
+The diagram shows the current layout. In the proposed design, UI, presentation and Core share data structures from `FileScope.Contracts`. The apps coordinate the work. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for the planned `FileScope.Contracts`, `FileScope.UI` and `FileScope.Presentation` libraries.
 
-[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) exercises the rules on small C# examples and follows the references declared in production projects through intermediate projects. It includes conditional references, checks the Core projects for WPF dependencies and reports the project path for an unexpected dependency.
+**Enforce one rule.** Once both targets and both apps comply, remove its ID from `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Future violations of that rule stop the build. To check all rules strictly once without editing project files, run
+
+```powershell
+dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
+```
+
+This check is expected to fail while `FileScope.Shared` still references `FileScope.Core` and reads file origins, handles journals or requests Explorer path comparisons. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity levels. The migration leaves test failures, circular project references and the existing treatment of other warnings unchanged.
 
 ### Shared services
 
@@ -407,7 +416,7 @@ The table lists the number of test cases in each project.
 
 | Test project | Test cases |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 18 |
+| `FileScope.Architecture.Tests` | 49 |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
@@ -418,7 +427,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **443 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **446**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **474 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **477**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

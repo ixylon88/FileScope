@@ -126,10 +126,16 @@ Die Prüfungen ergänzen sich und laufen lokal sowie in der CI über `Verify.ps1
 | Prüfung | Aufgabe |
 | --- | --- |
 | .NET-Build | C# und XAML kompilieren, Projektverweise und Ressourcen verarbeiten. |
-| [Architekturprüfungen](../LIESMICH.md#architekturprüfungen) | Der Compiler prüft beim Build beide Zielplattformen von `FileScope.Shared` mit Roslyn. Die portablen Architekturtests prüfen die Regeln an C#-Beispielen sowie die Abhängigkeiten in den eingebetteten Produktionsprojektdateien. |
+| [Architekturprüfungen](../LIESMICH.md#architekturprüfungen) | Der Compiler prüft jedes Produktionsprojekt mit Roslyn. Die portablen Architekturtests prüfen die Regeln und ihre Schweregrade an C#-Beispielen sowie die Projektverweise auf fehlende Ziele und Zyklen. |
 | Statische MSTest-Prüfungen | Übersetzungsschlüssel und Formatplatzhalter, XAML-Ressourcenverweise, Theme-Paletten, Spaltenkatalog, Darstellungsgrundregeln und das eingebettete Startbild auf Konsistenz prüfen. |
 | MSTest-Verhaltenstests | Den C#-Code ausführen und Ergebnisse prüfen, einschließlich echter WPF-Fenster, Bindungen, Benutzeraktionen und nativer Windows-Aufrufe. |
 | PowerShell-Skripttests | VS-Code-Aufgaben und die Build-/Test-/Publish-Aufrufe einschließlich Fehlerbehandlung prüfen. |
+
+Die Liste `ArchitectureWarnings` in [src/Directory.Build.props](../src/Directory.Build.props) nennt die vorübergehend als Warnung behandelten Regeln aus [#85](https://github.com/ixylon88/FileScope/issues/85). Sie ergänzt `WarningsNotAsErrors`. Die globale Einstellung `TreatWarningsAsErrors` bleibt aktiv. Der reguläre Build meldet alle Fundstellen. WPF erzeugt beim Kompilieren ein temporäres Hilfsprojekt, dessen zusätzlicher Analysedurchlauf für diese Regeln entfällt.
+
+1. Bearbeite eine Regel in beiden Apps und prüfe alle betroffenen Zielplattformen mit einem vollständigen Build.
+2. Entferne die bereinigte ID aus `ArchitectureWarnings` und führe `.\Verify.ps1` aus. Halte die Änderung der Regelstufe und die zugehörige Bereinigung im selben PR fest.
+3. Für eine strenge Bestandsaufnahme ohne dauerhafte Änderung nutze `dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=`. Der leere Wert gilt nur für diesen Aufruf. Solange Fundstellen bestehen, endet er mit einem Fehler.
 
 Die Ressourcenprüfungen liegen als `ResourceConsistencyTests` im bestehenden
 Präsentations-Testprojekt und erscheinen damit auch im Visual-Studio-Test-Explorer

@@ -77,7 +77,43 @@ public sealed class SharedBoundaryTests
         Assert.AreEqual("FSARCH001", diagnostic.Id);
     }
 
-    private static async Task<Diagnostic[]> Analyze(string body, string area = "Controls")
+    [TestMethod]
+    [DataRow("FileScope.App")]
+    [DataRow("DuplicateFinder.App")]
+    [DataRow("DuplicateFinder.Core")]
+    public async Task SharedRulesDoNotBlockApplicationAndScannerWork(string assembly)
+    {
+        Assert.IsEmpty(await Analyze("File.Exists(path); Reader.Read();", assembly: assembly));
+    }
+
+    [TestMethod]
+    [DataRow("FileScope.UI")]
+    [DataRow("FileScope.Presentation")]
+    public async Task SharedRulesSurviveThePlannedSplit(string assembly)
+    {
+        var results = await Analyze("File.Exists(path); Reader.Read();", assembly: assembly);
+        string[] expected = ["FSARCH001", "FSARCH004"];
+        CollectionAssert.AreEquivalent(expected, results.Select(diagnostic => diagnostic.Id).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("FSARCH001;FSARCH004", DiagnosticSeverity.Warning, DiagnosticSeverity.Warning)]
+    [DataRow("FSARCH001", DiagnosticSeverity.Warning, DiagnosticSeverity.Error)]
+    [DataRow("FSARCH004", DiagnosticSeverity.Error, DiagnosticSeverity.Warning)]
+    [DataRow("", DiagnosticSeverity.Error, DiagnosticSeverity.Error)]
+    public async Task PromotingARuleKeepsTheOtherDiagnosticVisible(string warnings, DiagnosticSeverity core, DiagnosticSeverity file)
+    {
+        // Parse the compiler switches emitted for TreatWarningsAsErrors and WarningsNotAsErrors.
+        var args = new List<string> { "-target:library", "-warnaserror+" };
+        if (warnings.Length != 0) args.Add("-warnaserror-:" + warnings);
+        var options = CSharpCommandLineParser.Default.Parse(args, AppContext.BaseDirectory, null).CompilationOptions;
+        var results = await Analyze("Reader.Read(); File.Exists(path);", options: options);
+        Assert.AreEqual(core, results.Single(diagnostic => diagnostic.Id == "FSARCH001").Severity);
+        Assert.AreEqual(file, results.Single(diagnostic => diagnostic.Id == "FSARCH004").Severity);
+    }
+
+    private static async Task<Diagnostic[]> Analyze(string body, string area = "Controls",
+        string assembly = "FileScope.Shared", CSharpCompilationOptions? options = null)
     {
         var source = CSharpSyntaxTree.ParseText($$"""
             using System;
@@ -85,7 +121,7 @@ public sealed class SharedBoundaryTests
             using System.Threading.Tasks;
             using FileScope.Core;
             using Reader = FileScope.Core.Origin;
-            namespace FileScope.Shared.{{area}};
+            namespace {{assembly}}.{{area}};
             static class Origin { public static void Read() { } }
             class Example
             {
@@ -95,7 +131,7 @@ public sealed class SharedBoundaryTests
                 }
             }
             """);
-        var compilation = CSharpCompilation.Create("FileScope.Shared", [source], [Runtime, Core], Library);
+        var compilation = CSharpCompilation.Create(assembly, [source], [Runtime, Core], options ?? Library);
         var errors = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
         var analysis = compilation.WithAnalyzers([new SharedBoundaryAnalyzer()]);
