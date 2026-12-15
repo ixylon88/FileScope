@@ -140,7 +140,7 @@ Ein Editor oder Virenscanner kann das Lesen erlauben und das Verschieben blockie
 
 ## Architektur
 
-Die Projektmappe enthält **fünf Produktionsprojekte und fünf MSTest-Projekte**. Beide Anwendungen basieren auf WPF und .NET 10. Jeder Pfeil steht für einen direkten Projektverweis. Zum Beispiel nutzt `DuplicateFinder.Core` die Dienste für Prüfsummen und Signaturen aus `FileScope.Core`.
+Die Projektmappe enthält **fünf Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Verweise zwischen den Produktionsprojekten. Zum Beispiel nutzt `DuplicateFinder.Core` die Dienste für Prüfsummen und Signaturen aus `FileScope.Core`.
 
 ```mermaid
 flowchart TD
@@ -161,6 +161,28 @@ flowchart TD
 | `DuplicateFinder.Core` | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
 Beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windows`. `FileScope.Shared` wird für beide Ziele gebaut. Die portable Ausgabe enthält Filter und Formatierung, die Windows-Ausgabe zusätzlich WPF-Steuerelemente und Dialoge. Die Prüfsummenberechnung funktioniert auch außerhalb von Windows. Die native Authenticode-Prüfung meldet dort `UnsupportedPlatform`.
+
+### Architekturprüfungen
+
+Während der Umstellung in [#85](https://github.com/ixylon88/FileScope/issues/85) meldet Roslyn die folgenden Regeln als **Warnungen**. Die Produktionsprojekte laden den Analyzer nur beim Kompilieren. Die CI prüft, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
+
+| Regel | Was Roslyn meldet |
+| --- | --- |
+| `FSARCH001` | Gemeinsamer Code ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
+| `FSARCH002` | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
+| `FSARCH003` | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. |
+| `FSARCH004` | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
+| `FSARCH005` | Eine portable Schicht verweist auf WPF-Assemblies. |
+
+Das Diagramm zeigt den aktuellen Stand. Im Zielbild verwenden UI, Präsentation und Core gemeinsame Datenstrukturen aus `FileScope.Contracts`. Die Apps koordinieren die Arbeit. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für die geplanten Bibliotheken `FileScope.Contracts`, `FileScope.UI` und `FileScope.Presentation` lassen sich bereits mit kleinen C#-Beispielen testen.
+
+**Eine Regel verschärfen.** Sobald beide Zielplattformen und beide Apps die Regel erfüllen, entferne ihre ID aus `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Künftige Verstöße gegen diese Regel stoppen den Build. Für einen einmaligen strengen Prüflauf ohne Änderung der Projektdateien verwende
+
+```powershell
+dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
+```
+
+Dieser Prüflauf schlägt erwartungsgemäß fehl, solange `FileScope.Shared` noch auf `FileScope.Core` verweist und selbst Herkunftsdaten liest, Journale bearbeitet oder den Pfadvergleich im Explorer anfordert. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln und ihre Schweregrade. Fehlgeschlagene Tests, zyklische Projektverweise und die bisherige Behandlung anderer Warnungen bleiben von der Umstellung unberührt.
 
 ### Gemeinsame Dienste
 
@@ -358,7 +380,7 @@ Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt
 .\Verify.ps1 -Runtime win-arm64
 ```
 
-Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle fünf MSTest-Projekte. Mit `-Application FileScope` laufen die FileScope-Core-Tests, die zugehörigen Präsentationstests und die FileScope-UI-Tests. Mit `-Application DuplicateFinder` laufen beide Core-Testsuiten, die gemeinsamen und DuplicateFinder-spezifischen Präsentationstests sowie die DuplicateFinder-UI-Tests. Die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
+Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle sechs MSTest-Projekte. Mit `-Application FileScope` laufen die FileScope-Core-Tests, die zugehörigen Präsentationstests und die FileScope-UI-Tests. Mit `-Application DuplicateFinder` laufen beide Core-Testsuiten, die gemeinsamen und DuplicateFinder-spezifischen Präsentationstests sowie die DuplicateFinder-UI-Tests. Die Architekturtests und die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
 
 In **Visual Studio** lassen sich dieselben C#-Tests im **Test-Explorer** einzeln
 ausführen und debuggen. Auf Windows können alle C#-Tests auch direkt gestartet
@@ -394,6 +416,7 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 | Testprojekt | Testfälle |
 | --- | ---: |
+| `FileScope.Architecture.Tests` | 49 |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
@@ -402,9 +425,9 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
-**PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
+**PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **425 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **428**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **474 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **477**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

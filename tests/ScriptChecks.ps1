@@ -169,6 +169,7 @@ try {
     [void](New-Item -ItemType Directory -Path (Join-Path $fixture 'src/FileScope.App') -Force)
     foreach ($path in @('Build.ps1', 'Verify.ps1', 'global.json', 'build/ScriptSupport.ps1',
         'build/colored_console.ps1', 'src/FileScope.App/FileScope.App.csproj', 'tests/FileScope.runsettings',
+        'tests/FileScope.Architecture.Tests/FileScope.Architecture.Tests.csproj',
         'tests/FileScope.Core.Tests/FileScope.Core.Tests.csproj',
         'tests/FileScope.Presentation.Tests/FileScope.Presentation.Tests.csproj',
         'tests/FileScope.Ui.Tests/FileScope.Ui.Tests.csproj',
@@ -279,8 +280,8 @@ try {
             (Has-Option $commands[1] '--project' $project) -and $commands[1].Arguments -contains '--no-build' -and
             @($commands | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Platform=Arm64' }).Count -eq 0) "$product builds and runs the same project and platform"
 
-        $expectedTests = if ($product -eq 'FileScope') { @('FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests') }
-            else { @('FileScope.Core.Tests', 'DuplicateFinder.Tests', 'FileScope.Presentation.Tests', 'DuplicateFinder.Ui.Tests') }
+        $expectedTests = if ($product -eq 'FileScope') { @('FileScope.Architecture.Tests', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests') }
+            else { @('FileScope.Architecture.Tests', 'FileScope.Core.Tests', 'DuplicateFinder.Tests', 'FileScope.Presentation.Tests', 'DuplicateFinder.Ui.Tests') }
         $result = Invoke-Scenario 'Verify.ps1' @{ Application = $product.ToLowerInvariant() }
         $build = @($result.Calls | Where-Object Name -eq 'build')
         $suites = @($result.Calls | Where-Object { $_.Arguments[0] -eq 'test' })
@@ -308,11 +309,11 @@ try {
 
     foreach ($runtime in @('win-x64', 'win-arm64')) {
         $result = Invoke-Scenario 'Verify.ps1' @{ Runtime = $runtime; Configuration = 'Debug' }
-        $work = @($result.Calls | Where-Object { $_.Name -in @('build', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests') })
+        $work = @($result.Calls | Where-Object { $_.Name -in @('build', 'FileScope.Architecture.Tests', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests') })
         $platform = if ($runtime -eq 'win-arm64') { 'Arm64' } else { 'x64' }
-        Check ($result.Error -eq '' -and $work.Count -eq 6 -and
+        Check ($result.Error -eq '' -and $work.Count -eq 7 -and
             @($work | Where-Object { -not (Has-Option $_ '--configuration' 'Debug') -or
-                $_.Arguments -notcontains "-p:Platform=$platform" }).Count -eq 0) "build and all five test processes use the same architecture/configuration: $runtime"
+                $_.Arguments -notcontains "-p:Platform=$platform" }).Count -eq 0) "build and all six test processes use the same architecture/configuration: $runtime"
         $build = $work | Where-Object Name -eq 'build'
         $testProjects = @($work | Where-Object Name -ne 'build')
         Check ($build.Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and $build.Arguments -notcontains '--runtime' -and
@@ -332,8 +333,8 @@ try {
     $build = @($result.Calls | Where-Object Name -eq 'build')
     $suites = @($result.Calls | Where-Object { $_.Arguments[0] -eq 'test' })
     Check ($result.Error -eq '' -and $build.Count -eq 1 -and $build[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
-        $build[0].Arguments -contains '-p:Platform=Any CPU' -and $suites.Count -eq 5 -and
-        @($suites | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Platform=AnyCPU' }).Count -eq 0) 'host verification builds the Any CPU solution and runs all five projects without a RID'
+        $build[0].Arguments -contains '-p:Platform=Any CPU' -and $suites.Count -eq 6 -and
+        @($suites | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Platform=AnyCPU' }).Count -eq 0) 'host verification builds the Any CPU solution and runs all six projects without a RID'
     Check ($result.Calls.Name -notcontains 'restore' -and @($result.Calls | Where-Object {
         $_.Arguments -contains '--no-restore'
     }).Count -eq 0) 'direct verification keeps implicit restore by default'
@@ -342,13 +343,13 @@ try {
     $restores = @($result.Calls | Where-Object Name -eq 'restore')
     $work = @($result.Calls | Where-Object { $_.Arguments[0] -in @('build', 'test') })
     Check ($result.Error -eq '' -and $restores.Count -eq 1 -and $restores[0].Arguments[1] -eq (Join-Path $fixture 'FileScope.sln') -and
-        $restores[0].Arguments -contains '-p:Platform=Any CPU' -and $work.Count -eq 6 -and
+        $restores[0].Arguments -contains '-p:Platform=Any CPU' -and $work.Count -eq 7 -and
         @($work | Where-Object { $_.Arguments -notcontains '--no-restore' }).Count -eq 0) 'host verification reuses one solution restore for the build and all tests'
 
     $result = Invoke-Scenario 'Verify.ps1' @{ Application = 'FileScope'; Restore = $true; Configuration = 'Debug' }
     $restores = @($result.Calls | Where-Object Name -eq 'restore')
     $targets = @($restores | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Arguments[1]) })
-    Check ($result.Error -eq '' -and ($targets -join ',') -eq 'FileScope.App,FileScope.Core.Tests,FileScope.Presentation.Tests,FileScope.Ui.Tests' -and
+    Check ($result.Error -eq '' -and ($targets -join ',') -eq 'FileScope.App,FileScope.Architecture.Tests,FileScope.Core.Tests,FileScope.Presentation.Tests,FileScope.Ui.Tests' -and
         @($restores | Where-Object { $_.Arguments -contains '--runtime' -or $_.Arguments -notcontains '-p:Configuration=Debug' }).Count -eq 0) 'app verification restores the app and its selected host tests'
 
     $result = Invoke-Scenario 'Verify.ps1' @{ Restore = $true; SkipBuild = $true; Runtime = 'win-x64' } 'restore'
@@ -357,7 +358,7 @@ try {
         -not $result.Log.Contains('[SUCCESS]')) 'a failed test project restore prevents the test run'
 
     $result = Invoke-Scenario 'Verify.ps1' @{ SkipBuild = $true; SkipUi = $true }
-    Check ($result.Error -eq '' -and @($result.Calls | Where-Object { $_.Name -in @('FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'DuplicateFinder.Tests') }).Count -eq 3 -and
+    Check ($result.Error -eq '' -and @($result.Calls | Where-Object { $_.Name -in @('FileScope.Architecture.Tests', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'DuplicateFinder.Tests') }).Count -eq 4 -and
         @($result.Calls | Where-Object { $_.Name -in @('build', 'FileScope.Ui.Tests', 'DuplicateFinder.Ui.Tests') }).Count -eq 0) 'skip switches keep the requested non-UI tests'
     Check (-not $result.Log.Contains([string][char]27) -and $result.Log.Contains('[SUCCESS]')) 'plain console output retains readable phase/result labels'
 
@@ -410,7 +411,7 @@ try {
     Check ($result.Log.Contains('[WARNING] This dotnet host found no .NET SDKs') -and
         $result.Error -like '*exit 23*') 'an empty SDK list gives an explicit warning and preserves the selection failure'
 
-    foreach ($failure in @('--list-sdks', '--version', 'build', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests')) {
+    foreach ($failure in @('--list-sdks', '--version', 'build', 'FileScope.Architecture.Tests', 'FileScope.Core.Tests', 'FileScope.Presentation.Tests', 'FileScope.Ui.Tests', 'DuplicateFinder.Tests', 'DuplicateFinder.Ui.Tests')) {
         $result = Invoke-Scenario 'Verify.ps1' @{} $failure
         Check ($result.Error -like '*exit 23*' -and $result.Calls[-1].Name -eq $failure -and -not $result.Log.Contains('[SUCCESS]')) "failure stops verification immediately: $failure"
         Check ($result.LocationRestored -and @(Get-ChildItem -LiteralPath (Split-Path $preserved -Parent)).Count -eq 1) "failure restores location and cleans temporary files: $failure"
