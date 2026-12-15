@@ -164,15 +164,15 @@ Beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windo
 
 ### Architekturprüfungen
 
-Während der Umstellung in [#85](https://github.com/ixylon88/FileScope/issues/85) meldet Roslyn die folgenden Regeln als **Warnungen**. Die Produktionsprojekte laden den Analyzer nur beim Kompilieren. Die CI prüft, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
+Wir machen die Architekturregeln aus [#85](https://github.com/ixylon88/FileScope/issues/85) schrittweise verbindlich. Ein Verstoß löst zunächst eine Warnung aus. Sobald die Regel verbindlich ist, stoppt er den Build. Die Produktionsprojekte laden den Roslyn-Analyzer nur beim Kompilieren. Die CI prüft, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
 
-| Regel | Was Roslyn meldet |
-| --- | --- |
-| `FSARCH001` | Gemeinsamer Code ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
-| `FSARCH002` | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
-| `FSARCH003` | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. |
-| `FSARCH004` | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
-| `FSARCH005` | Eine portable Schicht verweist auf WPF-Assemblies. |
+| Regel | Schweregrad | Was Roslyn meldet |
+| --- | --- | --- |
+| `FSARCH001` | Warnung | Gemeinsamer Code ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
+| `FSARCH002` | Warnung | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
+| `FSARCH003` | Warnung | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. |
+| `FSARCH004` | **Fehler** | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
+| `FSARCH005` | **Fehler** | Eine portable Schicht verweist auf `PresentationCore`, `PresentationFramework` oder `System.Xaml`. |
 
 Das Diagramm zeigt den aktuellen Stand. Im Zielbild verwenden UI, Präsentation und Core gemeinsame Datenstrukturen aus `FileScope.Contracts`. Die Apps koordinieren die Arbeit. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für die geplanten Bibliotheken `FileScope.Contracts`, `FileScope.UI` und `FileScope.Presentation` lassen sich bereits mit kleinen C#-Beispielen testen.
 

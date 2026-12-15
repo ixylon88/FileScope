@@ -40,15 +40,19 @@ public sealed class ProjectBoundaryTests
     }
 
     [TestMethod]
-    public void MigrationOnlyDowngradesKnownArchitectureRules()
+    public void OnlyPendingArchitectureRulesMayRemainWarnings()
     {
         var rules = new SharedBoundaryAnalyzer().SupportedDiagnostics.AddRange(new LayerAnalyzer().SupportedDiagnostics);
         var ids = rules.Select(rule => rule.Id).ToArray();
         CollectionAssert.AllItemsAreUnique(ids);
         Assert.IsTrue(rules.All(rule => rule.IsEnabledByDefault && rule.DefaultSeverity == DiagnosticSeverity.Warning));
-        var warnings = Production.Descendants("ArchitectureWarnings").Single().Value.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        Assert.AreEqual("true", ReadXml("Repository.props").Descendants("TreatWarningsAsErrors").Single().Value);
+        var warnings = Production.Descendants("ArchitectureWarnings").Single().Value
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         CollectionAssert.AllItemsAreUnique(warnings);
         CollectionAssert.IsSubsetOf(warnings, ids);
+        Assert.DoesNotContain("FSARCH004", warnings);
+        Assert.DoesNotContain("FSARCH005", warnings);
         Assert.AreEqual("$(WarningsNotAsErrors);$(ArchitectureWarnings)", Production.Descendants("WarningsNotAsErrors").Single().Value);
         Assert.IsFalse(Production.Descendants("NoWarn").Any());
         Assert.IsFalse(Production.Descendants("TreatWarningsAsErrors").Any());
