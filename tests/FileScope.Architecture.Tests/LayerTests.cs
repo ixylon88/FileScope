@@ -9,7 +9,8 @@ namespace FileScope.Architecture.Tests;
 public sealed class LayerTests
 {
     private static readonly MetadataReference Runtime = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
-    private static readonly CSharpCompilationOptions Library = new(OutputKind.DynamicallyLinkedLibrary);
+    private static readonly CSharpCompilationOptions Library = new(OutputKind.DynamicallyLinkedLibrary,
+        generalDiagnosticOption: ReportDiagnostic.Error);
 
     [TestMethod]
     [DataRow("FileScope.UI", "FileScope.Core")]
@@ -18,15 +19,20 @@ public sealed class LayerTests
     [DataRow("FileScope.UI", "FileScope.Presentation")]
     [DataRow("FileScope.Presentation", "FileScope.UI")]
     [DataRow("FileScope.Presentation", "DuplicateFinder.Core")]
+    [DataRow("FileScope.UI", "DuplicateFinder.Core")]
     [DataRow("DuplicateFinder.Core", "FileScope.UI")]
+    [DataRow("DuplicateFinder.Core", "FileScope.Presentation")]
+    [DataRow("FileScope.Core", "FileScope.UI")]
     [DataRow("FileScope.Core", "FileScope.Presentation")]
     [DataRow("FileScope.Core", "DuplicateFinder.Core")]
     [DataRow("FileScope.App", "DuplicateFinder.App")]
+    [DataRow("FileScope.App", "DuplicateFinder.Core")]
     [DataRow("DuplicateFinder.App", "FileScope.App")]
     public async Task ReportsForbiddenReferencesEvenWhenUnused(string source, string target)
     {
         var result = (await Analyze(source, "", target)).Single();
         Assert.AreEqual("FSARCH002", result.Id);
+        Assert.AreEqual(DiagnosticSeverity.Error, result.Severity);
         Assert.Contains(source, result.GetMessage());
         Assert.Contains(target, result.GetMessage());
     }
@@ -55,6 +61,7 @@ public sealed class LayerTests
         var code = $"public class Contract {{ {member} }}";
         var result = (await Analyze("FileScope.Contracts", code)).Single();
         Assert.AreEqual("FSARCH003", result.Id);
+        Assert.AreEqual(DiagnosticSeverity.Error, result.Severity);
         Assert.IsTrue(result.Location.IsInSource);
         Assert.IsEmpty(await Analyze("FileScope.Presentation", code));
     }
@@ -98,6 +105,7 @@ public sealed class LayerTests
     {
         var result = (await Analyze(source, "", reference, "WindowsBase")).Single();
         Assert.AreEqual("FSARCH005", result.Id);
+        Assert.AreEqual(DiagnosticSeverity.Error, result.Severity);
         Assert.IsEmpty(await Analyze("FileScope.UI", "", reference));
     }
 

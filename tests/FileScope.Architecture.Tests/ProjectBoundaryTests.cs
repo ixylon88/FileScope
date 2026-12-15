@@ -9,6 +9,8 @@ public sealed class ProjectBoundaryTests
 {
     private static readonly XElement Production = ReadXml("Production.props");
     private static readonly Dictionary<string, XElement> Projects = ReadProjects();
+    private static readonly XElement Diagram = ReadXml("ProjectDependencies.svg");
+    private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
 
     private static XElement ReadXml(string name)
     {
@@ -47,31 +49,30 @@ public sealed class ProjectBoundaryTests
 
         foreach (var name in new[] { "FileScope.App", "DuplicateFinder.App" })
         {
-            var references = Projects[name].Descendants("ProjectReference").Select(ProjectName).ToArray();
+            var references = References(name).ToArray();
             Assert.Contains("FileScope.UI", references, name);
             Assert.Contains("FileScope.Presentation", references, name);
         }
     }
 
     [TestMethod]
-    public void OnlyPendingArchitectureRulesMayRemainWarnings()
+    public void ProductionEnforcesAllArchitectureRulesWithoutExemptions()
     {
         var rules = new SharedBoundaryAnalyzer().SupportedDiagnostics.AddRange(new LayerAnalyzer().SupportedDiagnostics);
-        var ids = rules.Select(rule => rule.Id).ToArray();
-        CollectionAssert.AllItemsAreUnique(ids);
-        Assert.IsTrue(rules.All(rule => rule.IsEnabledByDefault && rule.DefaultSeverity == DiagnosticSeverity.Warning));
-        Assert.AreEqual("true", ReadXml("Repository.props").Descendants("TreatWarningsAsErrors").Single().Value);
-        var warnings = Production.Descendants("ArchitectureWarnings").Single().Value
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        CollectionAssert.AllItemsAreUnique(warnings);
-        CollectionAssert.IsSubsetOf(warnings, ids);
-        Assert.DoesNotContain("FSARCH001", warnings);
-        Assert.DoesNotContain("FSARCH003", warnings);
-        Assert.DoesNotContain("FSARCH004", warnings);
-        Assert.DoesNotContain("FSARCH005", warnings);
-        Assert.AreEqual("$(WarningsNotAsErrors);$(ArchitectureWarnings)", Production.Descendants("WarningsNotAsErrors").Single().Value);
-        Assert.IsFalse(Production.Descendants("NoWarn").Any());
-        Assert.IsFalse(Production.Descendants("TreatWarningsAsErrors").Any());
+        CollectionAssert.AllItemsAreUnique(rules.Select(rule => rule.Id).ToArray());
+        Assert.IsTrue(rules.All(rule => rule.IsEnabledByDefault &&
+            rule.DefaultSeverity is DiagnosticSeverity.Warning or DiagnosticSeverity.Error));
+
+        var repository = ReadXml("Repository.props");
+        Assert.AreEqual("../Directory.Build.props", (string?)Production.Element("Import")?.Attribute("Project"));
+        Assert.AreEqual("true", repository.Descendants("TreatWarningsAsErrors").Single().Value);
+        Assert.IsEmpty(Production.Descendants("WarningsNotAsErrors"));
+        foreach (var project in Projects.Values.Append(Production).Append(repository))
+        {
+            Assert.IsTrue(project.Descendants("TreatWarningsAsErrors").All(setting => setting.Value == "true"));
+            foreach (var setting in project.Descendants("WarningsNotAsErrors").Concat(project.Descendants("NoWarn")))
+                Assert.IsFalse(setting.Value.Contains("FSARCH", StringComparison.OrdinalIgnoreCase), setting.ToString());
+        }
     }
 
     [TestMethod]
@@ -87,18 +88,38 @@ public sealed class ProjectBoundaryTests
     }
 
     [TestMethod]
+    public void DiagramLabelsMatchProductionProjectsAndTargetFrameworks()
+    {
+        var expected = Projects.Select(project =>
+            $"{project.Key} ({project.Value.Descendants("TargetFramework").Single().Value})");
+        var labels = Diagram.Descendants(Svg + "text").Where(text => (string?)text.Attribute("class") == "name");
+        var shown = labels.Select(label =>
+        {
+            var target = label.Parent!.Elements(Svg + "text").Single(text => (string?)text.Attribute("class") == "target");
+            return $"{label.Value} ({target.Value})";
+        });
+        CollectionAssert.AreEquivalent(expected.ToArray(), shown.ToArray());
+    }
+
+    [TestMethod]
+    public void DiagramArrowsMatchDirectProductionReferences()
+    {
+        var expected = Projects.Keys.SelectMany(source => References(source).Select(target => $"{source} → {target}"));
+        var arrows = Diagram.Descendants(Svg + "g").Single(group => (string?)group.Attribute("class") == "references");
+        var shown = arrows.Elements(Svg + "path").Select(path => $"{path.Attribute("data-from")?.Value} → {path.Attribute("data-to")?.Value}");
+        CollectionAssert.AreEquivalent(expected.ToArray(), shown.ToArray());
+    }
+
+    [TestMethod]
     public void DeclaredProjectReferencesResolveWithoutCycles()
     {
-        // Layer policy is FSARCH002. An unconditional assertion here would override its warning stage.
         foreach (var name in Projects.Keys) CheckReferences([name]);
 
         static void CheckReferences(string[] path)
         {
             var name = path[^1];
-            foreach (var reference in Projects[name].Descendants("ProjectReference"))
+            foreach (var target in References(name))
             {
-                if ((string?)reference.Attribute("ReferenceOutputAssembly") == "false") continue;
-                var target = ProjectName(reference);
                 string[] next = [.. path, target];
                 var route = string.Join(" → ", next);
                 Assert.DoesNotContain(target, path, $"Cyclic project dependency in {route}");
@@ -107,6 +128,11 @@ public sealed class ProjectBoundaryTests
             }
         }
     }
+
+    private static IEnumerable<string> References(string name) =>
+        Projects[name].Descendants("ProjectReference")
+            .Where(reference => (string?)reference.Attribute("ReferenceOutputAssembly") != "false")
+            .Select(ProjectName);
 
     private static string ProjectName(XElement reference) =>
         Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value.Replace('\\', '/'));

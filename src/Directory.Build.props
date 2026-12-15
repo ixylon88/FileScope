@@ -1,12 +1,6 @@
 <Project>
   <Import Project="../Directory.Build.props" />
 
-  <PropertyGroup>
-    <!-- #85 – Remove a rule ID once the code complies. An empty command-line override checks all rules strictly. -->
-    <ArchitectureWarnings>FSARCH002</ArchitectureWarnings>
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);$(ArchitectureWarnings)</WarningsNotAsErrors>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)../build/FileScope.Analyzers/FileScope.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
