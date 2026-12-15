@@ -119,7 +119,12 @@ public sealed partial class UiTests
             Assert.IsNull(reports.Results);
             Assert.AreEqual(0, app.Windows.Count);
             var pending = FileOperationJournal.PendingFiles(files.Journals);
-            if (job == Job.Move) files.CheckJournal(pending.Single(), JournalState.Moved);
+            if (job == Job.Move)
+            {
+                using var journal = FileOperationJournal.OpenPending(pending.Single());
+                Assert.IsNotNull(journal);
+                files.CheckJournal(journal, JournalState.Moved);
+            }
             else Assert.IsEmpty(pending);
             files.CheckFiles(job == Job.Move ? 2 : 0);
         }));

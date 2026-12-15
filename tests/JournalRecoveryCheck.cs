@@ -107,7 +107,7 @@ internal static class JournalRecoveryCheck
 
             var journalPath = await KillAtSecondMoveAsync(fixture, testMethod, root);
             Assert.AreEqual(journalPath, FileOperationJournal.PendingFiles(root).Single());
-            using var recovered = await ClaimAfterExitAsync(journalPath);
+            using var recovered = await TestDirectory.ClaimJournalAfterExitAsync(journalPath);
             var report = recovered.ReadReport();
             Assert.AreEqual(destinationFolder, report.DestinationFolder);
             CollectionAssert.AreEqual(sources, report.Entries.Select(entry => entry.Source).ToArray());
@@ -182,22 +182,6 @@ internal static class JournalRecoveryCheck
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-        }
-    }
-
-    private static async Task<FileOperationJournal> ClaimAfterExitAsync(string path)
-    {
-        var elapsed = Stopwatch.StartNew();
-        while (true)
-        {
-            var journal = FileOperationJournal.OpenPending(path);
-            if (journal != null) return journal;
-
-            Assert.IsTrue(File.Exists(path), $"The journal disappeared after the writer exited: {path}");
-            if (elapsed.Elapsed >= TimeSpan.FromSeconds(5))
-                throw new TimeoutException($"The journal stayed locked after the writer exited: {path}");
-
-            await Task.Delay(25);
         }
     }
 }

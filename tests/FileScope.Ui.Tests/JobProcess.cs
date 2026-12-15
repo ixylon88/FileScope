@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using FileScope.Core.Files;
+using FileScope.TestSupport;
 
 namespace FileScope.Ui.Tests;
 
@@ -44,9 +45,8 @@ internal static class JobProcess
 
             var path = pending.Single();
             var moved = afterTransfer.Value ? 2 : 1;
-            files.CheckJournal(path, JournalState.Unconfirmed);
-            files.CheckFiles(moved);
-            files.ReplaceMovedFile(moved);
+            await CheckInterruptedBatchAsync(replaced: false);
+            await TestDirectory.RetrySharingViolationAsync(() => files.ReplaceMovedFile(moved));
             string other;
             using (var journal = new FileOperationJournal(files.Journals))
             {
@@ -56,14 +56,20 @@ internal static class JobProcess
 
             var unchanged = File.ReadAllText(other);
             await LaunchAsync(suite, method, files, Launch.Later);
-            files.CheckFiles(moved, replaced: true);
-            files.CheckJournal(path, JournalState.Unconfirmed);
+            await CheckInterruptedBatchAsync(replaced: true);
             Assert.AreEqual(unchanged, File.ReadAllText(other));
 
             await LaunchAsync(suite, method, files, Launch.Acknowledge);
             files.CheckFiles(moved, replaced: true);
             Assert.AreEqual(other, FileOperationJournal.PendingFiles(files.Journals).Single());
             Assert.AreEqual(unchanged, File.ReadAllText(other));
+
+            async Task CheckInterruptedBatchAsync(bool replaced)
+            {
+                using var journal = await TestDirectory.ClaimJournalAfterExitAsync(path);
+                files.CheckJournal(journal, JournalState.Unconfirmed);
+                await TestDirectory.RetrySharingViolationAsync(() => files.CheckFiles(moved, replaced));
+            }
         });
     }
 

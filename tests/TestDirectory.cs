@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using FileScope.Core.Files;
 
 namespace FileScope.TestSupport;
 
@@ -34,6 +35,23 @@ internal static class TestDirectory
 
     internal static Task DeleteAsync(string path) =>
         RetrySharingViolationAsync(() => System.IO.Directory.Delete(path, recursive: true));
+
+    // Windows can signal process exit just before it releases the writer's exclusive journal handle.
+    internal static async Task<FileOperationJournal> ClaimJournalAfterExitAsync(string path)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            var journal = FileOperationJournal.OpenPending(path);
+            if (journal != null) return journal;
+
+            Assert.IsTrue(System.IO.File.Exists(path), $"The journal disappeared after the writer exited: {path}");
+            if (elapsed.Elapsed >= TimeSpan.FromSeconds(5))
+                throw new TimeoutException($"The journal stayed locked after the writer exited: {path}");
+
+            await Task.Delay(25).ConfigureAwait(false);
+        }
+    }
 
     // A temporary reader can deny writes or deletion on Windows. A lasting lock still fails the test.
     internal static async Task RetrySharingViolationAsync(Action changeFixture)

@@ -118,10 +118,8 @@ internal sealed class JobFixture(string root, bool duplicates)
 
     internal void ReplaceMovedFile(int moved) => File.WriteAllText(Sources[moved - 1], Replacement);
 
-    internal void CheckJournal(string path, JournalState second)
+    internal void CheckJournal(FileOperationJournal journal, JournalState second)
     {
-        using var journal = FileOperationJournal.OpenPending(path);
-        Assert.IsNotNull(journal);
         var report = journal.ReadReport();
         Assert.AreEqual(Folder, report.DestinationFolder);
         CollectionAssert.AreEqual(Sources, report.Entries.Select(entry => entry.Source).ToArray());
