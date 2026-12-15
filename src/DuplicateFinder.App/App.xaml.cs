@@ -29,7 +29,7 @@ public partial class App : Application
             new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService(), journalDirectory,
             explorerMenu: ExplorerMenuRegistration.DuplicateFinder);
         MainWindow = window;
-        OperationJournalReports.OnFirstRender(window, journalDirectory);
+        JournalRecovery.OnFirstRender(window, journalDirectory);
         if (!ExplorerSelection.IsRequested(e.Args))
         {
             window.Show();

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using FileScope.Core.Files;
 using Microsoft.Win32;
 
 namespace FileScope.Shared.Services;
@@ -12,7 +11,7 @@ public sealed partial class ExplorerMenuRegistration
 
     private readonly string _verb;
     private readonly string _server;
-    internal string Executable { get; }
+    public string Executable { get; }
     private readonly bool _notifyShell;
     public Guid ClassId { get; }
 
@@ -36,15 +35,14 @@ public sealed partial class ExplorerMenuRegistration
         _notifyShell = notifyShell;
     }
 
-    internal sealed record Status(string? Path, bool? Enabled, bool IsCurrent);
+    public sealed record Status(string? Path, bool? Enabled);
     private sealed record Entry(string Label, string Executable, bool Complete = true);
 
-    internal Status Inspect()
+    public Status Inspect()
     {
         var entry = Read(out var hasKeys);
         var active = entry is { Complete: true } && File.Exists(entry.Executable);
-        return new(entry?.Executable, active ? true : hasKeys ? null : false,
-            active && FileSystemPathComparer.ForScan().Equals(entry!.Executable, Executable));
+        return new(entry?.Executable, active ? true : hasKeys ? null : false);
     }
 
     private Entry? Read(out bool hasKeys)
@@ -66,7 +64,7 @@ public sealed partial class ExplorerMenuRegistration
     private static string Command(string executable) => $"\"{executable}\" {ExplorerSelection.Argument}";
 
     // A null choice only refreshes the label of an existing registration after a language change.
-    internal bool Commit(bool? enabled, string label, Func<bool> saveOptions)
+    public bool Commit(bool? enabled, string label, Func<bool> saveOptions)
     {
         using var mutex = new Mutex(false, $@"Local\FileScope.ExplorerMenu.{ClassId:N}");
         try { if (!mutex.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException("Explorer menu is busy."); }

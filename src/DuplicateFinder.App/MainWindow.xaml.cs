@@ -85,6 +85,7 @@ public partial class MainWindow : Window
             row => IsLoaded && _model.Rows.Contains(row), RefreshFileActionError, ShowError);
 
         InitializeComponent();
+        FileDetailsLoader.Attach(DetailsPanel);
         // A context menu has its own visual tree. Its commands belong to this window.
         ((FileRowContextMenu)Resources["FileMenu"]).DataContext = this;
         _ = RefreshFileScopeMenuIconAsync();
@@ -499,7 +500,7 @@ public partial class MainWindow : Window
         if (result == null) return;
         var moved = result.Count(item => item.Moved);
         ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, items.Count), ReportLines));
-        await OperationJournalReports.AfterReportAsync(journal, this);
+        await JournalRecovery.AfterReportAsync(journal, this);
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
         {

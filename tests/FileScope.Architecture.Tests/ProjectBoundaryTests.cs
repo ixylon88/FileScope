@@ -51,6 +51,7 @@ public sealed class ProjectBoundaryTests
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         CollectionAssert.AllItemsAreUnique(warnings);
         CollectionAssert.IsSubsetOf(warnings, ids);
+        Assert.DoesNotContain("FSARCH001", warnings);
         Assert.DoesNotContain("FSARCH003", warnings);
         Assert.DoesNotContain("FSARCH004", warnings);
         Assert.DoesNotContain("FSARCH005", warnings);

@@ -140,7 +140,7 @@ An editor or virus scanner may allow reading but block a move. Both apps report 
 
 ## Architecture
 
-The solution contains **six production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct project references. The dashed arrow applies only to the Windows build of `FileScope.Shared`.
+The solution contains **six production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct project references.
 
 ```mermaid
 flowchart TD
@@ -149,7 +149,6 @@ flowchart TD
     DF["DuplicateFinder.App"] --> S
     DF --> DC["DuplicateFinder.Core"]
     DC --> FC
-    S -.-> FC
     FC --> C["FileScope.Contracts"]
     S --> C
 ```
@@ -163,7 +162,15 @@ flowchart TD
 | `FileScope.Core` | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | `DuplicateFinder.Core` | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
-`FileScope.Contracts` and both core libraries target `net10.0`. Both WPF apps target `net10.0-windows`. The portable build of `FileScope.Shared` uses only `FileScope.Contracts` from this solution. Its Windows build still calls `FileScope.Core` to read file origins, handle journals and compare Explorer paths. The apps and `DuplicateFinder.Core` receive the contracts through their existing references.
+`FileScope.Contracts` and both core libraries target `net10.0`. Both WPF apps target `net10.0-windows`. The portable and Windows builds of `FileScope.Shared` both depend only on `FileScope.Contracts` within this solution. The apps and `DuplicateFinder.Core` receive the contracts through their existing references.
+
+Both apps compile the same three source files from [AppServices](src/AppServices). This keeps each workflow in one place and adds no runtime library.
+
+| Application code | Responsibility |
+| --- | --- |
+| `FileDetailsLoader` | Waits for the selection to settle before reading file origins. Cancels outdated requests when the selection changes or the panel closes. DuplicateFinder can check hard links at the same time. |
+| `JournalRecovery` | Lists interrupted operations, holds a report open while the user reads it and acknowledges it only after confirmation. Shared builds the dialogs from summaries and receipts. |
+| `ExplorerMenuSettings` | Compares the registered executable with the current copy using the file system's case rules. Saves Explorer changes together with the app settings. |
 
 For example, `FileScope.Core` identifies a missing file or directory from an exception. It passes the path and the kind of failure as a `MissingPath` record. `FileScope.Shared` uses those two values to display the message in the current language.
 
@@ -177,13 +184,13 @@ We enforce the architecture rules in [#85](https://github.com/ixylon88/FileScope
 
 | Rule | Severity | What Roslyn reports |
 | --- | --- | --- |
-| `FSARCH001` | Warning | Shared code calls Core methods or passes them as delegates, for example to `Task.Run`. |
+| `FSARCH001` | **Error** | Code in `FileScope.Shared`, `FileScope.UI` or `FileScope.Presentation` calls Core methods or passes them as delegates, for example to `Task.Run`. |
 | `FSARCH002` | Warning | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
 | `FSARCH003` | **Error** | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. Optional parameter defaults are allowed. |
 | `FSARCH004` | **Error** | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
 | `FSARCH005` | **Error** | A portable layer references `PresentationCore`, `PresentationFramework` or `System.Xaml`. |
 
-The next step is to move the remaining Core calls from the Windows build of `FileScope.Shared` into the apps. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for the planned `FileScope.UI` and `FileScope.Presentation` libraries.
+The planned split of `FileScope.Shared` into `FileScope.UI` and `FileScope.Presentation` comes next. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for both planned libraries.
 
 **Enforce one rule.** Once both targets and both apps comply, remove its ID from `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Future violations of that rule stop the build. To check all rules strictly once without editing project files, run
 
@@ -191,7 +198,7 @@ The next step is to move the remaining Core calls from the Windows build of `Fil
 dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
 ```
 
-This check is expected to fail while the Windows build of `FileScope.Shared` still depends on `FileScope.Core`. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity levels. The migration leaves test failures, circular project references and the existing treatment of other warnings unchanged.
+The current solution passes this strict check. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity levels. The migration leaves test failures, circular project references and the existing treatment of other warnings unchanged.
 
 ### Shared services
 
@@ -428,15 +435,15 @@ The table lists the number of test cases in each project.
 | `FileScope.Architecture.Tests` | 51 |
 | `FileScope.Core.Tests` | 70 |
 | `FileScope.Presentation.Tests` | 66 |
-| `FileScope.Ui.Tests` | 68 |
+| `FileScope.Ui.Tests` | 72 |
 | `DuplicateFinder.Tests` | 125 |
-| `DuplicateFinder.Ui.Tests` | 100 |
+| `DuplicateFinder.Ui.Tests` | 104 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **480 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **483**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **488 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **491**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

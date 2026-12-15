@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,6 +9,17 @@ namespace FileScope.Ui.Tests;
 
 internal static class ExplorerMenuChecks
 {
+    internal static async Task EnableCaseSensitivityAsync(DirectoryInfo root)
+    {
+        using var fsutil = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "fsutil.exe"))
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            ArgumentList = { "file", "setCaseSensitiveInfo", root.FullName, "enable" }
+        })!;
+        await fsutil.WaitForExitAsync();
+        if (fsutil.ExitCode != 0) Assert.Inconclusive("This volume or account cannot enable per-directory case sensitivity.");
+    }
+
     internal static void Check(string app, Func<ExplorerMenuRegistration, Window> open)
     {
         var id = Guid.NewGuid();

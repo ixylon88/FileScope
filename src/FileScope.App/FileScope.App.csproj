@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="FileScope.AppServices" />
     <Using Include="FileScope.Contracts" />
     <Using Include="FileScope.Shared.Abstractions" />
     <Using Include="FileScope.Shared.Controls" />
@@ -23,6 +24,14 @@
     <Using Include="FileScope.Shared.Presentation" />
     <Using Include="FileScope.Shared.Services" />
     <Using Include="System.IO" />
+    <InternalsVisibleTo Include="FileScope.Ui.Tests" />
+  </ItemGroup>
+
+  <!-- Both applications own these workflows and compile the same source. -->
+  <ItemGroup>
+    <Compile Include="../AppServices/FileDetailsLoader.cs" Link="Services/FileDetailsLoader.cs" />
+    <Compile Include="../AppServices/JournalRecovery.cs" Link="Services/JournalRecovery.cs" />
+    <Compile Include="../AppServices/ExplorerMenuSettings.cs" Link="Services/ExplorerMenuSettings.cs" />
   </ItemGroup>
 
   <ItemGroup>

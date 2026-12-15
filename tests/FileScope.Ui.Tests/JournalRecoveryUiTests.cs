@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using FileScope.AppServices;
 using FileScope.Core.Files;
 using FileScope.TestSupport;
 
@@ -184,7 +185,7 @@ public sealed class JournalRecoveryUiTests
     private static void ReadReports(Window owner, string directory, Action<ReportDialog> inspect) =>
         WpfTestHost.InspectOwnedDialogs(owner, window => inspect(Assert.IsInstanceOfType<ReportDialog>(window)), () =>
         {
-            var task = OperationJournalReports.ShowPendingAsync(owner, directory);
+            var task = JournalRecovery.ShowPendingAsync(owner, directory);
             WpfTestHost.PumpUntil(() => task.IsCompleted);
             task.GetAwaiter().GetResult();
         });

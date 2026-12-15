@@ -1,5 +1,4 @@
 using System.Collections.Specialized;
-using System.Diagnostics;
 using System.IO;
 using FileScope.Core.Files;
 using System.Runtime.InteropServices;
@@ -65,16 +64,7 @@ public sealed partial class UiTests
         var root = Directory.CreateTempSubdirectory("FileScope case ");
         try
         {
-            if (caseSensitive)
-            {
-                using var fsutil = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "fsutil.exe"))
-                {
-                    UseShellExecute = false, CreateNoWindow = true,
-                    ArgumentList = { "file", "setCaseSensitiveInfo", root.FullName, "enable" }
-                })!;
-                await fsutil.WaitForExitAsync();
-                if (fsutil.ExitCode != 0) Assert.Inconclusive("This volume or account cannot enable per-directory case sensitivity.");
-            }
+            if (caseSensitive) await ExplorerMenuChecks.EnableCaseSensitivityAsync(root);
             var a = Path.Combine(root.FullName, "Probe.bin");
             var b = Path.Combine(root.FullName, "probe.bin");
             File.WriteAllText(a, "first");
