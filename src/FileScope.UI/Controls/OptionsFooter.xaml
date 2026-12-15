@@ -4,11 +4,11 @@
            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
            mc:Ignorable="d" d:DesignWidth="640" Margin="0,14,0,0">
   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="16,0,0,0">
-    <Button x:Name="CancelButton" Content="{Binding Strings[Cancel]}" d:Content="Cancel"
-            IsCancel="True" Command="{Binding CancelCommand}"
-            MinWidth="90" Padding="12,7" Margin="0,0,8,0" />
     <Button x:Name="SaveButton" Content="{Binding Strings[Save]}" d:Content="Save"
             IsDefault="True" Command="{Binding SaveCommand}"
+            MinWidth="90" Padding="12,7" Margin="0,0,8,0" />
+    <Button x:Name="CancelButton" Content="{Binding Strings[Cancel]}" d:Content="Cancel"
+            IsCancel="True" Command="{Binding CancelCommand}"
             MinWidth="90" Padding="12,7" />
   </StackPanel>
 
