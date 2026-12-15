@@ -164,15 +164,15 @@ Both core libraries target `net10.0` and both WPF apps target `net10.0-windows`.
 
 ### Architecture checks
 
-During the migration in [#85](https://github.com/ixylon88/FileScope/issues/85), Roslyn reports the following rules as **warnings**. Production projects load the analyzer only at compile time. CI checks that the app packages contain neither the analyzer nor Roslyn DLLs.
+We enforce the architecture rules in [#85](https://github.com/ixylon88/FileScope/issues/85) one at a time. A violation starts as a warning and stops the build once the rule is enforced. Production projects load the Roslyn analyzer only at compile time. CI checks that the app packages contain neither the analyzer nor Roslyn DLLs.
 
-| Rule | What Roslyn reports |
-| --- | --- |
-| `FSARCH001` | Shared code calls Core methods or passes them as delegates, for example to `Task.Run`. |
-| `FSARCH002` | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
-| `FSARCH003` | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. |
-| `FSARCH004` | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
-| `FSARCH005` | A portable layer references WPF assemblies. |
+| Rule | Severity | What Roslyn reports |
+| --- | --- | --- |
+| `FSARCH001` | Warning | Shared code calls Core methods or passes them as delegates, for example to `Task.Run`. |
+| `FSARCH002` | Warning | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
+| `FSARCH003` | Warning | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. |
+| `FSARCH004` | **Error** | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
+| `FSARCH005` | **Error** | A portable layer references `PresentationCore`, `PresentationFramework` or `System.Xaml`. |
 
 The diagram shows the current layout. In the proposed design, UI, presentation and Core share data structures from `FileScope.Contracts`. The apps coordinate the work. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for the planned `FileScope.Contracts`, `FileScope.UI` and `FileScope.Presentation` libraries.
 

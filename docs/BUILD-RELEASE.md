@@ -134,7 +134,7 @@ Die Prüfungen ergänzen sich und laufen lokal sowie in der CI über `Verify.ps1
 Die Liste `ArchitectureWarnings` in [src/Directory.Build.props](../src/Directory.Build.props) nennt die vorübergehend als Warnung behandelten Regeln aus [#85](https://github.com/ixylon88/FileScope/issues/85). Sie ergänzt `WarningsNotAsErrors`. Die globale Einstellung `TreatWarningsAsErrors` bleibt aktiv. Der reguläre Build meldet alle Fundstellen. WPF erzeugt beim Kompilieren ein temporäres Hilfsprojekt, dessen zusätzlicher Analysedurchlauf für diese Regeln entfällt.
 
 1. Bearbeite eine Regel in beiden Apps und prüfe alle betroffenen Zielplattformen mit einem vollständigen Build.
-2. Entferne die bereinigte ID aus `ArchitectureWarnings` und führe `.\Verify.ps1` aus. Halte die Änderung der Regelstufe und die zugehörige Bereinigung im selben PR fest.
+2. Entferne die bereinigte ID aus `ArchitectureWarnings`. Sichere sie in [ProjectBoundaryTests](../tests/FileScope.Architecture.Tests/ProjectBoundaryTests.cs) gegen eine versehentliche Rückstufung ab und aktualisiere den Schweregrad in beiden Projektübersichten. Führe `.\Verify.ps1` aus. Halte die Änderung der Regelstufe und die zugehörige Bereinigung im selben PR fest.
 3. Für eine strenge Bestandsaufnahme ohne dauerhafte Änderung nutze `dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=`. Der leere Wert gilt nur für diesen Aufruf. Solange Fundstellen bestehen, endet er mit einem Fehler.
 
 Die Ressourcenprüfungen liegen als `ResourceConsistencyTests` im bestehenden

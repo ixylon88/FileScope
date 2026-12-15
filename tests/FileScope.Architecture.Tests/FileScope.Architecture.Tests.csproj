@@ -8,6 +8,7 @@
     <!-- A WPF project can be compiling in parallel with these tests. -->
     <EmbeddedResource Include="../../src/*/*.csproj" Exclude="../../src/*/*_wpftmp.csproj"
                       LogicalName="Project.%(Filename).csproj" />
+    <EmbeddedResource Include="../../Directory.Build.props" LogicalName="Repository.props" />
     <EmbeddedResource Include="../../src/Directory.Build.props" LogicalName="Production.props" />
   </ItemGroup>
 </Project>
