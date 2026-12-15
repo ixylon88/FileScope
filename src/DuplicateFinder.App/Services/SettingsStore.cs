@@ -14,6 +14,8 @@ public sealed record Preferences
     public AppTheme Theme { get; init; }
     public HashFormat HashFormat { get; init; } = HashFormat.HexUpper;
     public bool PathAutoWidth { get; init; } = true;
+    public string[]? ColumnOrder { get; init; }
+    public string[]? HiddenColumns { get; init; }
     public bool CloseCandidateOverviewAfterScan { get; init; } = true;
     public CleanupRule CleanupRule { get; init; } = CleanupRule.AllStreams;
     public bool ShowWholeGroups { get; init; }

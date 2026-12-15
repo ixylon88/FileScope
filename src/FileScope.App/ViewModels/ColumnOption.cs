@@ -3,19 +3,17 @@ using FileScope.App.Presentation;
 namespace FileScope.App.ViewModels;
 
 public sealed class ColumnOption(string id, string label, LocalizationService strings,
-    Func<FileRowViewModel, string> exportValue, bool localize = true)
-    : ObservableObject
+    Func<FileRowViewModel, string> exportValue, bool localize = true, bool canHide = true)
+    : ColumnChoice(id, label, strings, localize, canHide)
 {
-    public string Id { get; } = id;
-    public string Label => localize ? strings[label] : label;
     public bool IsExportSelected { get; set => SetProperty(ref field, value); } = true;
     public string GetExportValue(FileRowViewModel row) => exportValue(row);
-    public void RefreshLanguage() => OnPropertyChanged(nameof(Label));
 
     // Stable identifiers are independent of translations and of column visibility.
     public static IReadOnlyList<ColumnOption> CreateDefaults(LocalizationService strings) =>
     [
-        new("Name", "Column_Name", strings, static row => row.FileName), new("Status", "Column_Status", strings, static row => row.StateText),
+        new("Name", "Column_Name", strings, static row => row.FileName, canHide: false),
+        new("Status", "Column_Status", strings, static row => row.StateText),
         new("Diagnostic", "Column_Diagnostic", strings, static row => row.Diagnostic),
         new("Size", "Column_Size", strings, static row => row.SizeText), new("Modified", "Column_Modified", strings, static row => row.ModifiedText),
         new("MD5", "MD5", strings, static row => row.MD5, false), new("SHA1", "SHA-1", strings, static row => row.SHA1, false),

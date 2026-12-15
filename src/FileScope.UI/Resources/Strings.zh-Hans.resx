@@ -165,6 +165,9 @@
   <data name="AllFiles" xml:space="preserve">
     <value>所有文件</value>
   </data>
+  <data name="Column_Name" xml:space="preserve">
+    <value>文件名</value>
+  </data>
   <data name="Column_Status" xml:space="preserve">
     <value>分析</value>
   </data>
@@ -559,5 +562,29 @@
   </data>
   <data name="SearchFilePath" xml:space="preserve">
     <value>文件路径</value>
+  </data>
+  <data name="ColumnOrderTitle" xml:space="preserve">
+    <value>列顺序</value>
+  </data>
+  <data name="ColumnOrderHint" xml:space="preserve">
+    <value>取消勾选即可隐藏列。隐藏的列也可以移动。文件名列始终可见。</value>
+  </data>
+  <data name="FitColumns" xml:space="preserve">
+    <value>自动调整列宽</value>
+  </data>
+  <data name="MoveFirst" xml:space="preserve">
+    <value>移至顶部</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="MoveLast" xml:space="preserve">
+    <value>移至底部</value>
+  </data>
+  <data name="ResetColumnOrder" xml:space="preserve">
+    <value>重置列顺序</value>
   </data>
 </root>

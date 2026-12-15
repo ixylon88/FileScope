@@ -24,8 +24,8 @@ internal sealed class OptionsFooterChecks(Window window)
     {
         var tab = (TabItem)window.FindName("SettingsTab");
         var tabs = (TabControl)ItemsControl.ItemsControlFromItemContainer(tab);
-        Assert.HasCount(3, tabs.Items);
-        Assert.AreSame(tab, tabs.Items[2]);
+        Assert.HasCount(window.FindName("SearchTab") is TabItem ? 4 : 3, tabs.Items);
+        Assert.AreSame(tab, tabs.Items[^1]);
         Assert.AreEqual(LocalizationService.Instance["SettingsTabTitle"], tab.Header);
         tabs.SelectedItem = tab;
         window.UpdateLayout();

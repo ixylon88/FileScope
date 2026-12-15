@@ -89,7 +89,6 @@
           <StackPanel Margin="12">
             <TextBlock Text="{loc:Loc Hashes}" Style="{StaticResource GroupHeading}" />
             <WrapPanel x:Name="HashOptions" />
-            <CheckBox x:Name="AutoPathWidth" Content="{loc:Loc PathAutoWidth}" ToolTip="{loc:Loc PathAutoWidthHint}" Margin="0,12,0,0" />
             <Separator Margin="0,16" />
             <TextBlock Text="{loc:Loc Signatures}" Style="{StaticResource GroupHeading}" />
             <CheckBox x:Name="Embedded" Content="{loc:Loc SignatureFilterLabel}" Margin="0,0,0,8" />
@@ -102,6 +101,9 @@
             <TextBlock x:Name="FileScopePathText" TextWrapping="Wrap" Margin="0,6,0,0" />
           </StackPanel>
         </ScrollViewer>
+      </TabItem>
+      <TabItem x:Name="ColumnsTab" Header="{loc:Loc ColumnOrderTitle}">
+        <shared:ColumnOrderEditor x:Name="ColumnEditor" />
       </TabItem>
       <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
         <shared:ApplicationSettingsPanel x:Name="AppSettings" />

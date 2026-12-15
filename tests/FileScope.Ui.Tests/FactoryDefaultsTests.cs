@@ -57,7 +57,7 @@ public sealed partial class UiTests
             WpfTestHost.InspectOwnedDialogs(window, dialog =>
             {
                 options.PathAutoWidth = false;
-                SettingsWriteChecks.SaveOptionsWhileLocked(dialog, (ListBox)dialog.FindName("ColumnList"), path);
+                SettingsWriteChecks.SaveOptionsWhileLocked(dialog, ((OptionsWindow)dialog).ColumnEditor.ColumnList, path);
             }, () => window.OptionsCommand.Execute(null));
             Assert.IsFalse(store.Load().PathAutoWidth);
             window.Close();
@@ -73,7 +73,7 @@ public sealed partial class UiTests
         var previous = new UserPreferences
         {
             Theme = "Dark", Language = "de", HashFormat = "Base64", CsvDelimiter = "Comma", PathAutoWidth = false,
-            ColumnOrder = ["Path", "Name"], ExportColumns = [],
+            ColumnOrder = ["Path", "Name"], HiddenColumns = ["Size", "SHA256"], ExportColumns = [],
             Analysis = new() { MD5 = true, SHA256 = false, ClearBeforeOpeningFolder = true },
             Window = placement, OptionsWindow = placement, AboutWindow = placement, ShortcutsWindow = placement
         };
@@ -112,7 +112,7 @@ public sealed partial class UiTests
         Assert.AreEqual(WindowState.Normal, window.WindowState);
         Assert.AreEqual(strings.DefaultLanguage, options.SelectedLanguage.CultureName);
         Assert.AreEqual(AppTheme.Light, options.SelectedTheme.Value);
-        Assert.IsTrue(options.PathAutoWidth && options.Columns.All(c => c.IsExportSelected));
+        Assert.IsTrue(options.PathAutoWidth && options.Columns.All(c => c.IsShown && c.IsExportSelected));
         Assert.AreEqual("Name", options.Columns[0].Id);
         CollectionAssert.AreEqual(new[] { ChecksumAlgorithm.SHA256 }, vm.ChecksumOptions.Where(c => c.IsSelected).Select(c => c.Algorithm).ToArray());
         Assert.IsTrue(vm.InspectCertificates && !vm.InspectCatalogs && !vm.OnlineRevocation);

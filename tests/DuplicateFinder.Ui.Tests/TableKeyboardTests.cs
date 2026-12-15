@@ -195,7 +195,7 @@ public sealed partial class WindowTests
         };
 
         Assert.AreSame(captured, Assert.ThrowsExactly<OperationCanceledException>(() => PressKey(Key.C, ModifierKeys.Control)));
-        CollectionAssert.AreEqual(new[] { strings["Name"] }.Concat(files.Select(row => row.File.Name)).ToArray(), names.ToArray());
+        CollectionAssert.AreEqual(new[] { strings["Column_Name"] }.Concat(files.Select(row => row.File.Name)).ToArray(), names.ToArray());
         CollectionAssert.AreEqual(new[] { strings["Path"] }.Concat(files.Select(row => row.File.Path)).ToArray(), paths.ToArray());
     });
 

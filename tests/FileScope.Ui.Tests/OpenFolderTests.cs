@@ -5,7 +5,6 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using FileScope.App;
-using FileScope.App.Behaviors;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
 using FileScope.Core.Checksums;

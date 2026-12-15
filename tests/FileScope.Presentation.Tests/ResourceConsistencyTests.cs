@@ -22,7 +22,7 @@ public sealed partial class ResourceConsistencyTests
 
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly XNamespace Wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-    private static readonly XNamespace Behaviors = "clr-namespace:FileScope.App.Behaviors";
+    private static readonly XNamespace Controls = "clr-namespace:FileScope.UI.Controls;assembly=FileScope.UI";
 
     [TestMethod]
     public void FileScopeTranslations() => CheckTranslations(FileScopeApp);
@@ -162,7 +162,7 @@ public sealed partial class ResourceConsistencyTests
     public void TableColumnsMatchTheOptionsCatalog()
     {
         var columns = TableColumns();
-        string[] ids = columns.Select(column => (string?)column.Attribute(Behaviors + "ColumnLayoutBehavior.Id") ?? "").ToArray();
+        string[] ids = columns.Select(column => (string?)column.Attribute(Controls + "ColumnLayoutBehavior.Id") ?? "").ToArray();
         string[] expected = ColumnOption.CreateDefaults(LocalizationService.Instance).Select(column => column.Id).ToArray();
 
         Assert.IsTrue(ids.All(id => !string.IsNullOrWhiteSpace(id)), "Every table column needs an ID.");
@@ -181,7 +181,7 @@ public sealed partial class ResourceConsistencyTests
 
         foreach (var column in TableColumns())
         {
-            string id = (string?)column.Attribute(Behaviors + "ColumnLayoutBehavior.Id") ?? "";
+            string id = (string?)column.Attribute(Controls + "ColumnLayoutBehavior.Id") ?? "";
             double minimum = double.Parse(column.Attribute("MinWidth")!.Value, CultureInfo.InvariantCulture);
 
             Assert.AreEqual("Auto", (string?)column.Attribute("Width"), $"Automatic width / {id}.");

@@ -9,7 +9,6 @@
     <ProjectReference Include="../../src/FileScope.Presentation/FileScope.Presentation.csproj" />
     <Compile Include="../../src/AppServices/Storage/SettingsWriter.cs" Link="App/Services/SettingsWriter.cs" />
     <Compile Include="../../src/AppServices/Storage/FileSelectionTransfer.cs" Link="App/Services/FileSelectionTransfer.cs" />
-    <Compile Include="../../src/FileScope.UI/Infrastructure/Commands.cs" Link="UI/Commands.cs" />
     <Compile Include="../../src/FileScope.UI/Infrastructure/WindowSize.cs" Link="UI/WindowSize.cs" />
     <!-- Exercise the existing UI-independent sources on every supported host. -->
     <Compile Include="../../src/FileScope.App/Presentation/*.cs" Link="App/Presentation/%(Filename)%(Extension)" />

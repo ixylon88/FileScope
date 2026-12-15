@@ -264,9 +264,6 @@
   <data name="Error_AnalysisFailure" xml:space="preserve">
     <value>Dateianalyse fehlgeschlagen</value>
   </data>
-  <data name="Column_Name" xml:space="preserve">
-    <value>Dateiname</value>
-  </data>
   <data name="Column_Size" xml:space="preserve">
     <value>Größe (Bytes)</value>
   </data>
@@ -311,30 +308,6 @@
   </data>
   <data name="Column_Diagnostic" xml:space="preserve">
     <value>Diagnosedetails</value>
-  </data>
-  <data name="ColumnOrderTitle" xml:space="preserve">
-    <value>Spaltenreihenfolge</value>
-  </data>
-  <data name="ColumnOrderHint" xml:space="preserve">
-    <value>Spalte auswählen und nach oben oder unten verschieben. Ausgeblendete Spalten sind ebenfalls enthalten und behalten ihre Position.</value>
-  </data>
-  <data name="MoveFirst" xml:space="preserve">
-    <value>Ganz nach oben</value>
-  </data>
-  <data name="MoveUp" xml:space="preserve">
-    <value>Nach oben</value>
-  </data>
-  <data name="MoveDown" xml:space="preserve">
-    <value>Nach unten</value>
-  </data>
-  <data name="MoveLast" xml:space="preserve">
-    <value>Ganz nach unten</value>
-  </data>
-  <data name="ResetColumnOrder" xml:space="preserve">
-    <value>Reihenfolge zurücksetzen</value>
-  </data>
-  <data name="FitColumns" xml:space="preserve">
-    <value>Breiten neu anpassen</value>
   </data>
   <data name="SettingsLoadError" xml:space="preserve">
     <value>Gespeicherte Optionen konnten nicht gelesen werden. Es werden Standardwerte verwendet.</value>

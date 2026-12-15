@@ -417,7 +417,7 @@ public sealed partial class WindowTests
             var grid = (DataGrid)window.FindName("Files");
             window.UpdateLayout();
 
-            Assert.AreEqual(strings["Name"], grid.Columns[0].Header);
+            Assert.AreEqual(strings["Column_Name"], grid.Columns[0].Header);
             Assert.IsFalse(VisualChildren<Button>(grid).Any(b => b.Command == DataGrid.SelectAllCommand && b.IsVisible));
             var groups = VisualChildren<Expander>(grid).ToArray();
             var duplicates = groups.Single(g => AutomationProperties.GetName(g) == strings.Format("GroupNumber", model.Rows[0].CurrentGroup));
@@ -963,7 +963,7 @@ public sealed partial class WindowTests
             header.LanguageSelector.SelectedValue = "de";
             header.ThemeSelector.SelectedValue = AppTheme.Dark;
             header.HashFormatSelector.SelectedValue = HashFormat.Base64Url;
-            ((CheckBox)dialog.FindName("AutoPathWidth")).IsChecked = false;
+            dialog.ColumnEditor.PathAutoWidthCheckBox.IsChecked = false;
 
             Assert.AreEqual(strings["OptionsTitle"], dialog.Title);
             Assert.AreEqual(AppTheme.Dark, theme.CurrentTheme);

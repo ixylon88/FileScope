@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using FileScope.App;
-using FileScope.App.Behaviors;
 using FileScope.App.ViewModels;
 
 namespace FileScope.Ui.Tests;
