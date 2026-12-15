@@ -125,7 +125,6 @@ internal static class JobProcess
         {
             try
             {
-                Application.ResourceAssembly = typeof(ApplicationUnderTest).Assembly;
                 var app = create(files, Pause);
                 app.InitializeComponent();
                 var dialogs = 0;
