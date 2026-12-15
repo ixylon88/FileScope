@@ -133,7 +133,12 @@ Die Prüfungen ergänzen sich und laufen lokal sowie in der CI über `Verify.ps1
 
 Der Roslyn-Analyzer meldet die fünf [Architekturregeln](../LIESMICH.md#architekturprüfungen) als Warnungen. Die Einstellung `TreatWarningsAsErrors` in [Directory.Build.props](../Directory.Build.props) macht sie in allen Produktionsprojekten zu Fehlern. Bereits `dotnet build FileScope.sln -c Release --no-incremental` bricht bei einem Verstoß ab. WPF erzeugt beim Kompilieren ein temporäres Hilfsprojekt. [src/Directory.Build.props](../src/Directory.Build.props) vermeidet doppelte Meldungen aus diesem Hilfsprojekt. Der Analyzer prüft weiterhin das eigentliche Zielprojekt.
 
-[ProjectBoundaryTests](../tests/FileScope.Architecture.Tests/ProjectBoundaryTests.cs) vergleicht die [Architekturgrafik](ProjectDependencies.svg) mit den Projektdateien unter `src`. Bei einer beabsichtigten Änderung der direkten Verweise passe den Pfeil und seine Attribute `data-from` und `data-to` an. Ein Projektname und sein Zielframework stehen in derselben SVG-Gruppe. Beide Sprachfassungen binden dieselbe Grafik ein. Die Roslyn-Regel `FSARCH002` prüft zusätzlich die indirekten Referenzen, die der Compiler erhält.
+[ProjectBoundaryTests](../tests/FileScope.Architecture.Tests/ProjectBoundaryTests.cs) vergleicht beide Architekturgrafiken mit den Produktionsprojekten unter `src`. Die deutsche und die englische Übersicht binden dieselben SVG-Dateien ein.
+
+- In [ArchitectureLayers.svg](ArchitectureLayers.svg) steht jeder Projektname in der SVG-Gruppe seines Rings. Die Gruppen heißen `contracts`, `libraries` und `apps`. Nur Verweise innerhalb eines Rings erhalten hier einen Pfeil.
+- In [ProjectDependencies.svg](ProjectDependencies.svg) stehen Projektname und Zielframework in derselben SVG-Gruppe. Jeder direkte Projektverweis erhält einen Pfeil.
+
+Halte bei einer Änderung den Verlauf des Pfeils und seine Attribute `data-from` und `data-to` in der jeweiligen Grafik aktuell. Die Tests lesen die Attribute. Die Roslyn-Regel `FSARCH002` prüft zusätzlich die indirekten Referenzen, die der Compiler erhält.
 
 Die Ressourcenprüfungen liegen als `ResourceConsistencyTests` im bestehenden
 Präsentations-Testprojekt und erscheinen damit auch im Visual-Studio-Test-Explorer

@@ -140,11 +140,13 @@ An editor or virus scanner may allow reading but block a move. Both apps report 
 
 ## Architecture
 
-Each arrow points to a direct dependency. Both apps use the two libraries in the middle. The bottom arrow shows how DuplicateFinder reuses FileScope's analysis code.
+At the center, `FileScope.Contracts` defines the shared data and interfaces. The middle ring separates file analysis (Core), result formatting (Presentation) and WPF controls (UI). The two applications in the outer ring bring these parts together.
 
-[![Both apps reference their own Core, FileScope.UI and FileScope.Presentation. DuplicateFinder.Core references FileScope.Core. FileScope.Core, UI and Presentation depend only on FileScope.Contracts.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
+<p align="center">
+  <a href="docs/ArchitectureLayers.svg"><img src="docs/ArchitectureLayers.svg" width="600" alt="Contracts at the center, surrounded by UI, Presentation and both Core libraries. FileScope.App and DuplicateFinder.App form the outer ring." /></a>
+</p>
 
-The diagram shows all seven production projects. The [test projects and build tools](#verification) are separate.
+The only reference within a ring runs from `DuplicateFinder.Core` to `FileScope.Core`. DuplicateFinder reuses FileScope’s checksum and signature services.
 
 | Project or component | Responsibility |
 | --- | --- |
@@ -156,7 +158,13 @@ The diagram shows all seven production projects. The [test projects and build to
 | [`FileScope.Core`](src/FileScope.Core) | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | [`DuplicateFinder.Core`](src/DuplicateFinder.Core) | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
-**Direct and indirect references.** UI and Presentation each reference only Contracts. DuplicateFinder.App reaches FileScope.Core through DuplicateFinder.Core. Both apps receive Contracts through their project references. The compiler sees these indirect dependencies too.
+### Project references
+
+Each arrow points to a direct dependency. Both apps reference UI and Presentation. Each of these libraries references only Contracts.
+
+[![Both apps reference their own Core, FileScope.UI and FileScope.Presentation. DuplicateFinder.Core references FileScope.Core. FileScope.Core, UI and Presentation depend only on FileScope.Contracts.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
+
+The compiler also sees indirect dependencies. For example, `DuplicateFinder.App` reaches `FileScope.Core` through `DuplicateFinder.Core`. The [test projects and build tools](#verification) are listed separately.
 
 **Application services.** Both apps compile the same [AppServices](src/AppServices) sources for file operations, settings, Explorer integration and crash handling. We maintain each workflow once. The code runs inside each app, so AppServices has no separate assembly or node in the diagram.
 
@@ -184,7 +192,7 @@ A violation of any of the five rules from [#85](https://github.com/ixylon88/File
 | `FSARCH004` | **Error** | Code anywhere in UI or Presentation uses the checked `System.IO` APIs to access files or directories. |
 | `FSARCH005` | **Error** | A portable layer references `PresentationCore`, `PresentationFramework` or `System.Xaml`. |
 
-[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules, their severity and the project graph. Two tests compare the shared diagram’s project names, target frameworks and direct references with the production project files. When a dependency changes, update [ProjectDependencies.svg](docs/ProjectDependencies.svg) once for both languages.
+[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity. The tests also compare both diagrams with the project files. They check the layers and references within each ring in [ArchitectureLayers.svg](docs/ArchitectureLayers.svg). In [ProjectDependencies.svg](docs/ProjectDependencies.svg) they check project names, target frameworks and direct references. Both guides use the same diagrams.
 
 A full rebuild runs the compiler checks on every production project.
 
@@ -426,7 +434,7 @@ The six MSTest projects have the following direct project references.
 
 | Test project | Direct references | Test cases |
 | --- | --- | ---: |
-| `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 56 |
+| `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 67 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 72 |
@@ -439,7 +447,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **494 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **497**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **496 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **499**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see
