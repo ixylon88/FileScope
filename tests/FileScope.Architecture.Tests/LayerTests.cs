@@ -47,6 +47,7 @@ public sealed class LayerTests
     [DataRow("public int Size => 42;")]
     [DataRow("public int Size { get { return 42; } }")]
     [DataRow("public Contract() { }")]
+    [DataRow("public Contract(int value = 0) { }")]
     public async Task ReportsExplicitImplementationsOnlyInContracts(string member)
     {
         var code = $"public class Contract {{ {member} }}";
@@ -65,6 +66,16 @@ public sealed class LayerTests
             public sealed class Selection(string name) { public string Name { get; } = name; }
             public class Options { public int Count { get; init; } }
             public interface IReader { Result Read(string path); }
+            """);
+        Assert.IsEmpty(results);
+    }
+
+    [TestMethod]
+    public async Task OptionalParametersDoNotGiveRecordsOrInterfacesAnImplementation()
+    {
+        var results = await Analyze("FileScope.Contracts", """
+            public sealed record Entry(string Path, int? Code = null, bool IsDirectory = false);
+            public interface IReader { Entry Read(string path, bool retry = false); }
             """);
         Assert.IsEmpty(results);
     }

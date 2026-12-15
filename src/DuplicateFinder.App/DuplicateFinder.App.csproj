@@ -14,6 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="FileScope.Contracts" />
     <Using Include="FileScope.Shared.Abstractions" />
     <Using Include="System.IO" />
     <Using Include="FileScope.Shared.Controls" />

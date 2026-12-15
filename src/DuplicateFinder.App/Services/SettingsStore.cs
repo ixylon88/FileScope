@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 
 namespace DuplicateFinder.App.Services;
 

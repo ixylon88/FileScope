@@ -3,12 +3,8 @@ using System.Text;
 
 namespace FileScope.Core.Metadata;
 
-public enum ZoneReadStatus { Missing, Read, Unreadable, TooLarge }
-
-public sealed record ZoneField(string Section, string Key, string Value);
-
 /// <summary>Reads the selected file's Zone.Identifier stream without opening its main data stream.</summary>
-public sealed record ZoneIdentifier(ZoneReadStatus Status, IReadOnlyList<ZoneField> Fields)
+public static class ZoneIdentifier
 {
     internal const int MaximumBytes = 1024 * 1024;
     private const string ZoneTransfer = "ZoneTransfer";
@@ -16,7 +12,7 @@ public sealed record ZoneIdentifier(ZoneReadStatus Status, IReadOnlyList<ZoneFie
         ["ReferrerUrl", "HostUrl", "ZoneId", "HostIpAddress", "LastWriterPackageFamilyName", "AppDefinedZoneId"];
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public static ZoneIdentifier Read(string path, CancellationToken token = default)
+    public static ZoneIdentifierResult Read(string path, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) return new(ZoneReadStatus.Missing, []);
@@ -46,7 +42,7 @@ public sealed record ZoneIdentifier(ZoneReadStatus Status, IReadOnlyList<ZoneFie
         }
     }
 
-    internal static ZoneIdentifier Parse(byte[] data, CancellationToken token = default)
+    internal static ZoneIdentifierResult Parse(byte[] data, CancellationToken token = default)
     {
         var text = Decode(data);
         if (text.Contains('\0')) return new(ZoneReadStatus.Unreadable, []);

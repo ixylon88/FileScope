@@ -27,6 +27,40 @@ public sealed class OperationJournalTests
     }
 
     [TestMethod]
+    public async Task VersionOneJournalsKeepTheirStateAndOutcomeNames()
+    {
+        var root = Directory.CreateTempSubdirectory("FileScope-journal-").FullName;
+        try
+        {
+            var path = Path.Combine(root, $"{Guid.NewGuid():N}.jsonl");
+            File.WriteAllLines(path,
+            [
+                """{"Version":1,"StartedAt":"2026-01-01T00:00:00Z","Sources":["a","b"],"DestinationFolder":null}""",
+                """{"Index":0,"State":"Skipped","Detail":"legacy"}""",
+                """{"Index":1,"State":"Skipped","Detail":null,"Outcome":"TargetExists","DestinationPath":"moved/b"}"""
+            ]);
+            using var reader = FileOperationJournal.OpenPending(path);
+            Assert.IsNotNull(reader);
+            var report = reader.ReadReport();
+            JournalEntry[] expected = [new("a", JournalState.Skipped, "legacy"),
+                new("b", JournalState.Skipped, Outcome: FileMoveOutcome.TargetExists, DestinationPath: "moved/b")];
+            CollectionAssert.AreEqual(expected, report.Entries.ToArray());
+
+            string written;
+            using (var writer = new FileOperationJournal(root))
+            {
+                writer.Prepare(["b"]);
+                writer.Finish(0, new FileMoveResult("b", "moved/b", FileMoveOutcome.TargetExists));
+                written = writer.FileName;
+            }
+            using var receipt = JsonDocument.Parse(File.ReadLines(written).Last());
+            Assert.AreEqual("Skipped", receipt.RootElement.GetProperty("State").GetString());
+            Assert.AreEqual("TargetExists", receipt.RootElement.GetProperty("Outcome").GetString());
+        }
+        finally { await TestDirectory.DeleteAsync(root); }
+    }
+
+    [TestMethod]
     public async Task ChangingTheSelectionAfterThePlanIsWrittenCannotRedirectAMove()
     {
         var root = Directory.CreateTempSubdirectory("FileScope-move-").FullName;

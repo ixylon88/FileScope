@@ -8,7 +8,6 @@ using DuplicateFinder.App;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 using FileScope.Ui.Tests;
 
 namespace DuplicateFinder.Ui.Tests;

@@ -51,6 +51,7 @@ public sealed class ProjectBoundaryTests
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         CollectionAssert.AllItemsAreUnique(warnings);
         CollectionAssert.IsSubsetOf(warnings, ids);
+        Assert.DoesNotContain("FSARCH003", warnings);
         Assert.DoesNotContain("FSARCH004", warnings);
         Assert.DoesNotContain("FSARCH005", warnings);
         Assert.AreEqual("$(WarningsNotAsErrors);$(ArchitectureWarnings)", Production.Descendants("WarningsNotAsErrors").Single().Value);
@@ -59,9 +60,9 @@ public sealed class ProjectBoundaryTests
     }
 
     [TestMethod]
-    public void CoreProjectsKeepTheirPortableBuildTarget()
+    public void ContractsAndCoreProjectsKeepTheirPortableBuildTarget()
     {
-        foreach (var name in new[] { "FileScope.Core", "DuplicateFinder.Core" })
+        foreach (var name in new[] { "FileScope.Contracts", "FileScope.Core", "DuplicateFinder.Core" })
         {
             var project = Projects[name];
             Assert.AreEqual("net10.0", project.Descendants("TargetFramework").Single().Value, name);

@@ -2,7 +2,6 @@ using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
 using FileScope.Core.Checksums;
 using FileScope.Core.Files;
-using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 using FileScope.TestSupport;
 

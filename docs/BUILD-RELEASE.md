@@ -346,8 +346,9 @@ Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Wie MinVer
 daraus die Versionen beider Programme ableitet, zeigt der Abschnitt
 [Künftiger Release-Ablauf](#künftiger-release-ablauf).
 Die CI weist flache Checkouts und die MinVer-Ersatzversion ohne Versions-Tag zurück.
-Vor dem Upload prüft die CI die Produkt- und Dateiversion der EXE und DLL
-jeder Paketvariante. Der Über-Dialog zeigt die vollständige Produktversion.
+Vor dem Upload prüft die CI in jeder Paketvariante die Produkt- und Dateiversion
+der App-EXE, der App-DLL und von `FileScope.Contracts.dll`. Der Über-Dialog
+zeigt die vollständige Produktversion.
 
 Erst nach erfolgreichem Verify veröffentlicht `Build.ps1` nacheinander
 framework-dependent und self-contained. Die Upload-Schritte archivieren jeweils

@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using FileScope.Core.Models;
 
 namespace FileScope.Core.Signatures;
 

@@ -1,15 +1,7 @@
 using System.ComponentModel;
 using System.Security;
-using System.Text.Json.Serialization;
 
 namespace FileScope.Core.Files;
-
-[JsonConverter(typeof(JsonStringEnumConverter<FileMoveOutcome>))]
-public enum FileMoveOutcome
-{
-    Moved, TargetExists, AlreadyInFolder, SourceMissing, SourceLink, TargetLink, TargetListed, Cancelled, Failed,
-    SourceChanged, SourceUnverified
-}
 
 public sealed record FileMoveVerification(IReadOnlyDictionary<string, WindowsFileInformation?> AnalyzedVersions,
     IReadOnlySet<string> StatusFolderNames);

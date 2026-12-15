@@ -2,7 +2,6 @@ using System.Runtime.Versioning;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Core.Services;

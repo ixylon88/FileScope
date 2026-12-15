@@ -5,7 +5,6 @@ using FileScope.Core.Abstractions;
 using FileScope.Core.Files;
 using FileScope.Core.Models;
 using FileScope.Core.Metadata;
-using FileScope.Core.Signatures;
 
 namespace FileScope.Core.Services;
 

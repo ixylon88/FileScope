@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
-using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Tests;

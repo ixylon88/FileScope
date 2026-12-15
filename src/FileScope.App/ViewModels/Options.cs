@@ -1,5 +1,3 @@
-using FileScope.Core.Models;
-
 namespace FileScope.App.ViewModels;
 
 public sealed class ChecksumOption(ChecksumAlgorithm algorithm, string label, bool selected = false) : ObservableObject

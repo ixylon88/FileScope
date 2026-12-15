@@ -4,7 +4,6 @@ using FileScope.App.Presentation;
 using FileScope.App.ViewModels;
 using FileScope.Core.Checksums;
 using FileScope.Core.Files;
-using FileScope.Core.Models;
 using FileScope.Core.Services;
 using FileScope.Core.Signatures;
 

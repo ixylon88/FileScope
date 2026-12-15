@@ -1,5 +1,3 @@
-using FileScope.Core.Models;
-
 namespace FileScope.Core.Signatures;
 
 /// <summary>Shares one snapshot of supplied catalogs across all files in an analysis batch.</summary>

@@ -75,6 +75,8 @@ public sealed class LayerAnalyzer : DiagnosticAnalyzer
     private static void CheckBody(OperationBlockAnalysisContext context)
     {
         if (context.OwningSymbol is not IMethodSymbol { IsImplicitlyDeclared: false } method) return;
+        // Optional parameters produce operation blocks even when the declaration has no body.
+        if (context.OperationBlocks.All(block => block.Kind == OperationKind.ParameterInitializer)) return;
         context.ReportDiagnostic(Diagnostic.Create(ContractBody, method.Locations[0], method.ToDisplayString()));
     }
 }

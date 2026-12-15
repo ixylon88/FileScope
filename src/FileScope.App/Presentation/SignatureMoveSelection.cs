@@ -1,6 +1,5 @@
 using System.Globalization;
 using FileScope.App.ViewModels;
-using FileScope.Core.Models;
 
 namespace FileScope.App.Presentation;
 

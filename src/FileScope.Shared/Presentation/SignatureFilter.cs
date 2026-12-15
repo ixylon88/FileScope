@@ -1,4 +1,4 @@
-using FileScope.Core.Models;
+using FileScope.Contracts;
 using FileScope.Shared.Localization;
 
 namespace FileScope.Shared.Presentation;

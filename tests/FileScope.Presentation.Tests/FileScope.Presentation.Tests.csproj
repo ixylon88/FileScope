@@ -36,6 +36,7 @@
     <EmbeddedResource Include="../../src/FileScope.App/Resources/FileScopeSplash.png" LogicalName="Source.Splash.png" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="FileScope.Contracts" />
     <Using Include="FileScope.Shared.Abstractions" />
     <Using Include="FileScope.Shared.Infrastructure" />
     <Using Include="FileScope.Shared.Localization" />

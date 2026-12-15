@@ -1,6 +1,5 @@
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
-using FileScope.Core.Models;
 
 namespace DuplicateFinder.Tests;
 

@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using FileScope.Core.Models;
+using FileScope.Contracts;
 
 namespace FileScope.Shared.Presentation;
 

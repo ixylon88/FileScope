@@ -140,7 +140,7 @@ Ein Editor oder Virenscanner kann das Lesen erlauben und das Verschieben blockie
 
 ## Architektur
 
-Die Projektmappe enthält **fünf Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Verweise zwischen den Produktionsprojekten. Zum Beispiel nutzt `DuplicateFinder.Core` die Dienste für Prüfsummen und Signaturen aus `FileScope.Core`.
+Die Projektmappe enthält **sechs Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Projektverweise. Der gestrichelte Pfeil gilt nur für die Windows-Ausgabe von `FileScope.Shared`.
 
 ```mermaid
 flowchart TD
@@ -148,19 +148,28 @@ flowchart TD
     FS --> S["FileScope.Shared"]
     DF["DuplicateFinder.App"] --> S
     DF --> DC["DuplicateFinder.Core"]
-    S --> FC
     DC --> FC
+    S -.-> FC
+    FC --> C["FileScope.Contracts"]
+    S --> C
 ```
 
 | Projekt / Komponente | Aufgabe |
 | --- | --- |
 | `FileScope.App` | WPF-Fenster, gruppiertes Menüband aus nativen Controls, DataGrid, ViewModels, Commands, Lokalisierung, Dateiauswahldialog und Drag-and-drop-Behavior. |
 | `DuplicateFinder.App` | WPF-Fenster für die Auswahl der Suchordner, die Prüfung von Kandidaten und Duplikatgruppen sowie die Bestätigung der Bereinigung. |
+| [`FileScope.Contracts`](src/FileScope.Contracts) | Records und Enums für Prüfsummenalgorithmen, Signatur- und Katalogergebnisse, fehlende Pfade, Herkunftsdaten und Journalberichte. Die Bibliothek hängt von keinem anderen Produktionsprojekt ab. |
 | `FileScope.Shared` | Gemeinsame Signaturcodes, Tabellenfilter, Katalogdarstellung und Übersetzungen. Die Windows-Ausgabe enthält zusätzlich Fluent-Stile, Farbpaletten, Statusfelder, die aufklappbaren Dateidetails und die Dialoge für Programminformationen und Tastenkürzel. |
 | `FileScope.Core` | Geschäftslogik: Modelle, Analysevertrag, Ordnersuche, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
 | `DuplicateFinder.Core` | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
-Beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windows`. `FileScope.Shared` wird für beide Ziele gebaut. Die portable Ausgabe enthält Filter und Formatierung, die Windows-Ausgabe zusätzlich WPF-Steuerelemente und Dialoge. Die Prüfsummenberechnung funktioniert auch außerhalb von Windows. Die native Authenticode-Prüfung meldet dort `UnsupportedPlatform`.
+`FileScope.Contracts` und beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windows`. Die portable Ausgabe von `FileScope.Shared` nutzt aus dieser Projektmappe nur `FileScope.Contracts`. Die Windows-Ausgabe ruft noch `FileScope.Core` auf, um Herkunftsdaten zu lesen, Journale zu bearbeiten und Explorer-Pfade zu vergleichen. Die Apps und `DuplicateFinder.Core` erhalten die gemeinsamen Datentypen über ihre bestehenden Verweise.
+
+Beispielsweise erkennt `FileScope.Core` anhand einer Ausnahme, ob eine Datei oder ein Ordner fehlt. Es übergibt den Pfad und die Art des Fehlers als `MissingPath`-Record. `FileScope.Shared` nutzt diese beiden Werte, um die Meldung in der aktuellen Sprache anzuzeigen.
+
+Wenn du die Bibliotheken direkt verwendest, importiere für die gemeinsamen Typen `FileScope.Contracts` und kompiliere dein Projekt neu. `MissingPath.From` ist eine statische Erweiterung in `FileScope.Core.Files`. `ZoneIdentifier.Read` liefert jetzt ein `ZoneIdentifierResult`. Die Formate für Einstellungen und Vorgangsjournale bleiben gleich.
+
+Die Prüfsummenberechnung funktioniert auch außerhalb von Windows. Die native Authenticode-Prüfung meldet dort `UnsupportedPlatform`.
 
 ### Architekturprüfungen
 
@@ -170,11 +179,11 @@ Wir machen die Architekturregeln aus [#85](https://github.com/ixylon88/FileScope
 | --- | --- | --- |
 | `FSARCH001` | Warnung | Gemeinsamer Code ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
 | `FSARCH002` | Warnung | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
-| `FSARCH003` | Warnung | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. |
+| `FSARCH003` | **Fehler** | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. Standardwerte für optionale Parameter sind zulässig. |
 | `FSARCH004` | **Fehler** | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
 | `FSARCH005` | **Fehler** | Eine portable Schicht verweist auf `PresentationCore`, `PresentationFramework` oder `System.Xaml`. |
 
-Das Diagramm zeigt den aktuellen Stand. Im Zielbild verwenden UI, Präsentation und Core gemeinsame Datenstrukturen aus `FileScope.Contracts`. Die Apps koordinieren die Arbeit. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für die geplanten Bibliotheken `FileScope.Contracts`, `FileScope.UI` und `FileScope.Presentation` lassen sich bereits mit kleinen C#-Beispielen testen.
+Als Nächstes übernehmen die Apps die verbliebenen Core-Aufrufe aus der Windows-Ausgabe von `FileScope.Shared`. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für die geplanten Bibliotheken `FileScope.UI` und `FileScope.Presentation` lassen sich bereits mit kleinen C#-Beispielen testen.
 
 **Eine Regel verschärfen.** Sobald beide Zielplattformen und beide Apps die Regel erfüllen, entferne ihre ID aus `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Künftige Verstöße gegen diese Regel stoppen den Build. Für einen einmaligen strengen Prüflauf ohne Änderung der Projektdateien verwende
 
@@ -182,7 +191,7 @@ Das Diagramm zeigt den aktuellen Stand. Im Zielbild verwenden UI, Präsentation 
 dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
 ```
 
-Dieser Prüflauf schlägt erwartungsgemäß fehl, solange `FileScope.Shared` noch auf `FileScope.Core` verweist und selbst Herkunftsdaten liest, Journale bearbeitet oder den Pfadvergleich im Explorer anfordert. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln und ihre Schweregrade. Fehlgeschlagene Tests, zyklische Projektverweise und die bisherige Behandlung anderer Warnungen bleiben von der Umstellung unberührt.
+Dieser Prüflauf schlägt erwartungsgemäß fehl, solange die Windows-Ausgabe von `FileScope.Shared` noch von `FileScope.Core` abhängt. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln und ihre Schweregrade. Fehlgeschlagene Tests, zyklische Projektverweise und die bisherige Behandlung anderer Warnungen bleiben von der Umstellung unberührt.
 
 ### Gemeinsame Dienste
 
@@ -416,18 +425,18 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 | Testprojekt | Testfälle |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 49 |
-| `FileScope.Core.Tests` | 69 |
-| `FileScope.Presentation.Tests` | 64 |
+| `FileScope.Architecture.Tests` | 51 |
+| `FileScope.Core.Tests` | 70 |
+| `FileScope.Presentation.Tests` | 66 |
 | `FileScope.Ui.Tests` | 68 |
-| `DuplicateFinder.Tests` | 124 |
+| `DuplicateFinder.Tests` | 125 |
 | `DuplicateFinder.Ui.Tests` | 100 |
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **474 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **477**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **480 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **483**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

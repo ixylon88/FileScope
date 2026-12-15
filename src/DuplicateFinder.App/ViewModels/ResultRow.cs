@@ -1,5 +1,4 @@
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 

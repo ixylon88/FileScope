@@ -140,7 +140,7 @@ An editor or virus scanner may allow reading but block a move. Both apps report 
 
 ## Architecture
 
-The solution contains **five production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct references between production projects. For example, `DuplicateFinder.Core` uses the checksum and signature services in `FileScope.Core`.
+The solution contains **six production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct project references. The dashed arrow applies only to the Windows build of `FileScope.Shared`.
 
 ```mermaid
 flowchart TD
@@ -148,19 +148,28 @@ flowchart TD
     FS --> S["FileScope.Shared"]
     DF["DuplicateFinder.App"] --> S
     DF --> DC["DuplicateFinder.Core"]
-    S --> FC
     DC --> FC
+    S -.-> FC
+    FC --> C["FileScope.Contracts"]
+    S --> C
 ```
 
 | Project or component | Responsibility |
 | --- | --- |
 | `FileScope.App` | WPF windows, grouped command bar with native controls, DataGrid, view models, commands, localization, file picker and drag-and-drop behavior. |
 | `DuplicateFinder.App` | WPF windows for choosing search folders, reviewing candidates and duplicate groups, and confirming cleanup. |
+| [`FileScope.Contracts`](src/FileScope.Contracts) | Records and enums for checksum algorithms, signature and catalog results, missing paths, file origins and journal reports. The library has no dependencies on other production projects. |
 | `FileScope.Shared` | Shared signature codes, table filters, catalog presentation and translations. The Windows build also includes Fluent styles, palettes, status badges, expandable file details, About and keyboard shortcut dialogs. |
 | `FileScope.Core` | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | `DuplicateFinder.Core` | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
-Both core libraries target `net10.0` and both WPF apps target `net10.0-windows`. `FileScope.Shared` builds for both targets. Its portable build includes the filters and formatting, while its Windows build adds the WPF controls and dialogs. Hashing also works outside Windows. The native Authenticode inspector then reports `UnsupportedPlatform`.
+`FileScope.Contracts` and both core libraries target `net10.0`. Both WPF apps target `net10.0-windows`. The portable build of `FileScope.Shared` uses only `FileScope.Contracts` from this solution. Its Windows build still calls `FileScope.Core` to read file origins, handle journals and compare Explorer paths. The apps and `DuplicateFinder.Core` receive the contracts through their existing references.
+
+For example, `FileScope.Core` identifies a missing file or directory from an exception. It passes the path and the kind of failure as a `MissingPath` record. `FileScope.Shared` uses those two values to display the message in the current language.
+
+If you use the libraries directly, import `FileScope.Contracts` for the shared types and rebuild your project. `MissingPath.From` is a static extension in `FileScope.Core.Files`. `ZoneIdentifier.Read` now returns a `ZoneIdentifierResult`. Existing settings and operation journals keep their formats.
+
+Hashing also works outside Windows. The native Authenticode inspector then reports `UnsupportedPlatform`.
 
 ### Architecture checks
 
@@ -170,11 +179,11 @@ We enforce the architecture rules in [#85](https://github.com/ixylon88/FileScope
 | --- | --- | --- |
 | `FSARCH001` | Warning | Shared code calls Core methods or passes them as delegates, for example to `Task.Run`. |
 | `FSARCH002` | Warning | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
-| `FSARCH003` | Warning | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. |
+| `FSARCH003` | **Error** | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. Optional parameter defaults are allowed. |
 | `FSARCH004` | **Error** | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
 | `FSARCH005` | **Error** | A portable layer references `PresentationCore`, `PresentationFramework` or `System.Xaml`. |
 
-The diagram shows the current layout. In the proposed design, UI, presentation and Core share data structures from `FileScope.Contracts`. The apps coordinate the work. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for the planned `FileScope.Contracts`, `FileScope.UI` and `FileScope.Presentation` libraries.
+The next step is to move the remaining Core calls from the Windows build of `FileScope.Shared` into the apps. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for the planned `FileScope.UI` and `FileScope.Presentation` libraries.
 
 **Enforce one rule.** Once both targets and both apps comply, remove its ID from `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Future violations of that rule stop the build. To check all rules strictly once without editing project files, run
 
@@ -182,7 +191,7 @@ The diagram shows the current layout. In the proposed design, UI, presentation a
 dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
 ```
 
-This check is expected to fail while `FileScope.Shared` still references `FileScope.Core` and reads file origins, handles journals or requests Explorer path comparisons. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity levels. The migration leaves test failures, circular project references and the existing treatment of other warnings unchanged.
+This check is expected to fail while the Windows build of `FileScope.Shared` still depends on `FileScope.Core`. [FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) checks the rules and their severity levels. The migration leaves test failures, circular project references and the existing treatment of other warnings unchanged.
 
 ### Shared services
 
@@ -416,18 +425,18 @@ The table lists the number of test cases in each project.
 
 | Test project | Test cases |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 49 |
-| `FileScope.Core.Tests` | 69 |
-| `FileScope.Presentation.Tests` | 64 |
+| `FileScope.Architecture.Tests` | 51 |
+| `FileScope.Core.Tests` | 70 |
+| `FileScope.Presentation.Tests` | 66 |
 | `FileScope.Ui.Tests` | 68 |
-| `DuplicateFinder.Tests` | 124 |
+| `DuplicateFinder.Tests` | 125 |
 | `DuplicateFinder.Ui.Tests` | 100 |
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **474 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **477**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **480 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **483**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see
