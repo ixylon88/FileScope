@@ -158,7 +158,7 @@ The only reference within a ring runs from `DuplicateFinder.Core` to `FileScope.
 | [`DuplicateFinder.App`](src/DuplicateFinder.App) | WPF windows for choosing search folders, reviewing candidates and duplicate groups, and confirming cleanup. |
 | [`FileScope.Contracts`](src/FileScope.Contracts) | Records, enums and interfaces for analysis results, operation journals, appearance, search hits and translated text. No project dependencies. |
 | [`FileScope.Presentation`](src/FileScope.Presentation) | Formats checksums, signature codes, catalog results and diagnostics. Evaluates table filters and identifies the field and range of a search hit. |
-| [`FileScope.UI`](src/FileScope.UI) | WPF controls and dialogs, Fluent styles, themes, window placement, shared translations and language changes. |
+| [`FileScope.UI`](src/FileScope.UI) | WPF controls and dialogs, Fluent styles, themes, window placement and shutdown, shared translations and language changes. |
 | [`FileScope.Core`](src/FileScope.Core) | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | [`DuplicateFinder.Core`](src/DuplicateFinder.Core) | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
@@ -170,12 +170,13 @@ Each arrow points to a direct dependency. Both apps reference UI and Presentatio
 
 The compiler also sees indirect dependencies. For example, `DuplicateFinder.App` reaches `FileScope.Core` through `DuplicateFinder.Core`. The [test projects and build tools](#verification) are listed separately.
 
+[`WindowPlacement`](src/FileScope.UI/Infrastructure/WindowPlacement.cs) and [`WindowJob`](src/FileScope.UI/Infrastructure/WindowJob.cs) coordinate cancellation and closing in both apps. The apps supply the active job and a callback for saving their settings. Each app handles its own file operations and reports.
+
 **Application services.** Both apps compile the same [AppServices](src/AppServices) sources for file operations, settings, Explorer integration and crash handling. We maintain each workflow once. The code runs inside each app, so AppServices has no separate assembly or node in the diagram.
 
 | Application code | Responsibility |
 | --- | --- |
 | `FileDetailsLoader` | Waits for the selection to settle before reading file origins. Cancels outdated requests when the selection changes or the panel closes. DuplicateFinder can check hard links at the same time. |
-| `WindowJob` | Requests cancellation once. A close request also waits for the job to finish so the app can preserve an unseen transfer report for the next launch. |
 | `JournalRecovery` | Lists interrupted operations, holds a report open while the user reads it and acknowledges it only after confirmation. `FileScope.UI` builds the dialogs from summaries and receipts. |
 | `ExplorerMenuSettings` | Compares the registered executable with the current copy using the file system's case rules. Saves Explorer changes together with the app settings. |
 
@@ -443,7 +444,7 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 84 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
 | `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 132 |
 
@@ -455,7 +456,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **539 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **542**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **540 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **543**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

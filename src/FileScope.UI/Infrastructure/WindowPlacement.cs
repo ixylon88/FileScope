@@ -93,15 +93,22 @@ public sealed partial class WindowPlacement
         finally { RestoreInput(handle); }
     }
 
-    public void SaveBeforeClosing(CancelEventArgs args, Func<Task> save)
+    /// <summary>Wait for the active job and the application's settings write before closing once.</summary>
+    public void SaveBeforeClosing(CancelEventArgs args, WindowJob? job, Func<WindowPreferences, WindowPreferences?, Task> save)
     {
         if (args.Cancel || _readyToClose) return;
         if (_savingOnClose) { args.Cancel = true; return; }
-        var pending = save();
+        var pending = StopAndSaveAsync();
         if (pending.IsCompletedSuccessfully) return;
         args.Cancel = true;
         _savingOnClose = true;
         _ = FinishClosingAsync(pending);
+
+        async Task StopAndSaveAsync()
+        {
+            if (job != null) await job.CancelForCloseAsync().ConfigureAwait(true);
+            await save(Capture(), OpeningPlacement).ConfigureAwait(true);
+        }
     }
 
     private async Task FinishClosingAsync(Task pending)

@@ -33,7 +33,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly HashSet<string> _catalogPaths = new(StringComparer.Ordinal);
     private readonly HashSet<FileRowViewModel> _multipleSignatures = [];
     private readonly HashSet<FileRowViewModel> _diagnosticRows = [];
-    private WindowJob? _cancellation;
     private bool _clearRequested, _disposed;
     private int _processed, _batchTotal, _skipped;
     private string _searchText = "";
@@ -53,6 +52,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private FilterOption<RowStatus?> _stateFilter;
     private FilterOption<SignatureFilter> _signatureFilter;
 
+    internal WindowJob? ActiveJob { get; private set; }
     public ObservableCollection<FileRowViewModel> Rows { get; } = [];
     public ListCollectionView RowsView { get; }
     public IReadOnlyList<ChecksumOption> ChecksumOptions { get; }
@@ -158,7 +158,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private bool CanExport => IsIdle && HasRows && Options.HasExportColumns;
-    private bool CanCancel => IsBusy && _cancellation?.IsCancellationRequested == false;
+    private bool CanCancel => IsBusy && ActiveJob?.IsCancellationRequested == false;
     private bool CanClear => IsIdle && (HasRows || _catalogPaths.Count > 0) && !_clearRequested;
     private bool CanDropFiles(object? parameter) => CanAddFiles && parameter is string[] { Length: > 0 };
     public bool HasRows => Rows.Count > 0;
@@ -665,7 +665,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private WindowJob BeginFileOperation(string status)
     {
-        _cancellation = new WindowJob();
+        ActiveJob = new WindowJob();
         _clearRequested = false;
         LastError = "";
         OnPropertyChanged(nameof(HasError));
@@ -673,13 +673,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsFileOperation = true;
         IsBusy = true;
         SetStatus(status);
-        return _cancellation;
+        return ActiveJob;
     }
 
     private void EndFileOperation()
     {
-        _cancellation?.Dispose();
-        _cancellation = null;
+        ActiveJob?.Dispose();
+        ActiveJob = null;
         IsFileOperation = false;
         IsBusy = false;
         CurrentFile = "";
@@ -817,8 +817,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var options = new AnalysisOptions(ChecksumOptions.Where(x => x.IsSelected).Select(x => x.Algorithm),
             InspectCertificates, OnlineRevocation ? RevocationMode.Online : RevocationMode.OfflineCache,
             InspectFileProperties, InspectPeHeader, InspectCatalogs ? new CatalogSearch(_catalogPaths) : null);
-        _cancellation = new WindowJob();
-        var token = _cancellation.Token;
+        ActiveJob = new WindowJob();
+        var token = ActiveJob.Token;
         _processed = 0;
         _batchTotal = batch.Count;
         _clearRequested = false;
@@ -862,8 +862,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             LastRunSummary = AnalysisRunSummary.Capture(timer.Elapsed,
                 batch.Where(row => row.State is RowStatus.Completed or RowStatus.Failed)
                     .Select(row => row.Result).OfType<FileAnalysisResult>());
-            _cancellation.Dispose();
-            _cancellation = null;
+            ActiveJob.Dispose();
+            ActiveJob = null;
             IsBusy = false;
             IsCheckingSignature = false;
             CurrentFile = "";
@@ -877,7 +877,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         void PublishDisplay()
         {
-            if (_disposed || _cancellation?.CloseRequested == true) return;
+            if (_disposed || ActiveJob?.CloseRequested == true) return;
             var update = buffer.Drain();
             foreach (var completed in update.Completed)
             {
@@ -938,11 +938,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    internal Task CancelForCloseAsync() => _cancellation?.CancelForCloseAsync() ?? Task.CompletedTask;
-
     private void Cancel()
     {
-        _cancellation?.Cancel();
+        ActiveJob?.Cancel();
         SetStatus("Cancelling");
         NotifyCommands();
     }
@@ -952,7 +950,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (IsBusy)
         {
             _clearRequested = true;
-            _cancellation?.Cancel();
+            ActiveJob?.Cancel();
             SetStatus("Clearing");
             NotifyCommands();
         }
@@ -1144,6 +1142,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         foreach (var row in Rows) UnsubscribeRow(row);
         Options.Dispose();
         foreach (var option in ChecksumOptions) option.PropertyChanged -= OnChecksumOptionChanged;
-        _cancellation?.Cancel();
+        ActiveJob?.Cancel();
     }
 }

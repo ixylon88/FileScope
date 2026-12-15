@@ -666,14 +666,9 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        _placement.SaveBeforeClosing(e, async () =>
-        {
-            if (_job is { } job) await job.CancelForCloseAsync();
-            var placement = _placement.Capture();
-            var opened = _placement.OpeningPlacement;
-            await _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
-                _preferences with { MainWindow = placement }));
-        });
+        _placement.SaveBeforeClosing(e, _job, (placement, opened) =>
+            _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
+                _preferences with { MainWindow = placement })));
     }
 
     protected override void OnClosed(EventArgs e)

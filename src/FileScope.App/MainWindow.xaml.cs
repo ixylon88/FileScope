@@ -35,11 +35,10 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        _placement.SaveBeforeClosing(e, async () =>
+        _placement.SaveBeforeClosing(e, (DataContext as MainViewModel)?.ActiveJob, (placement, opened) =>
         {
-            if (DataContext is MainViewModel model) await model.CancelForCloseAsync();
-            _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
-            await _options.PendingWrites;
+            _options.SaveWindowPreferences(placement, opened);
+            return _options.PendingWrites;
         });
     }
 

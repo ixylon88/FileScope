@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Windows;
 using FileScope.App;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
@@ -14,6 +15,45 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     private enum Job { Folder, Intake, Hash, Signature, Online, Move }
+
+    [TestMethod]
+    public Task ClosingAfterCancellationWaitsForTheJobAndOneSettingsWrite() =>
+        WpfTestHost.RunAsync((_, _) =>
+        {
+            var window = new Window { Width = 640, Height = 480, ShowInTaskbar = false };
+            var placement = new WindowPlacement(window, null);
+            var saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var writes = 0;
+            var closed = 0;
+            window.Closed += (_, _) => closed++;
+            using (var job = new WindowJob())
+            {
+                window.Closing += (_, args) => placement.SaveBeforeClosing(args, job, (_, _) =>
+                {
+                    writes++;
+                    return saved.Task;
+                });
+                window.Show();
+                job.Cancel();
+                Assert.IsTrue(job.IsCancellationRequested);
+                Assert.IsFalse(job.CloseRequested);
+
+                window.Close();
+                window.Close();
+                WpfTestHost.DrainLayout();
+                Assert.IsTrue(job.CloseRequested);
+                Assert.AreEqual(0, writes);
+                Assert.AreEqual(0, closed);
+            }
+
+            WpfTestHost.PumpUntil(() => writes == 1);
+            window.Close();
+            Assert.AreEqual(0, closed);
+            saved.SetResult();
+            WpfTestHost.PumpUntil(() => closed == 1);
+            Assert.AreEqual(1, writes);
+            Assert.AreEqual(1, closed);
+        });
 
     [TestMethod]
     public Task CloseDuringRecursiveSearch() => CloseDuringAsync(Job.Folder);
