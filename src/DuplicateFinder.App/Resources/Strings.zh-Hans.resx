@@ -534,10 +534,4 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>目录发布者</value>
   </data>
-  <data name="ResultColumnsTitle" xml:space="preserve">
-    <value>列</value>
-  </data>
-  <data name="ResultColumnsHint" xml:space="preserve">
-    <value>勾选要显示的列。隐藏的列也可以移动。“名称”列始终显示，方便标记文件。</value>
-  </data>
 </root>

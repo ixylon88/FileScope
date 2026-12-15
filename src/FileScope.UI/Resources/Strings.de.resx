@@ -563,6 +563,12 @@
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>Spaltenreihenfolge</value>
   </data>
+  <data name="ColumnOrderHint" xml:space="preserve">
+    <value>Entferne das Häkchen, um eine Spalte auszublenden. Du kannst auch ausgeblendete Spalten verschieben. Der Dateiname bleibt sichtbar.</value>
+  </data>
+  <data name="FitColumns" xml:space="preserve">
+    <value>Breiten neu anpassen</value>
+  </data>
   <data name="MoveFirst" xml:space="preserve">
     <value>Ganz nach oben</value>
   </data>

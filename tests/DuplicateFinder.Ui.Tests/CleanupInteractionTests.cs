@@ -230,7 +230,7 @@ public sealed partial class WindowTests
                 Assert.IsFalse(((DataGrid)dialog.FindName("RootsGrid")).IsVisible);
                 Assert.IsFalse(dialog.AddFoldersCommand.CanExecute(null) || dialog.RemoveFoldersCommand.CanExecute(null));
                 Assert.IsTrue(((TextBox)dialog.FindName("MinimumSize")).IsVisible);
-                var autoWidth = (CheckBox)dialog.FindName("AutoPathWidth");
+                var autoWidth = dialog.ColumnEditor.PathAutoWidthCheckBox;
                 autoWidth.IsChecked = !autoWidth.IsChecked;
                 dialog.SaveCommand.Execute(null);
             });

@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -111,17 +110,6 @@ public partial class MainWindow : Window
         Files.PreviewKeyDown += Behaviors.GroupKeyboardNavigation.OnPreviewKeyDown;
         _model.SetHashFormat(_preferences.HashFormat);
         ColumnLayoutBehavior.SetOptions(Files, _columns);
-        var choices = _columns.Columns.ToDictionary(column => column.Id);
-        var visibility = new BooleanToVisibilityConverter();
-        foreach (var column in Files.Columns)
-        {
-            BindingOperations.SetBinding(column, DataGridColumn.VisibilityProperty, new Binding(nameof(ResultColumn.IsShown))
-            {
-                Source = choices[ColumnLayoutBehavior.GetId(column)],
-                Mode = BindingMode.OneWay,
-                Converter = visibility
-            });
-        }
         _columns.ColumnOrderChanged += SaveColumnOrder;
         _model.PropertyChanged += ModelChanged;
         _model.FilterFailed += ShowError;
@@ -416,7 +404,6 @@ public partial class MainWindow : Window
         RefreshSettingsRecoveryNotice();
         _theme.Apply(next.Theme);
         _model.SetHashFormat(next.HashFormat);
-        _columns.PathAutoWidth = next.PathAutoWidth;
     }
 
     internal Task ScanExplorerSelectionAsync(string[] paths)

@@ -963,7 +963,7 @@ public sealed partial class WindowTests
             header.LanguageSelector.SelectedValue = "de";
             header.ThemeSelector.SelectedValue = AppTheme.Dark;
             header.HashFormatSelector.SelectedValue = HashFormat.Base64Url;
-            ((CheckBox)dialog.FindName("AutoPathWidth")).IsChecked = false;
+            dialog.ColumnEditor.PathAutoWidthCheckBox.IsChecked = false;
 
             Assert.AreEqual(strings["OptionsTitle"], dialog.Title);
             Assert.AreEqual(AppTheme.Dark, theme.CurrentTheme);

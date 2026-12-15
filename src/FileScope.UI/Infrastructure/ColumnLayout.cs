@@ -3,18 +3,23 @@ using System.ComponentModel;
 
 namespace FileScope.UI.Infrastructure;
 
-public class ColumnChoice(string id, string label, Localization.LocalizationService strings, bool localize = true) : ObservableObject
+public class ColumnChoice(string id, string label, Localization.LocalizationService strings, bool localize = true,
+    bool canHide = true) : ObservableObject
 {
     public string Id { get; } = id;
     public string Label => localize ? strings[label] : label;
+    public bool CanHide { get; } = canHide;
+    public bool IsShown { get; set => SetProperty(ref field, !CanHide || value); } = true;
+    public bool IsShownIn(string[]? hidden) => !CanHide || hidden?.Contains(Id) != true;
     public void RefreshLanguage() => OnPropertyChanged(nameof(Label));
 }
 
-/// <summary>The grid only needs stable IDs and the preferred path width.</summary>
+/// <summary>Grid settings shared by the two apps, independent of analysis and export.</summary>
 public interface IColumnLayout : INotifyPropertyChanged
 {
     event EventHandler? ColumnOrderChanged;
-    IEnumerable<string> ColumnOrder { get; }
+    event EventHandler? FitRequested;
+    IEnumerable<ColumnChoice> Columns { get; }
     bool PathAutoWidth { get; }
     void SetColumnOrder(IEnumerable<string>? ids);
 }
@@ -26,17 +31,22 @@ public abstract class ColumnLayout<TColumn> : ObservableObject, IColumnLayout wh
     private readonly ObservableCollection<TColumn> _columns;
     private TColumn? _selectedColumn;
 
-    protected ColumnLayout(IReadOnlyList<TColumn> defaults, IEnumerable<string>? order)
+    protected ColumnLayout(IReadOnlyList<TColumn> defaults, IEnumerable<string>? order, string[]? hidden)
     {
         _defaults = defaults;
         _columns = new ObservableCollection<TColumn>(NormalizeOrder(order));
         Columns = new ReadOnlyObservableCollection<TColumn>(_columns);
+        SetHiddenColumns(hidden);
         _selectedColumn = Columns.FirstOrDefault();
     }
 
     public event EventHandler? ColumnOrderChanged;
+    public event EventHandler? FitRequested;
     public ReadOnlyObservableCollection<TColumn> Columns { get; }
+    IEnumerable<ColumnChoice> IColumnLayout.Columns => Columns;
     public IEnumerable<string> ColumnOrder => Columns.Select(column => column.Id);
+    // A move alone must not look like a visibility edit when multiple windows save settings.
+    protected string[] HiddenColumns => _defaults.Where(column => !column.IsShown).Select(column => column.Id).ToArray();
     public abstract bool PathAutoWidth { get; set; }
 
     public RelayCommand MoveUpCommand => field ??= new(() => MoveSelected(SelectedIndex - 1), () => CanMoveUp);
@@ -45,6 +55,14 @@ public abstract class ColumnLayout<TColumn> : ObservableObject, IColumnLayout wh
     public RelayCommand MoveLastCommand => field ??= new(() => MoveSelected(Columns.Count - 1), () => CanMoveDown);
 
     public RelayCommand ResetOrderCommand => field ??= new(ResetColumnOrder);
+    public RelayCommand FitColumnsCommand => field ??= new(RequestColumnSizing);
+
+    public void RequestColumnSizing() => FitRequested?.Invoke(this, EventArgs.Empty);
+
+    protected void SetHiddenColumns(string[]? hidden)
+    {
+        foreach (var column in Columns) column.IsShown = column.IsShownIn(hidden);
+    }
 
     public TColumn? SelectedColumn
     {

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Threading;
 using FileScope.UI.Infrastructure;
 
@@ -19,10 +20,22 @@ public static class ColumnLayoutBehavior
     public static IColumnLayout? GetOptions(DependencyObject target) => (IColumnLayout?)target.GetValue(OptionsProperty);
     public static void SetOptions(DependencyObject target, IColumnLayout? value) => target.SetValue(OptionsProperty, value);
 
-    public static readonly DependencyProperty FitRevisionProperty = DependencyProperty.RegisterAttached(
-        "FitRevision", typeof(int), typeof(ColumnLayoutBehavior), new PropertyMetadata(0, OnFitRequested));
-    public static int GetFitRevision(DependencyObject target) => (int)target.GetValue(FitRevisionProperty);
-    public static void SetFitRevision(DependencyObject target, int value) => target.SetValue(FitRevisionProperty, value);
+    // The app controls availability (for example, whether a hash is enabled).
+    // The checkbox is an independent preference and survives changes in availability.
+    public static readonly DependencyProperty IsAvailableProperty = DependencyProperty.RegisterAttached(
+        "IsAvailable", typeof(bool), typeof(ColumnLayoutBehavior), new PropertyMetadata(true, OnVisibilityChanged));
+    public static bool GetIsAvailable(DependencyObject target) => (bool)target.GetValue(IsAvailableProperty);
+    public static void SetIsAvailable(DependencyObject target, bool value) => target.SetValue(IsAvailableProperty, value);
+
+    private static readonly DependencyProperty IsShownProperty = DependencyProperty.RegisterAttached(
+        "IsShown", typeof(bool), typeof(ColumnLayoutBehavior), new PropertyMetadata(true, OnVisibilityChanged));
+
+    private static void OnVisibilityChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is not DataGridColumn column) return;
+        column.Visibility = GetIsAvailable(column) && (bool)column.GetValue(IsShownProperty)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private static readonly DependencyProperty ControllerProperty = DependencyProperty.RegisterAttached(
         "Controller", typeof(Controller), typeof(ColumnLayoutBehavior));
@@ -34,8 +47,6 @@ public static class ColumnLayoutBehavior
         grid.SetValue(ControllerProperty, args.NewValue is IColumnLayout options ? new Controller(grid, options) : null);
 #pragma warning restore CA2000 // Dispose objects before losing scope
     }
-    private static void OnFitRequested(DependencyObject target, DependencyPropertyChangedEventArgs args) =>
-        (target.GetValue(ControllerProperty) as Controller)?.RequestFit();
 
     public static Action CaptureWidths(DataGrid grid)
     {
@@ -43,7 +54,6 @@ public static class ColumnLayoutBehavior
         return () =>
         {
             // A language or hash-format rollback can queue one final fit for the next layout pass.
-            grid.GetBindingExpression(FitRevisionProperty)?.UpdateTarget();
             (grid.GetValue(ControllerProperty) as Controller)?.CancelFit();
             foreach (var (column, width) in widths) column.Width = width;
         };
@@ -72,18 +82,18 @@ public static class ColumnLayoutBehavior
             {
                 _connected = true;
                 _options.ColumnOrderChanged += OnOrderChanged;
+                _options.FitRequested += OnFitRequested;
                 _options.PropertyChanged += OnOptionChanged;
                 _grid.ColumnReordered += OnColumnReordered;
             }
-            ApplyOrder();
+            ApplyOrder(bindVisibility: true);
             ApplyPathWidth();
-            // Only grids that opt into fitting should replace their initial column widths.
-            if (_grid.GetBindingExpression(FitRevisionProperty) != null) RequestFit();
         }
         private void Disconnect()
         {
             _connected = false;
             _options.ColumnOrderChanged -= OnOrderChanged;
+            _options.FitRequested -= OnFitRequested;
             _options.PropertyChanged -= OnOptionChanged;
             _grid.ColumnReordered -= OnColumnReordered;
             CancelFit();
@@ -103,7 +113,7 @@ public static class ColumnLayoutBehavior
             if (column is not null) PathColumnWidth.Apply(column, _options.PathAutoWidth);
         }
         private void OnOrderChanged(object? sender, EventArgs args) => ApplyOrder();
-        private void ApplyOrder()
+        private void ApplyOrder(bool bindVisibility = false)
         {
             if (_applying || _grid.Columns.Count == 0) return;
 
@@ -121,8 +131,19 @@ public static class ColumnLayoutBehavior
                 _grid.FrozenColumnCount = 0;
                 var columns = _grid.Columns.Where(column => GetId(column).Length != 0).ToDictionary(GetId);
                 var index = 0;
-                foreach (var id in _options.ColumnOrder)
-                    if (columns.TryGetValue(id, out var column)) column.DisplayIndex = index++;
+                foreach (var choice in _options.Columns)
+                {
+                    if (!columns.TryGetValue(choice.Id, out var column)) continue;
+                    column.DisplayIndex = index++;
+                    if (bindVisibility)
+                    {
+                        BindingOperations.SetBinding(column, IsShownProperty, new Binding(nameof(ColumnChoice.IsShown))
+                        {
+                            Source = choice,
+                            Mode = BindingMode.OneWay
+                        });
+                    }
+                }
             }
             finally { _grid.FrozenColumnCount = frozen; _applying = false; }
         }
@@ -133,7 +154,7 @@ public static class ColumnLayoutBehavior
             try { _options.SetColumnOrder(_grid.Columns.OrderBy(column => column.DisplayIndex).Select(GetId)); }
             finally { _applying = false; }
         }
-        public void RequestFit()
+        private void OnFitRequested(object? sender, EventArgs args)
         {
             if (!_connected || _pendingFit?.Status == DispatcherOperationStatus.Pending) return;
             // Wait for translated/formatted cell bindings before measuring them.
@@ -153,6 +174,7 @@ public static class ColumnLayoutBehavior
         public void Dispose()
         {
             Disconnect();
+            foreach (var column in _grid.Columns) BindingOperations.ClearBinding(column, IsShownProperty);
             _grid.Loaded -= OnLoaded;
             _grid.Unloaded -= OnUnloaded;
         }

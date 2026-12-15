@@ -102,27 +102,8 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem x:Name="ColumnsTab" Header="{loc:Loc ResultColumnsTitle}">
-        <Grid Margin="12">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <TextBlock Text="{loc:Loc ResultColumnsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
-          <shared:ColumnOrderEditor x:Name="ColumnEditor" Grid.Row="1">
-            <shared:ColumnOrderEditor.ColumnTemplate>
-              <DataTemplate>
-                <StackPanel Orientation="Horizontal">
-                  <CheckBox IsChecked="{Binding IsShown, Mode=TwoWay}" IsEnabled="{Binding CanHide}"
-                            AutomationProperties.Name="{Binding Label}" VerticalAlignment="Center" MinWidth="32" />
-                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </shared:ColumnOrderEditor.ColumnTemplate>
-          </shared:ColumnOrderEditor>
-          <CheckBox x:Name="AutoPathWidth" Grid.Row="2" Content="{loc:Loc PathAutoWidth}" ToolTip="{loc:Loc PathAutoWidthHint}" Margin="0,12,0,0" />
-          <Button Grid.Row="3" Margin="0,12,0,0" HorizontalAlignment="Left" Style="{StaticResource BandButton}"
-                  Content="{loc:Loc ResetColumnOrder}" Command="{Binding DataContext.ResetOrderCommand, ElementName=ColumnEditor}" />
-        </Grid>
+      <TabItem x:Name="ColumnsTab" Header="{loc:Loc ColumnOrderTitle}">
+        <shared:ColumnOrderEditor x:Name="ColumnEditor" />
       </TabItem>
       <TabItem x:Name="SettingsTab" Header="{loc:Loc SettingsTabTitle}">
         <shared:ApplicationSettingsPanel x:Name="AppSettings" />

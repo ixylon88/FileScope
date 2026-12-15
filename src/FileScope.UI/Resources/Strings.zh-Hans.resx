@@ -563,6 +563,12 @@
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>列顺序</value>
   </data>
+  <data name="ColumnOrderHint" xml:space="preserve">
+    <value>取消勾选即可隐藏列。隐藏的列也可以移动。文件名列始终可见。</value>
+  </data>
+  <data name="FitColumns" xml:space="preserve">
+    <value>自动调整列宽</value>
+  </data>
   <data name="MoveFirst" xml:space="preserve">
     <value>移至顶部</value>
   </data>

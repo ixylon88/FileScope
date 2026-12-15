@@ -93,7 +93,6 @@ public partial class OptionsWindow : Window
         Embedded.IsChecked = preferences.Embedded;
         Catalogs.IsChecked = preferences.Catalogs;
         Online.IsChecked = preferences.Online;
-        AutoPathWidth.IsChecked = preferences.PathAutoWidth;
 
         DisplayOptions.LanguageSelector.ItemsSource = Strings.Languages;
         DisplayOptions.LanguageSelector.SelectedValue = preferences.Language;
@@ -107,8 +106,6 @@ public partial class OptionsWindow : Window
         DisplayOptions.LanguageSelector.SelectionChanged += Preview;
         DisplayOptions.ThemeSelector.SelectionChanged += Preview;
         DisplayOptions.HashFormatSelector.SelectionChanged += Preview;
-        AutoPathWidth.Checked += Preview;
-        AutoPathWidth.Unchecked += Preview;
         Strings.CultureChanged += UpdateLabels;
         Closed += (_, _) => Strings.CultureChanged -= UpdateLabels;
     }
@@ -117,8 +114,7 @@ public partial class OptionsWindow : Window
     {
         Language = (string)DisplayOptions.LanguageSelector.SelectedValue,
         Theme = (AppTheme)DisplayOptions.ThemeSelector.SelectedValue,
-        HashFormat = (HashFormat)DisplayOptions.HashFormatSelector.SelectedValue,
-        PathAutoWidth = AutoPathWidth.IsChecked == true
+        HashFormat = (HashFormat)DisplayOptions.HashFormatSelector.SelectedValue
     };
 
     private void Preview(object sender, RoutedEventArgs e) => PreviewChanged?.Invoke(DisplayChoices());

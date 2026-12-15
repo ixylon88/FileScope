@@ -112,7 +112,7 @@ public sealed partial class WindowTests
         });
         InOptions(older, dialog =>
         {
-            ((CheckBox)dialog.FindName("AutoPathWidth")).IsChecked = false;
+            dialog.ColumnEditor.PathAutoWidthCheckBox.IsChecked = false;
             dialog.SaveCommand.Execute(null);
         });
         var saved = Store.Load();

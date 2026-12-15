@@ -1,13 +1,12 @@
 using System.Reflection;
 using System.Windows;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using DuplicateFinder.App;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
 using FileScope.Ui.Tests;
 
+using static FileScope.Ui.Tests.ColumnEditorChecks;
 using static FileScope.Ui.Tests.VisualTreeQueries;
 
 namespace DuplicateFinder.Ui.Tests;
@@ -25,22 +24,24 @@ public sealed partial class WindowTests
         return (ResultColumns)dialog.ColumnEditor.DataContext;
     }
 
-    private static CheckBox SelectColumn(OptionsWindow dialog, string id)
+    [TestMethod]
+    public Task FitColumnsPreviewsSharedWidthsAndCancelRestoresManualSizes() => WpfTestHost.RunAsync((app, _) =>
     {
-        var list = dialog.ColumnEditor.ColumnList;
-        var column = list.Items.Cast<ResultColumn>().Single(item => item.Id == id);
-        list.SelectedItem = column;
-        list.ScrollIntoView(column);
-        WpfTestHost.DrainLayout();
-        return VisualChildren<CheckBox>(list).Single(box => box.DataContext == column);
-    }
-
-    private static void ToggleBox(CheckBox box)
-    {
-        var peer = new CheckBoxAutomationPeer(box);
-        ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)!).Toggle();
-        WpfTestHost.DrainLayout();
-    }
+        var model = new ResultsViewModel();
+        model.Replace([FileAt("source.txt", 5), FileAt("copy.txt", 1)]);
+        var window = ShowResults(model, new ThemeService(app));
+        var grid = ExpandResults(window);
+        var columns = grid.Columns.ToDictionary(ColumnLayoutBehavior.GetId);
+        columns["Name"].Width = new DataGridLength(278);
+        InOptions(window, dialog =>
+        {
+            CheckWidthPreview(dialog.ColumnsTab, dialog.ColumnEditor, grid);
+            new OptionsFooterChecks(dialog).Cancel.Command.Execute(null);
+        });
+        Assert.AreEqual(278d, columns["Name"].Width.Value);
+        Assert.IsTrue(columns["Path"].Width.IsAuto);
+        Assert.IsTrue(Store.Load().PathAutoWidth);
+    });
 
     [TestMethod]
     public Task PreviewMovesHiddenColumnsAndCancelRestoresTheGridWithoutChangingGroups() =>
@@ -63,23 +64,23 @@ public sealed partial class WindowTests
             {
                 var layout = OpenColumns(dialog);
                 CollectionAssert.AreEqual(order, layout.ColumnOrder.ToArray());
-                var name = SelectColumn(dialog, "Name");
+                var name = SelectColumn(dialog.ColumnEditor, "Name");
                 Assert.IsTrue(name.IsChecked);
                 Assert.IsFalse(name.IsEnabled);
                 layout.MoveDownCommand.Execute(null);
                 Assert.AreEqual(1, columns["Name"].DisplayIndex);
 
-                ToggleBox(SelectColumn(dialog, "Variant"));
+                ToggleBox(SelectColumn(dialog.ColumnEditor, "Variant"));
                 Assert.AreEqual(Visibility.Collapsed, columns["Variant"].Visibility);
                 var move = VisualChildren<Button>(dialog.ColumnEditor).Single(button => button.Command == layout.MoveFirstCommand);
                 Assert.IsTrue(move.IsEnabled);
                 move.Command.Execute(null);
                 Assert.AreEqual(0, columns["Variant"].DisplayIndex);
                 Assert.AreEqual(Visibility.Collapsed, columns["Variant"].Visibility);
-                ToggleBox(SelectColumn(dialog, "Variant"));
+                ToggleBox(SelectColumn(dialog.ColumnEditor, "Variant"));
                 Assert.AreEqual(Visibility.Visible, columns["Variant"].Visibility);
                 Assert.AreEqual(0, columns["Variant"].DisplayIndex);
-                ToggleBox(SelectColumn(dialog, "Priority"));
+                ToggleBox(SelectColumn(dialog.ColumnEditor, "Priority"));
                 Assert.IsNull(Store.Load().ColumnOrder);
                 Assert.IsNull(Store.Load().HiddenColumns);
                 CheckRows();
@@ -111,9 +112,9 @@ public sealed partial class WindowTests
             InOptions(window, dialog =>
             {
                 var layout = OpenColumns(dialog);
-                SelectColumn(dialog, "Name");
+                SelectColumn(dialog.ColumnEditor, "Name");
                 layout.MoveDownCommand.Execute(null);
-                ToggleBox(SelectColumn(dialog, "Path"));
+                ToggleBox(SelectColumn(dialog.ColumnEditor, "Path"));
                 layout.MoveFirstCommand.Execute(null);
                 new OptionsFooterChecks(dialog).SaveAndWait();
             });
@@ -138,7 +139,7 @@ public sealed partial class WindowTests
             {
                 var layout = OpenColumns(dialog);
                 CollectionAssert.AreEqual(order, layout.ColumnOrder.ToArray());
-                ToggleBox(SelectColumn(dialog, "Path"));
+                ToggleBox(SelectColumn(dialog.ColumnEditor, "Path"));
                 Assert.AreEqual(Visibility.Visible, path.Visibility);
                 Assert.AreEqual(0, path.DisplayIndex);
                 new OptionsFooterChecks(dialog).SaveAndWait();

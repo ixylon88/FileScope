@@ -1,5 +1,4 @@
 using System.Collections.Specialized;
-using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -16,8 +15,6 @@ public partial class ColumnOrderEditor : Grid
             if (args.Action == NotifyCollectionChangedAction.Move) RevealSelection();
         };
     }
-
-    public DataTemplate ColumnTemplate { get => ColumnList.ItemTemplate; set => ColumnList.ItemTemplate = value; }
 
     private void RevealSelection() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
     {

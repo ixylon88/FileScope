@@ -816,11 +816,12 @@ public sealed partial class PresentationTests
             options.SetColumnOrder(["Issuer", "SHA512", "Issuer", "missing-column"]);
             Assert.IsTrue(options.Columns[0].Id == "Issuer" && options.Columns[1].Id == "SHA512" && options.Columns.Count == 40,
                 "restore ignores duplicates/unknown IDs and appends missing columns");
-            var widthRevision = options.WidthRevision;
+            var fitRequests = 0;
+            options.FitRequested += (_, _) => fitRequests++;
             var formatChanges = 0;
             options.HashFormatChanged += (_, _) => formatChanges++;
             options.SelectedHashFormat = options.HashFormats.Single(format => format.Value == HashFormat.Base64Url);
-            Assert.IsTrue(formatChanges == 1 && options.WidthRevision != widthRevision, "format change publishes a sizing request");
+            Assert.IsTrue(formatChanges == 1 && fitRequests == 1, "format change publishes a sizing request");
             foreach (var culture in options.Languages)
             {
                 options.SelectedLanguage = culture;
@@ -1148,6 +1149,7 @@ public sealed partial class PresentationTests
         options.SelectedHashFormat = options.HashFormats.Single(value => value.Value == HashFormat.Base64);
         options.SelectedCsvDelimiter = options.CsvDelimiters.Single(value => value.Value == CsvDelimiter.Comma);
         options.PathAutoWidth = false;
+        options.Columns[^1].IsShown = false;
         options.SelectedColumn = options.Columns[^1];
         options.MoveFirstCommand.Execute(null);
         options.ClearExportColumnsCommand.Execute(null);
@@ -1163,6 +1165,7 @@ public sealed partial class PresentationTests
         Assert.AreEqual(("en", "Light", "HexUpper", "Semicolon", true),
             (store.Saved.Language, store.Saved.Theme, store.Saved.HashFormat, store.Saved.CsvDelimiter, store.Saved.PathAutoWidth));
         CollectionAssert.AreEqual(originalOrder, store.Saved.ColumnOrder);
+        Assert.IsEmpty(store.Saved.HiddenColumns!);
         CollectionAssert.AreEqual(originalOrder, store.Saved.ExportColumns);
 
         var placement = new WindowPreferences(740, 640, false);
@@ -1172,7 +1175,7 @@ public sealed partial class PresentationTests
             (options.SelectedHashFormat.Value, options.SelectedCsvDelimiter.Value, options.PathAutoWidth));
         Assert.AreSame(originalSelection, options.SelectedColumn);
         CollectionAssert.AreEqual(originalOrder, options.Columns.Select(column => column.Id).ToArray());
-        Assert.IsTrue(options.Columns.All(column => column.IsExportSelected));
+        Assert.IsTrue(options.Columns.All(column => column.IsExportSelected && column.IsShown));
         await options.PendingWrites;
         Assert.AreEqual((main, placement, analysis), (store.Saved.Window, store.Saved.OptionsWindow, store.Saved.Analysis));
 

@@ -25,7 +25,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
 
     private sealed record DialogValues(LanguageOption Language, FilterOption<AppTheme> Theme,
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
-        string[] ColumnOrder, string[] ExportColumns, ColumnOption? SelectedColumn);
+        string[] ColumnOrder, string[] HiddenColumns, string[] ExportColumns, ColumnOption? SelectedColumn);
 
     internal event Action<AnalysisPreferences>? AnalysisRestored;
     public event EventHandler? HashFormatChanged;
@@ -38,14 +38,12 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
     public string SettingsError => _settingsErrorKey is null ? "" : _strings[_settingsErrorKey];
     public bool HasSettingsError => _settingsErrorKey is not null;
     public bool HasExportColumns => Columns.Any(column => column.IsExportSelected);
-    public int WidthRevision { get; private set; }
     public WindowPreferences? WindowPreferences { get; private set; }
     public WindowPreferences? OptionsWindowPreferences { get; private set; }
     public WindowPreferences? AboutWindowPreferences { get; private set; }
     public WindowPreferences? ShortcutsWindowPreferences { get; private set; }
     public AnalysisPreferences AnalysisPreferences { get; private set; }
 
-    public RelayCommand FitColumnsCommand => field ??= new(RequestColumnSizing);
     public RelayCommand SelectAllExportColumnsCommand => field ??= new(() => SetExportSelection(_ => true));
     public RelayCommand ClearExportColumnsCommand => field ??= new(() => SetExportSelection(_ => false));
 
@@ -66,7 +64,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
 
     private OptionsViewModel(LocalizationService strings, IPreferencesStore store, IThemeService themes,
         (UserPreferences Saved, string? Error) initial)
-        : base(ColumnOption.CreateDefaults(strings), initial.Saved.ColumnOrder)
+        : base(ColumnOption.CreateDefaults(strings), initial.Saved.ColumnOrder, initial.Saved.HiddenColumns)
     {
         _strings = strings;
         _store = store;
@@ -112,7 +110,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
         return new DialogValues(language, FindOption(Themes, saved.Theme, _defaultTheme),
             FindOption(HashFormats, saved.HashFormat, HashFormat.HexUpper),
             FindOption(CsvDelimiters, saved.CsvDelimiter, CsvDelimiter.Semicolon), saved.PathAutoWidth,
-            ids, saved.ExportColumns ?? ids, order[0]);
+            ids, saved.HiddenColumns ?? [], saved.ExportColumns ?? ids, order[0]);
     }
 
     private static FilterOption<T> FindOption<T>(IReadOnlyList<FilterOption<T>> choices, string? stored, T fallback)
@@ -123,7 +121,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
     }
 
     // The modal dialog previews the same model used by the table. Keep a value snapshot, including
-    // copies of both column lists, so the views can keep their bindings throughout a rollback.
+    // column order, visibility and export choices, so bindings survive a rollback.
     internal void BeginEdit()
     {
         if (_beforeEdit != null) throw new InvalidOperationException("An options dialog is already open.");
@@ -178,6 +176,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
         PathAutoWidth = values.PathAutoWidth;
 
         SetColumnOrder(values.ColumnOrder);
+        SetHiddenColumns(values.HiddenColumns);
         var exported = values.ExportColumns.ToHashSet(StringComparer.Ordinal);
         SetExportSelection(column => exported.Contains(column.Id));
         SelectedColumn = values.SelectedColumn;
@@ -229,11 +228,6 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
             SetProperty(ref _selectedTheme, value);
             Save();
         }
-    }
-    public void RequestColumnSizing()
-    {
-        WidthRevision = unchecked(WidthRevision + 1);
-        OnPropertyChanged(nameof(WidthRevision));
     }
 
     public void SaveWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
@@ -290,6 +284,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
 
     private void OnColumnPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(ColumnOption.IsShown)) Save();
         if (!_updatingExportSelection && args.PropertyName == nameof(ColumnOption.IsExportSelected))
             NotifyExportSelection();
     }
@@ -302,7 +297,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
     }
 
     private DialogValues CaptureDialogValues() => new(SelectedLanguage, SelectedTheme, SelectedHashFormat,
-        SelectedCsvDelimiter, PathAutoWidth, ColumnOrder.ToArray(),
+        SelectedCsvDelimiter, PathAutoWidth, ColumnOrder.ToArray(), HiddenColumns,
         Columns.Where(column => column.IsExportSelected).Select(column => column.Id).ToArray(), SelectedColumn);
 
     private void Save()
@@ -324,6 +319,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
             Language = values.Language.CultureName,
             HashFormat = values.HashFormat.Value.ToString(),
             ColumnOrder = values.ColumnOrder,
+            HiddenColumns = values.HiddenColumns,
             PathAutoWidth = values.PathAutoWidth,
             ExportColumns = values.ExportColumns,
             CsvDelimiter = values.CsvDelimiter.Value.ToString(),

@@ -563,6 +563,12 @@
   <data name="ColumnOrderTitle" xml:space="preserve">
     <value>Column order</value>
   </data>
+  <data name="ColumnOrderHint" xml:space="preserve">
+    <value>Clear a checkbox to hide a column. You can move any column, even a hidden one. The file name stays visible.</value>
+  </data>
+  <data name="FitColumns" xml:space="preserve">
+    <value>Fit column widths</value>
+  </data>
   <data name="MoveFirst" xml:space="preserve">
     <value>Move to top</value>
   </data>

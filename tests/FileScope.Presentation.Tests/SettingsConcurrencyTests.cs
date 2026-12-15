@@ -7,6 +7,46 @@ namespace FileScope.Presentation.Tests;
 public sealed partial class PresentationTests
 {
     [TestMethod]
+    public async Task ColumnVisibilitySurvivesRestartAndAnUnrelatedOrderChangeInAnotherWindow()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, "settings.json");
+            var store = new PreferencesStore(path);
+            File.WriteAllText(path, """
+                {"HiddenColumns":["Name","Unknown","Size","MD5","Size"],"ExportColumns":["SHA256","Size"]}
+                """);
+            using var older = Open();
+            using var editor = Open();
+            foreach (var column in editor.Columns)
+            {
+                Assert.AreEqual(column.Id != "Name", column.CanHide);
+                Assert.AreEqual(column.Id is not ("MD5" or "Size"), column.IsShown);
+            }
+            editor.BeginEdit();
+            editor.Columns.Single(column => column.Id == "SHA256").IsShown = false;
+            editor.Columns.Single(column => column.Id == "Name").IsShown = false;
+            Assert.IsTrue(await editor.TryCommitEditAsync(new WindowPreferences(730, 740, false)));
+
+            older.SelectedColumn = older.Columns.Single(column => column.Id == "MD5");
+            older.MoveFirstCommand.Execute(null);
+            await older.PendingWrites;
+            using var reopened = Open();
+            Assert.AreEqual("MD5", reopened.Columns[0].Id);
+            Assert.IsTrue(reopened.AnalysisPreferences.SHA256);
+            Assert.IsTrue(reopened.Columns.Single(column => column.Id == "Name").IsShown);
+            string[] hidden = ["MD5", "Size", "SHA256"];
+            string[] exported = ["SHA256", "Size"];
+            CollectionAssert.AreEquivalent(hidden, reopened.Columns.Where(c => !c.IsShown).Select(c => c.Id).ToArray());
+            CollectionAssert.AreEquivalent(exported, reopened.Columns.Where(c => c.IsExportSelected).Select(c => c.Id).ToArray());
+
+            OptionsViewModel Open() => new(LocalizationService.Instance, store, new RecordingThemeService());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [TestMethod]
     public async Task InvalidFieldsKeepIndependentAnalysisOptionsAndOtherInstancesEditsAfterRestart()
     {
         var folder = Directory.CreateTempSubdirectory();

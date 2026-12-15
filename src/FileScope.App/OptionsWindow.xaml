@@ -27,19 +27,8 @@
     </shared:OptionsHeader>
 
     <TabControl Grid.Row="1">
-      <TabItem Header="{loc:Loc ColumnOrderTitle}">
-        <Grid Margin="12">
-          <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-          <TextBlock Text="{loc:Loc ColumnOrderHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
-          <shared:ColumnOrderEditor x:Name="ColumnEditor" Grid.Row="1" />
-          <CheckBox x:Name="PathAutoWidthCheckBox" Grid.Row="2" Margin="0,12,0,0"
-                    Content="{loc:Loc PathAutoWidth}" IsChecked="{Binding PathAutoWidth, Mode=TwoWay}"
-                    ToolTip="{loc:Loc PathAutoWidthHint}" />
-          <WrapPanel Grid.Row="3" Margin="0,12,0,0">
-            <Button Content="{loc:Loc ResetColumnOrder}" Command="{Binding ResetOrderCommand}" Style="{StaticResource BandButton}" />
-            <Button Content="{loc:Loc FitColumns}" Command="{Binding FitColumnsCommand}" Style="{StaticResource BandButton}" />
-          </WrapPanel>
-        </Grid>
+      <TabItem x:Name="ColumnsTab" Header="{loc:Loc ColumnOrderTitle}">
+        <shared:ColumnOrderEditor x:Name="ColumnEditor" />
       </TabItem>
       <TabItem x:Name="ExportOptionsTab" Header="{loc:Loc ExportTabTitle}">
         <Grid Margin="12">

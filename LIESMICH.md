@@ -23,7 +23,7 @@ Starte beide Anwendungen mit normalen Benutzerrechten. Windows kann das Ziehen v
 
 Beide Anwendungen lesen Dateien zur Analyse, ohne sie auszuführen. Du kannst die Ergebnisse filtern, sortieren und kopieren, bevor du über das Verschieben von Dateien entscheidest. Jede Anwendung speichert ihre Einstellungen für Sprache, Design und Fenstergröße separat.
 
-Ziehe eine Spaltenüberschrift an die gewünschte Stelle. In den **Optionen** kannst du auch ausgeblendete Spalten verschieben. Jede App merkt sich ihre Reihenfolge, auch wenn du die Sprache wechselst.
+Unter **Optionen → Spaltenreihenfolge** kannst du Spalten einblenden, ausblenden und verschieben. Der Dateiname bleibt sichtbar. Verschieben kannst du alle Spalten, auch die ausgeblendeten. **Breiten neu anpassen** misst die Überschriften und sichtbaren Inhalte erneut. Ist die automatische Breite für den Pfad ausgeschaltet, bleibt seine manuelle Breite erhalten. **Abbrechen** stellt die vorherige Ansicht wieder her. Jede App merkt sich ihre eigenen Einstellungen. Ziehst du eine Überschrift direkt in der Tabelle an eine andere Stelle, wird die neue Position sofort gespeichert.
 
 Ein Rahmen in Akzentfarbe und ein Trichter neben der Beschriftung des Suchfelds zeigen einen aktiven Textfilter an, auch nach dem Wechsel zur Tabelle. Lösche den Text, um die anderen Filter beizubehalten, oder wähle **Filter zurücksetzen**, um alle drei aufzuheben.
 
@@ -241,7 +241,7 @@ Das Menüband ist eine gruppierte native WPF-Befehlsleiste im Fluent-Stil, **kei
 | `RelayCommand` / `AsyncRelayCommand` | Command Pattern; asynchrone Ausführung mit Fehlerbehandlung und Schutz vor Mehrfachstart. |
 | `AboutWindow` / `IExternalLinkService` | Reine Programminformationen, Version aus der App-Assembly und eingebetteter Lizenztext. Ein kleiner austauschbarer Dienst öffnet HTTPS-Projektlinks; UI-Prüfungen ersetzen ihn, ohne einen Browser zu starten. |
 | `ShortcutsDialog` | Gemeinsame lokalisierte Übersicht und Bindung an `ApplicationCommands.Help` für Knopf und F1. Jede App ergänzt ihre eigenen Aktionen. Beide Ergebnistabellen verwenden denselben WPF-Stil für Zeilenauswahl und Kopieren mit Spaltenüberschriften. |
-| `ColumnOrderEditor` / `ColumnLayoutBehavior` | Die gemeinsame Liste und die WPF-Tabelle gleichen die Spaltenreihenfolge über feste IDs ab. Jede App legt ihre Spalten fest und bestimmt, welche davon sichtbar sind. |
+| `ColumnOrderEditor` / `ColumnLayoutBehavior` | Beide Apps verwenden denselben Reiter in `FileScope.UI` für Sichtbarkeit, Reihenfolge und Breite der Spalten. Jede App liefert ihre Spalten-IDs und legt fest, wann eine Spalte verfügbar ist. |
 | `IThemeService` / `ThemeService` | WPF-unabhängiger Vertrag für das Design; die konkrete Implementierung koordiniert die Farbpalette mit dem nativen Fluent-`ThemeMode`. |
 | `SignatureGroup` | Gemeinsame, WPF-unabhängige Zuordnung für feste Statuscodes, lokalisierte Anzeige und Verschiebegruppen; unterscheidet gültige Online-/Cache-Ergebnisse. |
 | `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.UI` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
@@ -439,10 +439,10 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 | --- | --- | ---: |
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
-| `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 67 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 72 |
+| `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 73 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 107 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 108 |
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) nimmt die Explorer-Auswahl in einem eigenen Prozess entgegen. Die CI baut [`CrashProbe`](tests/CrashProbe) separat, um die Absturzbehandlung der veröffentlichten Anwendungen zu prüfen.
 
@@ -450,7 +450,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **501 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **504**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **504 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **507**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

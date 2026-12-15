@@ -331,7 +331,7 @@ public sealed partial class UiTests
             var grid = (DataGrid)window.FindName("ResultsGrid");
             var pathColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Path");
             var nameColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Name");
-            var checkBox = (CheckBox)settings.FindName("PathAutoWidthCheckBox");
+            var checkBox = settings.ColumnEditor.PathAutoWidthCheckBox;
             var details = new SelectedFileDetailsChecks(window);
             DrainDispatcher();
             Assert.IsTrue(pathColumn == grid.Columns[^1] && pathColumn.DisplayIndex == grid.Columns.Count - 1
