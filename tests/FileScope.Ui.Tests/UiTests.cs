@@ -27,7 +27,7 @@ public sealed partial class UiTests
 
     [TestMethod]
     public Task FileContextMenu() =>
-        WpfTestHost.RunAsync(CheckFileContextMenu);
+        WpfTestHost.RunWithBindingChecksAsync(CheckFileContextMenu);
 
     [TestMethod]
     public Task AboutDialog() =>
