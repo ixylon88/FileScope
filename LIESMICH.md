@@ -442,7 +442,7 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 73 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 108 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 117 |
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) nimmt die Explorer-Auswahl in einem eigenen Prozess entgegen. Die CI baut [`CrashProbe`](tests/CrashProbe) separat, um die Absturzbehandlung der veröffentlichten Anwendungen zu prüfen.
 
@@ -450,7 +450,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **504 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **507**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **513 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **516**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

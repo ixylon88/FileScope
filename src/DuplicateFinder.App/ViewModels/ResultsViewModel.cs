@@ -72,6 +72,7 @@ public sealed class ResultsViewModel : ObservableObject
     public int VisibleCount => View.Count;
     public ListCollectionView View => _view;
     public IReadOnlyList<ResultRow> Rows => _table.Rows;
+    internal IReadOnlySet<string> ExcludedPaths => _table.ExcludedPaths;
     public int MarkedCount => _table.Marks.Count;
     public int HiddenMarks => MarkedCount == 0 || VisibleCount == Rows.Count ? 0 : MarkedCount - _view.VisibleMarks;
     internal int ComparisonCount => _view.ComparisonCount;
@@ -152,6 +153,20 @@ public sealed class ResultsViewModel : ObservableObject
         RefreshView();
     }
 
+    internal void RemoveFromSession(IEnumerable<ResultRow> selection)
+    {
+        var removed = selection.Where(row => _table.ByFile.GetValueOrDefault(row.File) == row).ToHashSet();
+        if (removed.Count == 0) return;
+
+        foreach (var row in removed) _table.ExcludedPaths.Add(row.File.Path);
+        ApplyRowChanges(removed, []);
+    }
+
+    private SearchHit? FindMatch(ResultRow row) => _displayFilter.FindMatch(row.ForSearch(), LocalizationService.Instance);
+
+    private bool NeedsGroupRefresh(ResultRow row) => row.CurrentGroup > 0 &&
+        (_displayFilter.IncludePeers || _displayFilter.Kind is ResultKind.MixedPriorities or ResultKind.MarkedGroups);
+
     public void RemoveMoved(IReadOnlyList<RecycleResult> result)
     {
         if (result.Count == 0) return;
@@ -161,13 +176,9 @@ public sealed class ResultsViewModel : ObservableObject
         var affectedGroups = new HashSet<int>();
         var filterUsesDiagnostics = filter.Kind == ResultKind.Diagnostics || filter.Query.Length > 0;
         var visibilityChanged = false;
-        SearchHit? Find(ResultRow row) => filter.FindMatch(row.ForSearch(), LocalizationService.Instance);
         foreach (var outcome in result)
         {
             if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
-            var updateGroup = row.CurrentGroup > 0 &&
-                (filter.IncludePeers || filter.Kind is ResultKind.MixedPriorities or ResultKind.MarkedGroups);
-            if (updateGroup) affectedGroups.Add(row.CurrentGroup);
             _table.UnavailableCopies.UnionWith(outcome.MissingCopies);
             _table.UnavailableCopies.UnionWith(outcome.ChangedCopies);
             if (outcome.Unconfirmed) _table.UnconfirmedTransfers.Add(row.File.Path);
@@ -176,6 +187,8 @@ public sealed class ResultsViewModel : ObservableObject
                 moved.Add(row);
                 continue;
             }
+            var updateGroup = NeedsGroupRefresh(row);
+            if (updateGroup) affectedGroups.Add(row.CurrentGroup);
             if (outcome.Reason == null || outcome == row.RecycleFailure) continue;
 
             if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
@@ -184,20 +197,32 @@ public sealed class ResultsViewModel : ObservableObject
             if (checkRow)
             {
                 // A new diagnostic can change the tooltip even if the row stays visible.
-                _view.SetMatch(row, Find(row));
+                _view.SetMatch(row, FindMatch(row));
                 visibilityChanged = true;
             }
         }
 
-        if (moved.Count > 0)
+        ApplyRowChanges(moved, affectedGroups, visibilityChanged);
+    }
+
+    private void ApplyRowChanges(HashSet<ResultRow> removed, HashSet<int> affectedGroups, bool visibilityChanged = false)
+    {
+        if (removed.Count > 0)
         {
+            foreach (var row in removed)
+                if (NeedsGroupRefresh(row)) affectedGroups.Add(row.CurrentGroup);
+
             _clearingMarks = true;
-            try { _table.Remove(moved, row => _view.SetMatch(row, null), row => _view.SetMatch(row, Find(row))); }
+            try
+            {
+                _table.Remove(removed, row => _view.SetMatch(row, null),
+                    row => _view.SetMatch(row, FindMatch(row)));
+            }
             finally { _clearingMarks = false; }
         }
         foreach (var number in affectedGroups) RefreshGroup(number);
-        if (moved.Count > 0) NotifyMarkedCountChanged();
-        if (moved.Count > 0 || visibilityChanged || affectedGroups.Count > 0) NotifyVisibleCountChanged();
+        if (removed.Count > 0) NotifyMarkedCountChanged();
+        if (removed.Count > 0 || visibilityChanged || affectedGroups.Count > 0) NotifyVisibleCountChanged();
         _table.InvalidateSearchRows();
         if (IsFiltering) QueueTextSearch();
     }
@@ -219,16 +244,15 @@ public sealed class ResultsViewModel : ObservableObject
     private void RefreshGroup(int number)
     {
         var members = _table.Members(number);
-        SearchHit? Find(ResultRow row) => _displayFilter.FindMatch(row.ForSearch(), LocalizationService.Instance);
         if (_displayFilter.IncludePeers)
         {
-            var hits = members.ToDictionary(row => row, Find);
+            var hits = members.ToDictionary(row => row, FindMatch);
             var peer = hits.Values.Any(hit => hit != null) ? SearchHit.Comparison : null;
             foreach (var (row, hit) in hits) _view.SetMatch(row, hit ?? peer);
         }
         else
         {
-            foreach (var member in members) _view.SetMatch(member, Find(member));
+            foreach (var member in members) _view.SetMatch(member, FindMatch(member));
         }
     }
 

@@ -132,6 +132,18 @@
   <data name="Clean" xml:space="preserve">
     <value>清理…</value>
   </data>
+  <data name="RemoveFromSession" xml:space="preserve">
+    <value>从本次会话中移除</value>
+  </data>
+  <data name="RemoveFromSessionHint" xml:space="preserve">
+    <value>从当前比较中移除选中的行。磁盘上的文件保持不变。</value>
+  </data>
+  <data name="RemoveFromSessionHelp" xml:space="preserve">
+    <value>右键单击选中的行或按 Shift+F10，然后选择“从本次会话中移除”。复选框用于标记要移到回收站的文件。清理时将忽略已移除的文件，也不会将它们视为要保留的副本。新扫描完成后，搜索范围内的这些文件将重新参与比较。取消扫描会保留之前的比较结果。</value>
+  </data>
+  <data name="SessionExclusions" xml:space="preserve">
+    <value>已从本次会话移除 {0:N0} 个文件</value>
+  </data>
   <data name="Recycle" xml:space="preserve">
     <value>移到回收站…</value>
   </data>

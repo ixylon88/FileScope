@@ -132,6 +132,18 @@
   <data name="Clean" xml:space="preserve">
     <value>Bereinigen…</value>
   </data>
+  <data name="RemoveFromSession" xml:space="preserve">
+    <value>Aus dieser Sitzung entfernen</value>
+  </data>
+  <data name="RemoveFromSessionHint" xml:space="preserve">
+    <value>Entfernt die ausgewählten Zeilen aus dem Vergleich. Die Dateien bleiben auf dem Datenträger.</value>
+  </data>
+  <data name="RemoveFromSessionHelp" xml:space="preserve">
+    <value>Öffne das Kontextmenü der Auswahl mit Rechtsklick oder Umschalt+F10 und wähle „Aus dieser Sitzung entfernen“. Die Häkchen gelten für den Papierkorb. Beim Bereinigen plant DuplicateFinder nur mit den verbleibenden Dateien. Ein neuer Suchlauf berücksichtigt die entfernten Dateien wieder. Bei Abbruch bleibt der bisherige Vergleich erhalten.</value>
+  </data>
+  <data name="SessionExclusions" xml:space="preserve">
+    <value>{0:N0} aus dieser Sitzung entfernt</value>
+  </data>
   <data name="Recycle" xml:space="preserve">
     <value>In den Papierkorb…</value>
   </data>
