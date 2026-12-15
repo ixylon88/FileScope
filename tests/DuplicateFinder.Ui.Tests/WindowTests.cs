@@ -218,6 +218,9 @@ public sealed partial class WindowTests
         var dialog = new ScopeWindow(filtered, all);
         dialog.Show();
         var confirm = (Button)dialog.FindName("Confirm");
+        var cancel = VisualChildren<Button>(dialog).Single(button => button.IsCancel);
+        Assert.AreEqual(8.0, cancel.TranslatePoint(new Point(), confirm).X - confirm.ActualWidth, 1.0);
+        Assert.IsFalse(confirm.IsDefault);
         Assert.IsFalse(confirm.IsEnabled);
         Assert.IsFalse(confirm.Command.CanExecute(null));
         ((RadioButton)dialog.FindName("AllFiles")).IsChecked = true;

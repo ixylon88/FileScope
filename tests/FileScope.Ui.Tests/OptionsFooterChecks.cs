@@ -48,7 +48,10 @@ internal sealed class OptionsFooterChecks(Window window)
             var dialog = window.OwnedWindows.OfType<ReportDialog>().Single();
             try
             {
-                Assert.IsTrue(((Button)dialog.FindName("CloseButton")).IsDefault);
+                var reset = (Button)dialog.FindName("ConfirmButton");
+                var cancel = (Button)dialog.FindName("CloseButton");
+                Assert.IsTrue(cancel.IsDefault && cancel.IsCancel && !reset.IsDefault);
+                Assert.AreEqual(8.0, cancel.TranslatePoint(new Point(), reset).X - reset.ActualWidth, 1.0);
                 (confirm ? dialog.ConfirmCommand : dialog.CloseCommand).Execute(null);
             }
             finally { if (dialog.IsVisible) dialog.Close(); }
@@ -83,15 +86,15 @@ internal sealed class OptionsFooterChecks(Window window)
         var cancel = Bounds(Cancel);
         var save = Bounds(Save);
 
-        Assert.IsTrue(Bounds(hint).Right + 15 <= cancel.Left);
-        Assert.AreEqual(8.0, save.Left - cancel.Right, 1.0);
+        Assert.IsTrue(Bounds(hint).Right + 15 <= save.Left);
+        Assert.AreEqual(8.0, cancel.Left - save.Right, 1.0);
         Assert.AreEqual(cancel.Bottom, save.Bottom, 1.0);
-        Assert.AreEqual(root.ActualWidth, save.Right, 1.0);
+        Assert.AreEqual(root.ActualWidth, cancel.Right, 1.0);
         Assert.IsTrue(save.Bottom <= root.ActualHeight + 1);
         if (Error.IsVisible)
         {
             Assert.IsTrue(Bounds(hint).Bottom <= Bounds(Error).Top);
-            Assert.IsTrue(Bounds(Error).Right + 15 <= cancel.Left);
+            Assert.IsTrue(Bounds(Error).Right + 15 <= save.Left);
         }
     }
 }

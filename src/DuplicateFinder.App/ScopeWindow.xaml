@@ -14,8 +14,8 @@
     <TextBlock x:Name="AllCount" Margin="27,2,0,10"/>
     <TextBlock Text="{loc:Loc KeepHint}" TextWrapping="Wrap" Margin="0,4,0,16"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button IsCancel="True" Command="{Binding CloseCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" Style="{StaticResource BandButton}"/>
       <Button x:Name="Confirm" Command="{Binding ConfirmCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}" Style="{StaticResource BandButton}"/>
+      <Button IsCancel="True" Command="{Binding CloseCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" Style="{StaticResource BandButton}"/>
     </StackPanel>
   </StackPanel>
 </Window>
