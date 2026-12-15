@@ -25,7 +25,12 @@ public partial class MainWindow : Window
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
         DataContext = viewModel;
         _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);
-        Closed += (_, _) => viewModel.Dispose();
+        Closed += (_, _) =>
+        {
+            // A cancelled worker may still publish its final status while the dispatcher is alive.
+            DataContext = null;
+            viewModel.Dispose();
+        };
     }
 
     protected override void OnClosing(CancelEventArgs e)

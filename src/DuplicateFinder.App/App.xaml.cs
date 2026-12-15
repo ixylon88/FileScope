@@ -3,6 +3,7 @@ using System.Windows;
 using System.Runtime.InteropServices;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
+using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Services;
 
@@ -10,6 +11,12 @@ namespace DuplicateFinder.App;
 
 public partial class App : Application
 {
+    internal SettingsStore Settings { private get; init; } = new();
+    internal IDuplicateScanner Scanner { private get; init; } = new DuplicateScanner();
+    internal IRecycleBin RecycleBin { private get; init; } = new WindowsRecycleBin();
+    internal string JournalDirectory { private get; init; } = FileOperationJournal.DirectoryFor("DuplicateFinder");
+    internal Task? StartupRecovery { get; private set; }
+
 #pragma warning disable VSTHRD100 // WPF owns the startup event.
     protected override async void OnStartup(StartupEventArgs e)
 #pragma warning restore VSTHRD100
@@ -17,19 +24,17 @@ public partial class App : Application
         LocalizationService.Instance.UseApplicationResources(typeof(App).Assembly);
         base.OnStartup(e);
 
-        var settings = new SettingsStore();
-        var preferences = await Task.Run(settings.Load);
-        var journalDirectory = FileOperationJournal.DirectoryFor("DuplicateFinder");
+        var preferences = await Task.Run(Settings.Load);
         var strings = LocalizationService.Instance;
         var theme = new ThemeService(this);
         strings.SetCulture(preferences.Language);
         theme.Apply(preferences.Theme);
 
-        var window = new MainWindow(new ResultsViewModel(), new DuplicateScanner(),
-            new CleanupService(new WindowsRecycleBin()), preferences, settings, theme, new FileShellService(), journalDirectory,
+        var window = new MainWindow(new ResultsViewModel(), Scanner,
+            new CleanupService(RecycleBin), preferences, Settings, theme, new FileShellService(), JournalDirectory,
             explorerMenu: ExplorerMenuRegistration.DuplicateFinder);
         MainWindow = window;
-        JournalRecovery.OnFirstRender(window, journalDirectory);
+        StartupRecovery = JournalRecovery.OnFirstRenderAsync(window, JournalDirectory);
         if (!ExplorerSelection.IsRequested(e.Args))
         {
             window.Show();

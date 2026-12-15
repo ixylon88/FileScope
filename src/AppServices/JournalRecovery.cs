@@ -7,9 +7,11 @@ namespace FileScope.AppServices;
 /// <summary>Holds the journal claim until the user defers or acknowledges the report.</summary>
 internal static class JournalRecovery
 {
-    internal static void OnFirstRender(Window owner, string directory)
+    internal static Task OnFirstRenderAsync(Window owner, string directory)
     {
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         owner.ContentRendered += ShowReports;
+        return completed.Task;
 
 #pragma warning disable VSTHRD100 // WPF requires a void ContentRendered handler. ShowPendingAsync handles journal errors.
         async void ShowReports(object? sender, EventArgs args)
@@ -17,6 +19,7 @@ internal static class JournalRecovery
         {
             owner.ContentRendered -= ShowReports;
             await ShowPendingAsync(owner, directory).ConfigureAwait(true);
+            completed.SetResult();
         }
     }
 

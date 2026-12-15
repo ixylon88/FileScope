@@ -2852,10 +2852,10 @@ public sealed partial class UiTests
     private static MainViewModel CreateMainViewModel(IFileAnalysisService analysis, IFilePickerService picker,
         LocalizationService strings, OptionsViewModel options, IFolderScanner? scanner = null, IResultExporter? exporter = null,
         IConfirmationService? confirmation = null, IFileShellService? fileShell = null,
-        IFileMoveService? fileMover = null, IFileMoveReportService? moveReports = null) =>
+        IFileMoveService? fileMover = null, IFileMoveReportService? moveReports = null, string? journalDirectory = null) =>
         new(analysis, picker, strings, options, scanner ?? new FolderScanner(),
             exporter ?? new ResultExporter([new CsvExportStrategy(), new JsonExportStrategy()]), confirmation ?? new TestConfirmation(),
-            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+            fileShell ?? new RecordingFileShell(), fileMover ?? new RecordingFileMover(), moveReports ?? new RecordingMoveReports(), journalDirectory ?? Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
 
     private sealed class RecordingFileMover : IFileMoveService
     {

@@ -8,6 +8,6 @@ internal sealed class DirectoryRecycleBin(string directory, Action<string, strin
     public void Recycle(string path, Action validate)
     {
         validate();
-        move(path, Path.Combine(directory, Path.GetFileName(path)));
+        move(path, System.IO.Path.Combine(directory, System.IO.Path.GetFileName(path)));
     }
 }

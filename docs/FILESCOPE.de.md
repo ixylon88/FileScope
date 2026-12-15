@@ -440,6 +440,8 @@ Ergänzend strukturieren **MVVM** als Architekturmuster und **Dependency Injecti
 
 [Tests ausführen](../LIESMICH.md#überprüfung)
 
+Die [Fenstertests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) fordern das Schließen zweimal an, während die rekursive Suche, die Übernahme von Dateinamen, die Hashberechnung, eine Signaturprüfung oder das Verschieben in einen Statusordner läuft. Eine kontrolliert verzögerte Antwort simuliert die Online-Prüfung. FileScope speichert die Einstellungen fertig, schließt das Fenster und fordert den Abbruch an. Späte Fortschrittsmeldungen dürfen das geschlossene Fenster nicht mehr verändern. Die Prozesstests beenden die App unmittelbar vor oder nach dem zweiten echten Umbenennen über ein Dateihandle.
+
 | Testprojekt | Was die Tests prüfen |
 | --- | --- |
 | `FileScope.Core.Tests` | Änderungen am freigegebenen Exportziel, das Verschieben geprüfter Dateiversionen, die Unterscheidung von Verzeichnissen mit abweichender Groß- und Kleinschreibung, den Schutz geladener Quellen und zwischenzeitlich belegter Exportziele, das Vorgangsjournal, Prüfsummen, Dateisuche, Exporte, PE/NE, Metadaten und Signaturen. Die Verschiebetests beenden den Prozess unmittelbar vor oder nach dem Verschieben einer Datei. Weitere Fälle prüfen widersprüchliche Journaleinträge, eine inzwischen belegte Zieldatei und den Erhalt von NTFS-Zusatzdatenströmen beim erneuten Verschieben einer zuvor gesperrten Datei. Geprüft werden auch die Zuordnung der Hashalgorithmen bei Signaturen und Katalogen, die Katalogsuche, das Wiederherstellen des Dateizeigers, der Erhalt der Prüfsummen bei Katalogfehlern und das Aufräumen bei vorübergehenden und anhaltenden Windows-Dateisperren. |

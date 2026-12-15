@@ -440,6 +440,8 @@ The application also uses **MVVM** for its architecture and **constructor inject
 
 [Run the tests](../README.md#verification)
 
+The [window tests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) request closure twice during recursive discovery, name intake, hashing, signature checks and a move to a status folder. A controlled response simulates a delayed online check. FileScope finishes saving its settings, closes the window and requests cancellation. Late progress must leave the closed window unchanged. The process tests interrupt a real handle-based rename immediately before or after the second transfer.
+
 | Test project | What the tests cover |
 | --- | --- |
 | `FileScope.Core.Tests` | Changes to an approved export destination, moving verified file versions, distinguishing directories that differ only in case, protecting loaded sources and destinations claimed during export, the operation journal, checksums, file discovery, exports, PE/NE, metadata and signatures. Move tests terminate the process immediately before or after a move. Other cases cover conflicting journal entries, a newly occupied destination and preservation of NTFS alternate streams when retrying a previously locked file. Tests also verify hash algorithm mapping for signatures and catalogs, catalog lookup, file pointer restoration, preservation of checksums after catalog errors and cleanup under temporary and persistent Windows file locks. |

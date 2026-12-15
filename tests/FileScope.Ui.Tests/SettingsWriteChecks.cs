@@ -86,7 +86,7 @@ internal static class SettingsWriteChecks
     internal static bool AcceptsInput(Window window) => IsWindowEnabled(new WindowInteropHelper(window).Handle);
 
     // Hold the same per-file mutex that another running instance uses.
-    private static void WhileSettingsLocked(string settingsPath, Action inspect)
+    internal static void WhileSettingsLocked(string settingsPath, Action inspect)
     {
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
