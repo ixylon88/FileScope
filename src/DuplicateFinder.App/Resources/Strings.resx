@@ -144,9 +144,6 @@
   <data name="FilterHint" xml:space="preserve">
     <value>Search full paths, checksums, signatures, publishers and diagnostics. Hover over a symbol to see the match.</value>
   </data>
-  <data name="Name" xml:space="preserve">
-    <value>Name</value>
-  </data>
   <data name="Priority" xml:space="preserve">
     <value>Priority</value>
   </data>

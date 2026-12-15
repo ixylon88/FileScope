@@ -144,9 +144,6 @@
   <data name="FilterHint" xml:space="preserve">
     <value>搜索完整路径、校验和、签名、发布者和诊断信息。将鼠标悬停在图标上可查看匹配内容。</value>
   </data>
-  <data name="Name" xml:space="preserve">
-    <value>名称</value>
-  </data>
   <data name="Priority" xml:space="preserve">
     <value>优先级</value>
   </data>

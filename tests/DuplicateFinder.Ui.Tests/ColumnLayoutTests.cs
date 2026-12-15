@@ -179,6 +179,7 @@ public sealed partial class WindowTests
                     OptionsHeaderChecks.From(dialog).LanguageSelector.SelectedValue = language.CultureName;
                     WpfTestHost.DrainLayout();
                     CollectionAssert.AreEqual(saved.ColumnOrder, layout.ColumnOrder.ToArray());
+                    Assert.AreEqual(LocalizationService.SharedText("Column_Name", strings.Culture), columns["Name"].Header);
                     foreach (var item in layout.Columns) Assert.AreEqual(columns[item.Id].Header, item.Label);
                 }
                 new OptionsFooterChecks(dialog).RequestReset(confirm: true);

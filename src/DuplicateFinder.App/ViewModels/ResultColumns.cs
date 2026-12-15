@@ -8,7 +8,7 @@ internal sealed class ResultColumns : ColumnLayout<ColumnChoice>
 
     public ResultColumns(Preferences preferences, LocalizationService strings) : base(
     [
-        new("Name", "Name", strings, canHide: false),
+        new("Name", "Column_Name", strings, canHide: false),
         new("Priority", "Priority", strings),
         new("Variant", "Variant", strings),
         new("Size", "Bytes", strings),

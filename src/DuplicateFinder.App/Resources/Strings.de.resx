@@ -144,9 +144,6 @@
   <data name="FilterHint" xml:space="preserve">
     <value>Vollständige Pfade, Prüfsummen, Signaturen, Herausgeber und Diagnosen durchsuchen. Zeige auf ein Symbol, um die Fundstelle zu sehen.</value>
   </data>
-  <data name="Name" xml:space="preserve">
-    <value>Name</value>
-  </data>
   <data name="Priority" xml:space="preserve">
     <value>Priorität</value>
   </data>

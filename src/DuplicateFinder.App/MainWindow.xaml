@@ -177,7 +177,7 @@
           </Style>
         </DataGrid.RowStyle>
         <DataGrid.Columns>
-          <DataGridTemplateColumn x:Name="NameColumn" shared:ColumnLayoutBehavior.Id="Name" Header="{loc:Loc Name}" Width="232" ClipboardContentBinding="{Binding File.Name, Mode=OneWay}">
+          <DataGridTemplateColumn x:Name="NameColumn" shared:ColumnLayoutBehavior.Id="Name" Header="{loc:Loc Column_Name}" Width="232" ClipboardContentBinding="{Binding File.Name, Mode=OneWay}">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate>
                 <DockPanel Margin="9,0,0,0">

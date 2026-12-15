@@ -264,9 +264,6 @@
   <data name="Error_AnalysisFailure" xml:space="preserve">
     <value>文件分析失败</value>
   </data>
-  <data name="Column_Name" xml:space="preserve">
-    <value>文件名</value>
-  </data>
   <data name="Column_Size" xml:space="preserve">
     <value>大小（字节）</value>
   </data>

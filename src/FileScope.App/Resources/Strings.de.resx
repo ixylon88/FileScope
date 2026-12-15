@@ -264,9 +264,6 @@
   <data name="Error_AnalysisFailure" xml:space="preserve">
     <value>Dateianalyse fehlgeschlagen</value>
   </data>
-  <data name="Column_Name" xml:space="preserve">
-    <value>Dateiname</value>
-  </data>
   <data name="Column_Size" xml:space="preserve">
     <value>Größe (Bytes)</value>
   </data>

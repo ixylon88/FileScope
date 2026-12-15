@@ -165,6 +165,9 @@
   <data name="AllFiles" xml:space="preserve">
     <value>All files</value>
   </data>
+  <data name="Column_Name" xml:space="preserve">
+    <value>File name</value>
+  </data>
   <data name="Column_Status" xml:space="preserve">
     <value>Analysis</value>
   </data>
