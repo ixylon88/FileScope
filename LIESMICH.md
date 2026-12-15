@@ -62,6 +62,8 @@ Unter **Optionen → Einstellungen → Kontextmenü** kannst du jede Anwendung f
 
 Der Knopf **Tastenkürzel** und **F1** öffnen in FileScope und DuplicateFinder dieselbe Übersicht. F1 funktioniert auch bei eingeklapptem Menü. Beide Apps gruppieren ihre Befehle in Aktionen, Tabellennavigation und Auswahl/Kopieren. Im Reiter **Schnellübersicht** erklärt **Textsuche, Ordnerpfade und Symbole**, welche Felder die App durchsucht und wie du dir die Fundstelle anzeigen lässt. **Dateien verschieben** erläutert das jeweilige Ziel, Dateisperren und Volumegrenzen. In FileScope enthält **Dateiaufnahme (Regex)** fünf kopierbare Muster, mit denen du Dateien anhand ihres Namens ein- oder ausschließt. In DuplicateFinder zeigt **Bereinigen** beide Vergleichsregeln an einem Beispiel. Die Liste lässt sich bei einem kleinen Fenster scrollen. Der Hinweis auf **Esc** und **Enter** bleibt neben **Schließen** sichtbar. Sprache und Design folgen der Anwendung auch im geöffneten Fenster.
 
+Im Hauptfenster beider Apps bricht **Esc** oder **Abbrechen** den Auftrag ab und lässt das Fenster offen. Mit **Alt+F4** oder **×** brichst du den Auftrag ab und schließt das Fenster. Einmal drücken genügt. Ein laufender Windows-Aufruf kann noch zurückkehren. Danach beginnt kein weiterer Transfer. Beide Apps warten auf das Ende des Auftrags und das Speichern der Einstellungen. Ein noch ausstehender Verschiebebericht erscheint beim nächsten Start.
+
 Hat die Ergebnisliste den Tastaturfokus, gelten in beiden Apps diese Kürzel.
 
 | Tastenkürzel | Funktion |
@@ -156,7 +158,7 @@ Der einzige Verweis innerhalb eines Rings führt von `DuplicateFinder.Core` zu `
 | [`DuplicateFinder.App`](src/DuplicateFinder.App) | WPF-Fenster für die Auswahl der Suchordner, die Prüfung von Kandidaten und Duplikatgruppen sowie die Bestätigung der Bereinigung. |
 | [`FileScope.Contracts`](src/FileScope.Contracts) | Records, Enums und Schnittstellen für Analyseergebnisse, Vorgangsjournale, Darstellung, Suchtreffer und übersetzte Texte. Keine Projektabhängigkeiten. |
 | [`FileScope.Presentation`](src/FileScope.Presentation) | Bereitet Prüfsummen, Signaturcodes, Katalogergebnisse und Diagnosen auf. Wertet Tabellenfilter aus und ermittelt Feld und Textbereich eines Suchtreffers. |
-| [`FileScope.UI`](src/FileScope.UI) | WPF-Steuerelemente und Dialoge, Fluent-Stile, Designs, Fensterpositionen, gemeinsame Übersetzungen und Sprachwechsel. |
+| [`FileScope.UI`](src/FileScope.UI) | WPF-Steuerelemente und Dialoge, Fluent-Stile, Designs, Fensterpositionen und Schließverhalten, gemeinsame Übersetzungen und Sprachwechsel. |
 | [`FileScope.Core`](src/FileScope.Core) | Modelle, Analysevertrag, Ordnersuche, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
 | [`DuplicateFinder.Core`](src/DuplicateFinder.Core) | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
@@ -167,6 +169,8 @@ Jeder Pfeil zeigt auf ein direkt referenziertes Projekt. Beide Apps verweisen au
 [![Beide Apps verweisen auf ihren eigenen Kern, FileScope.UI und FileScope.Presentation. DuplicateFinder.Core verweist auf FileScope.Core. FileScope.Core, UI und Presentation hängen nur von FileScope.Contracts ab.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
 
 Der Compiler sieht auch indirekte Abhängigkeiten. So erreicht `DuplicateFinder.App` über `DuplicateFinder.Core` auch `FileScope.Core`. Die [Testprojekte und Build-Werkzeuge](#überprüfung) sind separat aufgeführt.
+
+[`WindowPlacement`](src/FileScope.UI/Infrastructure/WindowPlacement.cs) und [`WindowJob`](src/FileScope.UI/Infrastructure/WindowJob.cs) koordinieren Abbruch und Schließen für beide Apps. Die Apps übergeben den laufenden Auftrag und eine Funktion zum Speichern ihrer Einstellungen. Dateivorgänge und Berichte bleiben in der jeweiligen App.
 
 **Anwendungsdienste.** Beide Apps kompilieren dieselben Quellen aus [AppServices](src/AppServices) für Dateizugriffe, Einstellungen, Explorer-Integration und Absturzbehandlung. Wir pflegen jeden Ablauf an einer Stelle. Der Code läuft in der jeweiligen App. Deshalb hat AppServices weder eine eigene Assembly noch einen eigenen Knoten in der Grafik.
 
@@ -440,9 +444,11 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 73 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 117 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 132 |
+
+Die vier Core-Tests unterbrechen einzelne Dateitransfers. Die [WPF-Prozesstests](tests/FileScope.Ui.Tests/JobProcess.cs) starten zusätzlich jede App in einem eigenen Testprozess mit isolierten Dateien, Einstellungen und Journalen. Der Elternprozess wartet auf ein Signal und beendet dann seinen Kindprozess. Er prüft Dateien und Journal, legt am frei gewordenen Pfad eine neue Datei an und startet die App zweimal neu. Ein zurückgestellter Bericht muss erneut erscheinen. Beim Quittieren muss der andere Auftrag erhalten bleiben. In beiden Fällen darf sich kein Transfer wiederholen. Der Abbruch eines reinen Lesevorgangs darf keinen Bericht erzeugen.
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) nimmt die Explorer-Auswahl in einem eigenen Prozess entgegen. Die CI baut [`CrashProbe`](tests/CrashProbe) separat, um die Absturzbehandlung der veröffentlichten Anwendungen zu prüfen.
 
@@ -450,7 +456,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **513 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **516**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **540 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **543**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

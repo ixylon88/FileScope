@@ -217,7 +217,13 @@
     <value>Esc</value>
   </data>
   <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>Laufenden Vorgang abbrechen</value>
+    <value>Auftrag abbrechen. Das Hauptfenster bleibt offen.</value>
+  </data>
+  <data name="ShortcutExitKeys" xml:space="preserve">
+    <value>Alt+F4</value>
+  </data>
+  <data name="ShortcutExitAction" xml:space="preserve">
+    <value>Auftrag abbrechen und Hauptfenster schließen. Einmal drücken genügt, auch wenn der Abbruch etwas dauert.</value>
   </data>
   <data name="ShortcutHelpKeys" xml:space="preserve">
     <value>F1</value>

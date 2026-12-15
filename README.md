@@ -62,6 +62,8 @@ Under **Options → Settings → Context menu**, register either or both apps fo
 
 The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Text search, folder paths and symbols** lists the fields each app searches and explains how to see what matched. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
+In either main window, **Esc** or **Cancel** stops the job and keeps the window open. **Alt+F4** or the **×** button requests cancellation and closes the window automatically. One request is enough. A Windows call already in progress can finish, but no further transfer starts. Both apps wait for the job and pending settings writes before closing. If a transfer report is still pending, it appears at the next launch.
+
 These shortcuts work in both apps when the results table has keyboard focus.
 
 | Shortcut | Action |
@@ -156,7 +158,7 @@ The only reference within a ring runs from `DuplicateFinder.Core` to `FileScope.
 | [`DuplicateFinder.App`](src/DuplicateFinder.App) | WPF windows for choosing search folders, reviewing candidates and duplicate groups, and confirming cleanup. |
 | [`FileScope.Contracts`](src/FileScope.Contracts) | Records, enums and interfaces for analysis results, operation journals, appearance, search hits and translated text. No project dependencies. |
 | [`FileScope.Presentation`](src/FileScope.Presentation) | Formats checksums, signature codes, catalog results and diagnostics. Evaluates table filters and identifies the field and range of a search hit. |
-| [`FileScope.UI`](src/FileScope.UI) | WPF controls and dialogs, Fluent styles, themes, window placement, shared translations and language changes. |
+| [`FileScope.UI`](src/FileScope.UI) | WPF controls and dialogs, Fluent styles, themes, window placement and shutdown, shared translations and language changes. |
 | [`FileScope.Core`](src/FileScope.Core) | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | [`DuplicateFinder.Core`](src/DuplicateFinder.Core) | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
@@ -167,6 +169,8 @@ Each arrow points to a direct dependency. Both apps reference UI and Presentatio
 [![Both apps reference their own Core, FileScope.UI and FileScope.Presentation. DuplicateFinder.Core references FileScope.Core. FileScope.Core, UI and Presentation depend only on FileScope.Contracts.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
 
 The compiler also sees indirect dependencies. For example, `DuplicateFinder.App` reaches `FileScope.Core` through `DuplicateFinder.Core`. The [test projects and build tools](#verification) are listed separately.
+
+[`WindowPlacement`](src/FileScope.UI/Infrastructure/WindowPlacement.cs) and [`WindowJob`](src/FileScope.UI/Infrastructure/WindowJob.cs) coordinate cancellation and closing in both apps. The apps supply the active job and a callback for saving their settings. Each app handles its own file operations and reports.
 
 **Application services.** Both apps compile the same [AppServices](src/AppServices) sources for file operations, settings, Explorer integration and crash handling. We maintain each workflow once. The code runs inside each app, so AppServices has no separate assembly or node in the diagram.
 
@@ -440,9 +444,11 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 73 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 117 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 132 |
+
+The four Core tests interrupt individual transfers. The [WPF process tests](tests/FileScope.Ui.Tests/JobProcess.cs) also start each application in a separate test host with isolated files, settings and journals. The parent waits for a signal before terminating its child. It checks the files and journal, puts a new file at a vacated path and restarts the app twice. Deferring the report must preserve it. Acknowledging it must leave the other job intact. Neither action may repeat a transfer. Interrupting a read-only job must produce no report.
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) receives Explorer selections in a separate process. CI builds [`CrashProbe`](tests/CrashProbe) separately to test crash handling in the published applications.
 
@@ -450,7 +456,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **513 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **516**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **540 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **543**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

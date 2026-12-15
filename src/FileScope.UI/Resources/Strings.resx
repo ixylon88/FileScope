@@ -217,7 +217,13 @@
     <value>Esc</value>
   </data>
   <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>Cancel the current operation</value>
+    <value>Cancel the current job and keep the main window open.</value>
+  </data>
+  <data name="ShortcutExitKeys" xml:space="preserve">
+    <value>Alt+F4</value>
+  </data>
+  <data name="ShortcutExitAction" xml:space="preserve">
+    <value>Cancel the current job and close the main window. Press once, even if cancellation takes a moment.</value>
   </data>
   <data name="ShortcutHelpKeys" xml:space="preserve">
     <value>F1</value>

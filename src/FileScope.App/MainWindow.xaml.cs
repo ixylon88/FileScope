@@ -25,15 +25,19 @@ public partial class MainWindow : Window
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
         DataContext = viewModel;
         _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);
-        Closed += (_, _) => viewModel.Dispose();
+        Closed += (_, _) =>
+        {
+            DataContext = null;
+            viewModel.Dispose();
+        };
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        _placement.SaveBeforeClosing(e, () =>
+        _placement.SaveBeforeClosing(e, (DataContext as MainViewModel)?.ActiveJob, (placement, opened) =>
         {
-            _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
+            _options.SaveWindowPreferences(placement, opened);
             return _options.PendingWrites;
         });
     }

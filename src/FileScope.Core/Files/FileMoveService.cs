@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Security;
+using Microsoft.Win32.SafeHandles;
 
 namespace FileScope.Core.Files;
 
@@ -30,6 +31,8 @@ public interface IFileMoveService
 public sealed class FileMoveService : IFileMoveService
 {
     private readonly Action<string, string> _move;
+
+    internal Action<SafeFileHandle, string> Rename { get; init; } = WindowsFileRename.Move;
 
     public FileMoveService() : this((source, destination) => File.Move(source, destination, overwrite: false)) { }
     internal FileMoveService(Action<string, string> move) => _move = move;
@@ -141,7 +144,7 @@ public sealed class FileMoveService : IFileMoveService
             journal?.Starting(index, cancellationToken.ThrowIfCancellationRequested);
             if (handle != null)
             {
-                WindowsFileRename.Move(handle, destination);
+                Rename(handle, destination);
                 // The rename can update ChangeTime. Keep the new version for a subsequent move of this row.
                 return Result(FileMoveOutcome.Moved) with { DestinationVersion = WindowsFileInformation.TryRead(handle) };
             }

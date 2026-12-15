@@ -51,6 +51,8 @@ Das einklappbare Menü gliedert sich in **Suche und Bereinigung**, **Ergebnistab
 
 **F1** oder der Knopf **Tastenkürzel** öffnet die gemeinsame Übersicht. **Esc** oder **Enter** schließt sie. Darin stehen auch die DuplicateFinder-Befehle **F5** für die Suche und **Strg+F** für den Filter. [Gemeinsame Tabellenkürzel](../LIESMICH.md#tastenkürzel)
 
+Im Hauptfenster brichst du mit **Esc** oder **Abbrechen** den Auftrag ab und kannst weiterarbeiten. Mit **Alt+F4** oder **×** brichst du den Auftrag ab und schließt DuplicateFinder. Einmal drücken genügt. Bei der Bereinigung kann ein laufender Transfer noch zu Ende gehen. Die übrigen Dateien bleiben an ihrem Platz. Der ausstehende Bericht erscheint beim nächsten Start.
+
 Unter **Optionen → Einstellungen → Werkseinstellungen** setzt **Werkseinstellungen wiederherstellen…** nach einer Rückfrage alle gespeicherten DuplicateFinder-Optionen zurück. Dazu gehören die Suchordner mit ihren Prioritäten, die Analyseoptionen, der FileScope-Pfad und die Fenstergrößen. Nach erfolgreichem Zurücksetzen schließt sich das Optionsfenster.
 
 Im Optionsfenster steht **Design** oben rechts. Darunter stehen **Hashdarstellung** links und **Sprache** rechts. Alle drei Einstellungen wirken sofort als Vorschau. Die Hashdarstellung gilt für vorhandene und künftige Prüfsummen und Zertifikatsfingerabdrücke. Zur Auswahl stehen Hex mit Groß- oder Kleinbuchstaben, Hex mit Doppelpunkten, Base64 und Base64url. Tabelle und kopierbare Details verwenden das gewählte Format. **Speichern** übernimmt die Vorschau, **Abbrechen** und das Schließen über das Fensterkreuz stellen die vorherige Darstellung wieder her.
@@ -206,6 +208,8 @@ Zur nativen Papierkorbfunktion beschreibt Microsoft auch den zurückgegebenen Ve
 ## Testabdeckung
 
 [Tests ausführen](../LIESMICH.md#überprüfung)
+
+Die [Fenstertests](../tests/DuplicateFinder.Ui.Tests/JobCloseTests.cs) prüfen einzelne und wiederholte Schließwünsche während der Suche, beim Aufbau der Prüfkandidaten-Übersicht, bei der Hashberechnung, beim Bytevergleich, während einer verzögerten Signaturprüfung sowie bei der automatischen Bereinigung und der manuellen Papierkorbaktion. Nach dem Abbruch schließt sich das Fenster automatisch. Eigene Tests prüfen, dass **Esc** das Fenster offen lässt, einen anstehenden Bereinigungsbericht anzeigt und einen weiteren Scan erlaubt. Die Prozesstests unterbrechen beide Bereinigungswege direkt vor oder nach dem zweiten Transfer. Beide Kopien mit derselben höchsten Priorität müssen erhalten bleiben. Die Tests verschieben echte Dateien in ein temporäres Verzeichnis, das den Windows-Papierkorb ersetzt. Die Papierkorbfunktion der Windows-Shell bleibt ungeprüft.
 
 | Testprojekt | Was die Tests prüfen |
 | --- | --- |

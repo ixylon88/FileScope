@@ -51,6 +51,8 @@ The collapsible menu groups commands under **Scan and cleanup**, **Results table
 
 Press **F1** or choose **Keyboard shortcuts** to open the shared overview. **Esc** or **Enter** closes it. It also lists DuplicateFinder's **F5** scan command and **Ctrl+F** filter shortcut. [Shared table shortcuts](../README.md#keyboard-shortcuts)
 
+In the main window, **Esc** or **Cancel** stops the job and lets you continue working. **Alt+F4** or **×** cancels the job and closes DuplicateFinder automatically. One request is enough. During cleanup, an active transfer may finish. Remaining items stay in place and the pending report appears at the next launch.
+
 Under **Options → Settings → Factory defaults**, choose **Restore factory defaults…** and confirm to reset all saved DuplicateFinder settings. These include search folders and priorities, analysis options, the FileScope path and window sizes. The Options window closes after a successful reset.
 
 Theme selection is at the top right of Options, with **Hash display** below on the left and **Language** on the right. All three preview changes immediately. The hash format applies to existing and future checksums and certificate thumbprints. Choose uppercase hex, lowercase hex, colon-separated hex, Base64 or Base64url. The table and copyable details use the selected format. **Save** applies the preview. **Cancel** and the window close button restore the previous display.
@@ -206,6 +208,8 @@ Microsoft also describes the reference returned for the moved file by the native
 ## Test coverage
 
 [Run the tests](../README.md#verification)
+
+The [window tests](../tests/DuplicateFinder.Ui.Tests/JobCloseTests.cs) cover single and repeated close requests during discovery, candidate list construction, hashing, byte comparison, a delayed signature check, automatic cleanup and manual recycling. The window closes automatically after cancellation. Separate tests check that **Esc** keeps the window open, shows any cleanup report and allows a new scan. The process tests interrupt each cleanup path immediately before or after the second transfer. Both copies tied for highest priority must survive. The tests move real files into a temporary directory that stands in for the Windows Recycle Bin. They do not exercise Windows shell recycling.
 
 | Test project | What the tests cover |
 | --- | --- |

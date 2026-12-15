@@ -11,6 +11,7 @@
     <ProjectReference Include="../FileScope.Contracts/FileScope.Contracts.csproj" />
     <Using Include="FileScope.Contracts" />
     <InternalsVisibleTo Include="FileScope.Core.Tests" />
+    <InternalsVisibleTo Include="FileScope.Ui.Tests" />
   </ItemGroup>
   
 </Project>

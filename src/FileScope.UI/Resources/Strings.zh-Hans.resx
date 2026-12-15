@@ -217,7 +217,13 @@
     <value>Esc</value>
   </data>
   <data name="ShortcutCancelAction" xml:space="preserve">
-    <value>取消当前操作</value>
+    <value>取消当前任务，保持主窗口打开。</value>
+  </data>
+  <data name="ShortcutExitKeys" xml:space="preserve">
+    <value>Alt+F4</value>
+  </data>
+  <data name="ShortcutExitAction" xml:space="preserve">
+    <value>取消当前任务并关闭主窗口。即使取消需要一些时间，也只需按一次。</value>
   </data>
   <data name="ShortcutHelpKeys" xml:space="preserve">
     <value>F1</value>

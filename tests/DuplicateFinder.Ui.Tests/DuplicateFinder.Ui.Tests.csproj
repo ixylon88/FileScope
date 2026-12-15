@@ -6,6 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/DuplicateFinder.App/DuplicateFinder.App.csproj" />
+    <Compile Include="../DuplicateFinder.Tests/DirectoryRecycleBin.cs" Link="DirectoryRecycleBin.cs" />
+    <Compile Include="../FileScope.Ui.Tests/JobFixture.cs" Link="JobFixture.cs" />
+    <Compile Include="../FileScope.Ui.Tests/JobProcess.cs" Link="JobProcess.cs" />
     <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
     <Compile Include="../FileScope.Presentation.Tests/DigestSearchChecks.cs" Link="DigestSearchChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/PausedResultHashes.cs" Link="PausedResultHashes.cs" />

@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     private Preferences _preferences;
     private SearchRoot[]? _explorerSelection;
     private IReadOnlyList<ScanIssue> _issues = [];
-    private CancellationTokenSource? _job;
+    private WindowJob? _job;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
     private readonly ResultColumns _columns;
@@ -526,8 +526,10 @@ public partial class MainWindow : Window
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
 
-            result = await completion.Task;
-            await ApplyRecycleResultsAsync(result);
+            var completed = await completion.Task;
+            await ApplyRecycleResultsAsync(completed);
+            // An unseen report stays in the journal for the next launch.
+            if (_job is { CloseRequested: false }) result = completed;
         });
 
         if (result == null) return;
@@ -569,7 +571,7 @@ public partial class MainWindow : Window
     internal async Task RunJobAsync(Func<CancellationToken, Task> work)
     {
         if (_job != null) return;
-        using var job = new CancellationTokenSource();
+        using var job = new WindowJob();
         _job = job;
         Meter.IsIndeterminate = true;
         UpdateButtons();
@@ -664,20 +666,9 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_job != null)
-        {
-            e.Cancel = true;
-            _job.Cancel();
-            return;
-        }
-
-        _placement.SaveBeforeClosing(e, () =>
-        {
-            var placement = _placement.Capture();
-            var opened = _placement.OpeningPlacement;
-            return _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
-                _preferences with { MainWindow = placement }));
-        });
+        _placement.SaveBeforeClosing(e, _job, (placement, opened) =>
+            _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
+                _preferences with { MainWindow = placement })));
     }
 
     protected override void OnClosed(EventArgs e)
