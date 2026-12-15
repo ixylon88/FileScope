@@ -560,4 +560,22 @@
   <data name="SearchFilePath" xml:space="preserve">
     <value>文件路径</value>
   </data>
+  <data name="ColumnOrderTitle" xml:space="preserve">
+    <value>列顺序</value>
+  </data>
+  <data name="MoveFirst" xml:space="preserve">
+    <value>移至顶部</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="MoveLast" xml:space="preserve">
+    <value>移至底部</value>
+  </data>
+  <data name="ResetColumnOrder" xml:space="preserve">
+    <value>重置列顺序</value>
+  </data>
 </root>

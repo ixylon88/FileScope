@@ -534,4 +534,10 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>Catalog publisher</value>
   </data>
+  <data name="ResultColumnsTitle" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="ResultColumnsHint" xml:space="preserve">
+    <value>Check the columns to show. You can also move hidden columns. Name stays visible so you can mark files.</value>
+  </data>
 </root>

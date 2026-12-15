@@ -560,4 +560,22 @@
   <data name="SearchFilePath" xml:space="preserve">
     <value>Dateipfad</value>
   </data>
+  <data name="ColumnOrderTitle" xml:space="preserve">
+    <value>Spaltenreihenfolge</value>
+  </data>
+  <data name="MoveFirst" xml:space="preserve">
+    <value>Ganz nach oben</value>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>Nach oben</value>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>Nach unten</value>
+  </data>
+  <data name="MoveLast" xml:space="preserve">
+    <value>Ganz nach unten</value>
+  </data>
+  <data name="ResetColumnOrder" xml:space="preserve">
+    <value>Reihenfolge zurücksetzen</value>
+  </data>
 </root>

@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.Services;
+using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
 using Microsoft.Win32;
 
@@ -24,6 +25,7 @@ public partial class OptionsWindow : Window
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
     private readonly ExplorerMenuSettings _explorerSettings;
+    private readonly ResultColumns _columns;
     private readonly Func<Window, string?, string?> _pickFileScope;
     private string? _fileScopePath;
     private string? _detectedPath;
@@ -51,13 +53,16 @@ public partial class OptionsWindow : Window
     public OptionsWindow(Preferences preferences) : this(preferences, FileScopeExecutable.Choose) { }
 
     internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
-        ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null, Func<SearchRoot[]>? loadSavedRoots = null)
+        ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null,
+        Func<SearchRoot[]>? loadSavedRoots = null, ResultColumns? columns = null)
     {
         OpeningRoots = preferences.Roots;
         _loadSavedRoots = loadSavedRoots ?? (() => preferences.Roots);
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
+        _columns = columns ?? new ResultColumns(preferences, Strings);
+        ColumnEditor.DataContext = _columns;
         _explorerSettings = new ExplorerMenuSettings(AppSettings, explorerMenu, () => SaveCommand.Execute(null));
         if (_fileScopePath == null) _ = DetectFileScopeAsync();
         ShowFileScopePath();
@@ -126,6 +131,7 @@ public partial class OptionsWindow : Window
 
         foreach (var theme in DisplayOptions.ThemeSelector.Items.Cast<FilterOption<AppTheme>>()) theme.RefreshLanguage();
         foreach (var format in DisplayOptions.HashFormatSelector.Items.Cast<FilterOption<HashFormat>>()) format.RefreshLanguage();
+        foreach (var column in _columns.Columns) column.RefreshLanguage();
         ShowFileScopePath();
         UpdateErrorText();
     }
@@ -257,7 +263,7 @@ public partial class OptionsWindow : Window
             return false;
         }
 
-        return await TrySavePreferencesAsync(DisplayChoices() with
+        return await TrySavePreferencesAsync(_columns.Capture(DisplayChoices()) with
         {
             OptionsWindow = placement,
             FileScopePath = _fileScopePath,

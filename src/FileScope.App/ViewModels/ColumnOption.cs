@@ -4,13 +4,10 @@ namespace FileScope.App.ViewModels;
 
 public sealed class ColumnOption(string id, string label, LocalizationService strings,
     Func<FileRowViewModel, string> exportValue, bool localize = true)
-    : ObservableObject
+    : ColumnChoice(id, label, strings, localize)
 {
-    public string Id { get; } = id;
-    public string Label => localize ? strings[label] : label;
     public bool IsExportSelected { get; set => SetProperty(ref field, value); } = true;
     public string GetExportValue(FileRowViewModel row) => exportValue(row);
-    public void RefreshLanguage() => OnPropertyChanged(nameof(Label));
 
     // Stable identifiers are independent of translations and of column visibility.
     public static IReadOnlyList<ColumnOption> CreateDefaults(LocalizationService strings) =>

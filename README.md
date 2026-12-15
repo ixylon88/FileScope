@@ -23,6 +23,8 @@ Run both apps with standard user privileges. Windows can block drag and drop fro
 
 Both apps read files for analysis without running them. You can filter, sort and copy results before deciding whether to move any files. Each app saves its own settings, including language, theme and window size.
 
+Drag a column header to change its position. In **Options**, you can also move hidden columns. Each app remembers its own order, even when you change the language.
+
 A colored outline and a funnel beside the search label indicate an active text filter, even after you return to the table. Clear the text to keep the other filters, or choose **Reset filters** to clear all three.
 
 ### What does the text filter search?
@@ -239,6 +241,7 @@ The command bar groups native WPF controls styled with Fluent, **without a third
 | `RelayCommand` / `AsyncRelayCommand` | Command pattern with error handling and protection against concurrent starts during asynchronous execution. |
 | `AboutWindow` / `IExternalLinkService` | Program information, version from the app assembly and embedded license. A small replaceable service opens HTTPS project links. UI tests substitute it to avoid launching a browser. |
 | `ShortcutsDialog` | Shared localized overview and `ApplicationCommands.Help` binding for the button and F1. Each app contributes its own actions. Both results tables use the same WPF style for row selection and copying with headers. |
+| `ColumnOrderEditor` / `ColumnLayoutBehavior` | The shared list and WPF table use stable IDs to keep column order in sync. Each app defines its columns and decides which ones are visible. |
 | `IThemeService` / `ThemeService` | WPF-independent theme contract. The implementation coordinates the color palette with the native Fluent `ThemeMode`. |
 | `SignatureGroup` | Shared, WPF-independent mapping for stable status codes, localized display and move groups. Distinguishes valid online and cached results. |
 | `IFileMoveReportService` / `ReportDialog` | The replaceable service opens the shared report dialog from `FileScope.UI`. FileScope displays selectable report text. DuplicateFinder shows a virtualized list of affected paths. Manual recycling requires explicit confirmation in this dialog. |
@@ -438,8 +441,8 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 67 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 72 |
-| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 125 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 104 |
+| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 107 |
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) receives Explorer selections in a separate process. CI builds [`CrashProbe`](tests/CrashProbe) separately to test crash handling in the published applications.
 
@@ -447,7 +450,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **496 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **499**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **501 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **504**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

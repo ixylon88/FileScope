@@ -85,7 +85,9 @@ internal static class GroupKeyboardNavigation
 
     private static bool FocusRow(DataGrid grid, object item)
     {
-        var column = grid.CurrentColumn ?? grid.ColumnFromDisplayIndex(0);
+        var column = grid.CurrentColumn is { Visibility: Visibility.Visible } current ? current
+            : grid.Columns.Where(candidate => candidate.Visibility == Visibility.Visible).MinBy(candidate => candidate.DisplayIndex);
+        if (column == null) return false;
         grid.ScrollIntoView(item, column);
         if (column.GetCellContent(item) == null) grid.UpdateLayout();
 

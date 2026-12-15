@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json;
 using FileScope.App.Services;
@@ -6,19 +5,16 @@ using FileScope.Core.Export;
 
 namespace FileScope.App.ViewModels;
 
-public sealed class OptionsViewModel : ObservableObject, IDisposable
+public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
 {
     private readonly LocalizationService _strings;
     private readonly IPreferencesStore _store;
     private readonly IThemeService _themeService;
     private readonly AppTheme _defaultTheme;
-    private readonly IReadOnlyList<ColumnOption> _defaults;
-    private readonly ObservableCollection<ColumnOption> _columns;
     private LanguageOption _selectedLanguage;
     private FilterOption<HashFormat> _selectedHashFormat;
     private FilterOption<CsvDelimiter> _selectedCsvDelimiter;
     private FilterOption<AppTheme> _selectedTheme;
-    private ColumnOption? _selectedColumn;
     private string? _settingsErrorKey;
     private bool _updatingExportSelection;
     private bool _pathAutoWidth;
@@ -33,9 +29,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
 
     internal event Action<AnalysisPreferences>? AnalysisRestored;
     public event EventHandler? HashFormatChanged;
-    public event EventHandler? ColumnOrderChanged;
     public event EventHandler? ExportSelectionChanged;
-    public ReadOnlyObservableCollection<ColumnOption> Columns { get; }
     public IReadOnlyList<LanguageOption> Languages => _strings.Languages;
     public IReadOnlyList<FilterOption<HashFormat>> HashFormats { get; }
     public IReadOnlyList<FilterOption<CsvDelimiter>> CsvDelimiters { get; }
@@ -51,12 +45,6 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     public WindowPreferences? ShortcutsWindowPreferences { get; private set; }
     public AnalysisPreferences AnalysisPreferences { get; private set; }
 
-    public RelayCommand MoveUpCommand => field ??= new(() => MoveSelected(SelectedIndex - 1), () => CanMoveUp);
-    public RelayCommand MoveDownCommand => field ??= new(() => MoveSelected(SelectedIndex + 1), () => CanMoveDown);
-    public RelayCommand MoveFirstCommand => field ??= new(() => MoveSelected(0), () => CanMoveUp);
-    public RelayCommand MoveLastCommand => field ??= new(() => MoveSelected(Columns.Count - 1), () => CanMoveDown);
-
-    public RelayCommand ResetOrderCommand => field ??= new(ResetColumnOrder);
     public RelayCommand FitColumnsCommand => field ??= new(RequestColumnSizing);
     public RelayCommand SelectAllExportColumnsCommand => field ??= new(() => SetExportSelection(_ => true));
     public RelayCommand ClearExportColumnsCommand => field ??= new(() => SetExportSelection(_ => false));
@@ -78,6 +66,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
 
     private OptionsViewModel(LocalizationService strings, IPreferencesStore store, IThemeService themes,
         (UserPreferences Saved, string? Error) initial)
+        : base(ColumnOption.CreateDefaults(strings), initial.Saved.ColumnOrder)
     {
         _strings = strings;
         _store = store;
@@ -95,26 +84,23 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         HashFormats = AppearanceOptions.HashFormats(strings);
         CsvDelimiters = Enum.GetValues<CsvDelimiter>()
             .Select(delimiter => new FilterOption<CsvDelimiter>(delimiter, "CsvDelimiter_" + delimiter, strings)).ToArray();
-        _defaults = ColumnOption.CreateDefaults(strings);
 
         var values = ReadDialogValues(saved, strings.Culture.Name);
         _selectedLanguage = values.Language;
         _selectedTheme = values.Theme;
         _selectedHashFormat = values.HashFormat;
         _selectedCsvDelimiter = values.CsvDelimiter;
-        _columns = new ObservableCollection<ColumnOption>(NormalizeOrder(values.ColumnOrder));
-        Columns = new ReadOnlyObservableCollection<ColumnOption>(_columns);
         var exported = values.ExportColumns.ToHashSet(StringComparer.Ordinal);
         foreach (var column in Columns)
         {
             column.IsExportSelected = exported.Contains(column.Id);
             column.PropertyChanged += OnColumnPropertyChanged;
         }
-        _selectedColumn = values.SelectedColumn;
         strings.SetCulture(_selectedLanguage.CultureName);
         strings.CultureChanged += OnCultureChanged;
         _themeService.Apply(_selectedTheme.Value);
         _lastSaved = Snapshot(CaptureDialogValues(), OptionsWindowPreferences);
+        ColumnOrderChanged += (_, _) => Save();
     }
 
     private DialogValues ReadDialogValues(UserPreferences saved, string fallbackLanguage)
@@ -197,7 +183,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
         SelectedColumn = values.SelectedColumn;
     }
 
-    public bool PathAutoWidth
+    public override bool PathAutoWidth
     {
         get => _pathAutoWidth;
         set { if (SetProperty(ref _pathAutoWidth, value)) Save(); }
@@ -244,66 +230,12 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
             Save();
         }
     }
-    public ColumnOption? SelectedColumn
-    {
-        get => _selectedColumn;
-        set
-        {
-            if (SetProperty(ref _selectedColumn, value)) NotifyMoveCommands();
-        }
-    }
-    private int SelectedIndex => SelectedColumn is null ? -1 : _columns.IndexOf(SelectedColumn);
-
-    public void SetColumnOrder(IEnumerable<string>? ids)
-    {
-        var ordered = NormalizeOrder(ids).ToArray();
-        if (_columns.SequenceEqual(ordered)) return;
-        var selected = SelectedColumn;
-        for (var index = 0; index < ordered.Length; index++)
-        {
-            var oldIndex = _columns.IndexOf(ordered[index]);
-            if (oldIndex != index) _columns.Move(oldIndex, index);
-        }
-        SelectedColumn = selected;
-        NotifyMoveCommands();
-        // Notify the view once, after the entire permutation is valid.
-        ColumnOrderChanged?.Invoke(this, EventArgs.Empty);
-        Save();
-    }
-    private IEnumerable<ColumnOption> NormalizeOrder(IEnumerable<string>? ids)
-    {
-        var available = _defaults.ToDictionary(column => column.Id, StringComparer.Ordinal);
-        foreach (var id in ids ?? [])
-            if (id is not null && available.Remove(id, out var column)) yield return column;
-        foreach (var column in _defaults)
-            if (available.ContainsKey(column.Id)) yield return column;
-    }
-    private bool CanMoveUp => SelectedIndex > 0;
-    private bool CanMoveDown => SelectedIndex >= 0 && SelectedIndex < Columns.Count - 1;
-
-    private void ResetColumnOrder() => SetColumnOrder(_defaults.Select(column => column.Id));
-
-    private void MoveSelected(int target)
-    {
-        if (SelectedIndex < 0 || target < 0 || target >= Columns.Count) return;
-        var order = Columns.Select(column => column.Id).ToList();
-        var id = order[SelectedIndex];
-        order.RemoveAt(SelectedIndex);
-        order.Insert(target, id);
-        SetColumnOrder(order);
-    }
     public void RequestColumnSizing()
     {
         WidthRevision = unchecked(WidthRevision + 1);
         OnPropertyChanged(nameof(WidthRevision));
     }
-    private void NotifyMoveCommands()
-    {
-        MoveUpCommand.NotifyCanExecuteChanged();
-        MoveDownCommand.NotifyCanExecuteChanged();
-        MoveFirstCommand.NotifyCanExecuteChanged();
-        MoveLastCommand.NotifyCanExecuteChanged();
-    }
+
     public void SaveWindowPreferences(WindowPreferences window, WindowPreferences? opened = null) =>
         SaveWindowPreferences(window, value => WindowPreferences = value,
             saved => opened == null ? saved : saved with { Window = opened });
@@ -370,7 +302,7 @@ public sealed class OptionsViewModel : ObservableObject, IDisposable
     }
 
     private DialogValues CaptureDialogValues() => new(SelectedLanguage, SelectedTheme, SelectedHashFormat,
-        SelectedCsvDelimiter, PathAutoWidth, Columns.Select(column => column.Id).ToArray(),
+        SelectedCsvDelimiter, PathAutoWidth, ColumnOrder.ToArray(),
         Columns.Where(column => column.IsExportSelected).Select(column => column.Id).ToArray(), SelectedColumn);
 
     private void Save()

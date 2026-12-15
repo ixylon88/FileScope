@@ -2,9 +2,9 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using FileScope.App.ViewModels;
+using FileScope.UI.Infrastructure;
 
-namespace FileScope.App.Behaviors;
+namespace FileScope.UI.Controls;
 
 // Only this view adapter knows DataGridColumn. Options store stable IDs, never controls.
 public static class ColumnLayoutBehavior
@@ -15,9 +15,9 @@ public static class ColumnLayoutBehavior
     public static void SetId(DependencyObject target, string value) => target.SetValue(IdProperty, value);
 
     public static readonly DependencyProperty OptionsProperty = DependencyProperty.RegisterAttached(
-        "Options", typeof(OptionsViewModel), typeof(ColumnLayoutBehavior), new PropertyMetadata(null, OnOptionsChanged));
-    public static OptionsViewModel? GetOptions(DependencyObject target) => (OptionsViewModel?)target.GetValue(OptionsProperty);
-    public static void SetOptions(DependencyObject target, OptionsViewModel? value) => target.SetValue(OptionsProperty, value);
+        "Options", typeof(IColumnLayout), typeof(ColumnLayoutBehavior), new PropertyMetadata(null, OnOptionsChanged));
+    public static IColumnLayout? GetOptions(DependencyObject target) => (IColumnLayout?)target.GetValue(OptionsProperty);
+    public static void SetOptions(DependencyObject target, IColumnLayout? value) => target.SetValue(OptionsProperty, value);
 
     public static readonly DependencyProperty FitRevisionProperty = DependencyProperty.RegisterAttached(
         "FitRevision", typeof(int), typeof(ColumnLayoutBehavior), new PropertyMetadata(0, OnFitRequested));
@@ -31,13 +31,13 @@ public static class ColumnLayoutBehavior
         if (target is not DataGrid grid) return;
         (grid.GetValue(ControllerProperty) as Controller)?.Dispose();
 #pragma warning disable CA2000 // Dispose objects before losing scope: we dispose on new assignments (line above)
-        grid.SetValue(ControllerProperty, args.NewValue is OptionsViewModel options ? new Controller(grid, options) : null);
+        grid.SetValue(ControllerProperty, args.NewValue is IColumnLayout options ? new Controller(grid, options) : null);
 #pragma warning restore CA2000 // Dispose objects before losing scope
     }
     private static void OnFitRequested(DependencyObject target, DependencyPropertyChangedEventArgs args) =>
         (target.GetValue(ControllerProperty) as Controller)?.RequestFit();
 
-    internal static Action CaptureWidths(DataGrid grid)
+    public static Action CaptureWidths(DataGrid grid)
     {
         var widths = grid.Columns.Select(column => (Column: column, Width: column.Width)).ToArray();
         return () =>
@@ -52,11 +52,11 @@ public static class ColumnLayoutBehavior
     private sealed class Controller : IDisposable
     {
         private readonly DataGrid _grid;
-        private readonly OptionsViewModel _options;
+        private readonly IColumnLayout _options;
         private bool _connected, _applying;
         private DispatcherOperation? _pendingFit;
 
-        public Controller(DataGrid grid, OptionsViewModel options)
+        public Controller(DataGrid grid, IColumnLayout options)
         {
             _grid = grid;
             _options = options;
@@ -77,7 +77,8 @@ public static class ColumnLayoutBehavior
             }
             ApplyOrder();
             ApplyPathWidth();
-            RequestFit();
+            // Only grids that opt into fitting should replace their initial column widths.
+            if (_grid.GetBindingExpression(FitRevisionProperty) != null) RequestFit();
         }
         private void Disconnect()
         {
@@ -94,7 +95,7 @@ public static class ColumnLayoutBehavior
         }
         private void OnOptionChanged(object? sender, PropertyChangedEventArgs args)
         {
-            if (args.PropertyName == nameof(OptionsViewModel.PathAutoWidth)) ApplyPathWidth();
+            if (args.PropertyName == nameof(IColumnLayout.PathAutoWidth)) ApplyPathWidth();
         }
         private void ApplyPathWidth()
         {
@@ -120,8 +121,8 @@ public static class ColumnLayoutBehavior
                 _grid.FrozenColumnCount = 0;
                 var columns = _grid.Columns.Where(column => GetId(column).Length != 0).ToDictionary(GetId);
                 var index = 0;
-                foreach (var option in _options.Columns)
-                    if (columns.TryGetValue(option.Id, out var column)) column.DisplayIndex = index++;
+                foreach (var id in _options.ColumnOrder)
+                    if (columns.TryGetValue(id, out var column)) column.DisplayIndex = index++;
             }
             finally { _grid.FrozenColumnCount = frozen; _applying = false; }
         }

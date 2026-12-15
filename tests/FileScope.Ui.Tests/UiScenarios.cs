@@ -988,7 +988,7 @@ public sealed partial class UiTests
             var statusColumn = grid.Columns.Single(column => ColumnLayoutBehavior.GetId(column) == "Status");
             OptionsHeaderChecks.CheckLayout(settings, (TabItem)settings.FindName("ExportOptionsTab"));
             var selector = OptionsHeaderChecks.From(settings).ThemeSelector;
-            var columns = (ListBox)settings.FindName("ColumnList");
+            var columns = settings.ColumnEditor.ColumnList;
             var row = vm.Rows.Single();
             var result = row.Result;
             var digest = row.SHA256;

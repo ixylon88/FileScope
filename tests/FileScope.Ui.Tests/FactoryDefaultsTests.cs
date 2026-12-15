@@ -57,7 +57,7 @@ public sealed partial class UiTests
             WpfTestHost.InspectOwnedDialogs(window, dialog =>
             {
                 options.PathAutoWidth = false;
-                SettingsWriteChecks.SaveOptionsWhileLocked(dialog, (ListBox)dialog.FindName("ColumnList"), path);
+                SettingsWriteChecks.SaveOptionsWhileLocked(dialog, ((OptionsWindow)dialog).ColumnEditor.ColumnList, path);
             }, () => window.OptionsCommand.Execute(null));
             Assert.IsFalse(store.Load().PathAutoWidth);
             window.Close();

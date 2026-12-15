@@ -6,6 +6,8 @@
     <Using Include="FileScope.UI.Infrastructure" />
     <Using Include="FileScope.UI.Localization" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/AppServices/Storage/JsonSettingsFile.cs" Link="App/Services/JsonSettingsFile.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Infrastructure/ColumnLayout.cs" Link="UI/ColumnLayout.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Infrastructure/Commands.cs" Link="UI/Commands.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Infrastructure/ObservableObject.cs" Link="UI/ObservableObject.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Localization/LocalizationService.cs" Link="UI/LocalizationService.cs" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Resources/Strings*.resx"

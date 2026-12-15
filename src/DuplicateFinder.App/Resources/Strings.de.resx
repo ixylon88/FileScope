@@ -534,4 +534,10 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>Katalogherausgeber</value>
   </data>
+  <data name="ResultColumnsTitle" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="ResultColumnsHint" xml:space="preserve">
+    <value>Häkchen zeigen an, welche Spalten sichtbar sind. Auch ausgeblendete Spalten lassen sich verschieben. „Name“ bleibt sichtbar, damit du Dateien markieren kannst.</value>
+  </data>
 </root>

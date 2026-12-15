@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -35,7 +36,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _job;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
-    private bool? _pathAutoWidth;
+    private readonly ResultColumns _columns;
 
     private static LocalizationService Strings => LocalizationService.Instance;
 
@@ -76,6 +77,7 @@ public partial class MainWindow : Window
         _cleanup = cleanup;
         _journalDirectory = journalDirectory;
         _preferences = preferences;
+        _columns = new ResultColumns(preferences, Strings);
         _store = store;
         _explorerMenu = explorerMenu;
         _theme = theme;
@@ -108,7 +110,19 @@ public partial class MainWindow : Window
         AllStreams.Checked += CleanupRuleChanged;
         Files.PreviewKeyDown += Behaviors.GroupKeyboardNavigation.OnPreviewKeyDown;
         _model.SetHashFormat(_preferences.HashFormat);
-        SetPathWidth(_preferences.PathAutoWidth);
+        ColumnLayoutBehavior.SetOptions(Files, _columns);
+        var choices = _columns.Columns.ToDictionary(column => column.Id);
+        var visibility = new BooleanToVisibilityConverter();
+        foreach (var column in Files.Columns)
+        {
+            BindingOperations.SetBinding(column, DataGridColumn.VisibilityProperty, new Binding(nameof(ResultColumn.IsShown))
+            {
+                Source = choices[ColumnLayoutBehavior.GetId(column)],
+                Mode = BindingMode.OneWay,
+                Converter = visibility
+            });
+        }
+        _columns.ColumnOrderChanged += SaveColumnOrder;
         _model.PropertyChanged += ModelChanged;
         _model.FilterFailed += ShowError;
 
@@ -227,7 +241,7 @@ public partial class MainWindow : Window
             if (element is CheckBox)
             {
                 Files.SelectedItem = row;
-                Files.CurrentCell = new DataGridCellInfo(row, Files.Columns[0]);
+                Files.CurrentCell = new DataGridCellInfo(row, NameColumn);
                 return;
             }
             element = VisualTreeHelper.GetParent(element);
@@ -289,8 +303,26 @@ public partial class MainWindow : Window
     {
         Dispatcher.VerifyAccess();
         if (!IsLoaded || !IsEnabled || _job != null) return;
+        // Header drags save immediately. Dialog edits share the live layout but commit together.
+        _columns.ColumnOrderChanged -= SaveColumnOrder;
+        try { EditOptions(); }
+        finally { _columns.ColumnOrderChanged += SaveColumnOrder; }
+    }
+
+    private void SaveColumnOrder(object? sender, EventArgs args)
+    {
+        var order = _columns.ColumnOrder.ToArray();
+        SavePreference(current => current with { ColumnOrder = order });
+    }
+
+    private void EditOptions()
+    {
+        Dispatcher.VerifyAccess();
         var original = _preferences;
-        var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection, _store.LoadSearchRoots) { Owner = this };
+        var restoreWidths = ColumnLayoutBehavior.CaptureWidths(Files);
+        var dialog = new OptionsWindow(original, FileScopeExecutable.Choose, _explorerMenu, _explorerSelection,
+            _store.LoadSearchRoots, _columns)
+        { Owner = this };
         dialog.PreviewChanged += ApplyAppearance;
         dialog.PrepareSave += (next, reset) =>
         {
@@ -307,6 +339,8 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog() != true)
         {
             ApplyAppearance(_preferences);
+            _columns.Restore(_preferences);
+            restoreWidths();
             if (dialog.ChangedPlacement is { } placement)
                 SavePreference(current => current with { OptionsWindow = placement });
             return;
@@ -321,7 +355,11 @@ public partial class MainWindow : Window
         if (leaveStartupItems) SetExplorerSelection(null);
         SetSavedPreferences(next);
         ApplyAppearance(next);
-        if (dialog.RestoredDefaults) _placement.RestoreDefaults();
+        if (dialog.RestoredDefaults)
+        {
+            _columns.Restore(next);
+            _placement.RestoreDefaults();
+        }
         if (rescan)
         {
             _issues = [];
@@ -378,14 +416,7 @@ public partial class MainWindow : Window
         RefreshSettingsRecoveryNotice();
         _theme.Apply(next.Theme);
         _model.SetHashFormat(next.HashFormat);
-        SetPathWidth(next.PathAutoWidth);
-    }
-
-    private void SetPathWidth(bool automatic)
-    {
-        if (_pathAutoWidth == automatic) return;
-        _pathAutoWidth = automatic;
-        PathColumnWidth.Apply(PathColumn, automatic);
+        _columns.PathAutoWidth = next.PathAutoWidth;
     }
 
     internal Task ScanExplorerSelectionAsync(string[] paths)

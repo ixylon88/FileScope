@@ -158,8 +158,8 @@
     <Border Grid.Row="3" Margin="24,0,24,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
       <Grid>
         <DataGrid x:Name="ResultsGrid" Loaded="OnResultsGridLoaded" SelectionChanged="OnResultsSelectionChanged"
-                  behaviors:ColumnLayoutBehavior.Options="{Binding Options}"
-                  behaviors:ColumnLayoutBehavior.FitRevision="{Binding Options.WidthRevision}" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False"
+                  controls:ColumnLayoutBehavior.Options="{Binding Options}"
+                  controls:ColumnLayoutBehavior.FitRevision="{Binding Options.WidthRevision}" ItemsSource="{Binding RowsView}" SelectedItem="{Binding SelectedRow}" AutoGenerateColumns="False"
                   Style="{StaticResource ResultsGridStyle}" CanUserReorderColumns="True"
                   CanUserSortColumns="{Binding IsIdle}" FrozenColumnCount="2"
                   HeadersVisibility="Column" AlternationCount="0"
@@ -187,7 +187,7 @@
           </DataGrid.RowStyle>
           <DataGrid.Columns>
             <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Name}" SortMemberPath="FileName" ClipboardContentBinding="{Binding FileName}"
-                                              behaviors:ColumnLayoutBehavior.Id="Name" Width="Auto" MinWidth="150" MaxWidth="340">
+                                              controls:ColumnLayoutBehavior.Id="Name" Width="Auto" MinWidth="150" MaxWidth="340">
               <controls:CellBoundTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <DockPanel Margin="9,0">
@@ -197,7 +197,7 @@
                 </DataTemplate>
               </controls:CellBoundTemplateColumn.CellTemplate>
             </controls:CellBoundTemplateColumn>
-            <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Status}" behaviors:ColumnLayoutBehavior.Id="Status" Width="Auto" MinWidth="110" MaxWidth="250" SortMemberPath="State" ClipboardContentBinding="{Binding StateText}">
+            <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Status}" controls:ColumnLayoutBehavior.Id="Status" Width="Auto" MinWidth="110" MaxWidth="250" SortMemberPath="State" ClipboardContentBinding="{Binding StateText}">
               <controls:CellBoundTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <controls:StatusBadge Text="{Binding StateText}"
@@ -207,9 +207,9 @@
             </controls:CellBoundTemplateColumn>
             <DataGridTextColumn Header="{loc:Loc Column_Diagnostic}" Binding="{Binding Diagnostic}"
                                 Visibility="{Binding Data.ShowDiagnosticColumn, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="Diagnostic" Width="Auto" MinWidth="220" MaxWidth="600" ElementStyle="{StaticResource GridText}" />
-            <DataGridTextColumn Header="{loc:Loc Column_Size}" Binding="{Binding SizeText}" SortMemberPath="Length" behaviors:ColumnLayoutBehavior.Id="Size" Width="Auto" MinWidth="100" MaxWidth="170" ElementStyle="{StaticResource GridText}" />
-            <controls:CellBoundTemplateColumn Header="{loc:Loc Column_SignatureChoice}" behaviors:ColumnLayoutBehavior.Id="SignatureChoice"
+                                controls:ColumnLayoutBehavior.Id="Diagnostic" Width="Auto" MinWidth="220" MaxWidth="600" ElementStyle="{StaticResource GridText}" />
+            <DataGridTextColumn Header="{loc:Loc Column_Size}" Binding="{Binding SizeText}" SortMemberPath="Length" controls:ColumnLayoutBehavior.Id="Size" Width="Auto" MinWidth="100" MaxWidth="170" ElementStyle="{StaticResource GridText}" />
+            <controls:CellBoundTemplateColumn Header="{loc:Loc Column_SignatureChoice}" controls:ColumnLayoutBehavior.Id="SignatureChoice"
                                     Width="Auto" MinWidth="180" MaxWidth="480" SortMemberPath="SignatureChoiceText"
                                     ClipboardContentBinding="{Binding SignatureChoiceText}"
                                     Visibility="{Binding Data.ShowSignatureSelectorColumn, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}">
@@ -223,11 +223,11 @@
             </controls:CellBoundTemplateColumn>
             <DataGridTextColumn Header="{loc:Loc Column_SigningTime}" Binding="{Binding SigningTimeText}" SortMemberPath="SigningTime"
                                 Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="SigningTime" Width="Auto" MinWidth="180" MaxWidth="380" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="SigningTime" Width="Auto" MinWidth="180" MaxWidth="380" ElementStyle="{StaticResource GridText}" />
             <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Signature}" SortMemberPath="SignatureText"
                                     ClipboardContentBinding="{Binding SignatureText}"
                                     Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                    behaviors:ColumnLayoutBehavior.Id="Signature" Width="Auto" MinWidth="160" MaxWidth="360">
+                                    controls:ColumnLayoutBehavior.Id="Signature" Width="Auto" MinWidth="160" MaxWidth="360">
               <controls:CellBoundTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <controls:StatusBadge Text="{Binding SignatureText}"
@@ -238,84 +238,84 @@
             <controls:CellBoundTemplateColumn Header="{loc:Loc Column_Catalog}" SortMemberPath="CatalogText"
                                     CellTemplate="{StaticResource CatalogCellTemplate}" ClipboardContentBinding="{Binding CatalogText}"
                                     Visibility="{Binding Data.InspectCatalogs, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                    behaviors:ColumnLayoutBehavior.Id="Catalog" Width="Auto" MinWidth="160" MaxWidth="360" />
+                                    controls:ColumnLayoutBehavior.Id="Catalog" Width="Auto" MinWidth="160" MaxWidth="360" />
             <DataGridTextColumn Header="{loc:Loc Column_Publisher}" Binding="{Binding Publisher}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="Publisher" Width="Auto" MinWidth="150" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="Publisher" Width="Auto" MinWidth="150" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="MD5" Binding="{Binding MD5}"
-                                Visibility="{Binding Data.ShowMD5Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="MD5" Width="Auto" MinWidth="150" MaxWidth="340" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.ShowMD5Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="MD5" Width="Auto" MinWidth="150" MaxWidth="340" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="SHA-1" Binding="{Binding SHA1}"
-                                Visibility="{Binding Data.ShowSHA1Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="SHA1" Width="Auto" MinWidth="150" MaxWidth="420" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.ShowSHA1Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="SHA1" Width="Auto" MinWidth="150" MaxWidth="420" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="SHA-256" Binding="{Binding SHA256}"
-                                Visibility="{Binding Data.ShowSHA256Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="SHA256" Width="Auto" MinWidth="170" MaxWidth="560" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.ShowSHA256Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="SHA256" Width="Auto" MinWidth="170" MaxWidth="560" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="SHA-384" Binding="{Binding SHA384}"
-                                Visibility="{Binding Data.ShowSHA384Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="SHA384" Width="Auto" MinWidth="170" MaxWidth="640" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.ShowSHA384Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="SHA384" Width="Auto" MinWidth="170" MaxWidth="640" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="SHA-512" Binding="{Binding SHA512}"
-                                Visibility="{Binding Data.ShowSHA512Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="SHA512" Width="Auto" MinWidth="170" MaxWidth="720" ElementStyle="{StaticResource HashText}" />
-            <DataGridTextColumn Header="{loc:Loc Column_Modified}" Binding="{Binding ModifiedText}" SortMemberPath="Result.LastWriteTime" behaviors:ColumnLayoutBehavior.Id="Modified" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.ShowSHA512Column, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="SHA512" Width="Auto" MinWidth="170" MaxWidth="720" ElementStyle="{StaticResource HashText}" />
+            <DataGridTextColumn Header="{loc:Loc Column_Modified}" Binding="{Binding ModifiedText}" SortMemberPath="Result.LastWriteTime" controls:ColumnLayoutBehavior.Id="Modified" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Subject}" Binding="{Binding Subject}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="Subject" Width="Auto" MinWidth="180" MaxWidth="500" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="Subject" Width="Auto" MinWidth="180" MaxWidth="500" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Issuer}" Binding="{Binding Issuer}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="Issuer" Width="Auto" MinWidth="180" MaxWidth="500" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="Issuer" Width="Auto" MinWidth="180" MaxWidth="500" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Serial}" Binding="{Binding SerialNumber}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="Serial" Width="Auto" MinWidth="140" MaxWidth="360" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="Serial" Width="Auto" MinWidth="140" MaxWidth="360" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="{loc:Loc Column_ValidFrom}" Binding="{Binding ValidFrom}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" SortMemberPath="ValidFromDate" behaviors:ColumnLayoutBehavior.Id="ValidFrom" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" SortMemberPath="ValidFromDate" controls:ColumnLayoutBehavior.Id="ValidFrom" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_ValidUntil}" Binding="{Binding ValidUntil}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" SortMemberPath="ValidUntilDate" behaviors:ColumnLayoutBehavior.Id="ValidUntil" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" SortMemberPath="ValidUntilDate" controls:ColumnLayoutBehavior.Id="ValidUntil" Width="Auto" MinWidth="150" MaxWidth="240" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_CertSha1}" Binding="{Binding CertificateSha1}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="CertSha1" Width="Auto" MinWidth="170" MaxWidth="420" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="CertSha1" Width="Auto" MinWidth="170" MaxWidth="420" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="{loc:Loc Column_CertSha256}" Binding="{Binding CertificateSha256}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="CertSha256" Width="Auto" MinWidth="170" MaxWidth="560" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="CertSha256" Width="Auto" MinWidth="170" MaxWidth="560" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="{loc:Loc Column_CertAlgorithm}" Binding="{Binding CertificateAlgorithm}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="CertAlgorithm" Width="Auto" MinWidth="140" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="CertAlgorithm" Width="Auto" MinWidth="140" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_NativeCode}" Binding="{Binding NativeCode}"
-                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" behaviors:ColumnLayoutBehavior.Id="NativeCode" Width="Auto" MinWidth="120" MaxWidth="180" ElementStyle="{StaticResource HashText}" />
+                                Visibility="{Binding Data.InspectCertificates, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}" controls:ColumnLayoutBehavior.Id="NativeCode" Width="Auto" MinWidth="120" MaxWidth="180" ElementStyle="{StaticResource HashText}" />
             <DataGridTextColumn Header="{loc:Loc Column_FileDescription}" Binding="{Binding FileDescription}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="FileDescription" Width="Auto" MinWidth="180" MaxWidth="420" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="FileDescription" Width="Auto" MinWidth="180" MaxWidth="420" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_FileLanguage}" Binding="{Binding FileLanguage}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="FileLanguage" Width="Auto" MinWidth="140" MaxWidth="260" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="FileLanguage" Width="Auto" MinWidth="140" MaxWidth="260" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_FileType}" Binding="{Binding FileType}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="FileType" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="FileType" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_FileVersion}" Binding="{Binding FileVersion}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="FileVersion" Width="Auto" MinWidth="140" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="FileVersion" Width="Auto" MinWidth="140" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_ProductName}" Binding="{Binding ProductName}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="ProductName" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="ProductName" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_ProductVersion}" Binding="{Binding ProductVersion}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="ProductVersion" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="ProductVersion" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_CompanyName}" Binding="{Binding CompanyName}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="CompanyName" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="CompanyName" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_OriginalFilename}" Binding="{Binding OriginalFilename}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="OriginalFilename" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="OriginalFilename" Width="Auto" MinWidth="170" MaxWidth="360" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_InternalName}" Binding="{Binding InternalName}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="InternalName" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="InternalName" Width="Auto" MinWidth="150" MaxWidth="300" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Copyright}" Binding="{Binding FileCopyright}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="Copyright" Width="Auto" MinWidth="180" MaxWidth="480" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="Copyright" Width="Auto" MinWidth="180" MaxWidth="480" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Trademarks}" Binding="{Binding FileTrademarks}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="Trademarks" Width="Auto" MinWidth="180" MaxWidth="420" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="Trademarks" Width="Auto" MinWidth="180" MaxWidth="420" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_Comments}" Binding="{Binding FileComments}"
                                 Visibility="{Binding Data.InspectFileProperties, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="Comments" Width="Auto" MinWidth="180" MaxWidth="480" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="Comments" Width="Auto" MinWidth="180" MaxWidth="480" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_PeMachine}" Binding="{Binding PeMachine}"
                                 Visibility="{Binding Data.InspectPeHeader, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="PeMachine" Width="Auto" MinWidth="150" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="PeMachine" Width="Auto" MinWidth="150" MaxWidth="280" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_PeFormat}" Binding="{Binding PeFormat}"
                                 Visibility="{Binding Data.InspectPeHeader, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="PeFormat" Width="Auto" MinWidth="100" MaxWidth="180" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="PeFormat" Width="Auto" MinWidth="100" MaxWidth="180" ElementStyle="{StaticResource GridText}" />
             <DataGridTextColumn Header="{loc:Loc Column_ManagedPlatform}" Binding="{Binding ManagedPlatformText}"
                                 Visibility="{Binding Data.InspectPeHeader, Source={StaticResource ViewModelProxy}, Converter={StaticResource BoolToVisibility}}"
-                                behaviors:ColumnLayoutBehavior.Id="ManagedPlatform" Width="Auto" MinWidth="180" MaxWidth="340" ElementStyle="{StaticResource GridText}" />
-            <DataGridTextColumn Header="{loc:Loc Column_Path}" Binding="{Binding FullPath}" behaviors:ColumnLayoutBehavior.Id="Path" Width="Auto" MinWidth="220" ElementStyle="{StaticResource GridText}" />
+                                controls:ColumnLayoutBehavior.Id="ManagedPlatform" Width="Auto" MinWidth="180" MaxWidth="340" ElementStyle="{StaticResource GridText}" />
+            <DataGridTextColumn Header="{loc:Loc Column_Path}" Binding="{Binding FullPath}" controls:ColumnLayoutBehavior.Id="Path" Width="Auto" MinWidth="220" ElementStyle="{StaticResource GridText}" />
           </DataGrid.Columns>
         </DataGrid>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}" Margin="30">

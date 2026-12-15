@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Threading;
 using FileScope.App.ViewModels;
 
 namespace FileScope.App;
@@ -25,13 +24,6 @@ public partial class OptionsWindow : Window
         options.BeginEdit();
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
-        options.ColumnOrderChanged += OnColumnOrderChanged;
-        options.PropertyChanged += OnOptionChanged;
-        Closed += (_, _) =>
-        {
-            options.ColumnOrderChanged -= OnColumnOrderChanged;
-            options.PropertyChanged -= OnOptionChanged;
-        };
     }
 
     private async Task SaveAndCloseAsync()
@@ -55,14 +47,4 @@ public partial class OptionsWindow : Window
         if (_saving) e.Cancel = true;
         if (!e.Cancel && !ChangesSaved) _options.CancelEdit(_placement.Capture(), _placement.OpeningPlacement);
     }
-
-    private void OnColumnOrderChanged(object? sender, EventArgs args) => RevealSelection();
-    private void OnOptionChanged(object? sender, PropertyChangedEventArgs args)
-    {
-        if (args.PropertyName == nameof(OptionsViewModel.SelectedColumn)) RevealSelection();
-    }
-    private void RevealSelection() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
-    {
-        if (IsVisible && _options.SelectedColumn is { } selected) ColumnList.ScrollIntoView(selected);
-    }));
 }
