@@ -442,7 +442,7 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 73 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 108 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 117 |
 
 [`ExplorerSelectionHost`](tests/ExplorerSelectionHost) receives Explorer selections in a separate process. CI builds [`CrashProbe`](tests/CrashProbe) separately to test crash handling in the published applications.
 
@@ -450,7 +450,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **504 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **507**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **513 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **516**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

@@ -205,6 +205,7 @@ public sealed partial class WindowTests
         Assert.IsTrue(VisualChildren<GroupItem>(grid).All(group => group.ContextMenu == null));
         Assert.IsFalse(window.ShowFilePropertiesCommand.CanExecute(null) || window.ShowInExplorerCommand.CanExecute(null));
         Assert.IsFalse(window.AnalyzeInFileScopeCommand.CanExecute(null));
+        Assert.IsFalse(window.RemoveFromSessionCommand.CanExecute(null));
 
         try
         {
@@ -216,6 +217,7 @@ public sealed partial class WindowTests
             var properties = MenuFor(menu, window.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, window.ShowInExplorerCommand);
             var analyze = MenuFor(menu, window.AnalyzeInFileScopeCommand);
+            var remove = MenuFor(menu, window.RemoveFromSessionCommand);
             Assert.AreEqual(strings["AnalyzeInFileScope"], analyze.Header);
             Assert.AreSame(recycleButton.Command, recycle.Command);
             Assert.IsFalse(recycle.IsEnabled);
@@ -267,12 +269,12 @@ public sealed partial class WindowTests
             var anyEnabledDuringJob = true;
             var job = window.RunJobAsync(_ =>
             {
-                anyEnabledDuringJob = properties.IsEnabled || explorer.IsEnabled || recycle.IsEnabled || analyze.IsEnabled;
+                anyEnabledDuringJob = properties.IsEnabled || explorer.IsEnabled || recycle.IsEnabled || analyze.IsEnabled || remove.IsEnabled;
                 return Task.CompletedTask;
             });
             Assert.IsTrue(job.IsCompletedSuccessfully);
             Assert.IsFalse(anyEnabledDuringJob);
-            Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled && recycle.IsEnabled && analyze.IsEnabled);
+            Assert.IsTrue(properties.IsEnabled && explorer.IsEnabled && recycle.IsEnabled && analyze.IsEnabled && remove.IsEnabled);
 
             // Cancel the real confirmation after recording its proposed paths.
             var proposed = ReadRecycleConfirmation(window, recycle);

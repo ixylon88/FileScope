@@ -53,7 +53,7 @@ internal static class ShortcutDialogChecks
         Assert.AreEqual(shortcutsInset, CheckTabInset(), 1d, "Both help pages must start at the same horizontal position.");
         var topics = ((Panel)dialog.FindName("GuideTopics")).Children.Cast<Expander>().ToArray();
         var duplicateFinder = actions.Contains("Scan");
-        Assert.HasCount(3, topics);
+        Assert.HasCount(duplicateFinder ? 4 : 3, topics);
         var moveHelp = (Expander)dialog.FindName("FileMoveHelp");
         Assert.AreSame(moveHelp, topics[0]);
         Assert.IsFalse(moveHelp.IsExpanded);
@@ -102,6 +102,12 @@ internal static class ShortcutDialogChecks
             Assert.Contains(strings["AllStreams"], help[2]);
             Assert.Contains(strings["MainStreamOnly"], help[2]);
             cleanup.IsExpanded = false;
+
+            var remove = topics[3];
+            CheckText("RemoveFromSession", remove.Header);
+            var paragraphs = ((Panel)remove.Content).Children.Cast<TextBlock>().ToArray();
+            CheckText("RemoveFromSessionHint", paragraphs[0].Text);
+            CheckText("RemoveFromSessionHelp", paragraphs[1].Text);
         }
         else
         {

@@ -54,6 +54,8 @@ public partial class MainWindow : Window
     public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
         _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
         ShowError, _ => _job is null && IsLoaded && Files.SelectedItems.Count > 0);
+    public RelayCommand RemoveFromSessionCommand => field ??= new(RemoveSelectedFromSession,
+        () => IsLoaded && _job is null && !_model.IsFiltering && Files.SelectedItems.Count > 0);
 
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
@@ -125,7 +127,11 @@ public partial class MainWindow : Window
             var wholeGroups = _model.ShowWholeGroups;
             SavePreference(current => current with { ShowWholeGroups = wholeGroups });
         }
-        if (e.PropertyName == nameof(ResultsViewModel.IsFiltering)) CleanCommand.NotifyCanExecuteChanged();
+        if (e.PropertyName == nameof(ResultsViewModel.IsFiltering))
+        {
+            CleanCommand.NotifyCanExecuteChanged();
+            RemoveFromSessionCommand.NotifyCanExecuteChanged();
+        }
         if (e.PropertyName == nameof(ResultsViewModel.MarkedCount)) UpdateButtons();
         if (_job is null && e.PropertyName is nameof(ResultsViewModel.MarkedCount) or nameof(ResultsViewModel.VisibleCount))
             Summary();
@@ -145,10 +151,19 @@ public partial class MainWindow : Window
     {
         _fileActions.NotifyCanExecuteChanged();
         AnalyzeInFileScopeCommand.NotifyCanExecuteChanged();
+        RemoveFromSessionCommand.NotifyCanExecuteChanged();
     }
 
     private void FileMenuOpening(object sender, ContextMenuEventArgs args) =>
         FileRowContextMenu.SelectTargetRow(Files, (DataGridRow)sender);
+
+    private void RemoveSelectedFromSession()
+    {
+        // WPF changes SelectedItems as soon as the first row leaves the grid.
+        var selected = Files.SelectedItems.Cast<ResultRow>().ToArray();
+        Files.UnselectAll();
+        _model.RemoveFromSession(selected);
+    }
 
     private void SetSavedPreferences(Preferences next)
     {
@@ -594,6 +609,7 @@ public partial class MainWindow : Window
         var text = empty ? Strings["StartHint"] :
             Strings.Format("Summary", _model.VisibleCount, _model.Rows.Count, _model.MarkedCount, _issues.Count);
         if (_model.HiddenMarks is > 0 and var hidden) text += " · " + Strings.Format("HiddenMarks", hidden);
+        if (_model.ExcludedPaths.Count is > 0 and var excluded) text += " · " + Strings.Format("SessionExclusions", excluded);
         if (cancelled) SetStatus(ScanStage.Cancelled, Strings["Row_Cancelled"] + " · " + text);
         else SetStatus(empty ? ScanStage.StartHint : ScanStage.Summary, text);
     }

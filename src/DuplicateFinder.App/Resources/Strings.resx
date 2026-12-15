@@ -132,6 +132,18 @@
   <data name="Clean" xml:space="preserve">
     <value>Clean up…</value>
   </data>
+  <data name="RemoveFromSession" xml:space="preserve">
+    <value>Remove from this session</value>
+  </data>
+  <data name="RemoveFromSessionHint" xml:space="preserve">
+    <value>Remove the selected rows from this comparison. Files on disk stay untouched.</value>
+  </data>
+  <data name="RemoveFromSessionHelp" xml:space="preserve">
+    <value>Right-click the selection or press Shift+F10 and choose “Remove from this session”. Checkboxes are for the Recycle Bin. Cleanup considers only the remaining files, including when choosing which copies to keep. A new scan includes the removed files again. Cancelling the scan keeps the previous comparison.</value>
+  </data>
+  <data name="SessionExclusions" xml:space="preserve">
+    <value>{0:N0} removed from this session</value>
+  </data>
   <data name="Recycle" xml:space="preserve">
     <value>Move to Recycle Bin…</value>
   </data>

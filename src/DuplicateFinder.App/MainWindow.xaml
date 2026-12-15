@@ -10,6 +10,13 @@
         <MenuItem Header="{loc:Loc Recycle}" Icon="{shared:ShellMenuIcon Recycler}" Command="{Binding RecycleCommand}" />
       </shared:FileRowContextMenu.LeadingAction>
       <MenuItem Header="{loc:Loc AnalyzeInFileScope}" Icon="{Binding FileScopeMenuIcon}" Command="{Binding AnalyzeInFileScopeCommand}" />
+      <MenuItem Header="{loc:Loc RemoveFromSession}" ToolTip="{loc:Loc RemoveFromSessionHint}"
+                Command="{Binding RemoveFromSessionCommand}">
+        <MenuItem.Icon>
+          <Path Width="16" Height="16" Data="M8,1 A7,7 0 1 0 8,15 A7,7 0 1 0 8,1 M4,8 H12"
+                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}" StrokeThickness="1.4" />
+        </MenuItem.Icon>
+      </MenuItem>
     </shared:FileRowContextMenu>
     <!-- Fluent's SystemAccentColor is itself a dynamic reference. Ask Windows for the Color directly. -->
     <SolidColorBrush x:Key="MarkedRowBackground" Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.24" />

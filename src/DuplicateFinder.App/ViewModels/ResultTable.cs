@@ -14,20 +14,28 @@ internal sealed class ResultTable
     internal Dictionary<int, ResultGroup> Groups { get; } = [];
     internal MarkedRows Marks { get; } = new();
     internal Dictionary<FoundFile, ResultRow> ByFile { get; } = [];
+    // A completed scan installs a new table. A cancelled scan keeps this comparison and its exclusions.
+    internal HashSet<string> ExcludedPaths { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> UnavailableCopies { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> UnconfirmedTransfers { get; } = new(StringComparer.Ordinal);
     private readonly Dictionary<int, HashSet<ResultRow>> _members = [];
     internal IReadOnlyCollection<ResultRow> Members(int number) => _members.TryGetValue(number, out var rows) ? rows : [];
 
-    internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture, CancellationToken token)
+    // A fresh comparison starts empty. When preparing results for the same session, match by
+    // the scanner's exact path, even if an overlapping root supplied a new FoundFile instance.
+    internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture,
+        CancellationToken token, IReadOnlySet<string>? excludedPaths = null)
     {
         var rows = new List<ResultRow>();
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
+            if (excludedPaths?.Contains(file.Path) == true) continue;
             rows.Add(new(file, format));
         }
-        return new(rows, culture, token);
+        var table = new ResultTable(rows, culture, token);
+        if (excludedPaths != null) table.ExcludedPaths.UnionWith(excludedPaths);
+        return table;
     }
 
     internal ResultTable(List<ResultRow> rows, CultureInfo? culture, CancellationToken token)
@@ -83,10 +91,10 @@ internal sealed class ResultTable
     }
 
     // Tell the view before changing a survivor's sort key so it can remove the old position.
-    internal void Remove(HashSet<ResultRow> moved, Action<ResultRow> hide, Action<ResultRow> showIfMatched)
+    internal void Remove(HashSet<ResultRow> removed, Action<ResultRow> hide, Action<ResultRow> showIfMatched)
     {
         var touched = new HashSet<int>();
-        foreach (var row in moved)
+        foreach (var row in removed)
         {
             hide(row);
             Ordered.Remove(row);
@@ -99,14 +107,14 @@ internal sealed class ResultTable
                 touched.Add(row.File.Group);
             }
         }
-        if (moved.Count == 1)
+        if (removed.Count == 1)
         {
-            var row = moved.Single();
+            var row = removed.Single();
             Rows.RemoveAt(Rows.BinarySearch(row, ScanOrder));
         }
         else
         {
-            Rows.RemoveAll(moved.Contains);
+            Rows.RemoveAll(removed.Contains);
         }
 
         foreach (var number in touched)
