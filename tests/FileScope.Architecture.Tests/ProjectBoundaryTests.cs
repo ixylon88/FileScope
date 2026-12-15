@@ -10,6 +10,7 @@ public sealed class ProjectBoundaryTests
     private static readonly XElement Production = ReadXml("Production.props");
     private static readonly Dictionary<string, XElement> Projects = ReadProjects();
     private static readonly XElement Diagram = ReadXml("ProjectDependencies.svg");
+    private static readonly XElement Layers = ReadXml("ArchitectureLayers.svg");
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
 
     private static XElement ReadXml(string name)
@@ -104,11 +105,43 @@ public sealed class ProjectBoundaryTests
     [TestMethod]
     public void DiagramArrowsMatchDirectProductionReferences()
     {
-        var expected = Projects.Keys.SelectMany(source => References(source).Select(target => $"{source} → {target}"));
         var arrows = Diagram.Descendants(Svg + "g").Single(group => (string?)group.Attribute("class") == "references");
-        var shown = arrows.Elements(Svg + "path").Select(path => $"{path.Attribute("data-from")?.Value} → {path.Attribute("data-to")?.Value}");
+        var shown = arrows.Elements(Svg + "path").Select(ReadArrow);
+        CollectionAssert.AreEquivalent(DirectReferences().ToArray(), shown.ToArray());
+    }
+
+    [TestMethod]
+    public void RingsPlaceEachProductionProjectInItsLayer()
+    {
+        var expected = Projects.Keys.Select(name => (Layer(name), name));
+        var shown = Layers.Descendants(Svg + "text")
+            .Select(label => (label.Parent?.Attribute("id")?.Value ?? "", label.Value));
         CollectionAssert.AreEquivalent(expected.ToArray(), shown.ToArray());
     }
+
+    [TestMethod]
+    public void RingArrowsShowOnlyReferencesWithinTheSameLayer()
+    {
+        var expected = DirectReferences().Where(edge => Layer(edge.From) == Layer(edge.To));
+        var shown = Layers.Descendants(Svg + "path")
+            .Where(path => path.Attribute("data-from") != null)
+            .Select(ReadArrow);
+        CollectionAssert.AreEquivalent(expected.ToArray(), shown.ToArray());
+    }
+
+    private static string Layer(string name)
+    {
+        if (name == "FileScope.Contracts") return "contracts";
+        return Projects[name].Descendants("OutputType").Any(type => type.Value == "WinExe") ? "apps" : "libraries";
+    }
+
+    private static IEnumerable<(string From, string To)> DirectReferences() =>
+        from source in Projects.Keys
+        from target in References(source)
+        select (source, target);
+
+    private static (string From, string To) ReadArrow(XElement path) =>
+        (path.Attribute("data-from")?.Value ?? "", path.Attribute("data-to")?.Value ?? "");
 
     [TestMethod]
     public void DeclaredProjectReferencesResolveWithoutCycles()

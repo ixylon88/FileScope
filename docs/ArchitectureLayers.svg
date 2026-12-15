@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="700" viewBox="-436 -436 872 872"
+     role="img" aria-labelledby="title desc">
+  <title id="title">FileScope and DuplicateFinder architecture</title>
+  <desc id="desc">FileScope.Contracts is at the center. The middle ring contains UI, Presentation and
+    both Core libraries. DuplicateFinder.Core references FileScope.Core. The outer ring contains
+    both desktop applications, which compose the libraries.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, "Liberation Sans", sans-serif; font-size: 21px; font-weight: 600; letter-spacing: -0.25px; text-anchor: middle }
+    #apps text { font-size: 27px; fill: #fff }
+    #libraries text { fill: #18334f }
+    #contracts text { fill: #124e46 }
+    .icon { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+
+  <g id="apps">
+    <circle r="424" fill="#173a5b"/>
+    <text y="-369">FileScope.App</text>
+    <text y="383">DuplicateFinder.App</text>
+  </g>
+
+  <g id="libraries">
+    <g stroke="#f7f9fc" stroke-width="7">
+      <path d="M0 0 H-336 A336 336 0 0 1 0 -336 Z" fill="#e4f1ff"/>
+      <path d="M0 0 V-336 A336 336 0 0 1 336 0 Z" fill="#e4f1ff"/>
+      <path d="M-336 0 H336 A336 336 0 0 1 -336 0 Z" fill="#fff1df"/>
+    </g>
+
+    <g class="icon" stroke="#23669c" transform="translate(-148 -201)">
+      <rect x="-25" y="-20" width="50" height="40" rx="5"/>
+      <path d="M-25 -8 H25 M-9 -8 V20 M-17 -14 H-16 M-9 -14 H-8"/>
+    </g>
+    <text x="-148" y="-146">FileScope.UI</text>
+
+    <g class="icon" stroke="#23669c" transform="translate(148 -201)">
+      <path d="M-10 -16 H22 M-10 0 H14 M-10 16 H6"/>
+      <path d="M-22 -16 H-21 M-22 0 H-21 M-22 16 H-21" stroke-width="6"/>
+    </g>
+    <text x="148" y="-146">FileScope.Presentation</text>
+
+    <g class="icon" stroke="#a16118" transform="translate(-150 138)">
+      <path d="M-3 22 H-20 Q-24 22 -24 18 V-20 Q-24 -24 -20 -24 H1 L13 -12 V-7 M0 -24 V-11 H13"/>
+      <circle cx="7" cy="7" r="11"/>
+      <path d="M15 15 L25 25"/>
+    </g>
+    <text x="-150" y="194">FileScope.Core</text>
+
+    <g class="icon" stroke="#a16118" transform="translate(136 138)">
+      <path d="M-13 -11 V-20 Q-13 -24 -9 -24 H10 L22 -12 V8 Q22 12 18 12 H11 M9 -24 V-11 H22"/>
+      <rect x="-23" y="-12" width="34" height="36" rx="4"/>
+      <path d="M-14 1 H2 M-14 11 H-4"/>
+    </g>
+    <text x="136" y="194">DuplicateFinder.Core</text>
+
+    <path data-from="DuplicateFinder.Core" data-to="FileScope.Core"
+          class="icon" stroke="#a16118" d="M0 186 H-44 M-34 176 L-44 186 L-34 196"/>
+  </g>
+
+  <g id="contracts">
+    <circle r="135" fill="#dcf4ed" stroke="#f7f9fc" stroke-width="7"/>
+    <g class="icon" stroke="#197668" transform="translate(0 -26)">
+      <path d="M-12 -24 Q-22 -24 -22 -14 V-10 Q-22 0 -32 0 Q-22 0 -22 10 V14 Q-22 24 -12 24
+               M12 -24 Q22 -24 22 -14 V-10 Q22 0 32 0 Q22 0 22 10 V14 Q22 24 12 24"/>
+      <path d="M-7 0 H-6 M6 0 H7" stroke-width="5"/>
+    </g>
+    <text y="34">FileScope.Contracts</text>
+  </g>
+</svg>

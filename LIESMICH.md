@@ -140,11 +140,13 @@ Ein Editor oder Virenscanner kann das Lesen erlauben und das Verschieben blockie
 
 ## Architektur
 
-Jeder Pfeil zeigt auf ein direkt referenziertes Projekt. Beide Apps nutzen die zwei Bibliotheken in der Mitte. Der untere Pfeil zeigt, wo DuplicateFinder die Analyselogik von FileScope wiederverwendet.
+Im Zentrum definiert `FileScope.Contracts` die gemeinsamen Datentypen und Schnittstellen. Der mittlere Ring trennt Dateianalyse (Core), Aufbereitung der Ergebnisse (Presentation) und WPF-Steuerelemente (UI). Im äußeren Ring setzen die beiden Anwendungen diese Bausteine zusammen.
 
-[![Beide Apps verweisen auf ihren eigenen Kern, FileScope.UI und FileScope.Presentation. DuplicateFinder.Core verweist auf FileScope.Core. FileScope.Core, UI und Presentation hängen nur von FileScope.Contracts ab.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
+<p align="center">
+  <a href="docs/ArchitectureLayers.svg"><img src="docs/ArchitectureLayers.svg" width="600" alt="Contracts im Zentrum, umgeben von UI, Presentation und den beiden Core-Bibliotheken. FileScope.App und DuplicateFinder.App bilden den äußeren Ring." /></a>
+</p>
 
-Die Grafik zeigt alle sieben Produktionsprojekte. Die [Testprojekte und Build-Werkzeuge](#überprüfung) sind separat aufgeführt.
+Der einzige Verweis innerhalb eines Rings führt von `DuplicateFinder.Core` zu `FileScope.Core`. DuplicateFinder nutzt so die Prüfsummenberechnung und Signaturprüfung von FileScope.
 
 | Projekt / Komponente | Aufgabe |
 | --- | --- |
@@ -156,7 +158,13 @@ Die Grafik zeigt alle sieben Produktionsprojekte. Die [Testprojekte und Build-We
 | [`FileScope.Core`](src/FileScope.Core) | Modelle, Analysevertrag, Ordnersuche, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
 | [`DuplicateFinder.Core`](src/DuplicateFinder.Core) | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
-**Direkte und indirekte Verweise.** UI und Presentation verweisen jeweils nur auf Contracts. DuplicateFinder.App erreicht FileScope.Core über DuplicateFinder.Core. Beide Apps erhalten Contracts über ihre Projektverweise. Der Compiler sieht auch diese indirekten Abhängigkeiten.
+### Projektverweise
+
+Jeder Pfeil zeigt auf ein direkt referenziertes Projekt. Beide Apps verweisen auf UI und Presentation. Diese beiden Bibliotheken verweisen jeweils nur auf Contracts.
+
+[![Beide Apps verweisen auf ihren eigenen Kern, FileScope.UI und FileScope.Presentation. DuplicateFinder.Core verweist auf FileScope.Core. FileScope.Core, UI und Presentation hängen nur von FileScope.Contracts ab.](docs/ProjectDependencies.svg)](docs/ProjectDependencies.svg)
+
+Der Compiler sieht auch indirekte Abhängigkeiten. So erreicht `DuplicateFinder.App` über `DuplicateFinder.Core` auch `FileScope.Core`. Die [Testprojekte und Build-Werkzeuge](#überprüfung) sind separat aufgeführt.
 
 **Anwendungsdienste.** Beide Apps kompilieren dieselben Quellen aus [AppServices](src/AppServices) für Dateizugriffe, Einstellungen, Explorer-Integration und Absturzbehandlung. Wir pflegen jeden Ablauf an einer Stelle. Der Code läuft in der jeweiligen App. Deshalb hat AppServices weder eine eigene Assembly noch einen eigenen Knoten in der Grafik.
 
@@ -184,7 +192,7 @@ Bei einem Verstoß gegen eine der fünf Regeln aus [#85](https://github.com/ixyl
 | `FSARCH004` | **Fehler** | Code in UI oder Presentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. Das gilt für alle Namespaces. |
 | `FSARCH005` | **Fehler** | Eine portable Schicht verweist auf `PresentationCore`, `PresentationFramework` oder `System.Xaml`. |
 
-[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln, ihre Schweregrade und den Projektgraphen. Zwei Tests gleichen Projektnamen, Zielframeworks und direkte Verweise in der gemeinsamen Grafik mit den Produktionsprojekten ab. Ändert sich eine Abhängigkeit, genügt eine Anpassung in [ProjectDependencies.svg](docs/ProjectDependencies.svg) für beide Sprachen.
+[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln und ihre Schweregrade. Die Tests gleichen auch beide Grafiken mit den Projektdateien ab. In [ArchitectureLayers.svg](docs/ArchitectureLayers.svg) prüfen sie die Zuordnung der Projekte zu den Ringen und die Verweise innerhalb eines Rings. In [ProjectDependencies.svg](docs/ProjectDependencies.svg) prüfen sie Projektnamen, Zielframeworks und direkte Verweise. Beide Sprachfassungen verwenden dieselben Grafiken.
 
 Mit diesem Befehl prüft der Compiler die gesamte Projektmappe.
 
@@ -426,7 +434,7 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 
 | Testprojekt | Direkte Verweise | Testfälle |
 | --- | --- | ---: |
-| `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 56 |
+| `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 67 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 72 |
@@ -439,7 +447,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **494 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **497**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **496 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **499**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

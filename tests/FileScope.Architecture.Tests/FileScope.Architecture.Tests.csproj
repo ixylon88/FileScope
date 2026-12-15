@@ -11,5 +11,6 @@
     <EmbeddedResource Include="../../Directory.Build.props" LogicalName="Repository.props" />
     <EmbeddedResource Include="../../src/Directory.Build.props" LogicalName="Production.props" />
     <EmbeddedResource Include="../../docs/ProjectDependencies.svg" LogicalName="ProjectDependencies.svg" />
+    <EmbeddedResource Include="../../docs/ArchitectureLayers.svg" LogicalName="ArchitectureLayers.svg" />
   </ItemGroup>
 </Project>
