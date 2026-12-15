@@ -186,7 +186,7 @@ public sealed partial class WindowTests
 
     [TestMethod]
     public Task FileMenuUsesSingleSelectionAndConfirmsTheSameRecycleMarksAsTheToolbar() =>
-        WpfTestHost.RunAsync((app, strings) =>
+        WpfTestHost.RunWithBindingChecksAsync((app, strings) =>
     {
         var model = new ResultsViewModel();
         var checkedFile = FileAt(@"C:\archive\keep.dat", 10);
@@ -199,6 +199,11 @@ public sealed partial class WindowTests
             openInFileScope: paths => { sent.Add(paths); return Task.CompletedTask; });
         var grid = ExpandResults(window);
         var menu = DataGridRow.GetRowContainingElement(CellFor(model.Rows[1])).ContextMenu;
+        DrainLayout();
+        Assert.IsFalse(menu.IsOpen);
+        var remove = MenuFor(menu, window.RemoveFromSessionCommand);
+        var icon = Assert.IsInstanceOfType<System.Windows.Shapes.Path>(remove.Icon);
+        Assert.IsNotNull(icon.Stroke, "The icon must resolve its stroke before the menu is first opened.");
         var recycleButton = (Button)window.FindName("RecycleButton");
         var errorText = (TextBlock)window.FindName("FileActionErrorText");
         Assert.IsNull(grid.ContextMenu);
@@ -217,7 +222,6 @@ public sealed partial class WindowTests
             var properties = MenuFor(menu, window.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, window.ShowInExplorerCommand);
             var analyze = MenuFor(menu, window.AnalyzeInFileScopeCommand);
-            var remove = MenuFor(menu, window.RemoveFromSessionCommand);
             Assert.AreEqual(strings["AnalyzeInFileScope"], analyze.Header);
             Assert.AreSame(recycleButton.Command, recycle.Command);
             Assert.IsFalse(recycle.IsEnabled);
@@ -230,6 +234,7 @@ public sealed partial class WindowTests
                 themes.Apply(theme);
                 OpenOn(model.Rows[1]);
                 CheckAppearance(menu, theme);
+                Assert.AreSame(remove.Foreground, icon.Stroke, $"The icon should follow the menu text in {theme} mode.");
             }
             CheckHighlight(analyze, properties);
             InvokeMenuItem(properties);

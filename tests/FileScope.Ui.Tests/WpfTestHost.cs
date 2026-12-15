@@ -76,6 +76,29 @@ internal static class WpfTestHost
         if (drainLayout) DrainLayout();
     }
 
+    internal static Task RunWithBindingChecksAsync(Action<Application, LocalizationService> scenario) =>
+        RunAsync((app, strings) =>
+        {
+            // Include window construction, when popup content may still be detached.
+            var trace = PresentationTraceSources.DataBindingSource;
+            var previousLevel = trace.Switch.Level;
+            using var errors = new System.IO.StringWriter();
+            using var listener = new TextWriterTraceListener(errors);
+            trace.Switch.Level = SourceLevels.Error;
+            trace.Listeners.Add(listener);
+            try
+            {
+                scenario(app, strings);
+                DrainLayout();
+                Assert.AreEqual(string.Empty, errors.ToString(), "Unexpected WPF binding errors.");
+            }
+            finally
+            {
+                trace.Listeners.Remove(listener);
+                trace.Switch.Level = previousLevel;
+            }
+        });
+
     public static async Task RunAsync(Action<Application, LocalizationService> scenario)
     {
         var host = await GetHostAsync().ConfigureAwait(false);

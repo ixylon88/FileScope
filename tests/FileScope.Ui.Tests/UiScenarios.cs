@@ -586,12 +586,6 @@ public sealed partial class UiTests
         using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings,
             CreateOptions(strings), fileShell: shell);
         var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
-        var errors = new StringWriter();
-        using var listener = new TextWriterTraceListener(errors);
-        var bindingSource = PresentationTraceSources.DataBindingSource;
-        var previousLevel = bindingSource.Switch.Level;
-        bindingSource.Switch.Level = SourceLevels.Error;
-        bindingSource.Listeners.Add(listener);
         ContextMenu? menu = null;
         try
         {
@@ -711,7 +705,6 @@ public sealed partial class UiTests
             var missing = native.TryShowInExplorerAsync(secondPath);
             PumpUntil(() => missing.IsCompleted);
             Assert.IsTrue(!missing.GetAwaiter().GetResult(), "real Explorer service rejects a file deleted since analysis");
-            Assert.IsTrue(errors.ToString().Length == 0, "row context menus, themes and localized errors produce no WPF binding errors: " + errors);
 
             ContextMenu OpenMenu(FileRowViewModel row, bool preserveSelection = false)
             {
@@ -738,8 +731,6 @@ public sealed partial class UiTests
             window.Close();
             themes.Apply(AppTheme.Light);
             strings.SetCulture("en");
-            bindingSource.Listeners.Remove(listener);
-            bindingSource.Switch.Level = previousLevel;
             Directory.Delete(directory, true);
         }
     }
