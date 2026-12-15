@@ -1,6 +1,5 @@
 using FileScope.App.Presentation;
 using FileScope.Core.Files;
-using FileScope.Core.Models;
 
 namespace FileScope.Presentation.Tests;
 

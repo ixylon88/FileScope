@@ -23,7 +23,6 @@ using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
-using FileScope.Core.Models;
 using FileScope.Presentation.Tests;
 using FileScope.TestSupport;
 using FileScope.Ui.Tests;

@@ -1,5 +1,4 @@
 using System.Collections;
-using FileScope.Core.Models;
 
 namespace FileScope.Presentation.Tests;
 

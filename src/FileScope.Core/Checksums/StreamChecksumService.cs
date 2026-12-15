@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using FileScope.Core.Abstractions;
-using FileScope.Core.Models;
 
 namespace FileScope.Core.Checksums;
 

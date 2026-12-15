@@ -9,7 +9,6 @@ using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
 using FileScope.Core.Abstractions;
 using FileScope.Core.Checksums;
-using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 using FileScope.TestSupport;
 
@@ -41,6 +40,23 @@ public sealed partial class DuplicateTests
         var scanner = new DuplicateScanner(_facts, service ?? new StreamChecksumService(new ChecksumStrategyFactory()),
             new WindowsAuthenticodeInspector());
         return scanner.ScanAsync(roots, options ?? Options, progress, token);
+    }
+
+    [TestMethod]
+    public void SavedHashIdsRoundTripAsTheSameAlgorithms()
+    {
+        var path = Path.Combine(_dir, "settings.json");
+        File.WriteAllText(path, """{"Hashes":[0,1,2,3,4]}""");
+        var store = new SettingsStore(path);
+        var settings = store.Load();
+        ChecksumAlgorithm[] expected =
+            [ChecksumAlgorithm.MD5, ChecksumAlgorithm.SHA1, ChecksumAlgorithm.SHA256, ChecksumAlgorithm.SHA384, ChecksumAlgorithm.SHA512];
+        CollectionAssert.AreEqual(expected, settings.Hashes);
+
+        store.Save(settings with { Hashes = [ChecksumAlgorithm.SHA1, ChecksumAlgorithm.SHA256, ChecksumAlgorithm.SHA384] });
+        var saved = JsonNode.Parse(File.ReadAllText(path))!["Hashes"]!.AsArray();
+        int[] expectedIds = [1, 2, 3];
+        CollectionAssert.AreEqual(expectedIds, saved.Select(node => node!.GetValue<int>()).ToArray());
     }
 
     [TestMethod]

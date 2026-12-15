@@ -40,6 +40,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileScope.Analyzers", "buil
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileScope.Architecture.Tests", "tests\FileScope.Architecture.Tests\FileScope.Architecture.Tests.csproj", "{6537197A-1283-4038-8816-69CC03139A95}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileScope.Contracts", "src\FileScope.Contracts\FileScope.Contracts.csproj", "{E691D70E-5B6E-4B19-900B-E790938623C6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -260,6 +262,22 @@ Global
 		{6537197A-1283-4038-8816-69CC03139A95}.Release|x64.Build.0 = Release|x64
 		{6537197A-1283-4038-8816-69CC03139A95}.Release|x86.ActiveCfg = Release|x86
 		{6537197A-1283-4038-8816-69CC03139A95}.Release|x86.Build.0 = Release|x86
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|Arm64.ActiveCfg = Debug|Arm64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|Arm64.Build.0 = Debug|Arm64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|x64.ActiveCfg = Debug|x64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|x64.Build.0 = Debug|x64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|x86.ActiveCfg = Debug|x86
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Debug|x86.Build.0 = Debug|x86
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|Arm64.ActiveCfg = Release|Arm64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|Arm64.Build.0 = Release|Arm64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|x64.ActiveCfg = Release|x64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|x64.Build.0 = Release|x64
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|x86.ActiveCfg = Release|x86
+		{E691D70E-5B6E-4B19-900B-E790938623C6}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

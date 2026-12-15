@@ -3,7 +3,7 @@
 
   <PropertyGroup>
     <!-- #85 – Remove a rule ID once the code complies. An empty command-line override checks all rules strictly. -->
-    <ArchitectureWarnings>FSARCH001;FSARCH002;FSARCH003</ArchitectureWarnings>
+    <ArchitectureWarnings>FSARCH001;FSARCH002</ArchitectureWarnings>
     <WarningsNotAsErrors>$(WarningsNotAsErrors);$(ArchitectureWarnings)</WarningsNotAsErrors>
   </PropertyGroup>
 

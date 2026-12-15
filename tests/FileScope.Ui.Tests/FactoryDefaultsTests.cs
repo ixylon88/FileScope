@@ -6,7 +6,6 @@ using System.Windows.Threading;
 using FileScope.App;
 using FileScope.App.Services;
 using FileScope.App.ViewModels;
-using FileScope.Core.Models;
 
 namespace FileScope.Ui.Tests;
 

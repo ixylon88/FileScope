@@ -8,6 +8,8 @@
   </PropertyGroup>
   
   <ItemGroup>
+    <ProjectReference Include="../FileScope.Contracts/FileScope.Contracts.csproj" />
+    <Using Include="FileScope.Contracts" />
     <InternalsVisibleTo Include="FileScope.Core.Tests" />
   </ItemGroup>
   

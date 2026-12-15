@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows.Data;
 using FileScope.App.ViewModels;
-using FileScope.Core.Models;
 
 namespace FileScope.App.Infrastructure;
 

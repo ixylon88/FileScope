@@ -9,7 +9,6 @@ using DuplicateFinder.App.Services;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.ViewModels;
 using DuplicateFinder.Core.Models;
-using FileScope.Core.Models;
 using FileScope.Ui.Tests;
 
 using static FileScope.Ui.Tests.VisualTreeQueries;

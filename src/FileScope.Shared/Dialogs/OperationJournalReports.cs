@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Windows;
+using FileScope.Contracts;
 using FileScope.Core.Files;
 using FileScope.Shared.Localization;
 

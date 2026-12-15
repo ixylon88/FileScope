@@ -10,7 +10,8 @@
   </PropertyGroup>
   
   <ItemGroup>
-    <ProjectReference Include="../FileScope.Core/FileScope.Core.csproj" />
+    <ProjectReference Include="../FileScope.Contracts/FileScope.Contracts.csproj" />
+    <ProjectReference Include="../FileScope.Core/FileScope.Core.csproj" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
     <InternalsVisibleTo Include="FileScope.Ui.Tests" />
     <InternalsVisibleTo Include="DuplicateFinder.Ui.Tests" />
   </ItemGroup>

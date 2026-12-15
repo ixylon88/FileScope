@@ -7,6 +7,7 @@
     <Compile Include="../JournalRecoveryCheck.cs" Link="JournalRecoveryCheck.cs" />
     <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
     <EmbeddedResource Include="../DuplicateFinder.Tests/Fixtures/loose.cat" LogicalName="FileScope.Core.Tests.loose.cat" />
+    <Using Include="FileScope.Contracts" />
     <ProjectReference Include="../../src/FileScope.Core/FileScope.Core.csproj" />
   </ItemGroup>
 </Project>

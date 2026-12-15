@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using FileScope.Contracts;
 using FileScope.Core.Metadata;
 using FileScope.Shared.Localization;
 

@@ -10,6 +10,7 @@
     <Compile Include="../../src/DuplicateFinder.App/Services/SettingsStore.cs" Link="App/Services/SettingsStore.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SearchRootStore.cs" Link="App/Services/SearchRootStore.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SettingsFileTransaction.cs" Link="App/Services/SettingsFileTransaction.cs" />
+    <Using Include="FileScope.Contracts" />
     <Using Include="FileScope.Shared.Infrastructure" />
     <Using Include="FileScope.Shared.Localization" />
     <Using Include="FileScope.Shared.Presentation" />

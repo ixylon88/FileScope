@@ -1,5 +1,3 @@
-using FileScope.Core.Files;
-
 namespace DuplicateFinder.Core.Models;
 
 public enum CleanupRule { AllStreams, MainStreamOnly }

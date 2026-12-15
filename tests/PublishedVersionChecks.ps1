@@ -35,8 +35,8 @@ foreach ($product in 'FileScope', 'DuplicateFinder') {
         $tooling = Get-ChildItem -LiteralPath $directory -File -Recurse -Filter '*.dll' |
             Where-Object { $_.Name -like 'FileScope.Analyzers*.dll' -or $_.Name -like 'Microsoft.CodeAnalysis*.dll' }
         if ($tooling) { throw "Build tooling in $directory -- $($tooling.Name -join ', ')" }
-        foreach ($extension in 'exe', 'dll') {
-            $path = (Resolve-Path -LiteralPath "$directory/$product.App.$extension").Path
+        foreach ($file in "$product.App.exe", "$product.App.dll", 'FileScope.Contracts.dll') {
+            $path = (Resolve-Path -LiteralPath "$directory/$file").Path
             $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
             if ($info.ProductVersion -cne $expected.InformationalVersion -or $info.FileVersion -cne $expected.FileVersion) {
                 throw "$path has product version '$($info.ProductVersion)' and file version '$($info.FileVersion)'. Expected '$($expected.InformationalVersion)' and '$($expected.FileVersion)'."

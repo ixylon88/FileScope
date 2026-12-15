@@ -3,7 +3,6 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FileScope.Core.Abstractions;
-using FileScope.Core.Models;
 
 namespace FileScope.Core.Signatures;
 

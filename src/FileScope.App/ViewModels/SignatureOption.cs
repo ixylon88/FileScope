@@ -1,5 +1,3 @@
-using FileScope.Core.Models;
-
 namespace FileScope.App.ViewModels;
 
 public sealed class SignatureOption(EmbeddedSignature value, LocalizationService strings) : ObservableObject

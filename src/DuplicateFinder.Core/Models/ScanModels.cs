@@ -2,8 +2,6 @@ using System.Collections.ObjectModel;
 using DuplicateFinder.Core.Abstractions;
 using DuplicateFinder.Core.Files;
 using FileScope.Core.Files;
-using FileScope.Core.Models;
-using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Core.Models;
 

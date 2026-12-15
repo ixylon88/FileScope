@@ -3,7 +3,6 @@ using FileScope.App.Services;
 using FileScope.App.ViewModels;
 using FileScope.Core.Models;
 using FileScope.Core.Export;
-using FileScope.Core.Signatures;
 using FileScope.Core.Files;
 
 namespace FileScope.Presentation.Tests;
@@ -29,6 +28,36 @@ public sealed partial class PresentationTests
 
     [TestCleanup]
     public void Cleanup() => LocalizationService.Instance.SetCulture("en");
+
+    [TestMethod, TestCategory("Shared")]
+    public void PortableSharedConsumesContractsWithoutACoreAssemblyReference()
+    {
+        // The app-specific tests also reference Core. Inspect the portable library itself.
+        var shared = typeof(SignatureFilter).Assembly.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
+        Assert.Contains("FileScope.Contracts", shared);
+        Assert.DoesNotContain("FileScope.Core", shared);
+        Assert.DoesNotContain("DuplicateFinder.Core", shared);
+    }
+
+    [TestMethod, TestCategory("Shared")]
+    public void MissingPathsKeepTheReasonAndPathWhenTheDisplayLanguageChanges()
+    {
+        const string file = "copy.bin";
+        const string folder = "archive";
+        var missing = MissingPath.From(new IOException("wrapped", new FileNotFoundException("missing", file)), "fallback");
+        var directory = MissingPath.From(new System.ComponentModel.Win32Exception(3), folder);
+        Assert.AreEqual(new MissingPath(file, false), missing);
+        Assert.AreEqual(new MissingPath(folder, true), directory);
+        Assert.IsNull(MissingPath.From(new UnauthorizedAccessException(), file));
+
+        var strings = LocalizationService.Instance;
+        foreach (var language in strings.Languages)
+        {
+            strings.SetCulture(language.CultureName);
+            Assert.AreEqual(strings["Error_NotFound"], FileDiagnosticText.Format(missing, null, strings, file));
+            Assert.AreEqual($"{strings["Error_PathNotFound"]} · {folder}", FileDiagnosticText.Format(directory, null, strings, file));
+        }
+    }
 
     [TestMethod]
     [TestCategory("Shared")]

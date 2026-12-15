@@ -28,6 +28,7 @@
     <Compile Include="../FileScope.Ui.Tests/TabHeaderChecks.cs" Link="TabHeaderChecks.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="FileScope.Contracts" />
     <Using Include="FileScope.Shared.Abstractions" />
     <Using Include="FileScope.Shared.Controls" />
     <Using Include="FileScope.Shared.Dialogs" />

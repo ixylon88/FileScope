@@ -4,7 +4,6 @@ using DuplicateFinder.Core.Models;
 using DuplicateFinder.Core.Services;
 using FileScope.Core.Abstractions;
 using FileScope.Core.Checksums;
-using FileScope.Core.Models;
 using FileScope.Core.Signatures;
 
 namespace DuplicateFinder.Tests;
