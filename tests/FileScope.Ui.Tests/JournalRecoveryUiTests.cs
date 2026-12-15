@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using FileScope.AppServices;
 using FileScope.Core.Files;
 using FileScope.TestSupport;
 

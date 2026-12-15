@@ -63,11 +63,11 @@ public sealed class LayerAnalyzer : DiagnosticAnalyzer
     private static bool Allowed(string source, string target) => source switch
     {
         "FileScope.Contracts" => false,
-        "FileScope.Core" or "FileScope.Shared" or "FileScope.UI" or "FileScope.Presentation" => target == "FileScope.Contracts",
+        "FileScope.Core" or "FileScope.UI" or "FileScope.Presentation" => target == "FileScope.Contracts",
         // The existing scanner shares FileScope's analysis services. Its boundary is a separate decision.
         "DuplicateFinder.Core" => target is "FileScope.Contracts" or "FileScope.Core",
         "FileScope.App" or "DuplicateFinder.App" =>
-            target is "FileScope.Contracts" or "FileScope.Core" or "FileScope.Shared" or "FileScope.UI" or "FileScope.Presentation"
+            target is "FileScope.Contracts" or "FileScope.Core" or "FileScope.UI" or "FileScope.Presentation"
             || (source == "DuplicateFinder.App" && target == "DuplicateFinder.Core"),
         _ => true
     };

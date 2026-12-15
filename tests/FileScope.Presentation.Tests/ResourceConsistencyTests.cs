@@ -16,7 +16,7 @@ namespace FileScope.Presentation.Tests;
 [TestClass]
 public sealed partial class ResourceConsistencyTests
 {
-    private const string Shared = "FileScope.Shared";
+    private const string Shared = "FileScope.UI";
     private const string FileScopeApp = "FileScope.App";
     private const string DuplicateFinderApp = "DuplicateFinder.App";
 
@@ -256,7 +256,7 @@ public sealed partial class ResourceConsistencyTests
 
     private static Dictionary<string, string> ReadStrings(string catalog, string culture)
     {
-        var assembly = catalog == Shared ? typeof(LocalizationService).Assembly : typeof(ResourceConsistencyTests).Assembly;
+        var assembly = typeof(ResourceConsistencyTests).Assembly;
         var manager = new ResourceManager(catalog + ".Resources.Strings", assembly);
         var resourceCulture = culture == "en" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(culture);
 

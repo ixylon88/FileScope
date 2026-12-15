@@ -2642,7 +2642,7 @@ public sealed partial class UiTests
                 return ColumnLayoutBehavior.GetId(column) switch
                 {
                     "Name" => VisualChildren<TextBlock>(content).Any(text => text.Text == row.FileName)
-                        && VisualChildren<SearchIndicator>(content).Single().Hit == row.MatchHint,
+                        && Equals(VisualChildren<SearchIndicator>(content).Single().Hit, row.MatchHint),
                     "Status" => VisualChildren<StatusBadge>(content).Any(badge =>
                         ReferenceEquals(badge.DataContext, row) && badge.Text == row.StateText),
                     "Signature" => VisualChildren<StatusBadge>(content).Any(badge =>

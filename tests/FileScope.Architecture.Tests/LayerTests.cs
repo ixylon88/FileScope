@@ -12,12 +12,14 @@ public sealed class LayerTests
     private static readonly CSharpCompilationOptions Library = new(OutputKind.DynamicallyLinkedLibrary);
 
     [TestMethod]
-    [DataRow("FileScope.Shared", "FileScope.Core")]
+    [DataRow("FileScope.UI", "FileScope.Core")]
+    [DataRow("FileScope.Presentation", "FileScope.Core")]
     [DataRow("FileScope.Contracts", "FileScope.Core")]
     [DataRow("FileScope.UI", "FileScope.Presentation")]
     [DataRow("FileScope.Presentation", "FileScope.UI")]
     [DataRow("FileScope.Presentation", "DuplicateFinder.Core")]
-    [DataRow("DuplicateFinder.Core", "FileScope.Shared")]
+    [DataRow("DuplicateFinder.Core", "FileScope.UI")]
+    [DataRow("FileScope.Core", "FileScope.Presentation")]
     [DataRow("FileScope.Core", "DuplicateFinder.Core")]
     [DataRow("FileScope.App", "DuplicateFinder.App")]
     [DataRow("DuplicateFinder.App", "FileScope.App")]
@@ -38,7 +40,7 @@ public sealed class LayerTests
         }
         Assert.IsEmpty(await Analyze("DuplicateFinder.Core", "", "FileScope.Core"));
         Assert.IsEmpty(await Analyze("FileScope.App", "", "FileScope.Core", "FileScope.UI", "FileScope.Presentation", "PresentationFramework"));
-        Assert.IsEmpty(await Analyze("DuplicateFinder.App", "", "FileScope.Core", "DuplicateFinder.Core", "FileScope.Shared"));
+        Assert.IsEmpty(await Analyze("DuplicateFinder.App", "", "FileScope.Core", "DuplicateFinder.Core", "FileScope.UI", "FileScope.Presentation"));
     }
 
     [TestMethod]

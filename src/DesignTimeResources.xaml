@@ -3,8 +3,8 @@
   <!-- Visual Studio can open a window or a shared control without running either App.OnStartup. -->
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="/PresentationFramework.Fluent;component/Themes/Fluent.Light.xaml" />
-    <ResourceDictionary Source="/FileScope.Shared;component/Styles/Themes/LightThemePalette.xaml" />
-    <ResourceDictionary Source="/FileScope.Shared;component/Styles/Controls.xaml" />
+    <ResourceDictionary Source="/FileScope.UI;component/Styles/Themes/LightThemePalette.xaml" />
+    <ResourceDictionary Source="/FileScope.UI;component/Styles/Controls.xaml" />
   </ResourceDictionary.MergedDictionaries>
   <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 </ResourceDictionary>

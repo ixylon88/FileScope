@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Portable result formatting, filters and search for FileScope and DuplicateFinder.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../FileScope.Contracts/FileScope.Contracts.csproj" />
+    <Using Include="FileScope.Contracts" />
+  </ItemGroup>
+</Project>

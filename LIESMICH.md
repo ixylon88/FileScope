@@ -140,41 +140,41 @@ Ein Editor oder Virenscanner kann das Lesen erlauben und das Verschieben blockie
 
 ## Architektur
 
-Die Projektmappe enthält **sechs Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Projektverweise.
+Die Projektmappe enthält **sieben Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Projektverweise.
 
 ```mermaid
 flowchart TD
     FS["FileScope.App"] --> FC["FileScope.Core"]
-    FS --> S["FileScope.Shared"]
-    DF["DuplicateFinder.App"] --> S
-    DF --> DC["DuplicateFinder.Core"]
+    DF["DuplicateFinder.App"] --> DC["DuplicateFinder.Core"]
     DC --> FC
-    FC --> C["FileScope.Contracts"]
-    S --> C
+    FS & DF --> P["FileScope.Presentation"]
+    FS & DF --> UI["FileScope.UI"]
+    FC & P & UI --> C["FileScope.Contracts"]
 ```
 
 | Projekt / Komponente | Aufgabe |
 | --- | --- |
 | `FileScope.App` | WPF-Fenster, gruppiertes Menüband aus nativen Controls, DataGrid, ViewModels, Commands, Lokalisierung, Dateiauswahldialog und Drag-and-drop-Behavior. |
 | `DuplicateFinder.App` | WPF-Fenster für die Auswahl der Suchordner, die Prüfung von Kandidaten und Duplikatgruppen sowie die Bestätigung der Bereinigung. |
-| [`FileScope.Contracts`](src/FileScope.Contracts) | Records und Enums für Prüfsummenalgorithmen, Signatur- und Katalogergebnisse, fehlende Pfade, Herkunftsdaten und Journalberichte. Die Bibliothek hängt von keinem anderen Produktionsprojekt ab. |
-| `FileScope.Shared` | Gemeinsame Signaturcodes, Tabellenfilter, Katalogdarstellung und Übersetzungen. Die Windows-Ausgabe enthält zusätzlich Fluent-Stile, Farbpaletten, Statusfelder, die aufklappbaren Dateidetails und die Dialoge für Programminformationen und Tastenkürzel. |
+| [`FileScope.Contracts`](src/FileScope.Contracts) | Records, Enums und Schnittstellen für Analyseergebnisse, Vorgangsjournale, Darstellung, Suchtreffer und übersetzte Texte. Keine Projektabhängigkeiten. |
+| [`FileScope.Presentation`](src/FileScope.Presentation) | Bereitet Prüfsummen, Signaturcodes, Katalogergebnisse und Diagnosen auf. Wertet Tabellenfilter aus und ermittelt Feld und Textbereich eines Suchtreffers. |
+| [`FileScope.UI`](src/FileScope.UI) | WPF-Steuerelemente und Dialoge, Fluent-Stile, Designs, Fensterpositionen, gemeinsame Übersetzungen und Sprachwechsel. |
 | `FileScope.Core` | Geschäftslogik: Modelle, Analysevertrag, Ordnersuche, Streaming-Prüfsummen, Strategiefabrik, Dateieigenschaften, PE-Header und Windows-Signaturprüfung. Keine WPF-Abhängigkeit. |
 | `DuplicateFinder.Core` | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
-`FileScope.Contracts` und beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windows`. Die portable und die Windows-Ausgabe von `FileScope.Shared` hängen innerhalb dieser Projektmappe nur von `FileScope.Contracts` ab. Die Apps und `DuplicateFinder.Core` erhalten die gemeinsamen Datentypen über ihre bestehenden Verweise.
+Die beiden neuen Bibliotheken verweisen innerhalb der Projektmappe jeweils nur auf `FileScope.Contracts`. Presentation, Contracts und beide Kernbibliotheken verwenden `net10.0`. UI und beide Apps verwenden `net10.0-windows`. Die Apps und `DuplicateFinder.Core` erhalten Contracts über ihre bestehenden Verweise.
 
-Beide Apps kompilieren dieselben drei Quelldateien aus [AppServices](src/AppServices). So lässt sich jeder Ablauf an einer Stelle pflegen. Zur Laufzeit kommt keine weitere Bibliothek hinzu.
+Beide Apps kompilieren dieselben Quellen aus [AppServices](src/AppServices). Jede Anwendung übernimmt ihre Dateizugriffe, Einstellungen, Explorer-Integration und Absturzbehandlung. Wir pflegen den Quellcode an einer Stelle. Der kompilierte Code steckt in beiden Apps.
 
 | Anwendungscode | Aufgabe |
 | --- | --- |
 | `FileDetailsLoader` | Wartet mit dem Lesen der Herkunftsdaten, bis die Auswahl stabil ist. Bricht veraltete Anfragen beim Auswahlwechsel oder Zuklappen ab. DuplicateFinder kann gleichzeitig Hardlinks prüfen. |
-| `JournalRecovery` | Listet unterbrochene Vorgänge auf, hält einen Bericht während der Anzeige geöffnet und quittiert ihn erst nach Bestätigung. Shared erstellt die Dialoge aus den Übersichten und Einzelergebnissen. |
+| `JournalRecovery` | Listet unterbrochene Vorgänge auf, hält einen Bericht während der Anzeige geöffnet und quittiert ihn erst nach Bestätigung. `FileScope.UI` erstellt die Dialoge aus den Übersichten und Einzelergebnissen. |
 | `ExplorerMenuSettings` | Vergleicht den registrierten Programmpfad mit der aktuellen Kopie und beachtet dabei die Regeln des Dateisystems zur Groß- und Kleinschreibung. Speichert Änderungen am Explorer-Menü zusammen mit den Programmeinstellungen. |
 
-Beispielsweise erkennt `FileScope.Core` anhand einer Ausnahme, ob eine Datei oder ein Ordner fehlt. Es übergibt den Pfad und die Art des Fehlers als `MissingPath`-Record. `FileScope.Shared` nutzt diese beiden Werte, um die Meldung in der aktuellen Sprache anzuzeigen.
+Bei der Suche nach `test` in `test2\asdf.txt` liegt der Treffer zum Beispiel im Ordnernamen. Presentation liefert über `ISearchHit` den Pfad und den passenden Textbereich. UI hebt diesen Bereich hervor und stellt über `ILocalizedStrings` die Texte für den Tooltip bereit. Beim Sprachwechsel ändert sich die Überschrift, ohne die Suche erneut auszuführen.
 
-Wenn du die Bibliotheken direkt verwendest, importiere für die gemeinsamen Typen `FileScope.Contracts` und kompiliere dein Projekt neu. `MissingPath.From` ist eine statische Erweiterung in `FileScope.Core.Files`. `ZoneIdentifier.Read` liefert jetzt ein `ZoneIdentifierResult`. Die Formate für Einstellungen und Vorgangsjournale bleiben gleich.
+Wenn du die Bibliotheken direkt verwendest, ersetze den Verweis auf `FileScope.Shared` durch die benötigten Projekte, importiere für die gemeinsamen Typen `FileScope.Contracts` und kompiliere dein Projekt neu. `MissingPath.From` ist eine statische Erweiterung in `FileScope.Core.Files`. `ZoneIdentifier.Read` liefert jetzt ein `ZoneIdentifierResult`. Die Formate für Einstellungen und Vorgangsjournale bleiben gleich.
 
 Die Prüfsummenberechnung funktioniert auch außerhalb von Windows. Die native Authenticode-Prüfung meldet dort `UnsupportedPlatform`.
 
@@ -184,15 +184,15 @@ Wir machen die Architekturregeln aus [#85](https://github.com/ixylon88/FileScope
 
 | Regel | Schweregrad | Was Roslyn meldet |
 | --- | --- | --- |
-| `FSARCH001` | **Fehler** | Code in `FileScope.Shared`, `FileScope.UI` oder `FileScope.Presentation` ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
+| `FSARCH001` | **Fehler** | Code in `FileScope.UI` oder `FileScope.Presentation` ruft Core-Methoden auf oder übergibt sie als Delegates, etwa an `Task.Run`. |
 | `FSARCH002` | Warnung | Ein Projekt verweist auf eine unzulässige Schicht. Der Compiler sieht dabei auch indirekte Referenzen, die er für die jeweilige Zielplattform erhält. |
 | `FSARCH003` | **Fehler** | Eine Methode, ein Konstruktor oder ein Eigenschaftszugriff in `FileScope.Contracts` hat eine eigene Implementierung. Standardwerte für optionale Parameter sind zulässig. |
-| `FSARCH004` | **Fehler** | Ein gemeinsames Steuerelement, ein Dialog oder die Präsentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. |
+| `FSARCH004` | **Fehler** | Code in UI oder Presentation greift über die geprüften `System.IO`-APIs auf Dateien oder Ordner zu. Das gilt für alle Namespaces. |
 | `FSARCH005` | **Fehler** | Eine portable Schicht verweist auf `PresentationCore`, `PresentationFramework` oder `System.Xaml`. |
 
-Als Nächstes steht die Aufteilung von `FileScope.Shared` in `FileScope.UI` und `FileScope.Presentation` an. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Regeln für beide geplanten Bibliotheken lassen sich bereits mit kleinen C#-Beispielen testen.
+Während der Umstellung bleibt nur `FSARCH002` eine Warnung. Die bestehende Abhängigkeit von `DuplicateFinder.Core` zu `FileScope.Core` bleibt erlaubt. Die Tests prüfen die Zielframeworks, die Verweise der kompilierten Bibliotheken und die Zuordnung der Dienste zu beiden Anwendungen.
 
-**Eine Regel verschärfen.** Sobald beide Zielplattformen und beide Apps die Regel erfüllen, entferne ihre ID aus `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Künftige Verstöße gegen diese Regel stoppen den Build. Für einen einmaligen strengen Prüflauf ohne Änderung der Projektdateien verwende
+**Eine Regel verschärfen.** Sobald alle Projekte die Regel erfüllen, entferne ihre ID aus `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Künftige Verstöße gegen diese Regel stoppen den Build. Für einen einmaligen strengen Prüflauf ohne Änderung der Projektdateien verwende
 
 ```powershell
 dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
@@ -239,13 +239,13 @@ Das Menüband ist eine gruppierte native WPF-Befehlsleiste im Fluent-Stil, **kei
 | `ShortcutsDialog` | Gemeinsame lokalisierte Übersicht und Bindung an `ApplicationCommands.Help` für Knopf und F1. Jede App ergänzt ihre eigenen Aktionen. Beide Ergebnistabellen verwenden denselben WPF-Stil für Zeilenauswahl und Kopieren mit Spaltenüberschriften. |
 | `IThemeService` / `ThemeService` | WPF-unabhängiger Vertrag für das Design; die konkrete Implementierung koordiniert die Farbpalette mit dem nativen Fluent-`ThemeMode`. |
 | `SignatureGroup` | Gemeinsame, WPF-unabhängige Zuordnung für feste Statuscodes, lokalisierte Anzeige und Verschiebegruppen; unterscheidet gültige Online-/Cache-Ergebnisse. |
-| `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.Shared` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
+| `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.UI` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
 | `IFileShellService` / `FileShellService` | Öffnet auf ausdrücklichen Benutzerwunsch Windows-Dateieigenschaften oder markiert die Datei im Explorer. UI-Prüfungen ersetzen den Dienst, ohne Shell-Fenster zu starten. |
 | `StatusBadge` / `StatusToneConverter` | Wiederverwendbares UI-Element mit Text und Farbrolle. Eine zentrale Zuordnung übersetzt Verarbeitungs- und Signaturzustände in diese Rollen; Rundung, Abstände und Palette sind im gemeinsamen Control definiert. |
 
 Bei `AboutWindow.Create(width: 800, height: 640)` und `ShortcutsWindow.Create(height: 600)` lässt sich die Startgröße pro Aufruf in WPF-Einheiten wählen. Ohne gespeicherte Nutzergröße gilt pro Maß die Vorgabe am Aufruf, bei ausgelassenen Maßen der XAML-Standard. Sobald der Nutzer einen Dialog in der Größe ändert oder maximiert, hat seine Einstellung beim nächsten Öffnen Vorrang. Beide Apps speichern „Über“ und „Tastenkürzel“ getrennt. Die Fenster berücksichtigen ihre Mindestgröße und den verfügbaren Arbeitsbereich.
 
-Für die gemeinsame Startgröße von „Über“ und die Startgröße jedes Optionsfensters sind `Width` und `Height` am jeweiligen Wurzelelement `Window` maßgeblich. [Über](src/FileScope.Shared/Dialogs/AboutDialog.xaml) · [Optionen in FileScope](src/FileScope.App/OptionsWindow.xaml) · [Optionen in DuplicateFinder](src/DuplicateFinder.App/OptionsWindow.xaml)
+Für die gemeinsame Startgröße von „Über“ und die Startgröße jedes Optionsfensters sind `Width` und `Height` am jeweiligen Wurzelelement `Window` maßgeblich. [Über](src/FileScope.UI/Dialogs/AboutDialog.xaml) · [Optionen in FileScope](src/FileScope.App/OptionsWindow.xaml) · [Optionen in DuplicateFinder](src/DuplicateFinder.App/OptionsWindow.xaml)
 
 #### Theme-Umschaltung
 
@@ -255,7 +255,7 @@ Die beiden XAML-Paletten stellen dieselben Ressourcenschlüssel bereit. `Dynamic
 
 ### Sprachressourcen
 
-Gemeinsame Beschriftungen wie **Speichern**, **Abbrechen** und die Designauswahl stehen in `src/FileScope.Shared/Resources`. Die Texte für das jeweilige Produkt liegen in `src/FileScope.App/Resources` und `src/DuplicateFinder.App/Resources`. So kann beispielsweise der gemeinsame Über-Dialog für jede App eine eigene Funktionsbeschreibung anzeigen.
+Gemeinsame Beschriftungen wie **Speichern**, **Abbrechen** und die Designauswahl stehen in `src/FileScope.UI/Resources`. Die Texte für das jeweilige Produkt liegen in `src/FileScope.App/Resources` und `src/DuplicateFinder.App/Resources`. So kann beispielsweise der gemeinsame Über-Dialog für jede App eine eigene Funktionsbeschreibung anzeigen.
 
 | Datei | Sprache |
 | --- | --- |
@@ -275,7 +275,7 @@ Die Windows-Anbindung besteht aus C#-Deklarationen und Aufrufen nativer Systemfu
 | Katalogzuordnungen finden und prüfen | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` und `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
 | Unterzeichner, Zertifikate und Zeitstempelattribute aus dem Prüfzustand lesen | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
 | Nativen Dateizeiger bei Versions- und Katalogprüfungen sichern und zurücksetzen | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
-| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` im WPF-Teil von `FileScope.Shared`, für beide Apps |
+| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) für beide Apps |
 
 #### Besitz und Lebensdauer nativer Ressourcen
 
@@ -432,9 +432,9 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 | Testprojekt | Testfälle |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 51 |
+| `FileScope.Architecture.Tests` | 54 |
 | `FileScope.Core.Tests` | 70 |
-| `FileScope.Presentation.Tests` | 66 |
+| `FileScope.Presentation.Tests` | 67 |
 | `FileScope.Ui.Tests` | 72 |
 | `DuplicateFinder.Tests` | 125 |
 | `DuplicateFinder.Ui.Tests` | 104 |
@@ -443,7 +443,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **488 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **491**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **492 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **495**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

@@ -28,7 +28,7 @@ internal static partial class Program
         foreach (var (product, exe) in new[] { ("FileScope", fileScope), ("DuplicateFinder", finder) })
         {
             var path = Path.GetFullPath(exe);
-            using var stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(path)!, "FileScope.Shared.dll"));
+            using var stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(path)!, $"{product}.App.dll"));
             using var assembly = new PEReader(stream);
             var metadata = assembly.GetMetadataReader();
             var hasWriter = metadata.TypeDefinitions.Any(id =>

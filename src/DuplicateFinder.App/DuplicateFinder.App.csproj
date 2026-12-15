@@ -5,6 +5,7 @@
     <StartupObject>DuplicateFinder.App.Program</StartupObject>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>Resources/DuplicateFinder.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -16,26 +17,24 @@
   <ItemGroup>
     <Using Include="FileScope.AppServices" />
     <Using Include="FileScope.Contracts" />
-    <Using Include="FileScope.Shared.Abstractions" />
     <Using Include="System.IO" />
-    <Using Include="FileScope.Shared.Controls" />
-    <Using Include="FileScope.Shared.Dialogs" />
-    <Using Include="FileScope.Shared.Infrastructure" />
-    <Using Include="FileScope.Shared.Localization" />
-    <Using Include="FileScope.Shared.Presentation" />
-    <Using Include="FileScope.Shared.Services" />
+    <Using Include="FileScope.UI.Controls" />
+    <Using Include="FileScope.UI.Dialogs" />
+    <Using Include="FileScope.UI.Infrastructure" />
+    <Using Include="FileScope.UI.Localization" />
+    <Using Include="FileScope.Presentation" />
+    <Using Include="FileScope.UI.Services" />
   </ItemGroup>
 
   <!-- Both applications own these workflows and compile the same source. -->
   <ItemGroup>
-    <Compile Include="../AppServices/FileDetailsLoader.cs" Link="Services/FileDetailsLoader.cs" />
-    <Compile Include="../AppServices/JournalRecovery.cs" Link="Services/JournalRecovery.cs" />
-    <Compile Include="../AppServices/ExplorerMenuSettings.cs" Link="Services/ExplorerMenuSettings.cs" />
+    <Compile Include="../AppServices/**/*.cs" Link="Services/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../DuplicateFinder.Core/DuplicateFinder.Core.csproj" />
-    <ProjectReference Include="../FileScope.Shared/FileScope.Shared.csproj" />
+    <ProjectReference Include="../FileScope.Presentation/FileScope.Presentation.csproj" />
+    <ProjectReference Include="../FileScope.UI/FileScope.UI.csproj" />
   </ItemGroup>
   
   <ItemGroup>

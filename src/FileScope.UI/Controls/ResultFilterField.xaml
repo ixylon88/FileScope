@@ -1,0 +1,27 @@
+<Grid x:Name="FieldRoot" x:Class="FileScope.UI.Controls.ResultFilterField"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,5">
+      <TextBlock x:Name="Caption" Text="{Binding (AutomationProperties.Name), ElementName=FieldRoot}" Style="{StaticResource FieldLabel}" Margin="0" />
+      <Path x:Name="Indicator" Visibility="Hidden" Margin="6,0,0,0" VerticalAlignment="Center"
+            Data="M0,0 H12 L7.5,5 V10 L4.5,12 V5 Z" Fill="{DynamicResource SystemFillColorAttentionBrush}" />
+    </StackPanel>
+    <Decorator x:Name="OptionsHost" Grid.Column="1" />
+  </Grid>
+  <TextBox Grid.Row="1" x:Name="Input" Style="{StaticResource ResultFilterTextBox}"
+           Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+           AutomationProperties.Name="{Binding Text, ElementName=Caption}" ToolTip="{Binding ToolTip, ElementName=FieldRoot}"
+           TextChanged="UpdateIndicator" GotKeyboardFocus="RememberQuery" LostKeyboardFocus="EmphasizeChange" />
+  <!-- Leave the native focus underline and all mouse interaction to the editor. -->
+  <Border Grid.Row="1" x:Name="Outline" Visibility="Hidden" IsHitTestVisible="False" CornerRadius="4"
+          BorderBrush="{DynamicResource SystemFillColorAttentionBrush}" BorderThickness="1" />
+</Grid>

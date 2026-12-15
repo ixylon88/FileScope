@@ -126,7 +126,7 @@ try {
     }
     else { Write-BuildMessage 'Initial build skipped; dotnet test still builds its projects and references.' -Kind Warning }
 
-    # Both apps depend on FileScope.Core and FileScope.Shared. Each owns its WPF suite.
+    # Both apps use FileScope.Core, Presentation and UI. Each owns its WPF suite.
     $testProjects = @('FileScope.Architecture.Tests', 'FileScope.Core.Tests')
     if ($Application -ne 'FileScope') { $testProjects += 'DuplicateFinder.Tests' }
     $testProjects += 'FileScope.Presentation.Tests'
