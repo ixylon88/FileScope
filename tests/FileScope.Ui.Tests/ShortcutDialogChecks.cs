@@ -43,7 +43,10 @@ internal static class ShortcutDialogChecks
         Assert.IsTrue(close.IsCancel && close.IsDefault);
         Assert.AreEqual(strings.Culture.IetfLanguageTag, dialog.Language.IetfLanguageTag, ignoreCase: true);
 
-        CheckGroup("Actions", [.. actions, "Cancel", "Help"]);
+        CheckGroup("Actions", [.. actions, "Cancel", "Exit", "Help"]);
+        Assert.AreEqual("Esc", strings["ShortcutCancelKeys"]);
+        Assert.AreEqual("Alt+F4", strings["ShortcutExitKeys"]);
+        Assert.AreNotEqual(strings["ShortcutCancelAction"], strings["ShortcutExitAction"]);
         CheckGroup("Navigation", ["TableEnds", "Page", "RowEnds", "Rows"]);
         CheckGroup("Selection", ["SelectAll", "Extend", "Copy", .. extraSelection]);
 

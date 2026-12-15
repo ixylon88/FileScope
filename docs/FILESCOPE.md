@@ -185,6 +185,8 @@ The repository and online license open in your default browser only when you cli
 
 **Ctrl+O** opens files and **Ctrl+L** clears the results. Use **Shift+F10** or the **Menu key** to open the context menu. While a job is running, Clear is disabled and **Esc** cancels the job.
 
+Use **Alt+F4** or **×** once to cancel the job and close FileScope. If a file is already being moved, FileScope waits for that call to finish. The pending report opens at the next launch.
+
 ### Folder scans and export
 
 FileScope includes hidden files. It skips directory links (junctions and symbolic links) inside the selected folder to prevent loops. It reports unreadable subfolders and continues scanning readable siblings. When adding files, FileScope skips paths already loaded. With **Clear & open**, it scans the selected folder afresh and keeps the previous list until discovery and intake succeed. Canceling discovery adds no rows. When appending files or analyzing them, cancellation preserves rows already added. Use **Reanalyse all** to process them again. **Clear** removes all rows once the job has finished or cancellation has completed.
@@ -440,7 +442,7 @@ The application also uses **MVVM** for its architecture and **constructor inject
 
 [Run the tests](../README.md#verification)
 
-The [window tests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) request closure twice during recursive discovery, name intake, hashing, signature checks and a move to a status folder. A controlled response simulates a delayed online check. FileScope finishes saving its settings, closes the window and requests cancellation. Late progress must leave the closed window unchanged. The process tests interrupt a real handle-based rename immediately before or after the second transfer.
+The [window tests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) cover single and repeated close requests during recursive discovery, name intake, hashing, signature checks and a move to a status folder. A controlled response simulates a delayed online check. The window closes once the job has stopped and settings have been saved. Separate tests check that **Esc** keeps the window open and shows the move report immediately. The process tests interrupt a real handle-based rename immediately before or after the second transfer.
 
 | Test project | What the tests cover |
 | --- | --- |

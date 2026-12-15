@@ -62,6 +62,8 @@ Under **Options → Settings → Context menu**, register either or both apps fo
 
 The **Keyboard shortcuts** button and **F1** open the same overview in FileScope and DuplicateFinder. F1 also works with the menu collapsed. Both apps group commands by actions, table navigation and selection/copying. On the **Quick guide** tab, **Text search, folder paths and symbols** lists the fields each app searches and explains how to see what matched. **Moving files** covers each app's destination, file locks and volume boundaries. In FileScope, **File intake (Regex)** provides five patterns you can copy to include or exclude files by name. In DuplicateFinder, **Cleanup** illustrates both comparison rules with an example. In a small window the list scrolls while the **Esc** and **Enter** hint stays visible beside **Close**. The open dialog follows language and theme changes.
 
+In either main window, **Esc** or **Cancel** stops the job and keeps the window open. **Alt+F4** or the **×** button requests cancellation and closes the window automatically. One request is enough. A Windows call already in progress can finish, but no further transfer starts. Both apps wait for the job and pending settings writes before closing. If a transfer report is still pending, it appears at the next launch.
+
 These shortcuts work in both apps when the results table has keyboard focus.
 
 | Shortcut | Action |
@@ -173,6 +175,7 @@ The compiler also sees indirect dependencies. For example, `DuplicateFinder.App`
 | Application code | Responsibility |
 | --- | --- |
 | `FileDetailsLoader` | Waits for the selection to settle before reading file origins. Cancels outdated requests when the selection changes or the panel closes. DuplicateFinder can check hard links at the same time. |
+| `WindowJob` | Requests cancellation once. A close request also waits for the job to finish so the app can preserve an unseen transfer report for the next launch. |
 | `JournalRecovery` | Lists interrupted operations, holds a report open while the user reads it and acknowledges it only after confirmation. `FileScope.UI` builds the dialogs from summaries and receipts. |
 | `ExplorerMenuSettings` | Compares the registered executable with the current copy using the file system's case rules. Saves Explorer changes together with the app settings. |
 
@@ -440,9 +443,9 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 82 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 84 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 129 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 132 |
 
 The four Core tests interrupt individual transfers. The [WPF process tests](tests/FileScope.Ui.Tests/JobProcess.cs) also start each application in a separate test host with isolated files, settings and journals. The parent waits for a signal before terminating its child. It checks the files and journal, puts a new file at a vacated path and restarts the app twice. Deferring the report must preserve it. Acknowledging it must leave the other job intact. Neither action may repeat a transfer. Interrupting a read-only job must produce no report.
 
@@ -452,7 +455,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **534 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **537**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **539 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **542**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

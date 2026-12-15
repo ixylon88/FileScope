@@ -27,7 +27,6 @@ public partial class MainWindow : Window
         _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);
         Closed += (_, _) =>
         {
-            // A cancelled worker may still publish its final status while the dispatcher is alive.
             DataContext = null;
             viewModel.Dispose();
         };
@@ -36,10 +35,11 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        _placement.SaveBeforeClosing(e, () =>
+        _placement.SaveBeforeClosing(e, async () =>
         {
+            if (DataContext is MainViewModel model) await model.CancelForCloseAsync();
             _options.SaveWindowPreferences(_placement.Capture(), _placement.OpeningPlacement);
-            return _options.PendingWrites;
+            await _options.PendingWrites;
         });
     }
 

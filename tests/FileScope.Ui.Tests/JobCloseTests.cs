@@ -33,6 +33,46 @@ public sealed partial class UiTests
     [TestMethod]
     public Task CloseDuringStatusMove() => CloseDuringAsync(Job.Move);
 
+    [TestMethod]
+    public Task EscapeDuringHashingKeepsTheWindowOpen() => EscapeDuringAsync(Job.Hash);
+
+    [TestMethod]
+    public Task EscapeDuringStatusMoveShowsTheReportAndKeepsTheWindowOpen() => EscapeDuringAsync(Job.Move);
+
+    private static Task EscapeDuringAsync(Job job) => JobFixture.RunAsync(false, files =>
+        WpfTestHost.RunAsync((app, strings) =>
+        {
+            using var gate = new JobGate();
+            var analysis = new ClosingAnalysis(job, gate);
+            var model = CreateMainViewModel(analysis, new EmptyPicker(), strings, CreateOptions(strings),
+                fileMover: StatusMover(files, gate.Hold, false), moveReports: new FileMoveReportService(),
+                journalDirectory: files.Journals);
+            var window = new MainWindow(model);
+            app.MainWindow = window;
+            window.Show();
+            StartFiles(model, files, job == Job.Move);
+            WpfTestHost.PumpUntil(() => gate.Entered);
+            JobFixture.PressEscape(window);
+            Assert.IsFalse(model.CancelCommand.CanExecute(null));
+            if (job == Job.Hash) Assert.IsTrue(analysis.Token.IsCancellationRequested);
+            var reports = 0;
+            WpfTestHost.InspectOwnedDialogs(window, child =>
+            {
+                Assert.AreEqual(strings["MoveReportTitle"], Assert.IsInstanceOfType<ReportDialog>(child).Title);
+                reports++;
+            }, () =>
+            {
+                gate.Release();
+                WpfTestHost.PumpUntil(() => model.IsIdle && FileOperationJournal.PendingFiles(files.Journals).Length == 0);
+            });
+            Assert.AreEqual(job == Job.Move ? 1 : 0, reports);
+            files.CheckFiles(job == Job.Move ? 2 : 0);
+            Assert.IsTrue(window.IsVisible && SettingsWriteChecks.AcceptsInput(window));
+            Assert.IsTrue(model.ReanalyseCommand.CanExecute(null));
+            window.Close();
+            WpfTestHost.PumpUntil(() => !window.IsVisible);
+        }));
+
     private static Task CloseDuringAsync(Job job) => JobFixture.RunAsync(false, files =>
         WpfTestHost.RunAsync((app, strings) =>
         {
@@ -48,27 +88,24 @@ public sealed partial class UiTests
             var window = new MainWindow(model);
             var closed = 0;
             var completed = 0;
-            window.Closed += (_, _) => closed++;
+            var busyAtClose = false;
+            window.Closed += (_, _) => { closed++; busyAtClose |= model.IsBusy; };
             window.Show();
             WpfTestHost.DrainLayout();
 
-            void CloseTwice()
+            void RequestClose()
             {
                 Assert.IsTrue(model.IsBusy);
                 model.PropertyChanged += (_, args) =>
                 {
                     if (args.PropertyName == nameof(model.IsBusy) && !model.IsBusy) completed++;
                 };
-                SettingsWriteChecks.WhileSettingsLocked(files.Settings, () =>
-                {
-                    window.Close();
-                    window.Close();
-                    Assert.IsTrue(window.IsVisible && model.IsBusy);
-                    Assert.AreEqual(0, closed);
-                });
-                WpfTestHost.PumpUntil(() => closed == 1);
-                Assert.IsTrue(model.IsBusy, "Closing must not wait on the paused file call.");
-                Assert.IsNull(window.DataContext);
+                window.Close();
+                if (job != Job.Hash) window.Close();
+                WpfTestHost.DrainLayout();
+                Assert.IsTrue(window.IsVisible && model.IsBusy);
+                Assert.IsFalse(SettingsWriteChecks.AcceptsInput(window));
+                Assert.AreEqual(0, closed);
             }
 
             if (job == Job.Intake)
@@ -79,7 +116,7 @@ public sealed partial class UiTests
                 {
                     if (args.PropertyName != nameof(model.HasRows) || interrupted || model.Rows.Count == 0) return;
                     interrupted = true;
-                    CloseTwice();
+                    RequestClose();
                 };
                 model.BrowseCommand.Execute(Enumerable.Range(0, 2048).Select(i => Path.Combine(files.Input, $"{i}.bin")).ToArray());
                 WpfTestHost.PumpUntil(() => !model.IsBusy);
@@ -92,15 +129,13 @@ public sealed partial class UiTests
                 if (job == Job.Folder) model.AddFolderCommand.Execute(null);
                 else StartFiles(model, files, job == Job.Move);
                 WpfTestHost.PumpUntil(() => gate.Entered);
-                CloseTwice();
-                var status = window.OperationStatusText.Text;
+                RequestClose();
                 var progress = model.Progress;
                 if (job == Job.Folder) Assert.IsTrue(search.Token.IsCancellationRequested);
                 if (job is Job.Hash or Job.Signature or Job.Online) Assert.IsTrue(analysis.Token.IsCancellationRequested);
                 gate.Release();
                 WpfTestHost.PumpUntil(() => !model.IsBusy);
                 Assert.IsTrue(gate.Returned);
-                Assert.AreEqual(status, window.OperationStatusText.Text);
                 Assert.AreEqual(progress, model.Progress);
                 if (job == Job.Folder) Assert.IsEmpty(model.Rows);
                 if (job is Job.Hash or Job.Signature or Job.Online)
@@ -113,6 +148,9 @@ public sealed partial class UiTests
                 }
             }
 
+            WpfTestHost.PumpUntil(() => closed == 1);
+            Assert.IsFalse(busyAtClose);
+            Assert.IsNull(window.DataContext);
             Assert.AreEqual(1, closed);
             Assert.AreEqual(1, completed);
             Assert.IsFalse(model.HasError, model.LastError);

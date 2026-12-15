@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Input;
 using FileScope.Core.Abstractions;
 using FileScope.Core.Checksums;
 using FileScope.Core.Files;
@@ -73,6 +75,21 @@ internal sealed class JobFixture(string root, bool duplicates)
     internal string? Folder => duplicates ? null : "format";
     internal string Target => duplicates ? Path.Combine(root, "test-bin") : Path.Combine(Input, Folder!);
     internal string Destination(string source) => Path.Combine(Target, Path.GetFileName(source));
+
+    internal static void PressEscape(Window window)
+    {
+        var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, Environment.TickCount, Key.Escape)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent
+        };
+        window.RaiseEvent(key);
+        if (!key.Handled)
+        {
+            key.RoutedEvent = Keyboard.KeyDownEvent;
+            window.RaiseEvent(key);
+        }
+        Assert.IsTrue(key.Handled);
+    }
 
     internal static async Task RunAsync(bool duplicates, Func<JobFixture, Task> test)
     {

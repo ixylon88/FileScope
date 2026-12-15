@@ -33,7 +33,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly HashSet<string> _catalogPaths = new(StringComparer.Ordinal);
     private readonly HashSet<FileRowViewModel> _multipleSignatures = [];
     private readonly HashSet<FileRowViewModel> _diagnosticRows = [];
-    private CancellationTokenSource? _cancellation;
+    private WindowJob? _cancellation;
     private bool _clearRequested, _disposed;
     private int _processed, _batchTotal, _skipped;
     private string _searchText = "";
@@ -463,7 +463,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var previousStatus = _statusKey;
         var previousError = LastError;
         var previousProgress = Progress;
-        var token = BeginFileOperation(classifySelection ? "PreparingFiles" : "ScanningFolder");
+        var token = BeginFileOperation(classifySelection ? "PreparingFiles" : "ScanningFolder").Token;
         FolderScanResult result;
         var searchedFolders = false;
         try
@@ -589,7 +589,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasError));
             return;
         }
-        var token = BeginFileOperation("ExportingResults");
+        var token = BeginFileOperation("ExportingResults").Token;
         CurrentFile = path;
         try
         {
@@ -634,13 +634,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var verification = new FileMoveVerification(selected.ToDictionary(pair => pair.Key, pair => pair.Value.Result!.FileVersion,
             StringComparer.Ordinal), SignatureMoveSelection.FolderNames(status, _strings));
         var listedPaths = _paths.ToArray();
-        var token = BeginFileOperation("MovingFiles");
+        var move = BeginFileOperation("MovingFiles");
         using var journal = new FileOperationJournal(_journalDirectory);
         IReadOnlyList<FileMoveResult> results;
         try
         {
             // The service records cancellation per file, preserving completed moves.
-            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths.ToHashSet(FileSystemPathComparer.ForScan()), verification, journal, token));
+            results = await Task.Run(() => _fileMover.MoveToSubfolder(paths, folder, listedPaths.ToHashSet(FileSystemPathComparer.ForScan()), verification, journal, move.Token));
             foreach (var result in results)
             {
                 var row = selected[result.SourcePath];
@@ -657,14 +657,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SetStatus("MovesFinished");
         }
         finally { EndFileOperation(); }
-        if (_disposed) return;
+        // An unseen report stays in the journal for the next launch.
+        if (_disposed || move.CloseRequested) return;
         RefreshView();
         await _moveReports.ShowAsync(results, journal);
     }
 
-    private CancellationToken BeginFileOperation(string status)
+    private WindowJob BeginFileOperation(string status)
     {
-        _cancellation = new CancellationTokenSource();
+        _cancellation = new WindowJob();
         _clearRequested = false;
         LastError = "";
         OnPropertyChanged(nameof(HasError));
@@ -672,7 +673,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsFileOperation = true;
         IsBusy = true;
         SetStatus(status);
-        return _cancellation.Token;
+        return _cancellation;
     }
 
     private void EndFileOperation()
@@ -695,7 +696,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         filter ??= _intakeFilter;
         if (filter is null) return;
 
-        var token = BeginFileOperation("PreparingFiles");
+        var token = BeginFileOperation("PreparingFiles").Token;
         LastError = warning;
         OnPropertyChanged(nameof(HasError));
         var added = new List<FileRowViewModel>();
@@ -816,7 +817,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var options = new AnalysisOptions(ChecksumOptions.Where(x => x.IsSelected).Select(x => x.Algorithm),
             InspectCertificates, OnlineRevocation ? RevocationMode.Online : RevocationMode.OfflineCache,
             InspectFileProperties, InspectPeHeader, InspectCatalogs ? new CatalogSearch(_catalogPaths) : null);
-        _cancellation = new CancellationTokenSource();
+        _cancellation = new WindowJob();
         var token = _cancellation.Token;
         _processed = 0;
         _batchTotal = batch.Count;
@@ -876,7 +877,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         void PublishDisplay()
         {
-            if (_disposed) return;
+            if (_disposed || _cancellation?.CloseRequested == true) return;
             var update = buffer.Drain();
             foreach (var completed in update.Completed)
             {
@@ -936,6 +937,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             buffer.Complete(index, result);
         }
     }
+
+    internal Task CancelForCloseAsync() => _cancellation?.CancelForCloseAsync() ?? Task.CompletedTask;
 
     private void Cancel()
     {

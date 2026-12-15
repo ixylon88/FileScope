@@ -53,6 +53,7 @@
             <TextBlock x:Name="ShortcutsGroupActions" Text="{loc:Loc ShortcutsGroupActions}" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
             <StackPanel x:Name="ActionsList">
               <HeaderedContentControl Header="{loc:Loc ShortcutCancelKeys}" Content="{loc:Loc ShortcutCancelAction}" />
+              <HeaderedContentControl Header="{loc:Loc ShortcutExitKeys}" Content="{loc:Loc ShortcutExitAction}" />
               <HeaderedContentControl Header="{loc:Loc ShortcutHelpKeys}" Content="{loc:Loc ShortcutHelpAction}" />
             </StackPanel>
 

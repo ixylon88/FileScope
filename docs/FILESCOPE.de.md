@@ -185,6 +185,8 @@ Repository und Online-Lizenz werden erst beim Anklicken im Standardbrowser geöf
 
 **Strg+O** öffnet Dateien und **Strg+L** leert die Ergebnisliste. **Umschalt+F10** oder die **Menütaste** öffnet das Kontextmenü. Während eines Auftrags ist „Leeren“ gesperrt und **Esc** bricht den Auftrag ab.
 
+Mit **Alt+F4** oder **×** brichst du den Auftrag ab und schließt FileScope. Einmal drücken genügt. Läuft bereits eine Verschiebung, wartet FileScope auf das Ende dieses Aufrufs. Der ausstehende Bericht erscheint beim nächsten Start.
+
 ### Ordnersuche und Export
 
 Die Ordnersuche berücksichtigt auch versteckte Dateien. Verzeichnisverknüpfungen (Junctions und symbolische Links) innerhalb des ausgewählten Ordners werden übersprungen, damit keine Schleifen entstehen. FileScope meldet nicht lesbare Unterordner und durchsucht lesbare Geschwisterordner weiter. Beim Hinzufügen überspringt es bereits geladene Pfade. Mit **leeren & öffnen** liest FileScope den gewählten Ordner neu ein und behält die alte Liste, bis Ordnersuche und Dateiaufnahme erfolgreich abgeschlossen sind. Ein Abbruch der Suche fügt keine Zeilen hinzu. Beim Anhängen von Dateien oder während der Analyse bleiben bereits hinzugefügte Zeilen nach einem Abbruch erhalten. **Alle neu prüfen** verarbeitet sie erneut. **Leeren** entfernt alle Zeilen, sobald der Vorgang abgeschlossen oder der Abbruch beendet ist.
@@ -440,7 +442,7 @@ Ergänzend strukturieren **MVVM** als Architekturmuster und **Dependency Injecti
 
 [Tests ausführen](../LIESMICH.md#überprüfung)
 
-Die [Fenstertests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) fordern das Schließen zweimal an, während die rekursive Suche, die Übernahme von Dateinamen, die Hashberechnung, eine Signaturprüfung oder das Verschieben in einen Statusordner läuft. Eine kontrolliert verzögerte Antwort simuliert die Online-Prüfung. FileScope speichert die Einstellungen fertig, schließt das Fenster und fordert den Abbruch an. Späte Fortschrittsmeldungen dürfen das geschlossene Fenster nicht mehr verändern. Die Prozesstests beenden die App unmittelbar vor oder nach dem zweiten echten Umbenennen über ein Dateihandle.
+Die [Fenstertests](../tests/FileScope.Ui.Tests/JobCloseTests.cs) prüfen einzelne und wiederholte Schließwünsche während der rekursiven Suche, der Übernahme von Dateinamen, der Hashberechnung, der Signaturprüfung und beim Verschieben in einen Statusordner. Eine kontrolliert verzögerte Antwort simuliert die Online-Prüfung. Das Fenster schließt sich, sobald der Auftrag beendet ist und die Einstellungen gespeichert sind. Eigene Tests prüfen, dass **Esc** das Fenster offen lässt und der Verschiebebericht sofort erscheint. Die Prozesstests beenden die App unmittelbar vor oder nach der zweiten Umbenennung über ein Dateihandle.
 
 | Testprojekt | Was die Tests prüfen |
 | --- | --- |

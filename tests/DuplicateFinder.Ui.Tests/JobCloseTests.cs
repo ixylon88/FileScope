@@ -40,13 +40,22 @@ public sealed partial class WindowTests
     [TestMethod]
     public Task CloseDuringManualRecycle() => CloseDuringAsync(Job.Manual);
 
+    [TestMethod]
+    public Task EscapeDuringHashingKeepsTheWindowOpen() => CloseDuringAsync(Job.Hash, cancelOnly: true);
+
+    [TestMethod]
+    public Task EscapeDuringCleanupShowsTheReportAndKeepsTheWindowOpen() => CloseDuringAsync(Job.Cleanup, cancelOnly: true);
+
+    [TestMethod]
+    public Task EscapeDuringManualRecycleShowsTheReportAndKeepsTheWindowOpen() => CloseDuringAsync(Job.Manual, cancelOnly: true);
+
     private static Preferences JobSettings(JobFixture files, Job job) => new()
     {
         Language = "de", Catalogs = false, Embedded = job == Job.Signature, Online = job == Job.Signature,
         Roots = [new(files.Input, 1), .. files.Keepers.Select(path => new SearchRoot(path, 10))]
     };
 
-    private Task CloseDuringAsync(Job job) => JobFixture.RunAsync(true, files =>
+    private Task CloseDuringAsync(Job job, bool cancelOnly = false) => JobFixture.RunAsync(true, files =>
         WpfTestHost.RunAsync((app, strings) =>
         {
             using var gate = new JobGate();
@@ -59,7 +68,8 @@ public sealed partial class WindowTests
                 scanner: scanner, recycleBin: TestBin(files, gate.Hold, false));
             var closed = 0;
             var completed = 0;
-            window.Closed += (_, _) => closed++;
+            var busyAtClose = false;
+            window.Closed += (_, _) => { closed++; busyAtClose |= model.IsBusy; };
             StartJob(window, job);
             WpfTestHost.PumpUntil(() => gate.Entered);
             Assert.IsTrue(model.IsBusy);
@@ -67,8 +77,14 @@ public sealed partial class WindowTests
             {
                 if (args.PropertyName == nameof(model.IsBusy) && !model.IsBusy) completed++;
             };
-            window.Close();
-            window.Close();
+            if (cancelOnly) JobFixture.PressEscape(window);
+            else
+            {
+                window.Close();
+                if (job != Job.Hash) window.Close();
+            }
+            WpfTestHost.DrainLayout();
+            Assert.AreEqual(cancelOnly, SettingsWriteChecks.AcceptsInput(window));
             Assert.AreEqual(0, closed);
             Assert.IsTrue(window.IsVisible && model.IsBusy);
             Assert.IsFalse(window.ScanCommand.CanExecute(null));
@@ -88,18 +104,20 @@ public sealed partial class WindowTests
             }, () =>
             {
                 gate.Release();
-                WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null) &&
-                    FileOperationJournal.PendingFiles(_settingsFolder).Length == 0);
+                WpfTestHost.PumpUntil(() => cancelOnly
+                    ? window.ScanCommand.CanExecute(null) && FileOperationJournal.PendingFiles(_settingsFolder).Length == 0
+                    : closed == 1);
             });
 
             Assert.IsTrue(gate.Returned);
-            Assert.AreEqual(writes ? 1 : 0, reports);
+            Assert.AreEqual(writes && cancelOnly ? 1 : 0, reports);
             Assert.AreEqual(1, completed);
-            Assert.IsTrue(window.IsVisible && !model.IsBusy);
+            Assert.IsFalse(model.IsBusy);
+            Assert.AreEqual(cancelOnly, window.IsVisible);
             Assert.StartsWith(ExpectedStatus(ScanStage.Cancelled, strings["Row_Cancelled"]), window.Status.Text);
             Assert.AreEqual(0d, window.Meter.Value);
             Assert.IsFalse(window.Meter.IsIndeterminate);
-            Assert.AreEqual(1, app.Windows.Count);
+            Assert.AreEqual(cancelOnly ? 1 : 0, app.Windows.Count);
             if (writes)
             {
                 Assert.HasCount(7, model.Rows);
@@ -114,13 +132,25 @@ public sealed partial class WindowTests
             }
 
             files.CheckFiles(writes ? 2 : 0);
-            // Exercise the same window and scanner once more before requesting an ordinary close.
-            window.ScanCommand.Execute(null);
-            WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
-            Assert.HasCount(writes ? 7 : 9, model.Rows);
-            Assert.AreEqual(2, completed);
-            window.Close();
-            WpfTestHost.PumpUntil(() => !window.IsVisible);
+            var pending = FileOperationJournal.PendingFiles(_settingsFolder);
+            if (writes && !cancelOnly)
+            {
+                using var journal = FileOperationJournal.OpenPending(pending.Single());
+                Assert.IsNotNull(journal);
+                files.CheckJournal(journal, JournalState.Moved);
+            }
+            else Assert.IsEmpty(pending);
+
+            if (cancelOnly)
+            {
+                window.ScanCommand.Execute(null);
+                WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+                Assert.HasCount(writes ? 7 : 9, model.Rows);
+                Assert.AreEqual(2, completed);
+                window.Close();
+                WpfTestHost.PumpUntil(() => !window.IsVisible);
+            }
+            Assert.IsFalse(busyAtClose);
             Assert.AreEqual(1, closed);
             Assert.AreEqual(0, app.Windows.Count);
         }));
