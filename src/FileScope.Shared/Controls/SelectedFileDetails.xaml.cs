@@ -82,7 +82,9 @@ public partial class SelectedFileDetails : UserControl
 
     private async Task ReadOriginAsync(string path, CancellationToken token)
     {
+#pragma warning disable FSARCH001 // #85 – Move the deferred origin read to the application.
         var origin = await Task.Run(() => ZoneIdentifier.Read(path, token), token).ConfigureAwait(true);
+#pragma warning restore FSARCH001
         if (token.IsCancellationRequested) return;
 
         _originStatus = origin.Status;

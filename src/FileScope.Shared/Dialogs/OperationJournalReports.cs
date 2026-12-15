@@ -24,7 +24,9 @@ public static class OperationJournalReports
     public static async Task ShowPendingAsync(Window owner, string directory)
     {
         string[] paths;
+#pragma warning disable FSARCH001 // #85 – Move pending journal discovery to the application.
         try { paths = await Task.Run(() => FileOperationJournal.PendingFiles(directory)).ConfigureAwait(true); }
+#pragma warning restore FSARCH001
         catch (Exception ex) when (IsFileError(ex)) { ShowError(owner, directory, ex); return; }
 
         if (paths.Length == 1)
@@ -41,8 +43,10 @@ public static class OperationJournalReports
             {
                 var summary = await Task.Run(() =>
                 {
+#pragma warning disable FSARCH001 // #85 – Supply journal summaries to the inbox.
                     using var journal = FileOperationJournal.OpenPending(path);
                     return journal?.ReadSummary();
+#pragma warning restore FSARCH001
                 }).ConfigureAwait(true);
                 if (summary != null) available.Add(summary);
             }
@@ -74,15 +78,21 @@ public static class OperationJournalReports
         if (!owner.IsVisible) return true;
         try
         {
+#pragma warning disable FSARCH001 // #85 – The application should own the journal while the report is open.
             using var journal = await Task.Run(() => FileOperationJournal.OpenPending(path)).ConfigureAwait(true);
+#pragma warning restore FSARCH001
             if (journal == null) return true;
 
+#pragma warning disable FSARCH001 // #85 – Supply the report to the dialog.
             var report = await Task.Run(journal.ReadReport).ConfigureAwait(true);
+#pragma warning restore FSARCH001
             if (!owner.IsVisible) return true;
             var dialog = CreateDialog(report);
             dialog.Owner = owner;
             if (dialog.ShowDialog() != true) return false;
+#pragma warning disable FSARCH001 // #85 – Let the application acknowledge a confirmed recovery report.
             await Task.Run(journal.Acknowledge).ConfigureAwait(true);
+#pragma warning restore FSARCH001
         }
         catch (Exception ex) when (IsFileError(ex)) { ShowError(owner, path, ex); }
 
@@ -116,7 +126,9 @@ public static class OperationJournalReports
 
     public static async Task AfterReportAsync(FileOperationJournal journal, Window? owner)
     {
+#pragma warning disable FSARCH001 // #85 – Move acknowledgement after the initial report to the application.
         try { await Task.Run(journal.Acknowledge).ConfigureAwait(true); }
+#pragma warning restore FSARCH001
         catch (Exception ex) when (IsFileError(ex)) { ShowError(owner, journal.FileName, ex); }
     }
 

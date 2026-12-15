@@ -140,7 +140,7 @@ An editor or virus scanner may allow reading but block a move. Both apps report 
 
 ## Architecture
 
-The solution contains **five production projects and five MSTest projects**. Both apps use WPF and .NET 10. Each arrow shows a direct project reference. For example, `DuplicateFinder.Core` uses the checksum and signature services in `FileScope.Core`.
+The solution contains **five production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct references between production projects. For example, `DuplicateFinder.Core` uses the checksum and signature services in `FileScope.Core`.
 
 ```mermaid
 flowchart TD
@@ -161,6 +161,19 @@ flowchart TD
 | `DuplicateFinder.Core` | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
 Both core libraries target `net10.0` and both WPF apps target `net10.0-windows`. `FileScope.Shared` builds for both targets. Its portable build includes the filters and formatting, while its Windows build adds the WPF controls and dialogs. Hashing also works outside Windows. The native Authenticode inspector then reports `UnsupportedPlatform`.
+
+### Architecture checks
+
+The compiler loads [FileScope.Analyzers](build/FileScope.Analyzers/SharedBoundaryAnalyzer.cs) when building both targets of `FileScope.Shared`. Before publishing, CI checks that the app packages contain neither the analyzer nor Roslyn DLLs.
+
+| Rule | What stops the build |
+| --- | --- |
+| `FSARCH001` | Direct calls to methods in either Core library and references to those methods as delegates, including those passed to `Task.Run`. Shared result types remain usable. |
+| `FSARCH004` | Direct file and directory access in `Controls`, `Dialogs` and `Presentation` through the checked `System.IO` APIs. Formatting paths and reading embedded resources from existing streams remain supported. |
+
+The nine existing uses for file origins, journal reports and Explorer path comparison have local exceptions tracked in [#85](https://github.com/ixylon88/FileScope/issues/85). Remove each exception when moving its call into the application.
+
+[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) exercises the rules on small C# examples and follows the references declared in production projects through intermediate projects. It includes conditional references, checks the Core projects for WPF dependencies and reports the project path for an unexpected dependency.
 
 ### Shared services
 
@@ -358,7 +371,7 @@ You can run `Build.ps1 -Publish -Runtime win-arm64` on Windows x64. **Running** 
 .\Verify.ps1 -Runtime win-arm64
 ```
 
-By default, `Verify.ps1` builds the whole solution and runs all five MSTest projects on Windows. The `-Application FileScope` option runs the FileScope core, relevant presentation and FileScope UI tests. The `-Application DuplicateFinder` option runs both core suites, the shared and DuplicateFinder presentation tests and the DuplicateFinder UI tests. Every run includes the shared PowerShell checks. ARM64 tests require Windows on ARM64. TRX reports are available under `artifacts/test-results/<Run-ID>` and as CI artifacts even when tests fail.
+By default, `Verify.ps1` builds the whole solution and runs all six MSTest projects on Windows. The `-Application FileScope` option runs the FileScope core, relevant presentation and FileScope UI tests. The `-Application DuplicateFinder` option runs both core suites, the shared and DuplicateFinder presentation tests and the DuplicateFinder UI tests. Every run includes the architecture tests and the shared PowerShell checks. ARM64 tests require Windows on ARM64. TRX reports are available under `artifacts/test-results/<Run-ID>` and as CI artifacts even when tests fail.
 
 In **Visual Studio**, you can run and debug individual C# tests
 in **Test Explorer**. On Windows, you can also run the entire C# suite
@@ -394,6 +407,7 @@ The table lists the number of test cases in each project.
 
 | Test project | Test cases |
 | --- | ---: |
+| `FileScope.Architecture.Tests` | 18 |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
@@ -402,9 +416,9 @@ The table lists the number of test cases in each project.
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
-**PowerShell scripts.** All **137 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
+**PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **425 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **428**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **443 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **446**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

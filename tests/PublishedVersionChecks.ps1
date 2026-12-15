@@ -31,8 +31,12 @@ foreach ($product in 'FileScope', 'DuplicateFinder') {
         $packages += "${Runtime}_self-contained_debug"
     }
     foreach ($package in $packages) {
+        $directory = "artifacts/publish/$product/$package"
+        $tooling = Get-ChildItem -LiteralPath $directory -File -Recurse -Filter '*.dll' |
+            Where-Object { $_.Name -like 'FileScope.Analyzers*.dll' -or $_.Name -like 'Microsoft.CodeAnalysis*.dll' }
+        if ($tooling) { throw "Build tooling in $directory -- $($tooling.Name -join ', ')" }
         foreach ($extension in 'exe', 'dll') {
-            $path = (Resolve-Path -LiteralPath "artifacts/publish/$product/$package/$product.App.$extension").Path
+            $path = (Resolve-Path -LiteralPath "$directory/$product.App.$extension").Path
             $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
             if ($info.ProductVersion -cne $expected.InformationalVersion -or $info.FileVersion -cne $expected.FileVersion) {
                 throw "$path has product version '$($info.ProductVersion)' and file version '$($info.FileVersion)'. Expected '$($expected.InformationalVersion)' and '$($expected.FileVersion)'."

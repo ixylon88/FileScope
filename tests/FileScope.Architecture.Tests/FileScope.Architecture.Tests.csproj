@@ -1,0 +1,12 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../build/FileScope.Analyzers/FileScope.Analyzers.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <!-- A WPF project can be compiling in parallel with these tests. -->
+    <EmbeddedResource Include="../../src/*/*.csproj" Exclude="../../src/*/*_wpftmp.csproj"
+                      LogicalName="Project.%(Filename).csproj" />
+  </ItemGroup>
+</Project>

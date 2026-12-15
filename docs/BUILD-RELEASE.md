@@ -71,7 +71,7 @@ lässt das bisherige Paket unter `artifacts/publish/` unangetastet.
 
 ## MSTest in Visual Studio und Konsole
 
-Die Solution enthält `FileScope.Core.Tests`, `FileScope.Presentation.Tests`,
+Die Solution enthält `FileScope.Architecture.Tests`, `FileScope.Core.Tests`, `FileScope.Presentation.Tests`,
 `FileScope.Ui.Tests`, `DuplicateFinder.Tests` und `DuplicateFinder.Ui.Tests`. Alle verwenden `MSTest.Sdk`; dessen Version und der
 Test-Runner `Microsoft.Testing.Platform` sind in `global.json` festgelegt.
 Das SDK liefert Framework, Adapter und Runner. Das Erweiterungsprofil bleibt
@@ -103,7 +103,7 @@ dotnet test --project tests/FileScope.Ui.Tests/FileScope.Ui.Tests.csproj --filte
 dotnet test --project tests/FileScope.Core.Tests/FileScope.Core.Tests.csproj -c Release --runtime win-arm64 -p:Platform=Arm64
 ```
 
-`Verify.ps1` führt zuerst die gemeinsamen Skriptprüfungen aus. Standardmäßig baut es die Solution und startet die fünf Testprojekte mit `dotnet test`. Bei Auswahl einer App baut es deren Projekt samt Referenzen und prüft in beiden Fällen FileScope.Core und die gemeinsame Präsentation. Dazu kommen die Präsentations- und WPF-Tests der gewählten App sowie für DuplicateFinder dessen eigene Core-Tests. `-SkipBuild` überspringt den vorangestellten Build. Die Testaufrufe bauen weiterhin ihre Projekte und Referenzen. `-SkipUi` überspringt die jeweils ausgewählten WPF-Tests. Ohne expliziten
+`Verify.ps1` führt zuerst die gemeinsamen Skriptprüfungen aus. Standardmäßig baut es die Solution und startet die sechs Testprojekte mit `dotnet test`. Bei Auswahl einer App baut es deren Projekt samt Referenzen und führt in beiden Fällen die Architekturtests, die Tests von FileScope.Core und die gemeinsamen Präsentationstests aus. Dazu kommen die Präsentations- und WPF-Tests der gewählten App sowie für DuplicateFinder dessen eigene Core-Tests. `-SkipBuild` überspringt den vorangestellten Build. Die Testaufrufe bauen weiterhin ihre Projekte und Referenzen. `-SkipUi` überspringt die jeweils ausgewählten WPF-Tests. Ohne expliziten
 Windows-RID laufen unter Linux die Core- und Präsentationstests; ein vollständiger
 Solution-Testlauf einschließlich WPF benötigt Windows.
 
@@ -126,11 +126,12 @@ Die Prüfungen ergänzen sich und laufen lokal sowie in der CI über `Verify.ps1
 | Prüfung | Aufgabe |
 | --- | --- |
 | .NET-Build | C# und XAML kompilieren, Projektverweise und Ressourcen verarbeiten. |
+| [Architekturprüfungen](../LIESMICH.md#architekturprüfungen) | Der Compiler prüft beim Build beide Zielplattformen von `FileScope.Shared` mit Roslyn. Die portablen Architekturtests prüfen die Regeln an C#-Beispielen sowie die Abhängigkeiten in den eingebetteten Produktionsprojektdateien. |
 | Statische MSTest-Prüfungen | Übersetzungsschlüssel und Formatplatzhalter, XAML-Ressourcenverweise, Theme-Paletten, Spaltenkatalog, Darstellungsgrundregeln und das eingebettete Startbild auf Konsistenz prüfen. |
 | MSTest-Verhaltenstests | Den C#-Code ausführen und Ergebnisse prüfen, einschließlich echter WPF-Fenster, Bindungen, Benutzeraktionen und nativer Windows-Aufrufe. |
 | PowerShell-Skripttests | VS-Code-Aufgaben und die Build-/Test-/Publish-Aufrufe einschließlich Fehlerbehandlung prüfen. |
 
-Die statischen Prüfungen liegen als `ResourceConsistencyTests` im bestehenden
+Die Ressourcenprüfungen liegen als `ResourceConsistencyTests` im bestehenden
 Präsentations-Testprojekt und erscheinen damit auch im Visual-Studio-Test-Explorer
 und in den TRX-Berichten. Sie prüfen die kompilierten Sprachressourcen ohne
 Rückgriff auf die Ausgangssprache. XAML, App-Projektdatei und Startbild werden

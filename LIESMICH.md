@@ -140,7 +140,7 @@ Ein Editor oder Virenscanner kann das Lesen erlauben und das Verschieben blockie
 
 ## Architektur
 
-Die Projektmappe enthält **fünf Produktionsprojekte und fünf MSTest-Projekte**. Beide Anwendungen basieren auf WPF und .NET 10. Jeder Pfeil steht für einen direkten Projektverweis. Zum Beispiel nutzt `DuplicateFinder.Core` die Dienste für Prüfsummen und Signaturen aus `FileScope.Core`.
+Die Projektmappe enthält **fünf Produktionsprojekte, sechs MSTest-Projekte und einen Roslyn-Analyzer**. Beide Anwendungen basieren auf WPF und .NET 10. Das Diagramm zeigt die direkten Verweise zwischen den Produktionsprojekten. Zum Beispiel nutzt `DuplicateFinder.Core` die Dienste für Prüfsummen und Signaturen aus `FileScope.Core`.
 
 ```mermaid
 flowchart TD
@@ -161,6 +161,19 @@ flowchart TD
 | `DuplicateFinder.Core` | Gruppiert Kandidaten nach Größe, vergleicht Dateiinhalte und Datenströme, berücksichtigt Aufbewahrungsprioritäten und prüft Dateien vor der Bereinigung erneut. |
 
 Beide Kernbibliotheken verwenden `net10.0`, beide WPF-Anwendungen `net10.0-windows`. `FileScope.Shared` wird für beide Ziele gebaut. Die portable Ausgabe enthält Filter und Formatierung, die Windows-Ausgabe zusätzlich WPF-Steuerelemente und Dialoge. Die Prüfsummenberechnung funktioniert auch außerhalb von Windows. Die native Authenticode-Prüfung meldet dort `UnsupportedPlatform`.
+
+### Architekturprüfungen
+
+Der Compiler lädt [FileScope.Analyzers](build/FileScope.Analyzers/SharedBoundaryAnalyzer.cs) beim Bauen beider Zielplattformen von `FileScope.Shared`. Die CI prüft vor der Veröffentlichung, dass die App-Pakete weder den Analyzer noch Roslyn-DLLs enthalten.
+
+| Regel | Was den Build stoppt |
+| --- | --- |
+| `FSARCH001` | Direkte Methodenaufrufe aus den beiden Core-Bibliotheken und die Übergabe solcher Methoden als Delegates, auch an `Task.Run`. Gemeinsame Ergebnistypen bleiben nutzbar. |
+| `FSARCH004` | Direkter Zugriff auf Dateien und Ordner in `Controls`, `Dialogs` und `Presentation` über die geprüften `System.IO`-APIs. Die Aufbereitung von Pfaden und das Lesen eingebetteter Ressourcen aus vorhandenen Streams bleiben möglich. |
+
+Bei den neun bestehenden Verwendungen für Herkunftsdaten, Journalberichte und den Pfadvergleich im Explorer stehen lokal begrenzte Ausnahmen für [#85](https://github.com/ixylon88/FileScope/issues/85). Beim Verlagern eines Aufrufs in die Anwendung entfällt die zugehörige Ausnahme.
+
+[FileScope.Architecture.Tests](tests/FileScope.Architecture.Tests) prüft die Regeln an kleinen C#-Beispielen und verfolgt die in den Produktionsprojekten deklarierten Verweise über Zwischenschritte hinweg. Der Test berücksichtigt auch bedingte Verweise, prüft die Core-Projekte auf WPF-Abhängigkeiten und meldet bei unerlaubten Verbindungen den Projektpfad.
 
 ### Gemeinsame Dienste
 
@@ -358,7 +371,7 @@ Für self-contained setzt das Skript `TargetLatestRuntimePatch=true`: Gebündelt
 .\Verify.ps1 -Runtime win-arm64
 ```
 
-Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle fünf MSTest-Projekte. Mit `-Application FileScope` laufen die FileScope-Core-Tests, die zugehörigen Präsentationstests und die FileScope-UI-Tests. Mit `-Application DuplicateFinder` laufen beide Core-Testsuiten, die gemeinsamen und DuplicateFinder-spezifischen Präsentationstests sowie die DuplicateFinder-UI-Tests. Die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
+Standardmäßig baut `Verify.ps1` die gesamte Projektmappe und startet unter Windows alle sechs MSTest-Projekte. Mit `-Application FileScope` laufen die FileScope-Core-Tests, die zugehörigen Präsentationstests und die FileScope-UI-Tests. Mit `-Application DuplicateFinder` laufen beide Core-Testsuiten, die gemeinsamen und DuplicateFinder-spezifischen Präsentationstests sowie die DuplicateFinder-UI-Tests. Die Architekturtests und die gemeinsamen PowerShell-Prüfungen gehören zu jedem Lauf. ARM64-Tests benötigen Windows ARM64. TRX-Berichte stehen unter `artifacts/test-results/<Lauf-ID>` und in der CI auch bei fehlgeschlagenen Tests als Artefakte bereit.
 
 In **Visual Studio** lassen sich dieselben C#-Tests im **Test-Explorer** einzeln
 ausführen und debuggen. Auf Windows können alle C#-Tests auch direkt gestartet
@@ -394,6 +407,7 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 | Testprojekt | Testfälle |
 | --- | ---: |
+| `FileScope.Architecture.Tests` | 18 |
 | `FileScope.Core.Tests` | 69 |
 | `FileScope.Presentation.Tests` | 64 |
 | `FileScope.Ui.Tests` | 68 |
@@ -402,9 +416,9 @@ Die Tabelle zeigt die Anzahl der Testfälle pro Projekt.
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
-**PowerShell-Skripte.** Unter Linux waren alle **137 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
+**PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **425 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **428**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **443 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **446**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

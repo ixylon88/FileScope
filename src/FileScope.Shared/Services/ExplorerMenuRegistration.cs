@@ -43,8 +43,10 @@ public sealed partial class ExplorerMenuRegistration
     {
         var entry = Read(out var hasKeys);
         var active = entry is { Complete: true } && File.Exists(entry.Executable);
+#pragma warning disable FSARCH001 // #85 – Supply the case-sensitive path comparison from the application.
         return new(entry?.Executable, active ? true : hasKeys ? null : false,
             active && FileSystemPathComparer.ForScan().Equals(entry!.Executable, Executable));
+#pragma warning restore FSARCH001
     }
 
     private Entry? Read(out bool hasKeys)
