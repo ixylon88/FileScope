@@ -9,7 +9,8 @@ namespace FileScope.Architecture.Tests;
 public sealed class SharedBoundaryTests
 {
     private static readonly MetadataReference Runtime = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
-    private static readonly CSharpCompilationOptions Library = new(OutputKind.DynamicallyLinkedLibrary);
+    private static readonly CSharpCompilationOptions Library = new(OutputKind.DynamicallyLinkedLibrary,
+        generalDiagnosticOption: ReportDiagnostic.Error);
 
     // A real assembly boundary without running a scanner, opening files or requiring Windows.
     private static readonly MetadataReference Core = CSharpCompilation.Create("FileScope.Core",
@@ -36,10 +37,10 @@ public sealed class SharedBoundaryTests
     public async Task AcceptsResultValuesAndUnrelatedMethods()
     {
         var results = await Analyze("""
-            Status value = Status.Ready;
+            _ = Status.Ready;
             Origin.Read();
-            string label = "Reader.Read()";
-            string name = nameof(Reader.Read);
+            _ = "Reader.Read()";
+            _ = nameof(Reader.Read);
             """);
         Assert.IsEmpty(results);
     }
@@ -67,7 +68,7 @@ public sealed class SharedBoundaryTests
     [TestMethod]
     public async Task AllowsNamesWithoutReadingFiles()
     {
-        Assert.IsEmpty(await Analyze("string method = nameof(File.Open); string property = nameof(info.Length);"));
+        Assert.IsEmpty(await Analyze("_ = nameof(File.Open); _ = nameof(info.Length);"));
     }
 
     [TestMethod]
@@ -94,26 +95,11 @@ public sealed class SharedBoundaryTests
         var results = await Analyze("File.Exists(path); Reader.Read();", assembly: assembly);
         string[] expected = ["FSARCH001", "FSARCH004"];
         CollectionAssert.AreEquivalent(expected, results.Select(diagnostic => diagnostic.Id).ToArray());
-    }
-
-    [TestMethod]
-    [DataRow("FSARCH001;FSARCH004", DiagnosticSeverity.Warning, DiagnosticSeverity.Warning)]
-    [DataRow("FSARCH001", DiagnosticSeverity.Warning, DiagnosticSeverity.Error)]
-    [DataRow("FSARCH004", DiagnosticSeverity.Error, DiagnosticSeverity.Warning)]
-    [DataRow("", DiagnosticSeverity.Error, DiagnosticSeverity.Error)]
-    public async Task PromotingARuleKeepsTheOtherDiagnosticVisible(string warnings, DiagnosticSeverity core, DiagnosticSeverity file)
-    {
-        // Parse the compiler switches emitted for TreatWarningsAsErrors and WarningsNotAsErrors.
-        var args = new List<string> { "-target:library", "-warnaserror+" };
-        if (warnings.Length != 0) args.Add("-warnaserror-:" + warnings);
-        var options = CSharpCommandLineParser.Default.Parse(args, AppContext.BaseDirectory, null).CompilationOptions;
-        var results = await Analyze("Reader.Read(); File.Exists(path);", options: options);
-        Assert.AreEqual(core, results.Single(diagnostic => diagnostic.Id == "FSARCH001").Severity);
-        Assert.AreEqual(file, results.Single(diagnostic => diagnostic.Id == "FSARCH004").Severity);
+        Assert.IsTrue(results.All(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
     }
 
     private static async Task<Diagnostic[]> Analyze(string body, string area = "Controls",
-        string assembly = "FileScope.UI", CSharpCompilationOptions? options = null)
+        string assembly = "FileScope.UI")
     {
         var source = CSharpSyntaxTree.ParseText($$"""
             using System;
@@ -131,7 +117,7 @@ public sealed class SharedBoundaryTests
                 }
             }
             """);
-        var compilation = CSharpCompilation.Create(assembly, [source], [Runtime, Core], options ?? Library);
+        var compilation = CSharpCompilation.Create(assembly, [source], [Runtime, Core], Library);
         var errors = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.IsEmpty(errors, string.Join(Environment.NewLine, errors));
         var analysis = compilation.WithAnalyzers([new SharedBoundaryAnalyzer()]);

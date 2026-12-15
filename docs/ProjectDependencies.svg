@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="456" viewBox="0 0 1080 456" role="img" aria-labelledby="title desc">
+  <title id="title">FileScope and DuplicateFinder project references</title>
+  <desc id="desc">Each app references its own Core, FileScope.UI and FileScope.Presentation.
+    DuplicateFinder.Core references FileScope.Core. FileScope.Core, FileScope.UI and FileScope.Presentation
+    reference only FileScope.Contracts, which has no project dependencies.</desc>
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L11 6 L0 12 Z" fill="#50657e"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; text-anchor: middle; fill: #18334f }
+      .name { font-size: 20px; font-weight: 600 }
+      .target { font-family: Consolas, "Liberation Mono", monospace; font-size: 15px; fill: #465f78 }
+      .app rect { fill: #173a5b }
+      .app .name { fill: white; font-size: 22px }
+      .app .target { fill: #c3e3ff }
+      .common rect { fill: #e4f1ff; stroke: #79afe2 }
+      .core rect { fill: #fff1df; stroke: #e3ad64 }
+      .contracts rect { fill: #dcf4ed; stroke: #50b79d }
+      .references path { fill: none; stroke: #50657e; stroke-width: 2.5; marker-end: url(#arrow) }
+    </style>
+  </defs>
+
+  <rect width="1080" height="456" rx="18" fill="#f7f9fc"/>
+  <!-- Each arrow points to a referenced project. The paths to UI and Presentation share a branch. -->
+  <g class="references">
+    <path data-from="FileScope.App" data-to="FileScope.Core" d="M150 102 V297"/>
+    <path data-from="DuplicateFinder.App" data-to="DuplicateFinder.Core" d="M930 102 V297"/>
+    <path data-from="FileScope.App" data-to="FileScope.UI" d="M310 102 V128 Q310 142 324 142 H390 V179"/>
+    <path data-from="FileScope.App" data-to="FileScope.Presentation" d="M310 102 V128 Q310 142 324 142 H690 V179"/>
+    <path data-from="DuplicateFinder.App" data-to="FileScope.UI" d="M770 102 V128 Q770 142 756 142 H390 V179"/>
+    <path data-from="DuplicateFinder.App" data-to="FileScope.Presentation" d="M770 102 V128 Q770 142 756 142 H690 V179"/>
+    <circle cx="390" cy="142" r="4.5" fill="#50657e"/>
+    <circle cx="690" cy="142" r="4.5" fill="#50657e"/>
+    <path data-from="FileScope.UI" data-to="FileScope.Contracts" d="M436 255 V297"/>
+    <path data-from="FileScope.Presentation" data-to="FileScope.Contracts" d="M644 255 V297"/>
+    <path data-from="FileScope.Core" data-to="FileScope.Contracts" d="M274 337 H363"/>
+    <path data-from="DuplicateFinder.Core" data-to="FileScope.Core" d="M930 374 V407 Q930 423 914 423 H166 Q150 423 150 407 V377"/>
+  </g>
+
+  <g class="app">
+    <g transform="translate(230 26)">
+      <rect x="-162" width="324" height="76" rx="13"/>
+      <text class="name" y="33">FileScope.App</text>
+      <text class="target" y="58">net10.0-windows</text>
+    </g>
+    <g transform="translate(850 26)">
+      <rect x="-162" width="324" height="76" rx="13"/>
+      <text class="name" y="33">DuplicateFinder.App</text>
+      <text class="target" y="58">net10.0-windows</text>
+    </g>
+  </g>
+  <g class="common">
+    <g transform="translate(390 182)">
+      <rect x="-133" width="266" height="73" rx="12"/>
+      <text class="name" y="31">FileScope.UI</text>
+      <text class="target" y="55">net10.0-windows</text>
+    </g>
+    <g transform="translate(690 182)">
+      <rect x="-133" width="266" height="73" rx="12"/>
+      <text class="name" y="31">FileScope.Presentation</text>
+      <text class="target" y="55">net10.0</text>
+    </g>
+  </g>
+  <g class="core">
+    <g transform="translate(150 300)">
+      <rect x="-124" width="248" height="74" rx="12"/>
+      <text class="name" y="32">FileScope.Core</text>
+      <text class="target" y="56">net10.0</text>
+    </g>
+    <g transform="translate(930 300)">
+      <rect x="-124" width="248" height="74" rx="12"/>
+      <text class="name" y="32">DuplicateFinder.Core</text>
+      <text class="target" y="56">net10.0</text>
+    </g>
+  </g>
+  <g class="contracts" transform="translate(540 300)">
+    <rect x="-174" width="348" height="74" rx="12"/>
+    <text class="name" y="32">FileScope.Contracts</text>
+    <text class="target" y="56">net10.0</text>
+  </g>
+</svg>
