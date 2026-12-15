@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using FileScope.AppServices;
 using FileScope.TestSupport;
 using Microsoft.Win32;
 
@@ -11,17 +10,26 @@ namespace FileScope.Ui.Tests;
 public sealed class AppServicesTests
 {
     [TestMethod]
-    public void WindowsSharedUsesContractsAndEachAppOwnsItsCoreCalls()
+    public void ControlsUseContractsAndEachAppOwnsItsFileAndShellOperations()
     {
-        var references = typeof(SelectedFileDetails).Assembly.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
+        var ui = typeof(SelectedFileDetails).Assembly;
+        Assert.AreEqual("FileScope.UI", ui.GetName().Name);
+        var references = ui.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
         Assert.Contains("FileScope.Contracts", references);
         Assert.DoesNotContain("FileScope.Core", references);
         Assert.DoesNotContain("DuplicateFinder.Core", references);
+        Assert.DoesNotContain("FileScope.Presentation", references);
 
         var app = typeof(ApplicationUnderTest).Assembly;
         Assert.AreSame(app, typeof(FileDetailsLoader).Assembly);
         Assert.AreSame(app, typeof(ExplorerMenuSettings).Assembly);
         Assert.AreSame(app, typeof(JournalRecovery).Assembly);
+        Assert.AreSame(app, typeof(JsonSettingsFile).Assembly);
+        Assert.AreSame(app, typeof(FileSelectionTransfer).Assembly);
+        Assert.AreSame(app, typeof(ExplorerMenuRegistration).Assembly);
+        Assert.AreSame(app, typeof(ExplorerSelection).Assembly);
+        Assert.AreSame(app, typeof(FileShellService).Assembly);
+        Assert.AreSame(app, typeof(DesktopCrashHandler).Assembly);
     }
 
     [TestMethod]

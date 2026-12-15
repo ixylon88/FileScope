@@ -1,7 +1,7 @@
 <Window x:Class="DuplicateFinder.App.MainWindow" x:Name="WindowRoot" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:loc="clr-namespace:DuplicateFinder.App.Localization"
         xmlns:presentation="clr-namespace:DuplicateFinder.App.Presentation"
-        xmlns:shared="clr-namespace:FileScope.Shared.Controls;assembly=FileScope.Shared"
+        xmlns:shared="clr-namespace:FileScope.UI.Controls;assembly=FileScope.UI"
         Icon="Resources/DuplicateFinder.ico" Title="DuplicateFinder" Width="1160" Height="770" MinWidth="700" MinHeight="460"
         Style="{StaticResource AppWindowStyle}" PreviewKeyDown="WindowKeyDown">
   <Window.Resources>

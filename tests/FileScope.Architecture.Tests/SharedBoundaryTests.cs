@@ -71,10 +71,10 @@ public sealed class SharedBoundaryTests
     }
 
     [TestMethod]
-    public async Task StorageCanReadFilesButStillCannotCallCore()
+    public async Task AHelperNamespaceCannotBypassTheFileAccessRule()
     {
-        var diagnostic = (await Analyze("File.Exists(path); Reader.Read();", "Infrastructure")).Single();
-        Assert.AreEqual("FSARCH001", diagnostic.Id);
+        var diagnostic = (await Analyze("File.Exists(path);", "Unrelated.Infrastructure")).Single();
+        Assert.AreEqual("FSARCH004", diagnostic.Id);
     }
 
     [TestMethod]
@@ -89,7 +89,7 @@ public sealed class SharedBoundaryTests
     [TestMethod]
     [DataRow("FileScope.UI")]
     [DataRow("FileScope.Presentation")]
-    public async Task SharedRulesSurviveThePlannedSplit(string assembly)
+    public async Task BothLibrariesRejectCoreCallsAndFileAccess(string assembly)
     {
         var results = await Analyze("File.Exists(path); Reader.Read();", assembly: assembly);
         string[] expected = ["FSARCH001", "FSARCH004"];
@@ -113,7 +113,7 @@ public sealed class SharedBoundaryTests
     }
 
     private static async Task<Diagnostic[]> Analyze(string body, string area = "Controls",
-        string assembly = "FileScope.Shared", CSharpCompilationOptions? options = null)
+        string assembly = "FileScope.UI", CSharpCompilationOptions? options = null)
     {
         var source = CSharpSyntaxTree.ParseText($$"""
             using System;
@@ -121,7 +121,7 @@ public sealed class SharedBoundaryTests
             using System.Threading.Tasks;
             using FileScope.Core;
             using Reader = FileScope.Core.Origin;
-            namespace {{assembly}}.{{area}};
+            namespace {{area}};
             static class Origin { public static void Read() { } }
             class Example
             {

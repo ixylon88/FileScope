@@ -28,15 +28,29 @@ public sealed class ProjectBoundaryTests
     }
 
     [TestMethod]
-    public void ProductionLoadsTheAnalyzerOnlyAtBuildTimeForBothSharedTargets()
+    public void ProductionLoadsTheAnalyzerOnlyAtBuildTime()
     {
         var analyzer = Production.Descendants("ProjectReference").Single(r => ProjectName(r) == "FileScope.Analyzers");
         Assert.AreEqual("Analyzer", (string?)analyzer.Attribute("OutputItemType"));
         Assert.AreEqual("false", (string?)analyzer.Attribute("ReferenceOutputAssembly"));
         Assert.AreEqual("all", (string?)analyzer.Attribute("PrivateAssets"));
         Assert.IsFalse(analyzer.AncestorsAndSelf().Any(item => item.Attribute("Condition") != null));
-        string[] targets = ["net10.0", "net10.0-windows"];
-        CollectionAssert.AreEquivalent(targets, Projects["FileScope.Shared"].Descendants("TargetFrameworks").Single().Value.Split(';'));
+    }
+
+    [TestMethod]
+    public void BothApplicationsComposeTheTwoIndependentLibraries()
+    {
+        Assert.IsFalse(Projects.ContainsKey("FileScope.Shared"));
+        var ui = Projects["FileScope.UI"];
+        Assert.AreEqual("net10.0-windows", ui.Descendants("TargetFramework").Single().Value);
+        Assert.AreEqual("true", ui.Descendants("UseWPF").Single().Value);
+
+        foreach (var name in new[] { "FileScope.App", "DuplicateFinder.App" })
+        {
+            var references = Projects[name].Descendants("ProjectReference").Select(ProjectName).ToArray();
+            Assert.Contains("FileScope.UI", references, name);
+            Assert.Contains("FileScope.Presentation", references, name);
+        }
     }
 
     [TestMethod]
@@ -61,12 +75,14 @@ public sealed class ProjectBoundaryTests
     }
 
     [TestMethod]
-    public void ContractsAndCoreProjectsKeepTheirPortableBuildTarget()
+    public void PortableProjectsHaveASingleTargetWithoutWpf()
     {
-        foreach (var name in new[] { "FileScope.Contracts", "FileScope.Core", "DuplicateFinder.Core" })
+        foreach (var name in new[] { "FileScope.Contracts", "FileScope.Core", "DuplicateFinder.Core", "FileScope.Presentation" })
         {
             var project = Projects[name];
             Assert.AreEqual("net10.0", project.Descendants("TargetFramework").Single().Value, name);
+            Assert.IsEmpty(project.Descendants("TargetFrameworks"), name);
+            Assert.IsEmpty(project.Descendants("UseWPF"), name);
         }
     }
 

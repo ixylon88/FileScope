@@ -140,41 +140,41 @@ An editor or virus scanner may allow reading but block a move. Both apps report 
 
 ## Architecture
 
-The solution contains **six production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct project references.
+The solution contains **seven production projects, six MSTest projects and one Roslyn analyzer**. Both apps use WPF and .NET 10. The diagram shows direct project references.
 
 ```mermaid
 flowchart TD
     FS["FileScope.App"] --> FC["FileScope.Core"]
-    FS --> S["FileScope.Shared"]
-    DF["DuplicateFinder.App"] --> S
-    DF --> DC["DuplicateFinder.Core"]
+    DF["DuplicateFinder.App"] --> DC["DuplicateFinder.Core"]
     DC --> FC
-    FC --> C["FileScope.Contracts"]
-    S --> C
+    FS & DF --> P["FileScope.Presentation"]
+    FS & DF --> UI["FileScope.UI"]
+    FC & P & UI --> C["FileScope.Contracts"]
 ```
 
 | Project or component | Responsibility |
 | --- | --- |
 | `FileScope.App` | WPF windows, grouped command bar with native controls, DataGrid, view models, commands, localization, file picker and drag-and-drop behavior. |
 | `DuplicateFinder.App` | WPF windows for choosing search folders, reviewing candidates and duplicate groups, and confirming cleanup. |
-| [`FileScope.Contracts`](src/FileScope.Contracts) | Records and enums for checksum algorithms, signature and catalog results, missing paths, file origins and journal reports. The library has no dependencies on other production projects. |
-| `FileScope.Shared` | Shared signature codes, table filters, catalog presentation and translations. The Windows build also includes Fluent styles, palettes, status badges, expandable file details, About and keyboard shortcut dialogs. |
+| [`FileScope.Contracts`](src/FileScope.Contracts) | Records, enums and interfaces for analysis results, operation journals, appearance, search hits and translated text. No project dependencies. |
+| [`FileScope.Presentation`](src/FileScope.Presentation) | Formats checksums, signature codes, catalog results and diagnostics. Evaluates table filters and identifies the field and range of a search hit. |
+| [`FileScope.UI`](src/FileScope.UI) | WPF controls and dialogs, Fluent styles, themes, window placement, shared translations and language changes. |
 | `FileScope.Core` | Models, analysis contract, folder scanning, streaming checksums, strategy factory, file properties, PE headers and Windows signature verification. No WPF dependency. |
 | `DuplicateFinder.Core` | Groups candidates by size, compares file contents and data streams, applies retention priorities and rechecks files before cleanup. |
 
-`FileScope.Contracts` and both core libraries target `net10.0`. Both WPF apps target `net10.0-windows`. The portable and Windows builds of `FileScope.Shared` both depend only on `FileScope.Contracts` within this solution. The apps and `DuplicateFinder.Core` receive the contracts through their existing references.
+The two new libraries each reference only `FileScope.Contracts` within the solution. Presentation, Contracts and both Core libraries target `net10.0`. UI and both apps target `net10.0-windows`. The apps and `DuplicateFinder.Core` receive Contracts through their existing references.
 
-Both apps compile the same three source files from [AppServices](src/AppServices). This keeps each workflow in one place and adds no runtime library.
+Both apps compile the same sources from [AppServices](src/AppServices). Each executable owns its file operations, settings, Explorer integration and crash handling. This keeps one copy of the source to maintain and places the compiled code in each app.
 
 | Application code | Responsibility |
 | --- | --- |
 | `FileDetailsLoader` | Waits for the selection to settle before reading file origins. Cancels outdated requests when the selection changes or the panel closes. DuplicateFinder can check hard links at the same time. |
-| `JournalRecovery` | Lists interrupted operations, holds a report open while the user reads it and acknowledges it only after confirmation. Shared builds the dialogs from summaries and receipts. |
+| `JournalRecovery` | Lists interrupted operations, holds a report open while the user reads it and acknowledges it only after confirmation. `FileScope.UI` builds the dialogs from summaries and receipts. |
 | `ExplorerMenuSettings` | Compares the registered executable with the current copy using the file system's case rules. Saves Explorer changes together with the app settings. |
 
-For example, `FileScope.Core` identifies a missing file or directory from an exception. It passes the path and the kind of failure as a `MissingPath` record. `FileScope.Shared` uses those two values to display the message in the current language.
+For example, a search for `test` in `test2\asdf.txt` matches the folder. Presentation supplies an `ISearchHit` with the path and matching range. UI highlights the range and supplies `ILocalizedStrings` for the tooltip. A language change updates the title without repeating the search.
 
-If you use the libraries directly, import `FileScope.Contracts` for the shared types and rebuild your project. `MissingPath.From` is a static extension in `FileScope.Core.Files`. `ZoneIdentifier.Read` now returns a `ZoneIdentifierResult`. Existing settings and operation journals keep their formats.
+If you use the libraries directly, replace your `FileScope.Shared` reference with the projects you use, import `FileScope.Contracts` for the shared types and rebuild. `MissingPath.From` is a static extension in `FileScope.Core.Files`. `ZoneIdentifier.Read` now returns a `ZoneIdentifierResult`. Existing settings and operation journals keep their formats.
 
 Hashing also works outside Windows. The native Authenticode inspector then reports `UnsupportedPlatform`.
 
@@ -184,15 +184,15 @@ We enforce the architecture rules in [#85](https://github.com/ixylon88/FileScope
 
 | Rule | Severity | What Roslyn reports |
 | --- | --- | --- |
-| `FSARCH001` | **Error** | Code in `FileScope.Shared`, `FileScope.UI` or `FileScope.Presentation` calls Core methods or passes them as delegates, for example to `Task.Run`. |
+| `FSARCH001` | **Error** | Code in `FileScope.UI` or `FileScope.Presentation` calls Core methods or passes them as delegates, for example to `Task.Run`. |
 | `FSARCH002` | Warning | A project references a forbidden layer. The check includes indirect references passed to the compiler for the current target. |
 | `FSARCH003` | **Error** | A method, constructor or property accessor in `FileScope.Contracts` has an explicit implementation. Optional parameter defaults are allowed. |
-| `FSARCH004` | **Error** | A shared control, dialog or presentation component uses the checked `System.IO` APIs to access files or directories. |
+| `FSARCH004` | **Error** | Code anywhere in UI or Presentation uses the checked `System.IO` APIs to access files or directories. |
 | `FSARCH005` | **Error** | A portable layer references `PresentationCore`, `PresentationFramework` or `System.Xaml`. |
 
-The planned split of `FileScope.Shared` into `FileScope.UI` and `FileScope.Presentation` comes next. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. Small C# examples already exercise the rules for both planned libraries.
+Only `FSARCH002` remains a warning during the transition. The existing dependency from `DuplicateFinder.Core` to `FileScope.Core` remains allowed. The tests check the target frameworks, the compiled library references and the placement of the app services in both executables.
 
-**Enforce one rule.** Once both targets and both apps comply, remove its ID from `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Future violations of that rule stop the build. To check all rules strictly once without editing project files, run
+**Enforce one rule.** Once all projects comply, remove its ID from `ArchitectureWarnings` in [src/Directory.Build.props](src/Directory.Build.props). Future violations of that rule stop the build. To check all rules strictly once without editing project files, run
 
 ```powershell
 dotnet build FileScope.sln -c Release --no-incremental -p:ArchitectureWarnings=
@@ -239,13 +239,13 @@ The command bar groups native WPF controls styled with Fluent, **without a third
 | `ShortcutsDialog` | Shared localized overview and `ApplicationCommands.Help` binding for the button and F1. Each app contributes its own actions. Both results tables use the same WPF style for row selection and copying with headers. |
 | `IThemeService` / `ThemeService` | WPF-independent theme contract. The implementation coordinates the color palette with the native Fluent `ThemeMode`. |
 | `SignatureGroup` | Shared, WPF-independent mapping for stable status codes, localized display and move groups. Distinguishes valid online and cached results. |
-| `IFileMoveReportService` / `ReportDialog` | The replaceable service opens the shared report dialog from `FileScope.Shared`. FileScope displays selectable report text. DuplicateFinder shows a virtualized list of affected paths. Manual recycling requires explicit confirmation in this dialog. |
+| `IFileMoveReportService` / `ReportDialog` | The replaceable service opens the shared report dialog from `FileScope.UI`. FileScope displays selectable report text. DuplicateFinder shows a virtualized list of affected paths. Manual recycling requires explicit confirmation in this dialog. |
 | `IFileShellService` / `FileShellService` | Opens Windows file properties or selects a file in Explorer on explicit request. UI tests substitute the service to avoid launching shell windows. |
 | `StatusBadge` / `StatusToneConverter` | Reusable UI element with text and a color role. A central mapping assigns roles to processing and signature states. The shared control defines corner rounding, spacing and palette. |
 
 Calls such as `AboutWindow.Create(width: 800, height: 640)` and `ShortcutsWindow.Create(height: 600)` can set the initial size in WPF units. Without a saved size, each dimension uses its argument or the XAML default if omitted. Once the user resizes or maximizes a dialog, the saved setting takes precedence the next time. Both apps store About and Keyboard shortcuts separately. The windows respect minimum sizes and the available work area.
 
-The `Width` and `Height` of the root `Window` define the shared initial size for About and each Options window's starting size. [About](src/FileScope.Shared/Dialogs/AboutDialog.xaml) · [FileScope options](src/FileScope.App/OptionsWindow.xaml) · [DuplicateFinder options](src/DuplicateFinder.App/OptionsWindow.xaml)
+The `Width` and `Height` of the root `Window` define the shared initial size for About and each Options window's starting size. [About](src/FileScope.UI/Dialogs/AboutDialog.xaml) · [FileScope options](src/FileScope.App/OptionsWindow.xaml) · [DuplicateFinder options](src/DuplicateFinder.App/OptionsWindow.xaml)
 
 #### Theme switching
 
@@ -255,7 +255,7 @@ Both XAML palettes provide the same resource keys. When the palette changes, `Dy
 
 ### Language resources
 
-Shared labels such as **Save**, **Cancel** and theme selection live in `src/FileScope.Shared/Resources`. Product-specific text lives in `src/FileScope.App/Resources` and `src/DuplicateFinder.App/Resources`. This lets the shared About dialog display a different feature description for each app.
+Shared labels such as **Save**, **Cancel** and theme selection live in `src/FileScope.UI/Resources`. Product-specific text lives in `src/FileScope.App/Resources` and `src/DuplicateFinder.App/Resources`. This lets the shared About dialog display a different feature description for each app.
 
 | File | Language |
 | --- | --- |
@@ -275,7 +275,7 @@ The Windows integration uses C# declarations and P/Invoke calls to native system
 | Locate and verify catalog membership | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` and `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
 | Read signers, certificates and timestamp attributes from verification state | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
 | Save and restore the native file pointer during version and catalog checks | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
-| Show properties and select a file in Explorer | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in the WPF part of `FileScope.Shared` for both apps |
+| Show properties and select a file in Explorer | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) for both apps |
 
 #### Ownership and lifetime of native resources
 
@@ -432,9 +432,9 @@ The table lists the number of test cases in each project.
 
 | Test project | Test cases |
 | --- | ---: |
-| `FileScope.Architecture.Tests` | 51 |
+| `FileScope.Architecture.Tests` | 54 |
 | `FileScope.Core.Tests` | 70 |
-| `FileScope.Presentation.Tests` | 66 |
+| `FileScope.Presentation.Tests` | 67 |
 | `FileScope.Ui.Tests` | 72 |
 | `DuplicateFinder.Tests` | 125 |
 | `DuplicateFinder.Ui.Tests` | 104 |
@@ -443,7 +443,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **488 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **491**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **492 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **495**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

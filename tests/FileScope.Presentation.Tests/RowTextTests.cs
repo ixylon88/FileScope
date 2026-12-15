@@ -24,6 +24,22 @@ public sealed partial class PresentationTests
         }
     }
 
+    [TestMethod, TestCategory("Shared")]
+    public void TheSamePathHitCanBeDisplayedWithLiveAndCapturedLanguages()
+    {
+        var strings = LocalizationService.Instance;
+        ILocalizedStrings english = strings.Snapshot();
+        var hit = Assert.IsInstanceOfType<ISearchHit>(
+            SearchHit.InPath(@"E:\Downloads\test2\asdf.txt", "TEST", StringComparison.OrdinalIgnoreCase));
+        var title = hit.Title(english);
+
+        strings.SetCulture("de");
+        Assert.AreEqual(strings.Format("SearchMatchIn", strings["SearchFilePath"]), hit.Title(strings));
+        Assert.AreNotEqual(title, hit.Title(strings));
+        Assert.AreEqual(title, hit.Title(english));
+        Assert.AreEqual("test", hit.Value.Substring(hit.Start, hit.Length));
+    }
+
     [TestMethod]
     public void SearchHintsIdentifyHiddenFieldsAndTheActualHashEncoding()
     {

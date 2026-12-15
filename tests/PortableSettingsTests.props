@@ -1,0 +1,14 @@
+<Project>
+  <!-- Both portable suites exercise the applications' settings code with the same languages and defaults.
+       These sources have no WPF dependencies. Only the Windows suites load the UI assembly. -->
+  <ItemGroup>
+    <Using Include="FileScope.AppServices" />
+    <Using Include="FileScope.UI.Infrastructure" />
+    <Using Include="FileScope.UI.Localization" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/AppServices/Storage/JsonSettingsFile.cs" Link="App/Services/JsonSettingsFile.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Infrastructure/ObservableObject.cs" Link="UI/ObservableObject.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Localization/LocalizationService.cs" Link="UI/LocalizationService.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../src/FileScope.UI/Resources/Strings*.resx"
+                      Link="UI/Resources/%(Filename)%(Extension)" ManifestResourceName="FileScope.UI.Resources.%(Filename)" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/DuplicateFinder.Core/DuplicateFinder.Core.csproj" />
-    <ProjectReference Include="../../src/FileScope.Shared/FileScope.Shared.csproj" />
+    <ProjectReference Include="../../src/FileScope.Presentation/FileScope.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/loose.cat" LogicalName="DuplicateFinder.Tests.loose.cat" />
@@ -11,12 +11,11 @@
     <Compile Include="../../src/DuplicateFinder.App/Services/SearchRootStore.cs" Link="App/Services/SearchRootStore.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SettingsFileTransaction.cs" Link="App/Services/SettingsFileTransaction.cs" />
     <Using Include="FileScope.Contracts" />
-    <Using Include="FileScope.Shared.Infrastructure" />
-    <Using Include="FileScope.Shared.Localization" />
-    <Using Include="FileScope.Shared.Presentation" />
+    <Using Include="FileScope.Presentation" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../JournalRecoveryCheck.cs" Link="JournalRecoveryCheck.cs" />
     <Compile Include="../TestDirectory.cs" Link="TestDirectory.cs" />
   </ItemGroup>
+  <Import Project="../PortableSettingsTests.props" />
 </Project>

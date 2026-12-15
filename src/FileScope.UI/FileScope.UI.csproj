@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NeutralLanguage>en</NeutralLanguage>
+    <Description>WPF controls, dialogs, themes and localization for FileScope and DuplicateFinder.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../FileScope.Contracts/FileScope.Contracts.csproj" />
+    <Using Include="FileScope.Contracts" />
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="FileScope.Ui.Tests" />
+    <InternalsVisibleTo Include="DuplicateFinder.Ui.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Nest the host under its classless layout in Solution Explorer. -->
+    <Compile Update="Controls/OptionsFooterHost.cs" DependentUpon="OptionsFooter.xaml" />
+    <Page Include="../DesignTimeResources.xaml" Link="Properties/DesignTimeResources.xaml"
+          Generator="MSBuild:Compile" SubType="Designer" ContainsDesignTimeResources="true" />
+  </ItemGroup>
+</Project>

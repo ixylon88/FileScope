@@ -6,7 +6,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/FileScope.Core/FileScope.Core.csproj" />
-    <ProjectReference Include="../../src/FileScope.Shared/FileScope.Shared.csproj" />
+    <ProjectReference Include="../../src/FileScope.Presentation/FileScope.Presentation.csproj" />
+    <Compile Include="../../src/AppServices/Storage/SettingsWriter.cs" Link="App/Services/SettingsWriter.cs" />
+    <Compile Include="../../src/AppServices/Storage/FileSelectionTransfer.cs" Link="App/Services/FileSelectionTransfer.cs" />
+    <Compile Include="../../src/FileScope.UI/Infrastructure/Commands.cs" Link="UI/Commands.cs" />
+    <Compile Include="../../src/FileScope.UI/Infrastructure/WindowSize.cs" Link="UI/WindowSize.cs" />
     <!-- Exercise the existing UI-independent sources on every supported host. -->
     <Compile Include="../../src/FileScope.App/Presentation/*.cs" Link="App/Presentation/%(Filename)%(Extension)" />
     <Compile Include="../../src/FileScope.App/Services/PreferencesStore.cs" Link="App/Services/PreferencesStore.cs" />
@@ -26,8 +30,8 @@
     <EmbeddedResource Include="../../src/FileScope.App/**/*.xaml"
                       Exclude="../../src/FileScope.App/bin/**;../../src/FileScope.App/obj/**"
                       LogicalName="Source.Xaml.FileScope.%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../../src/FileScope.Shared/**/*.xaml"
-                      Exclude="../../src/FileScope.Shared/bin/**;../../src/FileScope.Shared/obj/**"
+    <EmbeddedResource Include="../../src/FileScope.UI/**/*.xaml"
+                      Exclude="../../src/FileScope.UI/bin/**;../../src/FileScope.UI/obj/**"
                       LogicalName="Source.Xaml.Shared.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../src/DuplicateFinder.App/**/*.xaml"
                       Exclude="../../src/DuplicateFinder.App/bin/**;../../src/DuplicateFinder.App/obj/**"
@@ -37,9 +41,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="FileScope.Contracts" />
-    <Using Include="FileScope.Shared.Abstractions" />
-    <Using Include="FileScope.Shared.Infrastructure" />
-    <Using Include="FileScope.Shared.Localization" />
-    <Using Include="FileScope.Shared.Presentation" />
+    <Using Include="FileScope.Presentation" />
   </ItemGroup>
+  <Import Project="../PortableSettingsTests.props" />
 </Project>

@@ -30,13 +30,17 @@ public sealed partial class PresentationTests
     public void Cleanup() => LocalizationService.Instance.SetCulture("en");
 
     [TestMethod, TestCategory("Shared")]
-    public void PortableSharedConsumesContractsWithoutACoreAssemblyReference()
+    public void PresentationUsesOnlyContractsFromTheSolution()
     {
-        // The app-specific tests also reference Core. Inspect the portable library itself.
-        var shared = typeof(SignatureFilter).Assembly.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
-        Assert.Contains("FileScope.Contracts", shared);
-        Assert.DoesNotContain("FileScope.Core", shared);
-        Assert.DoesNotContain("DuplicateFinder.Core", shared);
+        // The tests also compile application code. Inspect the shipped library itself.
+        var presentation = typeof(SignatureFilter).Assembly;
+        Assert.AreEqual("FileScope.Presentation", presentation.GetName().Name);
+        var references = presentation.GetReferencedAssemblies().Select(reference => reference.Name).ToArray();
+        Assert.Contains("FileScope.Contracts", references);
+        Assert.DoesNotContain("FileScope.Core", references);
+        Assert.DoesNotContain("DuplicateFinder.Core", references);
+        Assert.DoesNotContain("FileScope.UI", references);
+        Assert.DoesNotContain("PresentationFramework", references);
     }
 
     [TestMethod, TestCategory("Shared")]

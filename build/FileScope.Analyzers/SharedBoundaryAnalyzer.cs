@@ -27,7 +27,7 @@ public sealed class SharedBoundaryAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(start =>
         {
-            if (start.Compilation.AssemblyName is "FileScope.Shared" or "FileScope.UI" or "FileScope.Presentation")
+            if (start.Compilation.AssemblyName is "FileScope.UI" or "FileScope.Presentation")
             {
                 start.RegisterOperationAction(Check, OperationKind.Invocation, OperationKind.MethodReference,
                     OperationKind.ObjectCreation, OperationKind.PropertyReference);
@@ -48,30 +48,15 @@ public sealed class SharedBoundaryAnalyzer : DiagnosticAnalyzer
         };
         if (member?.ContainingType is not { } type || operation.IsImplicit) return;
 
-        // Existing data contracts (e.g. checksum keys and signature results) remain usable during #85.
         if (operation is IInvocationOperation or IMethodReferenceOperation &&
             member.ContainingAssembly?.Name is "FileScope.Core" or "DuplicateFinder.Core")
         {
             Report(context, CoreCall, member);
         }
-        else if (IsFileAccess(type, member) && IsPresentation(context.ContainingSymbol.ContainingNamespace))
+        else if (IsFileAccess(type, member))
         {
             Report(context, FileAccess, member);
         }
-    }
-
-    private static bool IsPresentation(INamespaceSymbol scope)
-    {
-        // Settings storage and Windows shell services also live in Shared and have their own I/O duties.
-        for (var current = scope; !current.IsGlobalNamespace; current = current.ContainingNamespace)
-        {
-            if (current.ToDisplayString() is "FileScope.Shared.Controls" or "FileScope.Shared.Dialogs"
-                or "FileScope.Shared.Presentation" or "FileScope.UI" or "FileScope.Presentation")
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static bool IsFileAccess(INamedTypeSymbol type, ISymbol member)

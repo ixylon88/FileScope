@@ -1,9 +1,8 @@
 using System.Globalization;
-using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using FileScope.Shared.Services;
+using FileScope.AppServices;
 
 namespace ExplorerSelectionHost;
 
