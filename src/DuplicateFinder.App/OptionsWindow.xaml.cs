@@ -23,6 +23,7 @@ public partial class OptionsWindow : Window
     private readonly Func<SearchRoot[]> _loadSavedRoots;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
+    private readonly ExplorerMenuSettings _explorerSettings;
     private readonly Func<Window, string?, string?> _pickFileScope;
     private string? _fileScopePath;
     private string? _detectedPath;
@@ -57,7 +58,7 @@ public partial class OptionsWindow : Window
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
-        AppSettings.Open(explorerMenu, () => SaveCommand.Execute(null));
+        _explorerSettings = new ExplorerMenuSettings(AppSettings, explorerMenu, () => SaveCommand.Execute(null));
         if (_fileScopePath == null) _ = DetectFileScopeAsync();
         ShowFileScopePath();
         Result = preferences;
@@ -299,7 +300,7 @@ public partial class OptionsWindow : Window
         var saved = next;
         try
         {
-            if (!await AppSettings.CommitAsync(() => saved = write?.Invoke() ?? next, reset)) return false;
+            if (!await _explorerSettings.CommitAsync(() => saved = write?.Invoke() ?? next, reset)) return false;
             Result = saved;
             return true;
         }

@@ -9,6 +9,7 @@ public partial class OptionsWindow : Window
 {
     private readonly OptionsViewModel _options;
     private readonly WindowPlacement _placement;
+    private readonly ExplorerMenuSettings _explorerSettings;
     private bool _saving;
 
     public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ex => MessageBox.Show(this, ex.Message, Title));
@@ -20,7 +21,7 @@ public partial class OptionsWindow : Window
     {
         _options = options;
         InitializeComponent();
-        AppSettings.Open(explorerMenu, () => SaveCommand.Execute(null));
+        _explorerSettings = new ExplorerMenuSettings(AppSettings, explorerMenu, () => SaveCommand.Execute(null));
         options.BeginEdit();
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
@@ -39,8 +40,8 @@ public partial class OptionsWindow : Window
         _saving = true;
         try
         {
-            var save = reset ? _options.TryRestoreDefaultsAsync(write => AppSettings.CommitAsync(write, reset))
-                : _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => AppSettings.CommitAsync(write, reset));
+            var save = reset ? _options.TryRestoreDefaultsAsync(write => _explorerSettings.CommitAsync(write, reset))
+                : _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => _explorerSettings.CommitAsync(write, reset));
             ChangesSaved = await _placement.WaitForDialogSaveAsync(save);
             RestoredDefaults = reset && ChangesSaved;
         }

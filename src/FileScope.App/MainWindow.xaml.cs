@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         _explorerMenu = explorerMenu;
 
         InitializeComponent();
+        FileDetailsLoader.Attach(DetailsPanel);
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
         DataContext = viewModel;
         _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);

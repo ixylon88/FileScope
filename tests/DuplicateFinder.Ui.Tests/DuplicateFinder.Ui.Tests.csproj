@@ -11,6 +11,7 @@
     <Compile Include="../FileScope.Ui.Tests/PausedResultHashes.cs" Link="PausedResultHashes.cs" />
     <Compile Include="../FileScope.Ui.Tests/VisualTreeQueries.cs" Link="VisualTreeQueries.cs" />
     <Compile Include="../FileScope.Ui.Tests/JournalRecoveryUiTests.cs" Link="JournalRecoveryUiTests.cs" />
+    <Compile Include="../FileScope.Ui.Tests/AppServicesTests.cs" Link="AppServicesTests.cs" />
     <Compile Include="../FileScope.Ui.Tests/WpfTestHost.cs" Link="WpfTestHost.cs" />
     <Compile Include="../FileScope.Ui.Tests/CatalogBadgeChecks.cs" Link="CatalogBadgeChecks.cs" />
     <Compile Include="../FileScope.Ui.Tests/DialogPlacementChecks.cs" Link="DialogPlacementChecks.cs" />

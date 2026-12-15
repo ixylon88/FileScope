@@ -25,6 +25,6 @@ public sealed class FileMoveReportService : IFileMoveReportService
         var window = CreateDialog(results);
         if (Application.Current.MainWindow is { IsVisible: true } owner) window.Owner = owner;
         window.ShowDialog();
-        if (journal != null) await OperationJournalReports.AfterReportAsync(journal, window.Owner).ConfigureAwait(true);
+        if (journal != null) await JournalRecovery.AfterReportAsync(journal, window.Owner).ConfigureAwait(true);
     }
 }

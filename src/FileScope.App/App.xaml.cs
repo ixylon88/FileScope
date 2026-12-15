@@ -32,7 +32,7 @@ public partial class App : Application
             new ConfirmationService(), new FileShellService(), new FileMoveService(), new FileMoveReportService(), journalDirectory);
         var window = new MainWindow(viewModel, ExplorerMenuRegistration.FileScope);
         MainWindow = window;
-        OperationJournalReports.OnFirstRender(window, journalDirectory);
+        JournalRecovery.OnFirstRender(window, journalDirectory);
 
         string[] paths = [];
         string? transferError = null;

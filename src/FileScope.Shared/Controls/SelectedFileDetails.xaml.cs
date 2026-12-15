@@ -2,23 +2,18 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using FileScope.Contracts;
-using FileScope.Core.Metadata;
 using FileScope.Shared.Localization;
 
 namespace FileScope.Shared.Controls;
 
-/// <summary>Optional metadata supplied by the selected row while its details are expanded.</summary>
-public interface IDeferredFileDetails
-{
-    Task LoadDetailsAsync(CancellationToken token);
-}
-
 /// <summary>Displays the path and selectable detail text supplied by the host's current selection.</summary>
 public partial class SelectedFileDetails : UserControl
 {
-    private CancellationTokenSource? _read;
     private ZoneReadStatus _originStatus;
     private string _fields = "";
+
+    /// <summary>Reports the visible file, or null when the panel no longer needs its details.</summary>
+    public event EventHandler<string?>? ExpandedFileChanged;
 
     public static readonly DependencyProperty FilePathProperty = DependencyProperty.Register(
         nameof(FilePath), typeof(string), typeof(SelectedFileDetails),
@@ -36,7 +31,7 @@ public partial class SelectedFileDetails : UserControl
         InitializeComponent();
         DataContextChanged += (_, _) => RefreshDetails();
         DetailsExpander.Expanded += (_, _) => RefreshDetails();
-        DetailsExpander.Collapsed += (_, _) => ClearDetails();
+        DetailsExpander.Collapsed += (_, _) => ChangeFile(null);
         Loaded += (_, _) =>
         {
             LocalizationService.Instance.CultureChanged += CultureChanged;
@@ -45,47 +40,27 @@ public partial class SelectedFileDetails : UserControl
         Unloaded += (_, _) =>
         {
             LocalizationService.Instance.CultureChanged -= CultureChanged;
-            ClearDetails();
+            ChangeFile(null);
         };
-    }
-
-    private void ClearDetails()
-    {
-        _read?.Cancel();
-        _read = null;
-        _originStatus = ZoneReadStatus.Missing;
-        _fields = "";
-        ShowDetails();
     }
 
     private void RefreshDetails()
     {
-        ClearDetails();
-        if (!IsLoaded || !DetailsExpander.IsExpanded || string.IsNullOrEmpty(FilePath) || DesignerProperties.GetIsInDesignMode(this)) return;
-
-        _ = ReadDetailsAsync(FilePath, DataContext as IDeferredFileDetails);
+        var visible = IsLoaded && DetailsExpander.IsExpanded && !string.IsNullOrEmpty(FilePath)
+            && !DesignerProperties.GetIsInDesignMode(this);
+        ChangeFile(visible ? FilePath : null);
     }
 
-    private async Task ReadDetailsAsync(string path, IDeferredFileDetails? row)
+    private void ChangeFile(string? path)
     {
-        using var request = new CancellationTokenSource();
-        _read = request;
-        try
-        {
-            // Holding an arrow key should not open a stream for every row the selection passes.
-            await Task.Delay(120, request.Token).ConfigureAwait(true);
-            await Task.WhenAll(ReadOriginAsync(path, request.Token),
-                row?.LoadDetailsAsync(request.Token) ?? Task.CompletedTask).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        finally { if (ReferenceEquals(_read, request)) _read = null; }
+        _originStatus = ZoneReadStatus.Missing;
+        _fields = "";
+        ShowDetails();
+        ExpandedFileChanged?.Invoke(this, path);
     }
 
-    private async Task ReadOriginAsync(string path, CancellationToken token)
+    public void ShowOrigin(ZoneIdentifierResult origin)
     {
-        var origin = await Task.Run(() => ZoneIdentifier.Read(path, token), token).ConfigureAwait(true);
-        if (token.IsCancellationRequested) return;
-
         _originStatus = origin.Status;
         _fields = string.Join(Environment.NewLine, origin.Fields.Select(field => field.Section == "ZoneTransfer"
             ? $"{field.Key}={field.Value}" : $"[{field.Section}] {field.Key}={field.Value}"));
