@@ -204,6 +204,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>Duplicate groups</value>
   </data>
+  <data name="MarkAll" xml:space="preserve">
+    <value>Check all files</value>
+  </data>
+  <data name="MarkAllTip" xml:space="preserve">
+    <value>Checks every file for recycling, including filtered-out files and files in collapsed groups.&#10;This includes single files and copies with the highest priority. No files are moved.</value>
+  </data>
   <data name="ClearMarks" xml:space="preserve">
     <value>Uncheck all files</value>
   </data>

@@ -104,16 +104,21 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
-    public Task ClearMarksIncludesHiddenFilesAndKeepsTheSelectedRow() => WpfTestHost.RunAsync((app, strings) =>
+    public Task BulkMarkCommandsIncludeHiddenFilesAndKeepTheSelectedRow() => WpfTestHost.RunAsync((app, strings) =>
     {
         strings.SetCulture("de");
         var model = new ResultsViewModel();
         model.Replace([FileAt(@"C:\shown\keep.bin", 10), FileAt(@"D:\hidden\copy.bin", 1),
             new(@"C:\shown\single.bin", new("root", 1))]);
-        var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [new(@"C:\shown", 1)] });
+        var bin = new RecordingRecycleBin();
+        var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [new(@"C:\shown", 1)] }, recycleBin: bin);
         var grid = (DataGrid)window.FindName("Files");
+        var markAll = (Button)window.FindName("MarkAllButton");
         var clear = (Button)window.FindName("ClearMarksButton");
         var recycle = (Button)window.FindName("RecycleButton");
+        Assert.AreEqual("Alle Häkchen setzen", markAll.Content);
+        Assert.AreEqual(strings["MarkAllTip"], markAll.ToolTip);
+        Assert.IsTrue(markAll.IsEnabled);
         Assert.AreEqual("Alle Häkchen entfernen", clear.Content);
         Assert.IsFalse(clear.IsEnabled);
 
@@ -122,22 +127,34 @@ public sealed partial class WindowTests
         var selected = model.Rows[0];
         selected.Group!.IsExpanded = true;
         grid.SelectedItem = selected;
-        foreach (var row in model.Rows) row.Marked = true;
-        DrainLayout();
+        var countChanges = 0;
+        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.MarkedCount)) countChanges++; };
+        InvokeButton(markAll);
 
+        Assert.AreEqual(1, countChanges);
         Assert.AreEqual(2, model.VisibleCount);
+        Assert.AreEqual(3, model.MarkedCount);
+        Assert.AreEqual(1, model.HiddenMarks);
+        Assert.Contains(strings.Format("HiddenMarks", 1), window.Status.Text);
+        Assert.HasCount(3, model.Manual());
+        Assert.AreEqual(2, model.LastCopiesSelected());
+        Assert.IsEmpty(bin.Paths);
+        Assert.IsFalse(markAll.IsEnabled);
+        Assert.AreSame(selected, grid.SelectedItem);
+        Assert.IsTrue(selected.Group.IsExpanded);
+        Assert.IsFalse(model.Rows[2].Group!.IsExpanded);
         Assert.IsTrue(clear.IsEnabled && recycle.IsEnabled);
         var check = VisualChildren<CheckBox>(grid).Single(box => box.DataContext == selected);
         Assert.IsTrue(check.IsChecked);
 
-        var countChanges = 0;
-        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.MarkedCount)) countChanges++; };
+        countChanges = 0;
         InvokeButton(clear);
 
         Assert.AreEqual(1, countChanges);
         Assert.AreEqual(0, model.MarkedCount);
         Assert.IsEmpty(model.Manual());
         Assert.IsFalse(check.IsChecked);
+        Assert.IsTrue(markAll.IsEnabled);
         Assert.IsFalse(clear.IsEnabled || recycle.IsEnabled);
         Assert.AreEqual(ExpectedStatus("Summary", strings.Format("Summary", 2, 3, 0, 0)), ((TextBlock)window.FindName("Status")).Text);
         Assert.AreSame(selected, grid.SelectedItem);
@@ -146,12 +163,15 @@ public sealed partial class WindowTests
         Assert.IsTrue(selected.Group.IsExpanded);
         Assert.IsFalse(model.Rows[2].Group!.IsExpanded);
 
-        // Hidden marks can still be cleared when the filter hides every result.
+        // Both commands work on a partial selection even when the filter hides every row.
         model.Rows[1].Marked = true;
         model.SearchText = "no matching file";
         WpfTestHost.PumpUntil(() => !model.IsFiltering);
         Assert.AreEqual(0, model.VisibleCount);
-        Assert.IsTrue(clear.IsEnabled);
+        Assert.IsTrue(markAll.IsEnabled && clear.IsEnabled);
+        InvokeButton(markAll);
+        Assert.AreEqual(3, model.HiddenMarks);
+        Assert.AreEqual(0, model.VisibleCount);
         InvokeButton(clear);
         Assert.IsFalse(model.Rows[1].Marked);
         Assert.AreEqual(0, model.MarkedCount);

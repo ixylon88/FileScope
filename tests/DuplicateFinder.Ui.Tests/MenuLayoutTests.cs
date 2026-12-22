@@ -23,8 +23,10 @@ public sealed partial class WindowTests
         Button FindButton(string name) => (Button)window.FindName(name);
         Button[] fileActions = [FindButton("ScanButton"), FindButton("CancelButton"), FindButton("IssuesButton"),
             FindButton("CleanButton"), FindButton("RecycleButton")];
+        var markAll = FindButton("MarkAllButton");
+        var clear = FindButton("ClearMarksButton");
         Button[] tableActions = [FindButton("ExpandAllGroupsButton"), FindButton("CollapseAllGroupsButton"),
-            FindButton("ClearMarksButton"), FindButton("CandidateOverviewButton")];
+            markAll, clear, FindButton("CandidateOverviewButton")];
         Button[] dialogs = [FindButton("OptionsButton"), FindButton("ShortcutsButton"), FindButton("AboutButton")];
         var buttons = fileActions.Concat(tableActions).Concat(dialogs).ToArray();
         Rect Bounds(Button button) => button.TransformToAncestor(viewport).TransformBounds(new Rect(button.RenderSize));
@@ -38,6 +40,8 @@ public sealed partial class WindowTests
             DrainLayout();
             Assert.AreEqual(width - chromeWidth, frame.ActualWidth, 1d);
             Assert.IsTrue(buttons.All(button => menu.IsAncestorOf(button) && button.IsVisible));
+            Assert.AreEqual(Bounds(markAll).Top, Bounds(clear).Top, 1d);
+            Assert.IsTrue(Bounds(markAll).Right < Bounds(clear).Left);
 
             var left = tableActions.Min(button => Bounds(button).Left);
             var right = tableActions.Max(button => Bounds(button).Right);

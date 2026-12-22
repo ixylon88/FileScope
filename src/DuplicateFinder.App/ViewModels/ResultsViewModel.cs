@@ -13,7 +13,7 @@ public sealed class ResultsViewModel : ObservableObject
     private string _query = "";
     private ResultKind _kind;
     private SignatureFilter _signature;
-    private bool _clearingMarks;
+    private bool _batchingMarks;
     private CancellationTokenSource? _search;
     private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
 
@@ -65,7 +65,8 @@ public sealed class ResultsViewModel : ObservableObject
     public RelayCommand ShowMatchesCommand => field ??= new(() => ShowWholeGroups = false);
     public RelayCommand ShowGroupsCommand => field ??= new(() => ShowWholeGroups = true);
     public RelayCommand ResetFiltersCommand => field ??= new(() => Filter("", ResultKind.AllFiles, SignatureFilter.All));
-    public RelayCommand ClearMarksCommand => field ??= new(ClearMarks, () => HasEditableMarks);
+    public RelayCommand MarkAllCommand => field ??= new(() => SetAllMarks(true), () => CanMark && MarkedCount < Rows.Count);
+    public RelayCommand ClearMarksCommand => field ??= new(() => SetAllMarks(false), () => HasEditableMarks);
     public RelayCommand ExpandAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(true), HasDuplicateGroupsInView);
     public RelayCommand CollapseAllGroupsCommand => field ??= new(() => SetDuplicateGroupsExpanded(false), HasDuplicateGroupsInView);
 
@@ -84,7 +85,7 @@ public sealed class ResultsViewModel : ObservableObject
         {
             if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(CanMark));
-            ClearMarksCommand.NotifyCanExecuteChanged();
+            NotifyMarkCommands();
         }
     }
 
@@ -212,13 +213,13 @@ public sealed class ResultsViewModel : ObservableObject
             foreach (var row in removed)
                 if (NeedsGroupRefresh(row)) affectedGroups.Add(row.CurrentGroup);
 
-            _clearingMarks = true;
+            _batchingMarks = true;
             try
             {
                 _table.Remove(removed, row => _view.SetMatch(row, null),
                     row => _view.SetMatch(row, FindMatch(row)));
             }
-            finally { _clearingMarks = false; }
+            finally { _batchingMarks = false; }
         }
         foreach (var number in affectedGroups) RefreshGroup(number);
         if (removed.Count > 0) NotifyMarkedCountChanged();
@@ -258,7 +259,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void MarkChanged(ResultRow row)
     {
-        if (_clearingMarks) return;
+        if (_batchingMarks) return;
         _view.MarkChanged(row);
         // Only the first and last check in a group can change membership in the review view.
         if (row.CurrentGroup > 0 && row.Group!.MarkedCount == (row.Marked ? 1 : 0))
@@ -274,22 +275,22 @@ public sealed class ResultsViewModel : ObservableObject
         NotifyMarkedCountChanged();
     }
 
-    private void ClearMarks()
+    private void SetAllMarks(bool marked)
     {
-        // Update each checkbox, then refresh the commands and status once for the whole list.
-        _clearingMarks = true;
+        // Both commands cover the entire session, including rows outside the current view.
+        _batchingMarks = true;
         try
         {
-            foreach (var row in Rows) row.Marked = false;
+            foreach (var row in Rows) row.Marked = marked;
         }
         finally
         {
-            _clearingMarks = false;
+            _batchingMarks = false;
             _table.InvalidateSearchRows();
             _view.ResetMarkCount();
             if (_displayFilter.Kind == ResultKind.MarkedGroups)
             {
-                _view.Apply(new());
+                _view.Apply(marked ? PrepareDisplay() : new());
                 NotifyVisibleCountChanged();
             }
             if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
@@ -300,6 +301,12 @@ public sealed class ResultsViewModel : ObservableObject
     private void NotifyMarkedCountChanged()
     {
         OnPropertyChanged(nameof(MarkedCount));
+        NotifyMarkCommands();
+    }
+
+    private void NotifyMarkCommands()
+    {
+        MarkAllCommand.NotifyCanExecuteChanged();
         ClearMarksCommand.NotifyCanExecuteChanged();
     }
 
@@ -316,11 +323,14 @@ public sealed class ResultsViewModel : ObservableObject
         else CancelPendingSearch();
     }
 
+    private ResultListView.Display PrepareDisplay() =>
+        _displayFilter.Prepare(_table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None);
+
     private void RefreshView()
     {
         CancelPendingSearch();
         _displayFilter = CurrentFilter;
-        _view.Apply(_displayFilter.Prepare(_table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
+        _view.Apply(PrepareDisplay());
         NotifyVisibleCountChanged();
     }
 
