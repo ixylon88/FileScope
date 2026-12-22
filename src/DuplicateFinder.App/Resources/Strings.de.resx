@@ -204,6 +204,12 @@
   <data name="Duplicates" xml:space="preserve">
     <value>Duplikatgruppen</value>
   </data>
+  <data name="MarkAll" xml:space="preserve">
+    <value>Alle Häkchen setzen</value>
+  </data>
+  <data name="MarkAllTip" xml:space="preserve">
+    <value>Markiert auch ausgefilterte Dateien und Dateien in zugeklappten Gruppen für den Papierkorb.&#10;Das schließt Einzeldateien und Kopien mit höchster Priorität ein. Es wird noch nichts verschoben.</value>
+  </data>
   <data name="ClearMarks" xml:space="preserve">
     <value>Alle Häkchen entfernen</value>
   </data>

@@ -419,6 +419,39 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
+    public Task MarkAllRefreshesMarkedGroupsAndRespectsPendingSearch() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var model = new ResultsViewModel { ShowWholeGroups = true };
+        Assert.IsFalse(model.MarkAllCommand.CanExecute(null));
+        model.Replace([Copy(@"C:\archive\one.bin", 1, 10), Copy(@"C:\backup\one.bin", 1, 1),
+            Copy(@"C:\archive\two.bin", 2, 10), Copy(@"C:\backup\two.bin", 2, 1),
+            Copy(@"C:\archive\single.bin", 0, 10)]);
+        model.Filter("archive", ResultKind.MarkedGroups, SignatureFilter.All);
+        Assert.AreEqual(0, model.VisibleCount);
+
+        model.IsBusy = true;
+        Assert.IsFalse(model.MarkAllCommand.CanExecute(null));
+        model.MarkAllCommand.Execute(null);
+        Assert.AreEqual(0, model.MarkedCount);
+        model.IsBusy = false;
+
+        model.SearchText = @"archive\two";
+        model.MarkAllCommand.Execute(null);
+        Assert.AreEqual(5, model.MarkedCount);
+        Assert.AreEqual(4, model.VisibleCount);
+        Assert.AreEqual(2, model.ComparisonCount);
+        WpfTestHost.PumpUntil(() => !model.IsFiltering);
+        Assert.AreEqual(2, model.VisibleCount);
+        Assert.AreEqual(1, model.ComparisonCount);
+        Assert.AreEqual(3, model.HiddenMarks);
+        Assert.IsTrue(model.View.Cast<ResultRow>().All(row => row.CurrentGroup == 2));
+        model.ClearMarksCommand.Execute(null);
+        Assert.AreEqual(0, model.VisibleCount);
+        Assert.AreEqual(0, model.HiddenMarks);
+        Assert.IsTrue(model.MarkAllCommand.CanExecute(null));
+    });
+
+    [TestMethod]
     public Task PendingSearchCannotRestoreUncheckedOrRecycledGroups() => WpfTestHost.RunAsync((_, _) =>
     {
         var model = new ResultsViewModel();
