@@ -128,7 +128,10 @@ public sealed partial class WindowTests
             var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] }, recycleBin: bin);
             var open = (Button)window.FindName("PrioritiesButton");
             Assert.IsTrue(open.IsEnabled);
-            foreach (var apply in new[] { false, true })
+            CheckDraft(apply: false);
+            CheckDraft(apply: true);
+
+            void CheckDraft(bool apply)
             {
                 WpfTestHost.InspectOwnedDialogs(window, child =>
                 {
