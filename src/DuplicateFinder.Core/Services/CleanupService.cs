@@ -95,7 +95,7 @@ public sealed class CleanupService
             if (keeper != null && keeperFile != null)
             {
                 var verifiedClass = CleanupPlan.ClassOf(candidate, item.Rule);
-                if (candidate.IsHardLink || candidate.Root.Priority >= keeperFile.Root.Priority
+                if (candidate.IsHardLink || item.Priorities.Resolve(candidate).Priority >= item.Priorities.Resolve(keeperFile).Priority
                     || verifiedClass <= 0 || verifiedClass != CleanupPlan.ClassOf(keeperFile, item.Rule)
                     || candidate.Stamp!.Key == keeperFile.Stamp!.Key
                     || !BinaryComparison.Equal(new(candidate, source), new(keeperFile, keeper), token))

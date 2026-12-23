@@ -10,6 +10,18 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
+    public SearchRoot PrioritySource
+    {
+        get;
+        internal set
+        {
+            if (field == value) return;
+            field = value;
+            _details.Clear();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Details));
+        }
+    } = file.Root;
     public SearchHit? MatchHint { get; internal set => SetProperty(ref field, value); }
     public bool IsComparisonCopy => MatchHint == SearchHit.Comparison;
     internal int ScanIndex { get; set; }
@@ -94,7 +106,8 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     private string BuildDetails()
     {
-        var lines = new List<string> { File.Path, $"{Strings["Folder"]} · {File.Root.Path} ({File.Root.Priority})" };
+        var sourceLabel = PrioritySource.Path == File.Root.Path ? Strings["Folder"] : Strings["Priority"];
+        var lines = new List<string> { File.Path, $"{sourceLabel} · {PrioritySource.Path} ({PrioritySource.Priority})" };
         if (File.ModifiedUtc.HasValue) lines.Add($"{Strings["Modified"]} · {ModifiedText}");
         lines.Add($"{Streams} · {Strings["Variant"]} {File.Variant}");
         lines.Add($"{Strings["SignatureFilterLabel"]} · {Signature}");

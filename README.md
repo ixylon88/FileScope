@@ -445,8 +445,8 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
-| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 133 |
+| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 134 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 139 |
 
 The four Core tests interrupt individual transfers. The [WPF process tests](tests/FileScope.Ui.Tests/JobProcess.cs) also start each application in a separate test host with isolated files, settings and journals. The parent waits for a signal before terminating its child. It checks the files and journal, puts a new file at a vacated path and restarts the app twice. Deferring the report must preserve it. Acknowledging it must leave the other job intact. Neither action may repeat a transfer. Interrupting a read-only job must produce no report.
 
@@ -456,7 +456,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **541 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **544**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **554 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **557**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

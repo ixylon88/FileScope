@@ -73,6 +73,7 @@ public sealed class ResultsViewModel : ObservableObject
     public int VisibleCount => View.Count;
     public ListCollectionView View => _view;
     public IReadOnlyList<ResultRow> Rows => _table.Rows;
+    internal FolderPriorities Priorities => _table.Priorities;
     internal IReadOnlySet<string> ExcludedPaths => _table.ExcludedPaths;
     public int MarkedCount => _table.Marks.Count;
     public int HiddenMarks => MarkedCount == 0 || VisibleCount == Rows.Count ? 0 : MarkedCount - _view.VisibleMarks;
@@ -98,11 +99,17 @@ public sealed class ResultsViewModel : ObservableObject
         Install(table, CurrentFilter.Prepare(table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
     }
 
-    internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token)
+    internal void ApplyPriorities(FolderPriorities priorities)
+    {
+        _table.ApplyPriorities(priorities);
+        RefreshView();
+    }
+
+    internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token, FolderPriorities? priorities = null)
     {
         var format = _hashFormat;
         var culture = View.Culture;
-        var table = await Task.Run(() => ResultTable.FromFiles(files, format, culture, token), token).ConfigureAwait(true);
+        var table = await Task.Run(() => ResultTable.FromFiles(files, format, culture, token, priorities: priorities), token).ConfigureAwait(true);
         ResultFilter filter;
         ResultListView.Display display;
         do
@@ -445,7 +452,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans(CleanupRule rule = CleanupRule.AllStreams)
     {
-        var all = CleanupPlan.Create(Rows.Select(row => row.File), rule: rule);
+        var all = CleanupPlan.Create(Rows.Select(row => row.File), rule: rule, priorities: Priorities);
         if (all.Items.Count == 0 || View.Count == Rows.Count) return (all, all);
 
         // The collection view includes rows in collapsed groups. Filter only the removals

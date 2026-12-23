@@ -549,4 +549,107 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>目录发布者</value>
   </data>
+  <data name="PrioritiesButton" xml:space="preserve">
+    <value>优先级…</value>
+  </data>
+  <data name="PriorityTitle" xml:space="preserve">
+    <value>文件夹优先级</value>
+  </data>
+  <data name="PriorityGuide" xml:space="preserve">
+    <value>选择子文件夹或双击其优先级。数字越大，副本越优先保留。子文件夹继承最近的上级文件夹中明确设置的优先级。</value>
+  </data>
+  <data name="PriorityHelp" xml:space="preserve">
+    <value>使用选项中配置的文件夹完成搜索后可用。清空数值可恢复继承。更改搜索文件夹的优先级只影响继承该值的下级文件夹。“另存为…”导出草稿，“加载…”替换草稿。“应用”更新当前结果。可选择在以后的搜索中继续使用明确设置的数值。缺失的文件夹保留在配置文件中。</value>
+  </data>
+  <data name="PriorityCount" xml:space="preserve">
+    <value>重复文件组中的文件数（包括子文件夹）</value>
+  </data>
+  <data name="PriorityColumns" xml:space="preserve">
+    <value>文件夹  ·  优先级  ·  此分支中有重复项的文件数</value>
+  </data>
+  <data name="PrioritySelection" xml:space="preserve">
+    <value>选定文件夹</value>
+  </data>
+  <data name="PriorityDuplicatesOnly" xml:space="preserve">
+    <value>仅显示有重复项的文件夹</value>
+  </data>
+  <data name="PriorityEmpty" xml:space="preserve">
+    <value>没有匹配的文件夹。取消勾选可显示结果中的所有文件夹。</value>
+  </data>
+  <data name="PickFolder" xml:space="preserve">
+    <value>在树中选择要更改优先级的子文件夹。</value>
+  </data>
+  <data name="RootPriority" xml:space="preserve">
+    <value>{0} · 搜索文件夹。可在选项中更改此值。</value>
+  </data>
+  <data name="OwnPriority" xml:space="preserve">
+    <value>{0} · 单独设置的优先级</value>
+  </data>
+  <data name="InheritedPriority" xml:space="preserve">
+    <value>{0} · 继承自 {1}</value>
+  </data>
+  <data name="PriorityOverride" xml:space="preserve">
+    <value>指定优先级（留空则继承）</value>
+  </data>
+  <data name="PriorityReset" xml:space="preserve">
+    <value>恢复继承</value>
+  </data>
+  <data name="PriorityPreview" xml:space="preserve">
+    <value>清理预览 · 全部结果</value>
+  </data>
+  <data name="PriorityBefore" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="PriorityAfter" xml:space="preserve">
+    <value>使用新优先级</value>
+  </data>
+  <data name="PrioritySafe" xml:space="preserve">
+    <value>“应用”只更新结果，文件和勾选状态保持不变。手动移到回收站时仅依据勾选状态，不考虑优先级。</value>
+  </data>
+  <data name="PriorityCalculating" xml:space="preserve">
+    <value>正在计算…</value>
+  </data>
+  <data name="PriorityLoad" xml:space="preserve">
+    <value>加载…</value>
+  </data>
+  <data name="PrioritySaveAs" xml:space="preserve">
+    <value>另存为…</value>
+  </data>
+  <data name="PriorityLocate" xml:space="preserve">
+    <value>在资源管理器中显示</value>
+  </data>
+  <data name="PriorityApply" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="PriorityRemember" xml:space="preserve">
+    <value>为以后的搜索保存文件夹优先级</value>
+  </data>
+  <data name="PrioritySummary" xml:space="preserve">
+    <value>已启用 {0:N0} 项设置 · 未启用 {1:N0} 项</value>
+  </data>
+  <data name="PrioritySession" xml:space="preserve">
+    <value>仅当前结果。“另存为…”可创建单独的配置文件。</value>
+  </data>
+  <data name="ProfileFile" xml:space="preserve">
+    <value>最近的配置文件 · {0}</value>
+  </data>
+  <data name="ProfileFilter" xml:space="preserve">
+    <value>文件夹优先级 (*.json)|*.json</value>
+  </data>
+  <data name="ProfileMissing" xml:space="preserve">
+    <value>无法在资源管理器中显示该配置文件。</value>
+  </data>
+  <data name="ProfileReserved" xml:space="preserve">
+    <value>该文件名由程序设置使用，请选择其他文件名。</value>
+  </data>
+  <data name="ProfileConflict" xml:space="preserve">
+    <value>另一个窗口已更改保存的优先级。请先另存草稿，再重新搜索。</value>
+  </data>
+  <data name="ProfileInvalid" xml:space="preserve">
+    <value>优先级配置文件无效，草稿未更改。</value>
+  </data>
+  <data name="ProfileReadError" xml:space="preserve">
+    <value>无法加载保存的文件夹优先级。本次比较使用选项中的优先级，请在清理前检查。
+{0}</value>
+  </data>
 </root>

@@ -20,6 +20,9 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup;
     private readonly string _journalDirectory;
     private readonly SettingsStore _store;
+    private readonly IFileShellService _fileShell;
+    private FolderProfile _savedProfile = FolderProfile.Empty;
+    private string? _profilePath;
     private readonly SettingsWriter _writes = new();
     internal Task PendingSettingsWrites => _writes.Pending;
     private readonly ExplorerMenuRegistration? _explorerMenu;
@@ -50,6 +53,7 @@ public partial class MainWindow : Window
 
     public AsyncRelayCommand ScanCommand => field ??= new(StartScanAsync, ShowError, _ => CanScan);
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
+    public RelayCommand PrioritiesCommand => field ??= new(EditPriorities, () => CanClean && _explorerSelection == null);
     public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => _model.HasEditableMarks);
     public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
         _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
@@ -80,6 +84,7 @@ public partial class MainWindow : Window
         _preferences = preferences;
         _columns = new ResultColumns(preferences, Strings);
         _store = store;
+        _fileShell = fileShell;
         _explorerMenu = explorerMenu;
         _theme = theme;
         _openInFileScope = openInFileScope ?? OpenInFileScopeAsync;
@@ -130,6 +135,7 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(ResultsViewModel.IsFiltering))
         {
             CleanCommand.NotifyCanExecuteChanged();
+            PrioritiesCommand.NotifyCanExecuteChanged();
             RemoveFromSessionCommand.NotifyCanExecuteChanged();
         }
         if (e.PropertyName == nameof(ResultsViewModel.MarkedCount)) UpdateButtons();
@@ -351,7 +357,9 @@ public partial class MainWindow : Window
 
         var next = dialog.Result;
         var leaveStartupItems = _explorerSelection != null && (!dialog.UsesStartupItems || dialog.RestoredDefaults);
-        var rescan = leaveStartupItems || (_explorerSelection == null && !_preferences.Roots.SequenceEqual(next.Roots))
+        var changedRoots = _explorerSelection == null && !_preferences.Roots.SequenceEqual(next.Roots);
+        var rescan = leaveStartupItems || (changedRoots &&
+                !_preferences.Roots.Select(root => root.Path).SequenceEqual(next.Roots.Select(root => root.Path)))
             || !_preferences.Hashes.SequenceEqual(next.Hashes)
             || _preferences.Embedded != next.Embedded || _preferences.Catalogs != next.Catalogs || _preferences.Online != next.Online
             || _preferences.SizeRange != next.SizeRange;
@@ -369,6 +377,13 @@ public partial class MainWindow : Window
             _model.Replace([]);
             SetOverview(null);
             _candidateWindow?.CloseIfOpen();
+        }
+        else if (changedRoots && _model.Rows.Count > 0)
+        {
+            // Only weights changed. Keep the comparison and its subfolder boundaries intact.
+            var roots = next.Roots.Select(root => root with { Path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path)) })
+                .GroupBy(root => root.Path, StringComparer.Ordinal).Select(group => group.MaxBy(root => root.Priority)!);
+            _model.ApplyPriorities(new(_model.Priorities.Overrides.Values, roots));
         }
         UpdateButtons();
         Summary();
@@ -447,7 +462,20 @@ public partial class MainWindow : Window
                 var scan = await ScanWithOverviewAsync(current, token);
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
                 await current.CompleteAsync(scan.Files, token);
-                await _model.ReplaceAsync(scan.Files, token);
+                var saved = FolderProfile.Empty;
+                if (_explorerSelection == null)
+                {
+                    try { saved = await Task.Run(_store.FolderProfiles.ReadAutomatic, token).ConfigureAwait(true); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        MessageBox.Show(this, Strings.Format("ProfileReadError", _store.FolderProfiles.AutomaticPath),
+                            Strings["PriorityTitle"], MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                await _model.ReplaceAsync(scan.Files, token, saved.ForScan());
+                _savedProfile = saved;
+                _profilePath = saved.Remember ? _store.FolderProfiles.AutomaticPath : null;
                 _issues = scan.Issues;
             }
             catch
@@ -463,6 +491,16 @@ public partial class MainWindow : Window
     }
 
     private CleanupRule SelectedRule => MainStreamOnly.IsChecked == true ? CleanupRule.MainStreamOnly : CleanupRule.AllStreams;
+
+    private void EditPriorities()
+    {
+        var dialog = new FolderPriorityWindow(_model, SelectedRule, _store.FolderProfiles, _savedProfile, _profilePath, _fileShell)
+        { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        _savedProfile = dialog.Saved;
+        _profilePath = dialog.LastFile;
+        _model.ApplyPriorities(dialog.Editor.Draft);
+    }
 
     private void ShowCleanupRule() =>
         (_preferences.CleanupRule == CleanupRule.MainStreamOnly ? MainStreamOnly : AllStreams).IsChecked = true;
@@ -598,6 +636,7 @@ public partial class MainWindow : Window
         _model.IsBusy = _job != null;
         ScanCommand.NotifyCanExecuteChanged();
         CleanCommand.NotifyCanExecuteChanged();
+        PrioritiesCommand.NotifyCanExecuteChanged();
         RecycleCommand.NotifyCanExecuteChanged();
         UpdateFileSelectionCommands();
         OptionsCommand.NotifyCanExecuteChanged();
@@ -612,6 +651,7 @@ public partial class MainWindow : Window
             Strings.Format("Summary", _model.VisibleCount, _model.Rows.Count, _model.MarkedCount, _issues.Count);
         if (_model.HiddenMarks is > 0 and var hidden) text += " · " + Strings.Format("HiddenMarks", hidden);
         if (_model.ExcludedPaths.Count is > 0 and var excluded) text += " · " + Strings.Format("SessionExclusions", excluded);
+        if (_model.Priorities.Overrides.Count > 0) text += " · " + Strings["PriorityTitle"];
         if (cancelled) SetStatus(ScanStage.Cancelled, Strings["Row_Cancelled"] + " · " + text);
         else SetStatus(empty ? ScanStage.StartHint : ScanStage.Summary, text);
     }

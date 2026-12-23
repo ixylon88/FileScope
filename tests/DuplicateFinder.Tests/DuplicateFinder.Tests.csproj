@@ -9,6 +9,7 @@
     <Compile Include="../../src/DuplicateFinder.App/Presentation/FileSizeInput.cs" Link="App/Presentation/FileSizeInput.cs" />
     <Compile Include="../../src/DuplicateFinder.App/ViewModels/ResultColumns.cs" Link="App/ViewModels/ResultColumns.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SettingsStore.cs" Link="App/Services/SettingsStore.cs" />
+    <Compile Include="../../src/DuplicateFinder.App/Services/FolderProfileStore.cs" Link="App/Services/FolderProfileStore.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SearchRootStore.cs" Link="App/Services/SearchRootStore.cs" />
     <Compile Include="../../src/DuplicateFinder.App/Services/SettingsFileTransaction.cs" Link="App/Services/SettingsFileTransaction.cs" />
     <Using Include="FileScope.Contracts" />

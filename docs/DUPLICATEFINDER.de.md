@@ -143,9 +143,29 @@ Die Anleitung für beide Programme beschreibt, wie sich der Zustand von Duplicat
 3. **Identität bestätigen.** Unterschiedliche SHA-256-Werte schließen ein Duplikat bereits aus. Deshalb kann auch eine Datei ohne bestätigtes Duplikat einen berechneten Hashwert haben. Bei gleicher Größe und gleichem SHA-256 vergleicht DuplicateFinder den Hauptdatenstrom Byte für Byte. Erst übereinstimmende Inhalte bilden eine Duplikatgruppe. Fällt eine Vergleichsdatei aus, erhält ihre Zeile eine Diagnose. Die übrigen lesbaren Dateien werden weiter miteinander verglichen.
 4. **Duplikate untersuchen.** Innerhalb jeder bestätigten Gruppe prüft die App die NTFS-Zusatzdatenströme und je nach Auswahl eingebettete Signaturen und Katalogzuordnungen. Auch der Index loser Kataloge entsteht erst für die erste Gruppe. Eine einzeln vorkommende `.cat`-Datei kann dabei als Katalog für andere Dateien dienen. Bei Einzeldateien lautet der Signaturstatus „0 | Nicht geprüft“.
 
+## Unterordner nach der Suche gewichten
+
+Nach einer Suche mit den Ordnern aus den **Optionen** öffnet **Prioritäten…** über **Bereinigen…** den aufklappbaren Ordnerbaum. Er entsteht aus den Pfaden der aktuellen Sitzung und umfasst auch ausgefilterte Zeilen. Der Datenträger wird dafür nicht erneut durchsucht. Jeder Suchordner bildet einen eigenen Zweig. Die Anzahl neben einem Ordner zählt alle Dateien in Duplikatgruppen in seinem Teilbaum. Ohne das Häkchen **Nur Ordner mit Duplikaten anzeigen** erscheinen auch Zweige mit Einzeldateien. Leere Ordner und aus der Sitzung entfernte Dateien fehlen. Bei einem Start aus dem Explorer bleiben die Startobjekte gleichrangig.
+
+Einen Unterordner auswählen oder auf seine Priorität doppelklicken. Eine ganze Zahl setzt einen eigenen Wert, der fett in der Akzentfarbe erscheint. **Vererbung wiederherstellen** oder ein leeres Feld übernimmt wieder den Wert des nächsten übergeordneten Ordners. Null zählt als eigener Wert. Ändert sich in den Optionen nur die Priorität eines Suchordners, bleibt der aktuelle Vergleich erhalten.
+
+| Ordner unter Fotos | Herkunft | Bisher | Nach Änderung von Fotos auf 8 |
+| --- | --- | ---: | ---: |
+| Fotos | Optionen | 5 | 8 |
+| Familie | Geerbt von Fotos | 5 | 8 |
+| Familie\Urlaub | Eigener Wert | 10 | 10 |
+| Familie\Urlaub\Italien | Geerbt von Urlaub | 10 | 10 |
+| Importe | Eigener Wert, anfangs identisch mit Fotos | 5 | 5 |
+
+Die Vorschau verwendet die gewählte Bereinigungsregel für **alle** verbleibenden Ergebnisse. Sie vergleicht die Zahl der vorgeschlagenen Dateien und Gruppen sowie die Summe der Dateigrößen. Beim Verschieben in den Papierkorb wird dieser Platz noch nicht frei. **Übernehmen** aktualisiert Tabelle, Prioritätsfilter und Bereinigungsplan. Dateien und Häkchen bleiben unverändert. **Abbrechen** verwirft den Entwurf.
+
+- **Speichern unter…** schreibt sofort ein separates JSON-Profil. **Laden…** ersetzt den Entwurf. Der zuletzt verwendete Dateipfad steht bei den Profilknöpfen. **Speicherort öffnen** markiert die Datei im Explorer.
+- **Ordnerprioritäten für zukünftige Suchläufe speichern** sichert beim Übernehmen die eigenen Werte in `%LOCALAPPDATA%\DuplicateFinder\folder-priorities.json`. Ohne Häkchen gelten Änderungen bis zur nächsten erfolgreichen Suche. Beim Abschalten bleibt das bisherige automatische Profil zum manuellen Laden erhalten.
+- Profile enthalten genaue Unterordnerpfade und Prioritäten. Suchordner und geerbte Werte bleiben getrennt. Einträge ohne passenden Ordner bleiben inaktiv, bis der Pfad wieder vorkommt. Bei wechselnden Festplatten mit gleichen Laufwerksbuchstaben die Vorschau prüfen.
+
 ## Bereinigung
 
-Unter **Suche und Bereinigung** fasst der abgerundete Rahmen **Gleichheit beim Bereinigen** die beiden Vergleichsregeln und den Knopf **Bereinigen…** zusammen. **In den Papierkorb…** steht rechts daneben und übernimmt unabhängig von der Regel die angekreuzten Dateien.
+Unter **Suche und Bereinigung** fasst der abgerundete Rahmen **Gleichheit beim Bereinigen** die beiden Vergleichsregeln sowie **Prioritäten…** und **Bereinigen…** zusammen. **In den Papierkorb…** steht rechts daneben und übernimmt unabhängig von der Regel die angekreuzten Dateien.
 
 Die Regel lässt sich auch nach der Suche wechseln. DuplicateFinder merkt sich die Auswahl. Die Gruppennummern, Varianten und Prüfergebnisse in der Tabelle bleiben unverändert.
 

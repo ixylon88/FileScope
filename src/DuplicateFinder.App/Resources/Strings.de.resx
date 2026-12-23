@@ -549,4 +549,107 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>Katalogherausgeber</value>
   </data>
+  <data name="PrioritiesButton" xml:space="preserve">
+    <value>Prioritäten…</value>
+  </data>
+  <data name="PriorityTitle" xml:space="preserve">
+    <value>Ordnerprioritäten</value>
+  </data>
+  <data name="PriorityGuide" xml:space="preserve">
+    <value>Unterordner auswählen oder auf seine Priorität doppelklicken. Je höher die Zahl, desto eher bleibt die Kopie erhalten. Unterordner erben den nächsten übergeordneten festen Wert.</value>
+  </data>
+  <data name="PriorityHelp" xml:space="preserve">
+    <value>Nach einer Suche mit den Ordnern aus den Optionen verfügbar. Ein leeres Feld stellt die Vererbung wieder her. Eine geänderte Suchordnerpriorität wirkt nur auf Unterordner, die sie erben. „Speichern unter…“ exportiert den Entwurf, „Laden…“ ersetzt ihn. „Übernehmen“ aktualisiert das Ergebnis. Auf Wunsch gelten die festen Werte auch bei künftigen Suchen. Fehlende Ordner bleiben im Profil.</value>
+  </data>
+  <data name="PriorityCount" xml:space="preserve">
+    <value>Dateien in Duplikatgruppen einschließlich Unterordnern</value>
+  </data>
+  <data name="PriorityColumns" xml:space="preserve">
+    <value>Ordner  ·  Priorität  ·  Dateien mit Duplikaten im Teilbaum</value>
+  </data>
+  <data name="PrioritySelection" xml:space="preserve">
+    <value>Ausgewählter Ordner</value>
+  </data>
+  <data name="PriorityDuplicatesOnly" xml:space="preserve">
+    <value>Nur Ordner mit Duplikaten anzeigen</value>
+  </data>
+  <data name="PriorityEmpty" xml:space="preserve">
+    <value>Keine passenden Ordner. Häkchen entfernen, um alle Ordner im Ergebnis anzuzeigen.</value>
+  </data>
+  <data name="PickFolder" xml:space="preserve">
+    <value>Zum Bearbeiten einen Unterordner im Baum auswählen.</value>
+  </data>
+  <data name="RootPriority" xml:space="preserve">
+    <value>{0} · Suchordner. Dieser Wert lässt sich in den Optionen ändern.</value>
+  </data>
+  <data name="OwnPriority" xml:space="preserve">
+    <value>{0} · Eigene Priorität</value>
+  </data>
+  <data name="InheritedPriority" xml:space="preserve">
+    <value>{0} · Geerbt von {1}</value>
+  </data>
+  <data name="PriorityOverride" xml:space="preserve">
+    <value>Eigene Priorität (leer zum Erben)</value>
+  </data>
+  <data name="PriorityReset" xml:space="preserve">
+    <value>Vererbung wiederherstellen</value>
+  </data>
+  <data name="PriorityPreview" xml:space="preserve">
+    <value>Bereinigungsvorschau · Alle Ergebnisse</value>
+  </data>
+  <data name="PriorityBefore" xml:space="preserve">
+    <value>Bisher</value>
+  </data>
+  <data name="PriorityAfter" xml:space="preserve">
+    <value>Mit diesen Prioritäten</value>
+  </data>
+  <data name="PrioritySafe" xml:space="preserve">
+    <value>„Übernehmen“ aktualisiert nur das Ergebnis. Dateien und Häkchen bleiben unverändert. Beim manuellen Verschieben in den Papierkorb zählen die Häkchen unabhängig von der Priorität.</value>
+  </data>
+  <data name="PriorityCalculating" xml:space="preserve">
+    <value>Wird berechnet…</value>
+  </data>
+  <data name="PriorityLoad" xml:space="preserve">
+    <value>Laden…</value>
+  </data>
+  <data name="PrioritySaveAs" xml:space="preserve">
+    <value>Speichern unter…</value>
+  </data>
+  <data name="PriorityLocate" xml:space="preserve">
+    <value>Speicherort öffnen</value>
+  </data>
+  <data name="PriorityApply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="PriorityRemember" xml:space="preserve">
+    <value>Ordnerprioritäten für zukünftige Suchläufe speichern</value>
+  </data>
+  <data name="PrioritySummary" xml:space="preserve">
+    <value>{0:N0} eigene Werte aktiv · {1:N0} inaktiv</value>
+  </data>
+  <data name="PrioritySession" xml:space="preserve">
+    <value>Nur für dieses Ergebnis. „Speichern unter…“ legt eine eigene Profildatei an.</value>
+  </data>
+  <data name="ProfileFile" xml:space="preserve">
+    <value>Letzte Profildatei · {0}</value>
+  </data>
+  <data name="ProfileFilter" xml:space="preserve">
+    <value>Ordnerprioritäten (*.json)|*.json</value>
+  </data>
+  <data name="ProfileMissing" xml:space="preserve">
+    <value>Die Profildatei konnte im Explorer nicht angezeigt werden.</value>
+  </data>
+  <data name="ProfileReserved" xml:space="preserve">
+    <value>Bitte einen anderen Dateinamen wählen. Dieser ist für die Programmeinstellungen reserviert.</value>
+  </data>
+  <data name="ProfileConflict" xml:space="preserve">
+    <value>Ein anderes Fenster hat die gespeicherten Prioritäten geändert. Den Entwurf vor der nächsten Suche unter einem anderen Namen speichern.</value>
+  </data>
+  <data name="ProfileInvalid" xml:space="preserve">
+    <value>Ungültiges Prioritätsprofil. Der Entwurf bleibt unverändert.</value>
+  </data>
+  <data name="ProfileReadError" xml:space="preserve">
+    <value>Gespeicherte Ordnerprioritäten konnten nicht geladen werden. Für diesen Vergleich gelten die Prioritäten aus den Optionen. Bitte vor der Bereinigung prüfen.
+{0}</value>
+  </data>
 </root>

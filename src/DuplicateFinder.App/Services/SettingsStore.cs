@@ -77,11 +77,13 @@ public sealed class SettingsStore
     {
         _path = Path.GetFullPath(path);
         var rootsPath = Path.Combine(Path.GetDirectoryName(_path)!, "search-roots.json");
+        FolderProfiles = new(Path.GetDirectoryName(_path)!);
         _roots = new SearchRootStore(rootsPath);
         _transaction = new SettingsFileTransaction(_path, rootsPath);
     }
 
     internal string? DamagedBackupPath => _transaction.DamagedBackupPath;
+    internal FolderProfileStore FolderProfiles { get; }
 
     public Preferences Load()
     {

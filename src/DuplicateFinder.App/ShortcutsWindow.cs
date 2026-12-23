@@ -12,6 +12,7 @@ public static class ShortcutsWindow
             (SearchSource.Diagnostic, "SearchDiagnosticHelp"),
             (SearchSource.Comparison, "SearchComparisonHelp"));
         dialog.AddGuideTopic("CleanupHelp", "HelpAllStreams", "HelpMainStreamOnly", "CleanupExample");
+        dialog.AddGuideTopic("PriorityTitle", "PriorityGuide", "PriorityHelp", "PrioritySafe");
         dialog.AddGuideTopic("RemoveFromSession", "RemoveFromSessionHint", "RemoveFromSessionHelp");
         return dialog;
     }

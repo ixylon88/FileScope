@@ -15,9 +15,11 @@ public class FileGroupHeader(long? sizeInBytes) : ObservableObject
         OnPropertyChanged(nameof(SizeDetail));
     }
 
-    protected string FormatSize()
+    protected string FormatSize() => FormatSize(sizeInBytes);
+
+    internal static string FormatSize(long? length)
     {
-        if (sizeInBytes is not long bytes) return "";
+        if (length is not long bytes) return "";
         var strings = LocalizationService.Instance;
         var unit = bytes switch
         {

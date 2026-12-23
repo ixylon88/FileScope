@@ -143,9 +143,29 @@ The shared guide explains how to capture DuplicateFinder's state before ending t
 3. **Confirm identical content.** Different SHA-256 values rule out a duplicate. A file can therefore have a hash without a confirmed match. For equal sizes and SHA-256 values, DuplicateFinder compares the main streams byte for byte. Only identical contents form a duplicate group. If a comparison file fails, its row gets a diagnostic and the remaining readable files are still compared.
 4. **Inspect duplicates.** For each confirmed group, the app checks NTFS alternate data streams and, if enabled, embedded signatures and catalog membership. It builds the loose catalog index only at the first group. A `.cat` file with a unique size can still provide catalog information for other files. Single files show “0 | Not checked” for signature status.
 
+## Adjust subfolder priorities after a scan
+
+After scanning the folders from **Options**, open **Priorities…** above **Clean up…**. The expandable tree uses the paths still in this comparison, including rows hidden by filters. It never enumerates the disk again. Each search folder starts its own branch. The count beside a folder includes all files in duplicate groups in its subtree. Clear **Only folders with duplicates** to include branches with single files. Empty folders and files excluded from this session are absent. A comparison started from Explorer keeps its original equal priorities.
+
+Select a subfolder or double-click its priority. Enter a whole number to set an explicit value, shown in bold in the accent color. **Restore inheritance** or an empty field restores the nearest ancestor's priority. Zero is an explicit value. If only a search folder's priority changes in Options, the current comparison updates in place.
+
+| Folder under Pictures | Source | Before | After changing Pictures to 8 |
+| --- | --- | ---: | ---: |
+| Pictures | Options | 5 | 8 |
+| Family | Inherited from Pictures | 5 | 8 |
+| Family\Trip | Explicit | 10 | 10 |
+| Family\Trip\Italy | Inherited from Trip | 10 | 10 |
+| Imports | Explicit, even though it initially matched Pictures | 5 | 5 |
+
+The preview uses the current cleanup rule across **all** remaining results. It compares proposed file and group counts and the total size of the proposed files. Moving files to the Recycle Bin does not immediately free this space. **Apply** updates the table, priority filter and cleanup plan. Files and check marks stay untouched. **Cancel** discards the draft.
+
+- **Save as…** writes a separate JSON profile immediately. **Load…** replaces the draft. The last file path appears beside the profile controls. **Show in Explorer** selects that file.
+- **Remember priorities for future scans** saves the explicit values on Apply in `%LOCALAPPDATA%\DuplicateFinder\folder-priorities.json`. With this option off, edits apply until the next successful scan. Disabling reuse leaves the previous automatic profile available for manual loading.
+- Profiles contain exact subfolder paths and priorities. Search folders and inherited values stay separate. Unmatched entries remain inactive until the path reappears. Check the preview when reusing drive letters for different disks.
+
 ## Cleanup
 
-In **Scan and cleanup**, the rounded **Match for cleanup** group contains the two comparison rules and **Clean up…**. **Move to Recycle Bin…** sits to the right of the group and uses the files you checked, regardless of the rule.
+In **Scan and cleanup**, the rounded **Match for cleanup** group contains the two comparison rules, **Priorities…** and **Clean up…**. **Move to Recycle Bin…** sits to the right of the group and uses the checked files, regardless of the rule.
 
 You can change the rule even after a scan. DuplicateFinder remembers your choice. Group numbers, variants and verification results in the table stay unchanged.
 
