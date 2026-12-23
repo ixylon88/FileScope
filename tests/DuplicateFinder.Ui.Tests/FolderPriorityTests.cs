@@ -163,7 +163,7 @@ public sealed partial class WindowTests
                     else dialog.CloseCommand.Execute(null);
                 }, () => window.PrioritiesCommand.Execute(null));
                 Assert.AreEqual(apply, Store.FolderProfiles.ReadAutomatic().Remember);
-                Assert.AreEqual(apply ? 1 : 0, model.CreateCleanupPlans().All.Items.Count);
+                Assert.HasCount(apply ? 1 : 0, model.CreateCleanupPlans().All.Items);
                 Assert.IsEmpty(model.CreateCleanupPlans().Filtered.Items);
                 Assert.IsEmpty(bin.Paths);
             }

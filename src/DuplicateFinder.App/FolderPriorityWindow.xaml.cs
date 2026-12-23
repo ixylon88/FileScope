@@ -77,12 +77,14 @@ public partial class FolderPriorityWindow : Window
 
     private void RefreshPreview()
     {
-        _preview?.Cancel();
-        _preview = new();
+        var previous = _preview;
+        var request = new CancellationTokenSource();
+        _preview = request;
+        previous?.Cancel();
         _ready = false;
         After.Text = Strings["PriorityCalculating"];
         ApplyCommand.NotifyCanExecuteChanged();
-        _ = PreviewAsync(_preview, Editor.Draft);
+        _ = PreviewAsync(request, Editor.Draft);
     }
 
     // Never consult the file system to estimate a draft. Use the same rule and complete
@@ -116,14 +118,14 @@ public partial class FolderPriorityWindow : Window
 
     private async Task<string> EstimateAsync(FolderPriorities priorities, CancellationToken token)
     {
-        var summary = await Task.Run(() =>
+        var (files, groups, bytes) = await Task.Run(() =>
         {
             var plan = CleanupPlan.Create(_copies.TakeWhile(_ => !token.IsCancellationRequested), rule: _rule, priorities: priorities);
             token.ThrowIfCancellationRequested();
-            return (Files: plan.Items.Count, plan.Groups, Bytes: plan.Items.Sum(item => item.File.Size ?? 0L));
+            return (plan.Items.Count, plan.Groups, plan.Items.Sum(item => item.File.Size ?? 0L));
         }, token).ConfigureAwait(true);
         token.ThrowIfCancellationRequested();
-        return Strings.Format("Counts", summary.Files, summary.Groups) + Environment.NewLine + FileGroupHeader.FormatSize(summary.Bytes);
+        return Strings.Format("Counts", files, groups) + Environment.NewLine + FileGroupHeader.FormatSize(bytes);
     }
 
     private void ShowPath(string? file)

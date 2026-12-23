@@ -44,8 +44,8 @@ public sealed partial class DuplicateTests
         Assert.AreEqual(old, item.File.Path);
         Assert.AreEqual(9, item.File.Root.Priority);
         Assert.AreEqual(1, item.Keeper!.Root.Priority);
-        Assert.AreEqual(directoryReads, _facts.ListedDirectories.Count);
-        Assert.AreEqual(fileReads, _facts.Reads.Count);
+        Assert.HasCount(directoryReads, _facts.ListedDirectories);
+        Assert.HasCount(fileReads, _facts.Reads);
 
         // A later edit to the source array cannot change an approved plan.
         changes[0] = changes[0] with { Priority = -100 };
