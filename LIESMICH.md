@@ -56,7 +56,7 @@ Der **graue Pfeil ↳** in DuplicateFinder kennzeichnet eine Vergleichskopie. Be
 
 ### Einbindung in den Windows-Explorer
 
-Unter **Optionen → Einstellungen → Kontextmenü** kannst du jede Anwendung für dein Windows-Konto im Explorer registrieren. Nach einem Umzug wählst du am neuen Speicherort **Diese Programmkopie für den Explorer verwenden** und dann **Speichern**. Unter Windows 11 findest du die Befehle unter **Weitere Optionen anzeigen**. Jeder Befehl öffnet die ausgewählten Dateien und Ordner in einem neuen Fenster.
+Unter **Optionen → Einstellungen → Kontextmenü des Windows-Explorers** kannst du jede Anwendung für dein Windows-Konto im Explorer registrieren. Nach einem Umzug wählst du am neuen Speicherort **Diese Programmkopie für den Explorer verwenden** und dann **Speichern**. Unter Windows 11 findest du die Befehle unter **Weitere Optionen anzeigen**. Jeder Befehl öffnet die ausgewählten Dateien und Ordner in einem neuen Fenster.
 
 ### Tastenkürzel
 

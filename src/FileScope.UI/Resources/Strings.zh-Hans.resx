@@ -438,8 +438,8 @@
   <data name="FileClipboardError" xml:space="preserve">
     <value>无法将路径复制到剪贴板。请重试。</value>
   </data>
-  <data name="FileMenuSpacingTitle" xml:space="preserve">
-    <value>文件右键菜单的行距</value>
+  <data name="FileMenuSpacingLabel" xml:space="preserve">
+    <value>行距</value>
   </data>
   <data name="FileMenuStandard" xml:space="preserve">
     <value>标准</value>
@@ -451,7 +451,7 @@
     <value>特大</value>
   </data>
   <data name="FileMenuSpacingHint" xml:space="preserve">
-    <value>增大行距后，结果列表中的菜单项更容易点击。字号保持不变。</value>
+    <value>增大行距后，结果列表中的右键菜单项更容易点击。字号保持不变。</value>
   </data>
   <data name="FilePropertiesMenu" xml:space="preserve">
     <value>属性</value>
@@ -546,7 +546,7 @@
     <value>要将此应用的所有已保存设置恢复为首次启动时的默认值吗？</value>
   </data>
   <data name="ExplorerMenuTitle" xml:space="preserve">
-    <value>上下文菜单</value>
+    <value>Windows 文件资源管理器的右键菜单</value>
   </data>
   <data name="ExplorerRegisteredProgram" xml:space="preserve">
     <value>已注册的程序</value>

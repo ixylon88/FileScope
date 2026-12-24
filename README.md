@@ -56,7 +56,7 @@ The **gray arrow ↳** in DuplicateFinder marks a copy shown for comparison. In 
 
 ### File Explorer integration
 
-Under **Options → Settings → Context menu**, register either or both apps for your Windows account. If you move an app, choose **Use this copy for Explorer** in the new location and click **Save**. On Windows 11, look under **Show more options**. Each command opens the selected files and folders in a new window.
+Under **Options → Settings → File Explorer context menu**, register either or both apps for your Windows account. If you move an app, choose **Use this copy for Explorer** in the new location and click **Save**. On Windows 11, look under **Show more options**. Each command opens the selected files and folders in a new window.
 
 ### Keyboard shortcuts
 

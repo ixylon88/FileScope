@@ -5,7 +5,7 @@
               xmlns:contracts="clr-namespace:FileScope.Contracts;assembly=FileScope.Contracts"
               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <StackPanel x:Name="SettingsGroups" Margin="12">
-    <TextBlock x:Name="ExplorerHeading" Text="{loc:Loc ExplorerMenuTitle}" Style="{StaticResource GroupHeading}" />
+    <TextBlock x:Name="ExplorerHeading" Text="{loc:Loc ExplorerMenuTitle}" Style="{StaticResource GroupHeading}" TextWrapping="Wrap" />
     <CheckBox x:Name="EnableEntry" Content="{loc:Loc ExplorerVerb}" />
     <TextBlock Text="{loc:Loc ExplorerMenuHint}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
     <StackPanel x:Name="RegistrationDetails" Visibility="Collapsed" Margin="0,8,0,0">
@@ -17,9 +17,10 @@
     </StackPanel>
     <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,8,0,0"
                Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Polite" />
-    <TextBlock x:Name="SpacingHeading" Text="{loc:Loc FileMenuSpacingTitle}" Style="{StaticResource GroupHeading}"
-               TextWrapping="Wrap" Margin="0,18,0,6" />
-    <ComboBox x:Name="MenuSpacingSelector" AutomationProperties.LabeledBy="{Binding ElementName=SpacingHeading}"
+    <Separator Margin="0,16" />
+    <TextBlock x:Name="AppMenuHeading" Text="{loc:Loc AppContextMenuTitle}" Style="{StaticResource GroupHeading}" TextWrapping="Wrap" />
+    <TextBlock x:Name="SpacingLabel" Text="{loc:Loc FileMenuSpacingLabel}" Style="{StaticResource FieldLabel}" />
+    <ComboBox x:Name="MenuSpacingSelector" AutomationProperties.LabeledBy="{Binding ElementName=SpacingLabel}"
               SelectedValuePath="Tag" SelectedIndex="0" HorizontalAlignment="Left" MinWidth="180">
       <ComboBoxItem Tag="{x:Static contracts:FileMenuSpacing.Standard}" Content="{loc:Loc FileMenuStandard}" />
       <ComboBoxItem Tag="{x:Static contracts:FileMenuSpacing.Large}" Content="{loc:Loc FileMenuLarge}" />

@@ -438,8 +438,8 @@
   <data name="FileClipboardError" xml:space="preserve">
     <value>Could not copy the paths to the clipboard. Please try again.</value>
   </data>
-  <data name="FileMenuSpacingTitle" xml:space="preserve">
-    <value>Row spacing in the file context menu</value>
+  <data name="FileMenuSpacingLabel" xml:space="preserve">
+    <value>Row spacing</value>
   </data>
   <data name="FileMenuStandard" xml:space="preserve">
     <value>Standard</value>
@@ -451,7 +451,7 @@
     <value>Extra large</value>
   </data>
   <data name="FileMenuSpacingHint" xml:space="preserve">
-    <value>Larger spacing makes each menu item in the results table easier to click. The font size stays the same.</value>
+    <value>Larger spacing makes items in the results table’s context menu easier to click. The font size stays the same.</value>
   </data>
   <data name="FilePropertiesMenu" xml:space="preserve">
     <value>Properties</value>
@@ -546,7 +546,7 @@
     <value>Reset all saved settings for this application to their first-run values?</value>
   </data>
   <data name="ExplorerMenuTitle" xml:space="preserve">
-    <value>Context menu</value>
+    <value>File Explorer context menu</value>
   </data>
   <data name="ExplorerRegisteredProgram" xml:space="preserve">
     <value>Registered program</value>

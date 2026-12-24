@@ -438,8 +438,8 @@
   <data name="FileClipboardError" xml:space="preserve">
     <value>Die Pfade konnten nicht in die Zwischenablage kopiert werden. Bitte erneut versuchen.</value>
   </data>
-  <data name="FileMenuSpacingTitle" xml:space="preserve">
-    <value>Zeilenabstand im Dateikontextmenü</value>
+  <data name="FileMenuSpacingLabel" xml:space="preserve">
+    <value>Zeilenabstand</value>
   </data>
   <data name="FileMenuStandard" xml:space="preserve">
     <value>Standard</value>
@@ -451,7 +451,7 @@
     <value>Sehr groß</value>
   </data>
   <data name="FileMenuSpacingHint" xml:space="preserve">
-    <value>Größere Abstände erleichtern das Anklicken der Menüeinträge in der Ergebnisliste. Die Schriftgröße bleibt gleich.</value>
+    <value>Größere Abstände erleichtern das Anklicken im Kontextmenü der Ergebnisliste. Die Schriftgröße bleibt gleich.</value>
   </data>
   <data name="FilePropertiesMenu" xml:space="preserve">
     <value>Eigenschaften</value>
@@ -546,7 +546,7 @@
     <value>Alle gespeicherten Einstellungen dieser App auf die Werte des ersten Starts zurücksetzen?</value>
   </data>
   <data name="ExplorerMenuTitle" xml:space="preserve">
-    <value>Kontextmenü</value>
+    <value>Kontextmenü des Windows-Explorers</value>
   </data>
   <data name="ExplorerRegisteredProgram" xml:space="preserve">
     <value>Registriertes Programm</value>

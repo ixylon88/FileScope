@@ -456,6 +456,9 @@
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>尚未选择 FileScope 路径。</value>
   </data>
+  <data name="AppContextMenuTitle" xml:space="preserve">
+    <value>DuplicateFinder 的右键菜单</value>
+  </data>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>在 DuplicateFinder 中检查</value>
   </data>
