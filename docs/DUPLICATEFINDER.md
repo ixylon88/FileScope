@@ -231,6 +231,8 @@ Microsoft also describes the reference returned for the moved file by the native
 
 [Run the tests](../README.md#verification)
 
+The [folder priority tests](../tests/DuplicateFinder.Tests/FolderPriorityTests.cs) check tied keepers across stream variants, a changed keeper at the final handoff and protection of application settings during profile export. The [assistant tests](../tests/DuplicateFinder.Ui.Tests/FolderPriorityTests.cs) check the actual folder glyphs in both themes, preview updates, cancelled scans, Explorer selections, reconnecting a drive and a 128-level tree. The two large comparisons cover 5,000 pairs and a single group with 4,096 eligible copies, two protected copies and one hard link.
+
 The [window tests](../tests/DuplicateFinder.Ui.Tests/JobCloseTests.cs) cover single and repeated close requests during discovery, candidate list construction, hashing, byte comparison, a delayed signature check, automatic cleanup and manual recycling. The window closes automatically after cancellation. Separate tests check that **Esc** keeps the window open, shows any cleanup report and allows a new scan. The process tests interrupt each cleanup path immediately before or after the second transfer. Both copies tied for highest priority must survive. The tests move real files into a temporary directory that stands in for the Windows Recycle Bin. They do not exercise Windows shell recycling.
 
 | Test project | What the tests cover |

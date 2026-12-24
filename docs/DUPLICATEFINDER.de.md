@@ -231,6 +231,8 @@ Zur nativen Papierkorbfunktion beschreibt Microsoft auch den zurückgegebenen Ve
 
 [Tests ausführen](../LIESMICH.md#überprüfung)
 
+Die [Tests der Ordnerprioritäten](../tests/DuplicateFinder.Tests/FolderPriorityTests.cs) prüfen Gleichstände bei unterschiedlichen Datenstromvarianten, eine im letzten Moment ausgetauschte Referenzkopie und den Schutz der Einstellungen beim Profilexport. Die [Tests des Assistenten](../tests/DuplicateFinder.Ui.Tests/FolderPriorityTests.cs) prüfen die angezeigten Ordnersymbole in beiden Designs, die Vorschau, Suchabbrüche, Explorer-Auswahlen, das erneute Anschließen eines Laufwerks und einen Baum mit 128 Ebenen. Die beiden großen Vergleiche umfassen 5.000 Paare sowie eine einzelne Gruppe mit 4.096 bereinigbaren Kopien, zwei geschützten Kopien und einem Hardlink.
+
 Die [Fenstertests](../tests/DuplicateFinder.Ui.Tests/JobCloseTests.cs) prüfen einzelne und wiederholte Schließwünsche während der Suche, beim Aufbau der Prüfkandidaten-Übersicht, bei der Hashberechnung, beim Bytevergleich, während einer verzögerten Signaturprüfung sowie bei der automatischen Bereinigung und der manuellen Papierkorbaktion. Nach dem Abbruch schließt sich das Fenster automatisch. Eigene Tests prüfen, dass **Esc** das Fenster offen lässt, einen anstehenden Bereinigungsbericht anzeigt und einen weiteren Scan erlaubt. Die Prozesstests unterbrechen beide Bereinigungswege direkt vor oder nach dem zweiten Transfer. Beide Kopien mit derselben höchsten Priorität müssen erhalten bleiben. Die Tests verschieben echte Dateien in ein temporäres Verzeichnis, das den Windows-Papierkorb ersetzt. Die Papierkorbfunktion der Windows-Shell bleibt ungeprüft.
 
 | Testprojekt | Was die Tests prüfen |

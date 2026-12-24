@@ -75,6 +75,81 @@ public sealed partial class DuplicateTests
     }
 
     [TestMethod]
+    [DataRow(CleanupRule.AllStreams)]
+    [DataRow(CleanupRule.MainStreamOnly)]
+    public async Task ReweightingKeepsTiesAndRespectsEachStreamVariantOutsideTheFilter(CleanupRule rule)
+    {
+        var first = Put("masters/a", "first", "same");
+        var second = Put("masters/b", "second", "same");
+        var alternate = Put("archive", "alternate", "same");
+        var download = Put("downloads", "download", "same");
+        WriteStream(first, "one");
+        WriteStream(second, "one");
+        WriteStream(alternate, "two");
+        WriteStream(download, "two");
+        var scan = await ScanAsync(roots: [new(_dir, 0)], options: Options with { SizeRange = new(4, 4) });
+        var weights = new FolderPriorities([new(Path.Combine(_dir, "masters"), 10), new(Path.Combine(_dir, "archive"), 7)]);
+
+        var all = CleanupPlan.Create(scan.Files, rule: rule, priorities: weights);
+        var visible = CleanupPlan.Create(scan.Files, file => file.Path == download, rule, weights);
+        var item = visible.Items.Single();
+        Assert.AreEqual(download, item.File.Path);
+        Assert.AreSame(all.Items[0].Keeper, item.Keeper);
+        if (rule == CleanupRule.AllStreams)
+        {
+            Assert.HasCount(1, all.Items);
+            Assert.AreEqual(alternate, item.Keeper!.Path);
+        }
+        else
+        {
+            CollectionAssert.AreEqual(new[] { download, alternate }, all.Items.Select(entry => entry.File.Path).ToArray());
+            CollectionAssert.AreEquivalent(new[] { first, second },
+                new[] { item.Keeper!.Path, item.AlternateKeepers.Span[0].Path });
+        }
+    }
+
+    [TestMethod]
+    public async Task ReplacingTheNewKeeperAtTheLastHandoffPreventsRecycling()
+    {
+        var keeper = Put("keep", "photo", "same");
+        var candidate = Put("other", "copy", "same");
+        var scan = await ScanAsync(roots: [new(_dir, 0)]);
+        var weights = new FolderPriorities([new(Path.GetDirectoryName(keeper)!, 1)]);
+        var item = CleanupPlan.Create(scan.Files, priorities: weights).Items.Single();
+        Assert.AreEqual(candidate, item.File.Path);
+        var reachedHandoff = false;
+        var bin = new Bin(beforeValidate: () =>
+        {
+            reachedHandoff = true;
+            _facts.Keys[keeper] = new(1, Guid.NewGuid());
+        });
+
+        var result = new CleanupService(bin, _facts).Execute([item]).Single();
+        Assert.IsTrue(reachedHandoff);
+        Assert.IsFalse(result.Moved);
+        Assert.AreEqual(keeper, result.ChangedCopies.Single());
+        Assert.IsEmpty(bin.Paths);
+    }
+
+    [TestMethod]
+    public void ProfileExportCannotReplaceSettingsSearchRootsOrTheAutomaticProfile()
+    {
+        var settings = Path.Combine(_dir, "settings.json");
+        var store = new SettingsStore(settings);
+        store.Save(new Preferences { Roots = [new(_dir, 3)] });
+        var profiles = store.FolderProfiles;
+        var rules = new FolderPriorities([new(Path.Combine(_dir, "Photos"), 9)]);
+        profiles.SaveAutomatic(FolderProfile.Empty, rules, true);
+
+        foreach (var path in new[] { settings, Path.Combine(_dir, "search-roots.json"), profiles.AutomaticPath })
+        {
+            var before = File.ReadAllBytes(path);
+            Assert.ThrowsExactly<IOException>(() => profiles.Export(path, FolderPriorities.Default));
+            CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+        }
+    }
+
+    [TestMethod]
     public void ManualAndAutomaticProfilesKeepOnlyOverridesIncludingInactivePaths()
     {
         var store = new SettingsStore(Path.Combine(_dir, "settings.json"));

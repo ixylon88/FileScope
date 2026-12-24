@@ -20,6 +20,79 @@ public sealed partial class WindowTests
         };
 
     [TestMethod]
+    [DataRow(AppTheme.Light)]
+    [DataRow(AppTheme.Dark)]
+    public Task ExpandingAndCollapsingTheFolderTreeSwitchesTheDisplayedFolderIcon(AppTheme theme) =>
+        WpfTestHost.RunWithBindingChecksAsync((app, _) =>
+        {
+            new ThemeService(app).Apply(theme);
+            var root = new SearchRoot(@"D:\Pictures", 5);
+            var model = new ResultsViewModel();
+            model.Replace([Photo(root, @"Family\Trip\a"), Photo(root, @"Family\Trip\b")]);
+            var dialog = new FolderPriorityWindow(model, CleanupRule.AllStreams, Store.FolderProfiles,
+                FolderProfile.Empty, null, new FileShellService());
+            dialog.Show();
+            WpfTestHost.DrainLayout();
+            var tree = (TreeView)dialog.FindName("Folders");
+            var parent = (TreeViewItem)tree.ItemContainerGenerator.ContainerFromIndex(0);
+            var family = dialog.Editor.Roots.Single().Children.Single();
+            var branch = (TreeViewItem)parent.ItemContainerGenerator.ContainerFromItem(family);
+
+            // Check the actual template, not just the expansion flag. Segoe MDL2 Assets
+            // assigns unrelated glyphs to neighboring code points (E8B8 is Webcam).
+            CheckIcon(false, "\uF12B"); // FolderHorizontal
+            branch.SetCurrentValue(TreeViewItem.IsExpandedProperty, true);
+            CheckIcon(true, "\uED25"); // OpenFolderHorizontal
+            branch.SetCurrentValue(TreeViewItem.IsExpandedProperty, false);
+            CheckIcon(false, "\uF12B");
+            Assert.IsEmpty(dialog.Editor.Draft.Overrides);
+
+            void CheckIcon(bool expanded, string glyph)
+            {
+                WpfTestHost.DrainLayout();
+                Assert.AreEqual(expanded, family.IsExpanded);
+                Assert.IsTrue(VisualTreeQueries.VisualChildren<TextBlock>(branch).Any(label =>
+                    ReferenceEquals(label.DataContext, family) && label.FontFamily.Source == "Segoe MDL2 Assets" && label.Text == glyph));
+            }
+        });
+
+    [TestMethod]
+    public Task RestoringInheritanceSupersedesAnUnfinishedPreviewAndClearsInvalidInput() =>
+        WpfTestHost.RunAsync((_, strings) =>
+        {
+            var root = new SearchRoot(@"D:\Pictures", 5);
+            var model = new ResultsViewModel();
+            model.Replace([Photo(root, @"Keep\a"), Photo(root, "b"), Photo(root, "c")]);
+            var dialog = new FolderPriorityWindow(model, CleanupRule.AllStreams, Store.FolderProfiles,
+                FolderProfile.Empty, null, new FileShellService());
+            dialog.Show();
+            var editor = dialog.Editor;
+            editor.Selected = editor.Roots.Single().Children.Single();
+            var after = (TextBlock)dialog.FindName("After");
+            editor.PriorityText = "9";
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null));
+            Assert.Contains(strings.Format("Counts", 2, 1), after.Text);
+
+            editor.PriorityText = "2147483648";
+            Assert.IsFalse(dialog.ApplyCommand.CanExecute(null));
+            Assert.IsFalse(dialog.ExportCommand.CanExecute(null));
+            Assert.AreEqual(9, editor.Draft.Overrides.Values.Single().Priority);
+            dialog.InheritCommand.Execute(null);
+            Assert.IsTrue(editor.Valid);
+            Assert.IsEmpty(editor.PriorityText);
+
+            // Two candidates, then one, then none, all in the same dispatcher turn.
+            editor.PriorityText = "12";
+            editor.PriorityText = "-2";
+            dialog.InheritCommand.Execute(null);
+            Assert.IsFalse(dialog.ApplyCommand.CanExecute(null));
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null));
+            Assert.Contains(strings.Format("Counts", 0, 0), after.Text);
+            Assert.AreEqual(((TextBlock)dialog.FindName("Before")).Text, after.Text);
+            Assert.IsEmpty(editor.Draft.Overrides);
+        });
+
+    [TestMethod]
     public Task FolderTreeCountsAllCopiesSkipsSinglesAndPreservesExplicitEqualValues() => WpfTestHost.RunAsync((_, _) =>
     {
         var root = new SearchRoot(@"C:\Pictures", 5);
@@ -173,6 +246,94 @@ public sealed partial class WindowTests
         });
 
     [TestMethod]
+    public Task LoadingAProfileReplacesTheDraftAndReactivatesOnlyMatchingPaths() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var pictures = new SearchRoot(@"D:\Fotos", 5);
+        var external = new SearchRoot(@"E:\Fotos", 1);
+        var network = new SearchRoot(@"\\server\photos", 2);
+        var trip = new SearchRoot(@"E:\Fotos\Urlaub\Zürich", 15);
+        var backup = new SearchRoot(@"\\server\photos\Urlaub", -2);
+        var path = Path.Combine(_settingsFolder, "Urlaub.json");
+        var profiles = Store.FolderProfiles;
+        profiles.Export(path, new([trip, backup]));
+
+        var model = new ResultsViewModel();
+        model.Replace([Photo(pictures, @"Urlaub\Zürich\a"), Photo(network, @"Urlaub\b")]);
+        var editor = new FolderPriorityEditor(model);
+        var localTrip = editor.Roots.Single(node => node.Path == pictures.Path).Children.Single();
+        editor.Selected = localTrip;
+        editor.PriorityText = "99";
+        editor.Load(FolderProfileStore.Read(path).Folders);
+        Assert.IsEmpty(editor.PriorityText);
+        Assert.AreEqual(trip.Path, editor.Inactive.Single());
+        Assert.AreEqual(pictures, localTrip.Source);
+        Assert.AreEqual(backup, editor.Draft.Resolve(model.Rows[1].File));
+        profiles.SaveAutomatic(FolderProfile.Empty, editor.Draft, true);
+
+        // Simulate reconnecting the drive. The matching branch on D: must still inherit.
+        var original = Photo(external, @"Urlaub\Zürich\2025\a");
+        model.Replace([Photo(pictures, @"Urlaub\Zürich\a"), original, Photo(network, @"Urlaub\b")]);
+        model.ApplyPriorities(profiles.ReadAutomatic().ForScan());
+        Assert.IsEmpty(new FolderPriorityEditor(model).Inactive);
+        Assert.AreEqual(pictures, model.Rows[0].PrioritySource);
+        Assert.AreEqual(trip, model.Rows[1].PrioritySource);
+        Assert.AreEqual(backup, model.Rows[2].PrioritySource);
+        var plan = model.CreateCleanupPlans().All;
+        Assert.HasCount(2, plan.Items);
+        Assert.IsTrue(plan.Items.All(item => item.Keeper == original));
+    });
+
+    [TestMethod]
+    public Task ExplorerSelectionIgnoresSavedPrioritiesEvenForTheSamePaths() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var root = SearchRoot.FromExplorer(@"D:\Photos");
+        var weights = new FolderPriorities([new(@"D:\Photos\Trip", 10)]);
+        Store.FolderProfiles.SaveAutomatic(FolderProfile.Empty, weights, true);
+        var model = new ResultsViewModel();
+        var scanner = new FinishingScanner();
+        var window = ShowResults(model, new ThemeService(app), scanner: scanner);
+        var scan = window.ScanExplorerSelectionAsync([root.Path]);
+        scanner.Finished.SetResult(new([Photo(root, @"Trip\a"), Photo(root, @"Other\b")], []));
+        WpfTestHost.PumpUntil(() => scan.IsCompleted);
+        scan.GetAwaiter().GetResult();
+
+        var button = (Button)window.FindName("PrioritiesButton");
+        Assert.IsTrue(button.IsVisible);
+        Assert.IsFalse(button.IsEnabled);
+        Assert.HasCount(2, model.Rows);
+        Assert.IsTrue(model.Rows.All(row => row.PrioritySource.Priority == 0));
+        Assert.IsEmpty(model.CreateCleanupPlans().All.Items);
+        Assert.AreEqual(10, Store.FolderProfiles.ReadAutomatic().Folders.Single().Priority);
+    });
+
+    [TestMethod]
+    public Task CancellingARescanKeepsSessionWeightsUntilAReplacementSucceeds() => WpfTestHost.RunAsync((app, _) =>
+    {
+        var root = new SearchRoot(@"D:\Photos", 1);
+        var preferred = Photo(root, @"Keep\a");
+        var model = new ResultsViewModel();
+        model.Replace([preferred, Photo(root, @"Other\b")]);
+        model.ApplyPriorities(new([new(@"D:\Photos\Keep", 8)]));
+        model.Rows[0].Marked = true;
+        var scanner = new FinishingScanner();
+        var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] }, scanner: scanner);
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => scanner.Started.Task.IsCompleted);
+        scanner.Finished.SetResult(new([Photo(root, @"Keep\a"), Photo(root, @"Other\b")], []));
+        window.CancelCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+
+        Assert.AreSame(preferred, model.CreateCleanupPlans().All.Items.Single().Keeper);
+        Assert.AreEqual(8, model.Rows[0].PrioritySource.Priority);
+        Assert.IsTrue(model.Rows[0].Marked);
+        window.ScanCommand.Execute(null);
+        WpfTestHost.PumpUntil(() => window.ScanCommand.CanExecute(null));
+        Assert.IsEmpty(model.Priorities.Overrides);
+        Assert.IsEmpty(model.CreateCleanupPlans().All.Items);
+        Assert.AreEqual(0, model.MarkedCount);
+    });
+
+    [TestMethod]
     public Task OnlySavedPrioritiesReturnOnTheNextScanAndMissingFoldersRemainAvailable() => WpfTestHost.RunAsync((app, _) =>
     {
         var root = new SearchRoot(@"D:\Photos", 1);
@@ -203,6 +364,70 @@ public sealed partial class WindowTests
         Scan();
         Assert.AreEqual(1, model.Rows[0].PrioritySource.Priority);
         Assert.IsEmpty(model.Priorities.Overrides);
+    });
+
+    [TestMethod]
+    public Task ResettingTheMiddleOfADeepTreePreservesExplicitDescendants() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var root = new SearchRoot(@"D:\Pictures", 5);
+        var chain = string.Join(Path.DirectorySeparatorChar, Enumerable.Repeat("year", 128));
+        var deep = Photo(root, Path.Combine(chain, "photo.jpg"));
+        var model = new ResultsViewModel();
+        model.Replace([deep, Photo(root, "photo.jpg")]);
+        var editor = new FolderPriorityEditor(model);
+        var branch = editor.Roots.Single();
+        var levels = new List<FolderNode>();
+        while (branch.Children.Count > 0)
+        {
+            branch = branch.Children.Single();
+            levels.Add(branch);
+        }
+        Assert.HasCount(128, levels);
+        Assert.IsTrue(levels.All(node => node.DuplicateCount == 1));
+        editor.Selected = levels[0];
+        editor.PriorityText = "8";
+        editor.Selected = levels[63];
+        editor.PriorityText = "12";
+        editor.Selected = levels[95];
+        editor.PriorityText = "-1";
+        editor.Selected = levels[63];
+        editor.PriorityText = "";
+        Assert.AreEqual(levels[0].Source, levels[94].Source);
+        Assert.AreEqual(-1, branch.Source.Priority);
+        Assert.AreEqual(levels[95].Path, editor.Draft.Resolve(deep).Path);
+
+        editor.Selected = levels[95];
+        editor.PriorityText = "";
+        model.ApplyPriorities(editor.Draft);
+        Assert.AreEqual(8, branch.Source.Priority);
+        Assert.AreEqual(branch.Source, model.Rows[0].PrioritySource);
+        Assert.AreSame(deep, model.CreateCleanupPlans().All.Items.Single().Keeper);
+    });
+
+    [TestMethod]
+    public Task ThousandsOfCopiesInOneGroupProtectHiddenTiedKeepersAndHardLinks() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var root = new SearchRoot(@"D:\Pictures", 0);
+        var first = Photo(root, @"Keep\a.jpg");
+        var second = Photo(root, @"Keep\More\b.jpg");
+        var link = Photo(root, @"Links\c.jpg");
+        link.Stamp = link.Stamp! with { Links = 2 };
+        var copies = Enumerable.Range(0, 4_096).Select(i => Photo(root, $@"Copies\{i}.jpg")).ToArray();
+        var model = new ResultsViewModel();
+        model.Replace([first, second, link, .. copies]);
+        model.MarkAllCommand.Execute(null);
+        model.Filter(@"Copies\", ResultKind.MixedPriorities, SignatureFilter.All);
+        Assert.AreEqual(0, model.VisibleCount);
+        model.ApplyPriorities(new([new(@"D:\Pictures\Keep", int.MaxValue), new(@"D:\Pictures\Copies", int.MinValue)]));
+
+        Assert.AreEqual(3, model.HiddenMarks);
+        Assert.AreEqual(copies.Length, model.VisibleCount);
+        var (visible, all) = model.CreateCleanupPlans();
+        Assert.AreEqual(1, all.Groups);
+        CollectionAssert.AreEquivalent(copies, all.Items.Select(item => item.File).ToArray());
+        CollectionAssert.AreEqual(all.Items.ToArray(), visible.Items.ToArray());
+        Assert.IsTrue(all.Items.All(item => item.Keeper == first || item.Keeper == second));
+        Assert.AreEqual(4_099, model.MarkedCount);
     });
 
     [TestMethod]
