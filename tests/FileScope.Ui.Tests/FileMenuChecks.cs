@@ -155,18 +155,18 @@ internal static class FileMenuChecks
         var cell = VisualTreeQueries.VisualChildren<DataGridCell>(grid).First(c => c.DataContext == grid.SelectedItem);
         var menu = (FileRowContextMenu)DataGridRow.GetRowContainingElement(cell).ContextMenu;
         menu.PlacementTarget = grid;
-        var standard = Measure(FileMenuSpacing.Standard, 5);
+        var (standardHeight, standardFont) = Measure(FileMenuSpacing.Standard, 5);
         Change(FileMenuSpacing.Large, save: false);
         Assert.AreEqual(FileMenuSpacing.Standard, read());
         Assert.AreEqual(FileMenuSpacing.Standard, menu.ItemSpacing);
         Change(FileMenuSpacing.Large, save: true);
-        var large = Measure(FileMenuSpacing.Large, 9);
+        var (largeHeight, largeFont) = Measure(FileMenuSpacing.Large, 9);
         Change(FileMenuSpacing.ExtraLarge, save: true);
-        var extra = Measure(FileMenuSpacing.ExtraLarge, 13);
-        Assert.AreEqual(standard.Font, large.Font);
-        Assert.AreEqual(standard.Font, extra.Font);
-        Assert.AreEqual(standard.Height + 8, large.Height, 1);
-        Assert.AreEqual(standard.Height + 16, extra.Height, 1);
+        var (extraHeight, extraFont) = Measure(FileMenuSpacing.ExtraLarge, 13);
+        Assert.AreEqual(standardFont, largeFont);
+        Assert.AreEqual(standardFont, extraFont);
+        Assert.AreEqual(standardHeight + 8, largeHeight, 1);
+        Assert.AreEqual(standardHeight + 16, extraHeight, 1);
 
         void Change(FileMenuSpacing next, bool save)
         {
