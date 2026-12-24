@@ -31,6 +31,8 @@ public sealed partial class WindowTests
         var main = (RadioButton)window.FindName("MainStreamOnly");
         var all = (RadioButton)window.FindName("AllStreams");
         var clean = (Button)window.FindName("CleanButton");
+        var priorities = (Button)window.FindName("PrioritiesButton");
+        var actions = (StackPanel)window.FindName("CleanupActions");
         var recycle = (Button)window.FindName("RecycleButton");
         var subheading = (TextBlock)window.FindName("CleanupHeading");
         var heading = (TextBlock)window.FindName("FileActionsHeading");
@@ -51,7 +53,9 @@ public sealed partial class WindowTests
             var offset = recycle.TranslatePoint(new(), frame);
             Assert.IsTrue(offset.X >= frame.ActualWidth);
             Assert.AreEqual(frame.ActualHeight / 2, offset.Y + recycle.ActualHeight / 2, 1d);
-            Assert.AreEqual(clean.ActualHeight / 2, recycle.TranslatePoint(new(0, recycle.ActualHeight / 2), clean).Y, 1d);
+            Assert.AreEqual(actions.ActualHeight / 2, recycle.TranslatePoint(new(0, recycle.ActualHeight / 2), actions).Y, 1d);
+            Assert.IsTrue(priorities.TranslatePoint(new(0, priorities.ActualHeight), clean).Y < 0);
+            Assert.AreEqual(clean.ActualWidth, priorities.ActualWidth, 1d);
             foreach (var group in groups)
             {
                 var title = (TextBlock)window.FindName(group + "Heading");

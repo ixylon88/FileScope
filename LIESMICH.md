@@ -445,8 +445,8 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
 | `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
-| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 127 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 133 |
+| `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 138 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 147 |
 
 Die vier Core-Tests unterbrechen einzelne Dateitransfers. Die [WPF-Prozesstests](tests/FileScope.Ui.Tests/JobProcess.cs) starten zusätzlich jede App in einem eigenen Testprozess mit isolierten Dateien, Einstellungen und Journalen. Der Elternprozess wartet auf ein Signal und beendet dann seinen Kindprozess. Er prüft Dateien und Journal, legt am frei gewordenen Pfad eine neue Datei an und startet die App zweimal neu. Ein zurückgestellter Bericht muss erneut erscheinen. Beim Quittieren muss der andere Auftrag erhalten bleiben. In beiden Fällen darf sich kein Transfer wiederholen. Der Abbruch eines reinen Lesevorgangs darf keinen Bericht erzeugen.
 
@@ -456,7 +456,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **541 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **544**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **566 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **569**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

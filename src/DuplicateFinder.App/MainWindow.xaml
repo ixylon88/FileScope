@@ -81,8 +81,11 @@
                         <RadioButton x:Name="AllStreams" Content="{loc:Loc AllStreams}" />
                       </StackPanel>
                     </GroupBox>
-                    <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}"
-                            Margin="0" VerticalAlignment="Center" />
+                    <StackPanel x:Name="CleanupActions" VerticalAlignment="Center">
+                      <Button x:Name="PrioritiesButton" Command="{Binding PrioritiesCommand, ElementName=WindowRoot}"
+                              Content="{loc:Loc PrioritiesButton}" ToolTip="{loc:Loc PriorityGuide}" Margin="0,0,0,6" />
+                      <Button x:Name="CleanButton" Command="{Binding CleanCommand, ElementName=WindowRoot}" Content="{loc:Loc Clean}" Margin="0" />
+                    </StackPanel>
                   </StackPanel>
                 </Border>
                 <Button x:Name="RecycleButton" Command="{Binding RecycleCommand, ElementName=WindowRoot}" Content="{loc:Loc Recycle}"
@@ -202,7 +205,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn shared:ColumnLayoutBehavior.Id="Priority" Header="{loc:Loc Priority}" Binding="{Binding File.Root.Priority, Mode=OneWay}" Width="75" ElementStyle="{StaticResource GridText}"/>
+          <DataGridTextColumn shared:ColumnLayoutBehavior.Id="Priority" Header="{loc:Loc Priority}" Binding="{Binding PrioritySource.Priority, Mode=OneWay}" Width="75" ElementStyle="{StaticResource GridText}"/>
           <DataGridTextColumn shared:ColumnLayoutBehavior.Id="Variant" Header="{loc:Loc Variant}" Binding="{Binding File.Variant, Mode=OneWay}" Width="65" ElementStyle="{StaticResource GridText}"/>
           <DataGridTextColumn shared:ColumnLayoutBehavior.Id="Size" Header="{loc:Loc Bytes}" Binding="{Binding File.Size, Mode=OneWay}" Width="92" ElementStyle="{StaticResource GridText}"/>
           <DataGridTextColumn shared:ColumnLayoutBehavior.Id="Modified" Header="{loc:Loc Modified}" Binding="{Binding ModifiedText, Mode=OneWay}" Width="Auto" MinWidth="145"

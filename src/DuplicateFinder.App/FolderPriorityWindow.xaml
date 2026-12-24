@@ -1,0 +1,149 @@
+<Window x:Class="DuplicateFinder.App.FolderPriorityWindow" x:Name="WindowRoot"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:DuplicateFinder.App.Localization"
+        Title="{loc:Loc PriorityTitle}" Style="{StaticResource AppWindowStyle}"
+        Width="1000" Height="704" MinWidth="780" MinHeight="540"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip">
+  <Window.Resources>
+    <Style TargetType="Button" BasedOn="{StaticResource BandButton}" />
+    <Style x:Key="FolderItem" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+      <Setter Property="Padding" Value="3,5" />
+    </Style>
+    <HierarchicalDataTemplate x:Key="FolderLine" ItemsSource="{Binding Children}" ItemContainerStyle="{StaticResource FolderItem}">
+      <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Text" Value="&#xF12B;" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                  <Setter Property="Text" Value="&#xED25;" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Source.Priority}" Margin="12,0" Padding="5,1" VerticalAlignment="Center"
+                   PreviewMouseLeftButtonDown="PriorityDoubleClick" ToolTip="{loc:Loc Priority}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsExplicit}" Value="True">
+                  <Setter Property="FontWeight" Value="Bold" />
+                  <Setter Property="Foreground" Value="{DynamicResource SystemFillColorAttentionBrush}" />
+                  <Setter Property="Cursor" Value="IBeam" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsRoot}" Value="True">
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding DuplicateCount, StringFormat={}{0:N0}}" VerticalAlignment="Center"
+                   Foreground="{DynamicResource MutedBrush}" ToolTip="{loc:Loc PriorityCount}" />
+      </StackPanel>
+    </HierarchicalDataTemplate>
+  </Window.Resources>
+  <Grid x:Name="ContentPanel" Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextBlock Text="{loc:Loc PriorityGuide}" TextWrapping="Wrap" Margin="0,0,0,12" />
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" MinWidth="280" /><ColumnDefinition Width="10" /><ColumnDefinition Width="2*" MinWidth="330" />
+      </Grid.ColumnDefinitions>
+      <DockPanel>
+        <CheckBox x:Name="DuplicatesOnly" DockPanel.Dock="Top" IsChecked="{Binding DuplicatesOnly}"
+                  IsEnabled="{Binding Valid}" Content="{loc:Loc PriorityDuplicatesOnly}" Margin="0,0,0,6" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Text="{loc:Loc PriorityColumns}" TextWrapping="Wrap" />
+        <Grid>
+          <TreeView x:Name="Folders" ItemsSource="{Binding Roots}" ItemTemplate="{StaticResource FolderLine}"
+                    ItemContainerStyle="{StaticResource FolderItem}" SelectedItemChanged="SelectFolder"
+                    IsEnabled="{Binding Valid}" AutomationProperties.Name="{loc:Loc SearchFolders}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+                    VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" />
+          <TextBlock Text="{loc:Loc PriorityEmpty}" TextWrapping="Wrap" Margin="16" IsHitTestVisible="False">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding HasItems, ElementName=Folders}" Value="False">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </Grid>
+      </DockPanel>
+      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent" />
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="8,0,8,0">
+        <StackPanel>
+          <TextBlock Text="{loc:Loc PrioritySelection}" Style="{StaticResource GroupHeading}" />
+          <TextBlock Text="{Binding Selected.Path}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Origin}" TextWrapping="Wrap" Margin="0,4,0,12" />
+          <TextBlock Text="{loc:Loc PriorityOverride}" Style="{StaticResource FieldLabel}" TextWrapping="Wrap" />
+          <WrapPanel IsEnabled="{Binding CanEdit}">
+            <TextBox x:Name="PriorityInput" Width="105" Margin="0,0,8,6" VerticalContentAlignment="Center"
+                     Text="{Binding PriorityText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc PriorityOverride}" />
+            <Button x:Name="InheritButton" Content="{loc:Loc PriorityReset}" Command="{Binding InheritCommand, ElementName=WindowRoot}" />
+          </WrapPanel>
+          <TextBlock Text="{loc:Loc BadPriority}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Valid}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <Border Margin="0,12,0,10" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel>
+              <TextBlock Text="{loc:Loc PriorityPreview}" TextWrapping="Wrap" FontWeight="SemiBold" />
+              <TextBlock x:Name="PreviewRule" TextWrapping="Wrap" Margin="0,3,0,8" />
+              <TextBlock Text="{loc:Loc PriorityBefore}" Style="{StaticResource FieldLabel}" />
+              <TextBlock x:Name="Before" TextWrapping="Wrap" />
+              <TextBlock Text="{loc:Loc PriorityAfter}" Foreground="{DynamicResource SystemFillColorAttentionBrush}" Margin="0,10,0,4" />
+              <TextBlock x:Name="After" TextWrapping="Wrap" FontWeight="SemiBold" />
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{loc:Loc PrioritySafe}" TextWrapping="Wrap" />
+          <TextBlock Text="{loc:Loc KeepHint}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+    <Border Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,12,0,10">
+      <StackPanel>
+        <DockPanel>
+          <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+            <Button x:Name="LoadButton" Command="{Binding LoadCommand, ElementName=WindowRoot}" Content="{loc:Loc PriorityLoad}" />
+            <Button x:Name="ExportButton" Command="{Binding ExportCommand, ElementName=WindowRoot}" Content="{loc:Loc PrioritySaveAs}" />
+            <Button x:Name="ShowButton" Command="{Binding LocateCommand, ElementName=WindowRoot}" Content="{loc:Loc PriorityLocate}" />
+          </StackPanel>
+          <TextBlock Text="{Binding ProfileSummary}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,6">
+            <TextBlock.ToolTip>
+              <ItemsControl ItemsSource="{Binding Inactive}" MaxHeight="240" />
+            </TextBlock.ToolTip>
+          </TextBlock>
+        </DockPanel>
+        <TextBlock x:Name="ProfilePath" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}"
+                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+      </StackPanel>
+    </Border>
+    <DockPanel Grid.Row="3">
+      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+        <Button x:Name="ApplyButton" Command="{Binding ApplyCommand, ElementName=WindowRoot}" Content="{loc:Loc PriorityApply}" />
+        <Button IsCancel="True" Command="{Binding CloseCommand, ElementName=WindowRoot}" Content="{loc:Loc Cancel}" Margin="0,0,0,6" />
+      </StackPanel>
+      <CheckBox x:Name="Remember" Content="{loc:Loc PriorityRemember}" VerticalAlignment="Center" Margin="0,0,8,6" />
+    </DockPanel>
+  </Grid>
+</Window>

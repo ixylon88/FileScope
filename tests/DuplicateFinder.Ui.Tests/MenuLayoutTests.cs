@@ -22,7 +22,7 @@ public sealed partial class WindowTests
 
         Button FindButton(string name) => (Button)window.FindName(name);
         Button[] fileActions = [FindButton("ScanButton"), FindButton("CancelButton"), FindButton("IssuesButton"),
-            FindButton("CleanButton"), FindButton("RecycleButton")];
+            FindButton("PrioritiesButton"), FindButton("CleanButton"), FindButton("RecycleButton")];
         var markAll = FindButton("MarkAllButton");
         var clear = FindButton("ClearMarksButton");
         Button[] tableActions = [FindButton("ExpandAllGroupsButton"), FindButton("CollapseAllGroupsButton"),

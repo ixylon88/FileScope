@@ -549,4 +549,107 @@
   <data name="SearchCatalogPublisher" xml:space="preserve">
     <value>Catalog publisher</value>
   </data>
+  <data name="PrioritiesButton" xml:space="preserve">
+    <value>Priorities…</value>
+  </data>
+  <data name="PriorityTitle" xml:space="preserve">
+    <value>Folder priorities</value>
+  </data>
+  <data name="PriorityGuide" xml:space="preserve">
+    <value>Select a subfolder or double-click its priority. Higher numbers favor keeping a copy. Subfolders inherit the nearest explicit priority.</value>
+  </data>
+  <data name="PriorityHelp" xml:space="preserve">
+    <value>Available after scanning folders from Options. Clearing a value restores inheritance. Changing a search folder’s priority affects only descendants that inherit it. Save As exports the draft. Load replaces the draft. Apply changes the current results. Remember also reuses the explicit values after the next scan. Missing folders remain in the profile.</value>
+  </data>
+  <data name="PriorityCount" xml:space="preserve">
+    <value>Files in duplicate groups, including subfolders</value>
+  </data>
+  <data name="PriorityColumns" xml:space="preserve">
+    <value>Folder  ·  Priority  ·  Files with duplicates in this branch</value>
+  </data>
+  <data name="PrioritySelection" xml:space="preserve">
+    <value>Selected folder</value>
+  </data>
+  <data name="PriorityDuplicatesOnly" xml:space="preserve">
+    <value>Only folders with duplicates</value>
+  </data>
+  <data name="PriorityEmpty" xml:space="preserve">
+    <value>No folders match. Clear the checkbox to see all folders in the results.</value>
+  </data>
+  <data name="PickFolder" xml:space="preserve">
+    <value>Select a subfolder in the tree to change its priority.</value>
+  </data>
+  <data name="RootPriority" xml:space="preserve">
+    <value>{0} · Search folder. Change this value in Options.</value>
+  </data>
+  <data name="OwnPriority" xml:space="preserve">
+    <value>{0} · Explicit priority</value>
+  </data>
+  <data name="InheritedPriority" xml:space="preserve">
+    <value>{0} · Inherited from {1}</value>
+  </data>
+  <data name="PriorityOverride" xml:space="preserve">
+    <value>Set priority (leave blank to inherit)</value>
+  </data>
+  <data name="PriorityReset" xml:space="preserve">
+    <value>Restore inheritance</value>
+  </data>
+  <data name="PriorityPreview" xml:space="preserve">
+    <value>Cleanup preview · All results</value>
+  </data>
+  <data name="PriorityBefore" xml:space="preserve">
+    <value>Current</value>
+  </data>
+  <data name="PriorityAfter" xml:space="preserve">
+    <value>With these priorities</value>
+  </data>
+  <data name="PrioritySafe" xml:space="preserve">
+    <value>Apply updates the results only. It leaves check marks and files untouched. Manual recycling uses the checked files regardless of priority.</value>
+  </data>
+  <data name="PriorityCalculating" xml:space="preserve">
+    <value>Calculating…</value>
+  </data>
+  <data name="PriorityLoad" xml:space="preserve">
+    <value>Load…</value>
+  </data>
+  <data name="PrioritySaveAs" xml:space="preserve">
+    <value>Save as…</value>
+  </data>
+  <data name="PriorityLocate" xml:space="preserve">
+    <value>Show in Explorer</value>
+  </data>
+  <data name="PriorityApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="PriorityRemember" xml:space="preserve">
+    <value>Remember priorities for future scans</value>
+  </data>
+  <data name="PrioritySummary" xml:space="preserve">
+    <value>{0:N0} active overrides · {1:N0} inactive</value>
+  </data>
+  <data name="PrioritySession" xml:space="preserve">
+    <value>Current results only. Save as… creates a separate profile file.</value>
+  </data>
+  <data name="ProfileFile" xml:space="preserve">
+    <value>Last profile file · {0}</value>
+  </data>
+  <data name="ProfileFilter" xml:space="preserve">
+    <value>Folder priorities (*.json)|*.json</value>
+  </data>
+  <data name="ProfileMissing" xml:space="preserve">
+    <value>The profile file could not be shown in Explorer.</value>
+  </data>
+  <data name="ProfileReserved" xml:space="preserve">
+    <value>Choose a file outside the application settings files.</value>
+  </data>
+  <data name="ProfileConflict" xml:space="preserve">
+    <value>Another window changed the saved priorities. Save the draft under a different name before scanning again.</value>
+  </data>
+  <data name="ProfileInvalid" xml:space="preserve">
+    <value>Invalid priority profile. The draft is unchanged.</value>
+  </data>
+  <data name="ProfileReadError" xml:space="preserve">
+    <value>Could not read the saved folder priorities. This comparison uses the priorities from Options. Check before cleanup.
+{0}</value>
+  </data>
 </root>

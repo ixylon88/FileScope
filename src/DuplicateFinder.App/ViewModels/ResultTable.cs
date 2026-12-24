@@ -7,6 +7,7 @@ namespace DuplicateFinder.App.ViewModels;
 internal sealed class ResultTable
 {
     internal List<ResultRow> Rows { get; }
+    internal FolderPriorities Priorities { get; private set; } = FolderPriorities.Default;
     internal SortedSet<ResultRow> Ordered { get; }
     private ResultRow.SearchEntry[]? _searchRows;
     internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= Ordered.Select(row => row.ForSearch()).ToArray();
@@ -24,16 +25,17 @@ internal sealed class ResultTable
     // A fresh comparison starts empty. When preparing results for the same session, match by
     // the scanner's exact path, even if an overlapping root supplied a new FoundFile instance.
     internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture,
-        CancellationToken token, IReadOnlySet<string>? excludedPaths = null)
+        CancellationToken token, IReadOnlySet<string>? excludedPaths = null, FolderPriorities? priorities = null)
     {
+        priorities ??= FolderPriorities.Default;
         var rows = new List<ResultRow>();
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
             if (excludedPaths?.Contains(file.Path) == true) continue;
-            rows.Add(new(file, format));
+            rows.Add(new(file, format) { PrioritySource = priorities.Resolve(file) });
         }
-        var table = new ResultTable(rows, culture, token);
+        var table = new ResultTable(rows, culture, token) { Priorities = priorities };
         if (excludedPaths != null) table.ExcludedPaths.UnionWith(excludedPaths);
         return table;
     }
@@ -57,7 +59,7 @@ internal sealed class ResultTable
         {
             var group = right.CurrentGroup.CompareTo(left.CurrentGroup);
             if (group != 0) return group;
-            var priority = right.File.Root.Priority.CompareTo(left.File.Root.Priority);
+            var priority = right.PrioritySource.Priority.CompareTo(left.PrioritySource.Priority);
             if (priority != 0) return priority;
             var path = paths.Compare(left.File.Path, right.File.Path);
             return path != 0 ? path : left.ScanIndex.CompareTo(right.ScanIndex);
@@ -86,8 +88,24 @@ internal sealed class ResultTable
 
     private static bool HasMixedPriorities(HashSet<ResultRow> members)
     {
-        var priority = members.First().File.Root.Priority;
-        return members.Any(row => row.File.Root.Priority != priority);
+        var priority = members.First().PrioritySource.Priority;
+        return members.Any(row => row.PrioritySource.Priority != priority);
+    }
+
+    internal void ApplyPriorities(FolderPriorities priorities)
+    {
+        // Keep row identity, checks, group expansion, diagnostics and session exclusions.
+        // Changing a key while the row is still in the sorted set would invalidate later removals.
+        Ordered.Clear();
+        Priorities = priorities;
+        foreach (var row in Rows)
+        {
+            row.PrioritySource = priorities.Resolve(row.File);
+            Ordered.Add(row);
+        }
+        foreach (var (number, members) in _members)
+            if (members.Count > 1) Groups[number].HasMixedPriorities = HasMixedPriorities(members);
+        InvalidateSearchRows();
     }
 
     // Tell the view before changing a survivor's sort key so it can remove the old position.
