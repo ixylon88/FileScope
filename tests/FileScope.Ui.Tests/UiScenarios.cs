@@ -64,6 +64,9 @@ public sealed partial class UiTests
         Assert.IsTrue(busyVm.IsBusy && !busyVm.DropFilesCommand.CanExecute(new[] { second }),
             "concurrent drop is disabled during a batch");
         Assert.IsTrue(!busyVm.ClearCommand.CanExecute(null), "clear is disabled during analysis");
+        busyVm.SetSelectedRows(busyVm.Rows);
+        Assert.IsFalse(busyVm.OpenFileCommand.CanExecute(null) || busyVm.OpenWithCommand.CanExecute(null)
+            || busyVm.CopyFilePathCommand.CanExecute(null) || busyVm.CopyFolderPathCommand.CanExecute(null));
         busyVm.ClearCommand.Execute(null);
         Assert.IsTrue(busyVm.IsBusy && busyVm.Rows.Count == 1 && !blocked.Token.IsCancellationRequested,
             "disabled clear neither removes rows nor cancels analysis");
@@ -599,6 +602,8 @@ public sealed partial class UiTests
             var status = vm.StatusText;
             var summary = vm.LastRunSummary;
             Assert.IsTrue(grid.ContextMenu == null, "empty grid space and column headers have no file context menu");
+            Assert.IsFalse(vm.OpenFileCommand.CanExecute(null) || vm.OpenWithCommand.CanExecute(null)
+                || vm.CopyFolderPathCommand.CanExecute(null) || vm.CopyFilePathCommand.CanExecute(null));
             Assert.IsTrue(!vm.ShowFilePropertiesCommand.CanExecute(null) && !vm.ShowInExplorerCommand.CanExecute("wrong type"),
                 "file commands are disabled without a selected file");
             vm.ShowFilePropertiesCommand.Execute(null);
@@ -610,8 +615,8 @@ public sealed partial class UiTests
             var properties = MenuFor(menu, vm.ShowFilePropertiesCommand);
             var explorer = MenuFor(menu, vm.ShowInExplorerCommand);
             CheckExplorerIcon(explorer);
-            Assert.IsTrue(menu.Items.Count == 4 && ReferenceEquals(properties.Command, vm.ShowFilePropertiesCommand)
-                && ReferenceEquals(explorer.Command, vm.ShowInExplorerCommand), "row menu binds both file commands");
+            Assert.HasCount(8, menu.Items);
+            CheckOpenAndCopy(menu, shell, grid, first, secondPath, firstPath, errorText);
             Assert.IsTrue(ReferenceEquals(vm.SingleSelectedRow, second) && ReferenceEquals(menu.DataContext, vm)
                 && properties.CommandParameter is null && explorer.CommandParameter is null,
                 "shell commands target the single selected file without retaining a row container");
@@ -650,6 +655,10 @@ public sealed partial class UiTests
             {
                 strings.SetCulture(culture);
                 menu = OpenMenu(second);
+                Assert.AreEqual(strings["FileOpenMenu"], MenuFor(menu, vm.OpenFileCommand).Header);
+                Assert.AreEqual(strings["FileOpenWithMenu"], MenuFor(menu, vm.OpenWithCommand).Header);
+                Assert.AreEqual(strings["CopyFolderPathMenu"], MenuFor(menu, vm.CopyFolderPathCommand).Header);
+                Assert.AreEqual(strings["CopyFilePathMenu"], MenuFor(menu, vm.CopyFilePathCommand).Header);
                 Assert.IsTrue((string)MenuFor(menu, vm.ShowFilePropertiesCommand).Header == strings["FilePropertiesMenu"]
                     && (string)MenuFor(menu, vm.ShowInExplorerCommand).Header == strings["ShowInExplorerMenu"],
                     "both context menu labels follow the selected language / " + culture);

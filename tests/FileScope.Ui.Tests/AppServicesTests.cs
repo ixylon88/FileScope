@@ -10,6 +10,37 @@ namespace FileScope.Ui.Tests;
 public sealed class AppServicesTests
 {
     [TestMethod]
+    public async Task OpeningRejectsMissingFilesDirectoriesAndRelativePathsAndTreatsCancellationAsNormal()
+    {
+        var shell = new FileShellService();
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "gone.txt");
+        foreach (var choose in new[] { false, true })
+        {
+            Assert.IsFalse(await shell.TryOpenAsync(missing, choose));
+            Assert.IsFalse(await shell.TryOpenAsync(Path.GetTempPath(), choose));
+            Assert.IsFalse(await shell.TryOpenAsync("relative.txt", choose));
+        }
+        Assert.IsTrue(FileShellService.AcceptedOpenWithResult(0));
+        Assert.IsTrue(FileShellService.AcceptedOpenWithResult(unchecked((int)0x800704C7)));
+        Assert.IsFalse(FileShellService.AcceptedOpenWithResult(unchecked((int)0x80070005)));
+    }
+
+    [TestMethod]
+    public void CopyPreservesThousandsOfListedPathsButListsEachExactFolderOnce()
+    {
+        var rows = Enumerable.Range(0, 4000).Select(i => $@"Z:\Fotos\Bild {i}.jpg")
+            .Concat([@"Z:\fotos\ä.jpg", @"Z:\top.txt", @"\\server\share\藏\one.pdf"]).ToArray();
+        var shell = new FileMenuChecks.RecordingFileShell();
+        var commands = new FileShellCommands<string>(shell, () => null, () => rows, path => path,
+            _ => true, () => Assert.Fail("Unexpected file error."), ex => Assert.Fail(ex.Message));
+        commands.CopyFilePath.Execute(null);
+        Assert.AreEqual(string.Join(Environment.NewLine, rows), shell.Clipboard);
+        commands.CopyFolderPath.Execute(null);
+        Assert.AreEqual("Z:\\Fotos\r\nZ:\\fotos\r\nZ:\\\r\n\\\\server\\share\\藏", shell.Clipboard);
+        Assert.IsEmpty(shell.Requests);
+    }
+
+    [TestMethod]
     public void ControlsUseContractsAndEachAppOwnsItsFileAndShellOperations()
     {
         var ui = typeof(SelectedFileDetails).Assembly;

@@ -720,6 +720,9 @@ Fortfahren? Bei „Nein“ wird der gesamte Drop verworfen.</value>
   <data name="ExportTabTitle" xml:space="preserve">
     <value>Export</value>
   </data>
+  <data name="AppContextMenuTitle" xml:space="preserve">
+    <value>Kontextmenü von FileScope</value>
+  </data>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>In FileScope prüfen</value>
   </data>

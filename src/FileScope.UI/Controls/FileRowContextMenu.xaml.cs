@@ -9,6 +9,20 @@ public partial class FileRowContextMenu : ContextMenu
 {
     public FileRowContextMenu() => InitializeComponent();
 
+    // Let every item inherit the setting, including commands supplied by the host application.
+    public static readonly DependencyProperty ItemSpacingProperty = DependencyProperty.RegisterAttached(
+        nameof(ItemSpacing), typeof(FileMenuSpacing), typeof(FileRowContextMenu),
+        new FrameworkPropertyMetadata(FileMenuSpacing.Standard, FrameworkPropertyMetadataOptions.Inherits));
+
+    public FileMenuSpacing ItemSpacing
+    {
+        get => GetItemSpacing(this);
+        set => SetItemSpacing(this, value);
+    }
+
+    public static FileMenuSpacing GetItemSpacing(DependencyObject target) => (FileMenuSpacing)target.GetValue(ItemSpacingProperty);
+    public static void SetItemSpacing(DependencyObject target, FileMenuSpacing value) => target.SetValue(ItemSpacingProperty, value);
+
     public MenuItem? LeadingAction
     {
         get;

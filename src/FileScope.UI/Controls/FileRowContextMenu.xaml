@@ -10,8 +10,8 @@
                      Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.38" />
     <!-- Plain file actions have one icon and one label. Keep each icon in the gutter as the label grows. -->
     <ControlTemplate x:Key="FileActionTemplate" TargetType="MenuItem">
-      <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" Margin="2,0" Padding="0,5">
+      <Border x:Name="Border" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3" Padding="2,5">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="30" /><ColumnDefinition Width="*" />
@@ -22,6 +22,12 @@
         </Grid>
       </Border>
       <ControlTemplate.Triggers>
+        <Trigger Property="controls:FileRowContextMenu.ItemSpacing" Value="Large">
+          <Setter TargetName="Border" Property="Padding" Value="2,9" />
+        </Trigger>
+        <Trigger Property="controls:FileRowContextMenu.ItemSpacing" Value="ExtraLarge">
+          <Setter TargetName="Border" Property="Padding" Value="2,13" />
+        </Trigger>
         <Trigger Property="IsHighlighted" Value="True">
           <Setter TargetName="Border" Property="Background" Value="{StaticResource MenuBarItemBackgroundSelected}" />
         </Trigger>
@@ -62,4 +68,12 @@
             ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
   <MenuItem Header="{loc:Loc ShowInExplorerMenu}" Icon="{x:Static controls:FileMenuIcons.Explorer}" Command="{Binding ShowInExplorerCommand}"
             ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
+  <MenuItem Header="{loc:Loc FileOpenMenu}" Icon="{controls:ShellMenuIcon DocumentWithAssociation}" Command="{Binding OpenFileCommand}"
+            ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
+  <MenuItem Header="{loc:Loc FileOpenWithMenu}" Icon="{controls:ShellMenuIcon Application}" Command="{Binding OpenWithCommand}"
+            ToolTip="{loc:Loc SingleFileActionHint}" ToolTipService.ShowOnDisabled="True" />
+  <MenuItem Header="{loc:Loc CopyFolderPathMenu}" Icon="{controls:ShellMenuIcon Folder}" Command="{Binding CopyFolderPathCommand}"
+            ToolTip="{loc:Loc CopyFolderPathHint}" />
+  <MenuItem Header="{loc:Loc CopyFilePathMenu}" Icon="{controls:ShellMenuIcon DocumentNoAssociation}" Command="{Binding CopyFilePathCommand}"
+            ToolTip="{loc:Loc CopyFilePathHint}" />
 </ContextMenu>

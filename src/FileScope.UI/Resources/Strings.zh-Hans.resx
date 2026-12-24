@@ -414,6 +414,45 @@
   <data name="PathAutoWidthHint" xml:space="preserve">
     <value>启用时允许显示完整路径宽度。关闭后列宽受限，可用鼠标调整。</value>
   </data>
+  <data name="FileOpenMenu" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="FileOpenWithMenu" xml:space="preserve">
+    <value>打开方式…</value>
+  </data>
+  <data name="CopyFolderPathMenu" xml:space="preserve">
+    <value>复制文件夹路径</value>
+  </data>
+  <data name="CopyFilePathMenu" xml:space="preserve">
+    <value>复制文件路径</value>
+  </data>
+  <data name="CopyFolderPathHint" xml:space="preserve">
+    <value>复制所选行的文件夹路径，每行一个，自动去重。</value>
+  </data>
+  <data name="CopyFilePathHint" xml:space="preserve">
+    <value>复制所选行的完整文件路径，每行一个。</value>
+  </data>
+  <data name="FileOpenError" xml:space="preserve">
+    <value>Windows 无法打开“{0}”。请检查文件是否可用，以及是否已安装相应的应用。</value>
+  </data>
+  <data name="FileClipboardError" xml:space="preserve">
+    <value>无法将路径复制到剪贴板。请重试。</value>
+  </data>
+  <data name="FileMenuSpacingLabel" xml:space="preserve">
+    <value>行距</value>
+  </data>
+  <data name="FileMenuStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="FileMenuLarge" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="FileMenuExtraLarge" xml:space="preserve">
+    <value>特大</value>
+  </data>
+  <data name="FileMenuSpacingHint" xml:space="preserve">
+    <value>增大行距后，结果列表中的右键菜单项更容易点击。字号保持不变。</value>
+  </data>
   <data name="FilePropertiesMenu" xml:space="preserve">
     <value>属性</value>
   </data>
@@ -507,7 +546,7 @@
     <value>要将此应用的所有已保存设置恢复为首次启动时的默认值吗？</value>
   </data>
   <data name="ExplorerMenuTitle" xml:space="preserve">
-    <value>上下文菜单</value>
+    <value>Windows 文件资源管理器的右键菜单</value>
   </data>
   <data name="ExplorerRegisteredProgram" xml:space="preserve">
     <value>已注册的程序</value>

@@ -456,6 +456,9 @@
   <data name="FileScopePathUnset" xml:space="preserve">
     <value>Noch kein FileScope-Pfad ausgewählt.</value>
   </data>
+  <data name="AppContextMenuTitle" xml:space="preserve">
+    <value>Kontextmenü von DuplicateFinder</value>
+  </data>
   <data name="ExplorerVerb" xml:space="preserve">
     <value>In DuplicateFinder prüfen</value>
   </data>

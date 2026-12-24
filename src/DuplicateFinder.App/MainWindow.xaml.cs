@@ -61,6 +61,10 @@ public partial class MainWindow : Window
     public RelayCommand RemoveFromSessionCommand => field ??= new(RemoveSelectedFromSession,
         () => IsLoaded && _job is null && !_model.IsFiltering && Files.SelectedItems.Count > 0);
 
+    public AsyncRelayCommand OpenFileCommand => _fileActions.Open;
+    public AsyncRelayCommand OpenWithCommand => _fileActions.OpenWith;
+    public RelayCommand CopyFolderPathCommand => _fileActions.CopyFolderPath;
+    public RelayCommand CopyFilePathCommand => _fileActions.CopyFilePath;
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
 
@@ -89,13 +93,16 @@ public partial class MainWindow : Window
         _theme = theme;
         _openInFileScope = openInFileScope ?? OpenInFileScopeAsync;
 
-        _fileActions = new(fileShell, SelectedFileForShell, row => row.File.Path,
+        _fileActions = new(fileShell, SelectedFileForShell,
+            () => _job == null && IsLoaded ? Files.SelectedItems.Cast<ResultRow>() : [], row => row.File.Path,
             row => IsLoaded && _model.Rows.Contains(row), RefreshFileActionError, ShowError);
 
         InitializeComponent();
         FileDetailsLoader.Attach(DetailsPanel);
         // A context menu has its own visual tree. Its commands belong to this window.
-        ((FileRowContextMenu)Resources["FileMenu"]).DataContext = this;
+        var fileMenu = (FileRowContextMenu)Resources["FileMenu"];
+        fileMenu.ItemSpacing = preferences.MenuSpacing;
+        fileMenu.DataContext = this;
         _ = RefreshFileScopeMenuIconAsync();
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
 
@@ -179,6 +186,7 @@ public partial class MainWindow : Window
             FileScopeMenuIcon = null;
         }
         _preferences = next;
+        ((FileRowContextMenu)Resources["FileMenu"]).ItemSpacing = next.MenuSpacing;
         _model.ShowWholeGroups = next.ShowWholeGroups;
         ShowCleanupRule();
         if (_candidateWindow != null) _candidateWindow.AutoClose.IsChecked = next.CloseCandidateOverviewAfterScan;

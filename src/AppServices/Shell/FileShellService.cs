@@ -1,28 +1,76 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Windows;
 using System.Windows.Interop;
 
 namespace FileScope.AppServices;
 
-/// <summary>Opens Windows properties or selects a file in Explorer; never invokes its default verb.</summary>
+/// <summary>Windows Shell actions requested explicitly from the result menu.</summary>
 public sealed partial class FileShellService : IFileShellService
 {
+    /// <inheritdoc/>
+    public Task<bool> TryOpenAsync(string fullPath, bool chooseApplication) =>
+        WithOwnerAsync(fullPath, owner => chooseApplication ? OpenWith(owner, fullPath) : OpenDefault(fullPath));
+
+    private static bool OpenDefault(string fullPath)
+    {
+        try
+        {
+            // An existing application can accept the file without creating a process.
+            using var process = Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true });
+            return true;
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { return true; } // ERROR_CANCELLED
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException or SecurityException)
+        {
+            return false;
+        }
+    }
+
+    private static unsafe bool OpenWith(IntPtr owner, string fullPath)
+    {
+        // Windows borrows this UTF-16 path for the duration of the modal chooser.
+        fixed (char* file = fullPath)
+        {
+            var info = new Native.OpenAsInfo { File = (IntPtr)file, Class = IntPtr.Zero, Flags = 0x4 }; // OAIF_EXEC
+            return AcceptedOpenWithResult(Native.SHOpenWithDialog(owner, in info));
+        }
+    }
+
+    internal static bool AcceptedOpenWithResult(int result)
+    {
+        const int cancelled = unchecked((int)0x800704C7); // HRESULT_FROM_WIN32(ERROR_CANCELLED)
+        return result is >= 0 or cancelled;
+    }
+
+    /// <inheritdoc/>
+    public bool TryCopyText(string text)
+    {
+        try { Clipboard.SetText(text); return true; }
+        catch (Exception ex) when (ex is ExternalException or InvalidOperationException or SecurityException) { return false; }
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     /// The WPF dispatcher owns this UI operation. The main window's HWND is
     /// borrowed for dialog ownership; this service neither creates nor closes it.
     /// Windows chooses the default property page and may read the target file.
     /// </remarks>
-    public async Task<bool> TryShowPropertiesAsync(string fullPath)
+    public Task<bool> TryShowPropertiesAsync(string fullPath) =>
+        WithOwnerAsync(fullPath, owner => Native.SHObjectProperties(owner, 0x2, fullPath, null));
+
+    private static async Task<bool> WithOwnerAsync(string fullPath, Func<IntPtr, bool> invoke)
     {
-        // Property sheets belong to the UI thread and to the main window.
+        // File checks can block on network paths. Shell dialogs need the owning STA.
         var app = Application.Current;
         if (!await Task.Run(() => IsExistingFile(fullPath)).ConfigureAwait(false)) return false;
         return await app.Dispatcher.InvokeAsync(() =>
         {
             var owner = app.MainWindow;
             if (owner is not { IsVisible: true }) return false;
-            return Native.SHObjectProperties(new WindowInteropHelper(owner).Handle, 0x2, fullPath, null);
+            return invoke(new WindowInteropHelper(owner).Handle);
         }).Task.ConfigureAwait(false);
     }
 
@@ -71,6 +119,24 @@ public sealed partial class FileShellService : IFileShellService
     /// <remarks>BOOL/DWORD/HRESULT are 32-bit values; HWND and PIDL remain pointer-sized on x64 and ARM64.</remarks>
     private static partial class Native
     {
+        /// <summary>OPENASINFO with two borrowed UTF-16 pointers and 32-bit OPEN_AS_INFO_FLAGS.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct OpenAsInfo
+        {
+            internal IntPtr File;
+            internal IntPtr Class;
+            internal uint Flags;
+        }
+
+        /// <summary>Asks Windows to choose an application for one file and returns an HRESULT.</summary>
+        /// <param name="owner">Borrowed HWND of the main window.</param>
+        /// <param name="info">Borrowed OPENASINFO. A null class uses the file extension.</param>
+        /// <returns>S_OK on success or an HRESULT indicating cancellation or failure.</returns>
+        /// <seealso href="https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenwithdialog"/>
+        [LibraryImport("shell32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static partial int SHOpenWithDialog(IntPtr owner, in OpenAsInfo info);
+
         /// <summary>Invokes a Shell object's Properties command.</summary>
         /// <param name="owner">Borrowed parent HWND, or zero for no owner.</param>
         /// <param name="objectType">SHOP_FILEPATH (0x2) makes name a fully qualified file path.</param>

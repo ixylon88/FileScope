@@ -24,21 +24,14 @@ internal sealed class OptionsFooterChecks(Window window)
     {
         var tab = (TabItem)window.FindName("SettingsTab");
         var tabs = (TabControl)ItemsControl.ItemsControlFromItemContainer(tab);
-        Assert.HasCount(window.FindName("SearchTab") is TabItem ? 4 : 3, tabs.Items);
+        var isDuplicateFinder = window.FindName("SearchTab") is TabItem;
+        Assert.HasCount(isDuplicateFinder ? 4 : 3, tabs.Items);
         Assert.AreSame(tab, tabs.Items[^1]);
         Assert.AreEqual(LocalizationService.Instance["SettingsTabTitle"], tab.Header);
         tabs.SelectedItem = tab;
         window.UpdateLayout();
         var panel = (ApplicationSettingsPanel)tab.Content;
-        var groups = (StackPanel)panel.FindName("SettingsGroups");
-        var explorer = (TextBlock)panel.FindName("ExplorerHeading");
-        var defaults = (TextBlock)panel.FindName("DefaultsHeading");
-        var divider = groups.Children.OfType<Separator>().Single();
-        Assert.AreEqual(LocalizationService.Instance["ExplorerMenuTitle"], explorer.Text);
-        Assert.AreEqual(LocalizationService.Instance["FactoryDefaults"], defaults.Text);
-        Assert.AreSame(explorer.Style, defaults.Style);
-        Assert.IsTrue(groups.Children.IndexOf(explorer) < groups.Children.IndexOf(divider));
-        Assert.IsTrue(groups.Children.IndexOf(divider) < groups.Children.IndexOf(defaults));
+        CheckSettingsGroups(panel, isDuplicateFinder ? "DuplicateFinder" : "FileScope");
         var button = (Button)panel.FindName("ResetSettingsButton");
         var hint = (TextBlock)panel.FindName("ResetSettingsHint");
         Assert.AreEqual(LocalizationService.Instance["FactoryDefaultsHint"], hint.Text);
@@ -60,6 +53,30 @@ internal sealed class OptionsFooterChecks(Window window)
         finally { inspect.Abort(); }
         inspect.Task.GetAwaiter().GetResult();
         WaitForSave();
+    }
+
+    private static void CheckSettingsGroups(ApplicationSettingsPanel panel, string appName)
+    {
+        var strings = LocalizationService.Instance;
+        var children = ((StackPanel)panel.FindName("SettingsGroups")).Children;
+        var explorer = (TextBlock)panel.FindName("ExplorerHeading");
+        var entry = (CheckBox)panel.FindName("EnableEntry");
+        var appMenu = (TextBlock)panel.FindName("AppMenuHeading");
+        var label = (TextBlock)panel.FindName("SpacingLabel");
+        var spacing = (ComboBox)panel.FindName("MenuSpacingSelector");
+        var defaults = (TextBlock)panel.FindName("DefaultsHeading");
+        var dividers = children.OfType<Separator>().ToArray();
+        Assert.HasCount(2, dividers);
+        Assert.AreEqual(strings["ExplorerMenuTitle"], explorer.Text);
+        Assert.AreEqual(strings["AppContextMenuTitle"], appMenu.Text);
+        Assert.Contains(appName, appMenu.Text);
+        Assert.AreEqual(strings["FileMenuSpacingLabel"], label.Text);
+        Assert.AreSame(label, AutomationProperties.GetLabeledBy(spacing));
+        Assert.AreEqual(strings["FactoryDefaults"], defaults.Text);
+        Assert.AreSame(explorer.Style, appMenu.Style);
+        Assert.AreSame(explorer.Style, defaults.Style);
+        UIElement[] order = [explorer, entry, dividers[0], appMenu, label, spacing, dividers[1], defaults];
+        CollectionAssert.AreEqual(order, children.Cast<UIElement>().Intersect(order).ToArray());
     }
 
     private void WaitForSave()

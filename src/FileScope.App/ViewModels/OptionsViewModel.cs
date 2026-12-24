@@ -25,7 +25,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
 
     private sealed record DialogValues(LanguageOption Language, FilterOption<AppTheme> Theme,
         FilterOption<HashFormat> HashFormat, FilterOption<CsvDelimiter> CsvDelimiter, bool PathAutoWidth,
-        string[] ColumnOrder, string[] HiddenColumns, string[] ExportColumns, ColumnOption? SelectedColumn);
+        FileMenuSpacing MenuSpacing, string[] ColumnOrder, string[] HiddenColumns, string[] ExportColumns, ColumnOption? SelectedColumn);
 
     internal event Action<AnalysisPreferences>? AnalysisRestored;
     public event EventHandler? HashFormatChanged;
@@ -84,6 +84,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
             .Select(delimiter => new FilterOption<CsvDelimiter>(delimiter, "CsvDelimiter_" + delimiter, strings)).ToArray();
 
         var values = ReadDialogValues(saved, strings.Culture.Name);
+        MenuSpacing = values.MenuSpacing;
         _selectedLanguage = values.Language;
         _selectedTheme = values.Theme;
         _selectedHashFormat = values.HashFormat;
@@ -110,6 +111,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
         return new DialogValues(language, FindOption(Themes, saved.Theme, _defaultTheme),
             FindOption(HashFormats, saved.HashFormat, HashFormat.HexUpper),
             FindOption(CsvDelimiters, saved.CsvDelimiter, CsvDelimiter.Semicolon), saved.PathAutoWidth,
+            Enum.IsDefined(saved.MenuSpacing) ? saved.MenuSpacing : FileMenuSpacing.Standard,
             ids, saved.HiddenColumns ?? [], saved.ExportColumns ?? ids, order[0]);
     }
 
@@ -174,6 +176,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
         SelectedHashFormat = values.HashFormat;
         SelectedCsvDelimiter = values.CsvDelimiter;
         PathAutoWidth = values.PathAutoWidth;
+        MenuSpacing = values.MenuSpacing;
 
         SetColumnOrder(values.ColumnOrder);
         SetHiddenColumns(values.HiddenColumns);
@@ -181,6 +184,8 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
         SetExportSelection(column => exported.Contains(column.Id));
         SelectedColumn = values.SelectedColumn;
     }
+
+    public FileMenuSpacing MenuSpacing { get; internal set => SetProperty(ref field, value); }
 
     public override bool PathAutoWidth
     {
@@ -297,7 +302,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
     }
 
     private DialogValues CaptureDialogValues() => new(SelectedLanguage, SelectedTheme, SelectedHashFormat,
-        SelectedCsvDelimiter, PathAutoWidth, ColumnOrder.ToArray(), HiddenColumns,
+        SelectedCsvDelimiter, PathAutoWidth, MenuSpacing, ColumnOrder.ToArray(), HiddenColumns,
         Columns.Where(column => column.IsExportSelected).Select(column => column.Id).ToArray(), SelectedColumn);
 
     private void Save()
@@ -321,6 +326,7 @@ public sealed class OptionsViewModel : ColumnLayout<ColumnOption>, IDisposable
             ColumnOrder = values.ColumnOrder,
             HiddenColumns = values.HiddenColumns,
             PathAutoWidth = values.PathAutoWidth,
+            MenuSpacing = values.MenuSpacing,
             ExportColumns = values.ExportColumns,
             CsvDelimiter = values.CsvDelimiter.Value.ToString(),
             Window = WindowPreferences,

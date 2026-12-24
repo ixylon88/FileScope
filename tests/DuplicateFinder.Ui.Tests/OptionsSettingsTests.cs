@@ -232,6 +232,7 @@ public sealed partial class WindowTests
             Roots = [new SearchRoot(_settingsFolder, 5)], FileScopePath = Path.Combine(_settingsFolder, "FileScope.App.exe"),
             Hashes = [ChecksumAlgorithm.MD5], Embedded = false, Catalogs = false, Online = true,
             SizeRange = new FileSizeRange(2, 100), PathAutoWidth = false, Theme = AppTheme.Dark,
+            MenuSpacing = FileMenuSpacing.ExtraLarge,
             CleanupRule = CleanupRule.MainStreamOnly,
             MainWindow = size, OptionsWindow = size, AboutWindow = size, ShortcutsWindow = size
         };
@@ -263,6 +264,7 @@ public sealed partial class WindowTests
         var defaults = new Preferences { Language = strings.DefaultLanguage };
         Assert.IsTrue(((RadioButton)window.FindName("AllStreams")).IsChecked);
         Assert.AreEqual(JsonSerializer.Serialize(defaults), JsonSerializer.Serialize(Store.Load()));
+        Assert.AreEqual(FileMenuSpacing.Standard, ((FileRowContextMenu)window.Resources["FileMenu"]).ItemSpacing);
         Assert.IsEmpty(Store.Load().Roots);
         Assert.AreEqual(WindowState.Normal, window.WindowState);
         Assert.AreEqual(defaults.Theme, theme.CurrentTheme);
