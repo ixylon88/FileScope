@@ -16,10 +16,10 @@
         <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0">
           <TextBlock.Style>
             <Style TargetType="TextBlock">
-              <Setter Property="Text" Value="&#xE8B7;" />
+              <Setter Property="Text" Value="&#xF12B;" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                  <Setter Property="Text" Value="&#xE8B8;" />
+                  <Setter Property="Text" Value="&#xED25;" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>
