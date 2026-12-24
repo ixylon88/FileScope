@@ -122,6 +122,12 @@ Bleibt die ausgewählte Zeile im Filter sichtbar, bleiben ihre Dateidetails geö
 
 **Rechtsklick**, **Umschalt+F10** oder die **Menütaste** öffnet das Kontextmenü einer Dateizeile. Ist genau eine Zeile ausgewählt, öffnet **Eigenschaften** den Windows-Eigenschaftendialog. **Im Explorer anzeigen** öffnet den übergeordneten Ordner und markiert die Datei. Ein Rechtsklick innerhalb einer Mehrfachauswahl erhält diese Auswahl. Ein Rechtsklick auf eine andere Datei wählt sie allein aus. Die Häkchen für den Papierkorb bleiben dabei erhalten.
 
+**Öffnen** verwendet die Windows-Standardaktion für die ausgewählte Datei. Bei einer ausführbaren Datei kann das Programm starten. **Öffnen mit…** zeigt die App-Auswahl von Windows. Beide Befehle erfordern genau eine ausgewählte Zeile.
+
+**Dateipfad kopieren** schreibt jeden vollständigen Pfad in eine eigene Zeile der Zwischenablage. **Ordnerpfad kopieren** listet jeden identischen Ordnerpfad einmal auf. Das funktioniert auch bei getrennten Laufwerken. Öffnen und Kopieren beziehen sich auf die ausgewählten Zeilen. Die Häkchen für den Papierkorb bleiben unverändert.
+
+Unter **Optionen → Einstellungen → Zeilenabstand im Dateikontextmenü** stehen **Standard**, **Groß** und **Sehr groß** zur Wahl. Die zusätzliche Höhe gehört zur anklickbaren Fläche. Die Schriftgröße bleibt gleich. Jede App speichert die Einstellung separat.
+
 **In FileScope analysieren** öffnet ein neues FileScope-Fenster und analysiert die Dateien der ausgewählten Tabellenzeilen mit den dort gespeicherten Analyseoptionen. Mit **Strg+Klick** lassen sich auch einzelne Zeilen aus verschiedenen Gruppen gemeinsam übergeben. Liegt `FileScope.App.exe` in einem anderen Ordner als DuplicateFinder, fragt DuplicateFinder beim ersten Aufruf nach der Programmdatei und merkt sich den Pfad. Unter **Optionen → Analyse → FileScope-Aufruf im Kontextmenü → FileScope-Pfad setzen…** lässt sich die Programmdatei jederzeit auswählen. Der vollständige Pfad steht unter dem Knopf. **Speichern** übernimmt die Auswahl. Beide Programme müssen die Übergabe unterstützen. [Analyseoptionen von FileScope](FILESCOPE.de.md#bedienung)
 
 **Aus dieser Sitzung entfernen** nimmt die ausgewählten Zeilen aus dem aktuellen Vergleich. Mit **Strg+Klick** kannst du Dateien aus mehreren Gruppen auswählen. Öffne das Kontextmenü einer ausgewählten Zeile mit Rechtsklick oder **Umschalt+F10**, wähle den Befehl und drücke **Eingabe**. Eine nur angekreuzte Datei außerhalb der Auswahl bleibt im Vergleich. Die Dateien auf dem Datenträger bleiben unverändert.

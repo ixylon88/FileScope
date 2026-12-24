@@ -10,6 +10,7 @@ public sealed record UserPreferences
     public string[]? ColumnOrder { get; init; }
     public string[]? HiddenColumns { get; init; }
     public bool PathAutoWidth { get; init; } = true;
+    public FileMenuSpacing MenuSpacing { get; init; }
     public string[]? ExportColumns { get; init; }
     public string? CsvDelimiter { get; init; }
     public WindowPreferences? Window { get; init; }

@@ -10,6 +10,12 @@ public partial class ApplicationSettingsPanel : ScrollViewer
 {
     private string? _executable;
     public bool? EntryEnabled => EnableEntry.IsChecked;
+    public FileMenuSpacing MenuSpacing
+    {
+        get => (FileMenuSpacing)MenuSpacingSelector.SelectedValue;
+        set => MenuSpacingSelector.SelectedValue = value;
+    }
+
     public bool UseCurrentCopy { get; private set; }
 
     public RelayCommand UseThisCopyCommand => field ??= new(() =>

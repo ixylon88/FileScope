@@ -249,7 +249,7 @@ Das Menüband ist eine gruppierte native WPF-Befehlsleiste im Fluent-Stil, **kei
 | `IThemeService` / `ThemeService` | WPF-unabhängiger Vertrag für das Design; die konkrete Implementierung koordiniert die Farbpalette mit dem nativen Fluent-`ThemeMode`. |
 | `SignatureGroup` | Gemeinsame, WPF-unabhängige Zuordnung für feste Statuscodes, lokalisierte Anzeige und Verschiebegruppen; unterscheidet gültige Online-/Cache-Ergebnisse. |
 | `IFileMoveReportService` / `ReportDialog` | Der Dienst öffnet den gemeinsamen Berichtsdialog aus `FileScope.UI` und lässt sich im UI-Test ersetzen. FileScope zeigt einen frei markierbaren Berichtstext, DuplicateFinder eine virtualisierte Liste der betroffenen Pfade. Beim manuellen Verschieben in den Papierkorb fordert der Dialog eine ausdrückliche Bestätigung. |
-| `IFileShellService` / `FileShellService` | Öffnet auf ausdrücklichen Benutzerwunsch Windows-Dateieigenschaften oder markiert die Datei im Explorer. UI-Prüfungen ersetzen den Dienst, ohne Shell-Fenster zu starten. |
+| `IFileShellService` / `FileShellService` | Öffnet Dateien, die App-Auswahl oder Eigenschaften, markiert Dateien im Explorer und kopiert Pfade. UI-Tests ersetzen den Dienst. |
 | `StatusBadge` / `StatusToneConverter` | Wiederverwendbares UI-Element mit Text und Farbrolle. Eine zentrale Zuordnung übersetzt Verarbeitungs- und Signaturzustände in diese Rollen; Rundung, Abstände und Palette sind im gemeinsamen Control definiert. |
 
 Bei `AboutWindow.Create(width: 800, height: 640)` und `ShortcutsWindow.Create(height: 600)` lässt sich die Startgröße pro Aufruf in WPF-Einheiten wählen. Ohne gespeicherte Nutzergröße gilt pro Maß die Vorgabe am Aufruf, bei ausgelassenen Maßen der XAML-Standard. Sobald der Nutzer einen Dialog in der Größe ändert oder maximiert, hat seine Einstellung beim nächsten Öffnen Vorrang. Beide Apps speichern „Über“ und „Tastenkürzel“ getrennt. Die Fenster berücksichtigen ihre Mindestgröße und den verfügbaren Arbeitsbereich.
@@ -284,7 +284,7 @@ Die Windows-Anbindung besteht aus C#-Deklarationen und Aufrufen nativer Systemfu
 | Katalogzuordnungen finden und prüfen | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` und `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
 | Unterzeichner, Zertifikate und Zeitstempelattribute aus dem Prüfzustand lesen | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
 | Nativen Dateizeiger bei Versions- und Katalogprüfungen sichern und zurücksetzen | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
-| Dateieigenschaften anzeigen und Datei im Explorer markieren | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) für beide Apps |
+| App auswählen, Eigenschaften anzeigen und Datei im Explorer markieren | `SHOpenWithDialog`, `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll`; `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) für beide Apps |
 
 #### Besitz und Lebensdauer nativer Ressourcen
 
@@ -312,12 +312,15 @@ Die Sperrprüfung bleibt in beiden Modi aktiv. Für `OfflineCache` setzt der Ins
 
 #### Dateikontextmenü und Explorer
 
+Nur der ausdrückliche Befehl **Öffnen** übergibt den vollständigen Dateipfad mit `UseShellExecute = true` an die Windows-Standardaktion. **Öffnen mit…** ruft die [Windows-App-Auswahl](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenwithdialog) auf. Beide Befehle prüfen vorab im Hintergrund, ob die Datei existiert. Das Kopieren von Pfaden benötigt keinen Dateizugriff.
+
 Die Dateieigenschaften werden mit `SHObjectProperties` (`SHOP_FILEPATH`) auf dem WPF-Thread und mit dem Hauptfenster als Besitzer geöffnet. Die Pfadauflösung für den Explorer läuft dagegen zusammen mit der Auswahl auf einem COM-initialisierten Hintergrundthread. Bei `SHOpenFolderAndSelectItems` bedeutet `cidl = 0`, dass die PIDL die auszuwählende Datei bezeichnet; Windows öffnet deren übergeordneten Ordner. Damit entfällt das Zusammensetzen einer Explorer-Befehlszeile. Die Importe verwenden `LibraryImport`, UTF-16-Pfade und `System32`-Suchpfade; `IntPtr` bleibt für x64 und ARM64 passend. Siehe [SHObjectProperties](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shobjectproperties), [SHParseDisplayName](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shparsedisplayname) und [SHOpenFolderAndSelectItems](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems).
 
 Die einzelnen Aufrufe haben folgende Verträge:
 
 | Aufruf | Verwendung in beiden Anwendungen | Rückgabe und Lebensdauer |
 | --- | --- | --- |
+| `SHOpenWithDialog` | Das Hauptfenster besitzt den Dialog. `OPENASINFO` enthält den UTF-16-Pfad, eine leere Klassenangabe und `OAIF_EXEC`. | Der Pfad bleibt während des Aufrufs fixiert. Abbrechen löst keine Fehlermeldung aus. |
 | `SHObjectProperties` | Geliehener Fenster-Handle, `SHOP_FILEPATH = 0x2`, vollständiger Dateipfad und `null` für die Standard-Eigenschaftsseite. | Windows-`BOOL` mit 32 Bit: ungleich null bedeutet, dass der Eigenschaften-Befehl erfolgreich aufgerufen wurde. Der Fenster-Handle bleibt Eigentum von WPF. |
 | `SHParseDisplayName` | Löst den Pfad in eine absolute Shell-Elementliste (PIDL) auf. Bindungskontext und Attributmaske sind null bzw. `0`; es werden keine Attribute abgefragt. | `HRESULT`; bei Erfolg erhält der Aufrufer den PIDL-Speicher und muss ihn freigeben. |
 | `SHOpenFolderAndSelectItems` | Erhält die Datei-PIDL, `cidl = 0`, kein Array von Unterelementen und Flags `0` für die normale Auswahl. | `HRESULT`; die PIDL wird nur ausgeliehen und bleibt bis zum Ende des Aufrufs gültig. |
@@ -444,9 +447,9 @@ Die sechs MSTest-Projekte haben folgende direkte Projektverweise.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 88 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 138 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 147 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 150 |
 
 Die vier Core-Tests unterbrechen einzelne Dateitransfers. Die [WPF-Prozesstests](tests/FileScope.Ui.Tests/JobProcess.cs) starten zusätzlich jede App in einem eigenen Testprozess mit isolierten Dateien, Einstellungen und Journalen. Der Elternprozess wartet auf ein Signal und beendet dann seinen Kindprozess. Er prüft Dateien und Journal, legt am frei gewordenen Pfad eine neue Datei an und startet die App zweimal neu. Ein zurückgestellter Bericht muss erneut erscheinen. Beim Quittieren muss der andere Auftrag erhalten bleiben. In beiden Fällen darf sich kein Transfer wiederholen. Der Abbruch eines reinen Lesevorgangs darf keinen Bericht erzeugen.
 
@@ -456,7 +459,7 @@ Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [Duplic
 
 **PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
 
-Die Suite umfasst **566 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **569**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
+Die Suite umfasst **572 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **575**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 
 Die Zahlen werden bei Änderungen mitgeführt. Details zu Plattformen, optionalen
 Beispieldateien und der Einrichtung stehen in

@@ -22,6 +22,7 @@ public partial class OptionsWindow : Window
         InitializeComponent();
         _explorerSettings = new ExplorerMenuSettings(AppSettings, explorerMenu, () => SaveCommand.Execute(null));
         options.BeginEdit();
+        AppSettings.MenuSpacing = options.MenuSpacing;
         DataContext = options;
         _placement = new WindowPlacement(this, options.OptionsWindowPreferences ?? new WindowPreferences(Width: 730, Height: 860, Maximized: false));
     }
@@ -32,6 +33,7 @@ public partial class OptionsWindow : Window
         _saving = true;
         try
         {
+            if (!reset) _options.MenuSpacing = AppSettings.MenuSpacing;
             var save = reset ? _options.TryRestoreDefaultsAsync(write => _explorerSettings.CommitAsync(write, reset))
                 : _options.TryCommitEditAsync(_placement.Capture(), _placement.OpeningPlacement, write => _explorerSettings.CommitAsync(write, reset));
             ChangesSaved = await _placement.WaitForDialogSaveAsync(save);

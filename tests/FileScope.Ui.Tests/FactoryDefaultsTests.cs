@@ -12,6 +12,30 @@ namespace FileScope.Ui.Tests;
 public sealed partial class UiTests
 {
     [TestMethod]
+    public Task FileMenuSpacingSurvivesSavingAndRespectsCancel() => WpfTestHost.RunWithBindingChecksAsync((app, strings) =>
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new PreferencesStore(Path.Combine(folder.FullName, "settings.json"));
+            using var options = new OptionsViewModel(strings, store, new ThemeService(app));
+            using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
+            var window = new MainWindow(vm);
+            window.Show();
+            vm.BrowseCommand.Execute(new[] { Path.Combine(folder.FullName, "result.bin") });
+            PumpUntil(() => vm.IsIdle && vm.Rows.Count == 1);
+            var grid = (DataGrid)window.FindName("ResultsGrid");
+            grid.SelectedItem = vm.Rows[0];
+            FileMenuChecks.CheckSpacing(grid,
+                inspect => WpfTestHost.InspectOwnedDialogs(window, inspect, () => window.OptionsCommand.Execute(null)),
+                () => store.Load().MenuSpacing);
+            window.Close();
+            PumpUntil(() => !window.IsVisible);
+        }
+        finally { folder.Delete(true); }
+    });
+
+    [TestMethod]
     public Task ClosingFileScopeKeepsTheDarkResultsVisibleAndSavesQueuedChanges() => WpfTestHost.RunAsync((app, strings) =>
     {
         var folder = Directory.CreateTempSubdirectory();
@@ -73,6 +97,7 @@ public sealed partial class UiTests
         var previous = new UserPreferences
         {
             Theme = "Dark", Language = "de", HashFormat = "Base64", CsvDelimiter = "Comma", PathAutoWidth = false,
+            MenuSpacing = FileMenuSpacing.ExtraLarge,
             ColumnOrder = ["Path", "Name"], HiddenColumns = ["Size", "SHA256"], ExportColumns = [],
             Analysis = new() { MD5 = true, SHA256 = false, ClearBeforeOpeningFolder = true },
             Window = placement, OptionsWindow = placement, AboutWindow = placement, ShortcutsWindow = placement
@@ -113,6 +138,7 @@ public sealed partial class UiTests
         Assert.AreEqual(strings.DefaultLanguage, options.SelectedLanguage.CultureName);
         Assert.AreEqual(AppTheme.Light, options.SelectedTheme.Value);
         Assert.IsTrue(options.PathAutoWidth && options.Columns.All(c => c.IsShown && c.IsExportSelected));
+        Assert.AreEqual(FileMenuSpacing.Standard, options.MenuSpacing);
         Assert.AreEqual("Name", options.Columns[0].Id);
         CollectionAssert.AreEqual(new[] { ChecksumAlgorithm.SHA256 }, vm.ChecksumOptions.Where(c => c.IsSelected).Select(c => c.Algorithm).ToArray());
         Assert.IsTrue(vm.InspectCertificates && !vm.InspectCatalogs && !vm.OnlineRevocation);

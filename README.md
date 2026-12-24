@@ -249,7 +249,7 @@ The command bar groups native WPF controls styled with Fluent, **without a third
 | `IThemeService` / `ThemeService` | WPF-independent theme contract. The implementation coordinates the color palette with the native Fluent `ThemeMode`. |
 | `SignatureGroup` | Shared, WPF-independent mapping for stable status codes, localized display and move groups. Distinguishes valid online and cached results. |
 | `IFileMoveReportService` / `ReportDialog` | The replaceable service opens the shared report dialog from `FileScope.UI`. FileScope displays selectable report text. DuplicateFinder shows a virtualized list of affected paths. Manual recycling requires explicit confirmation in this dialog. |
-| `IFileShellService` / `FileShellService` | Opens Windows file properties or selects a file in Explorer on explicit request. UI tests substitute the service to avoid launching shell windows. |
+| `IFileShellService` / `FileShellService` | Opens files, the application chooser or properties, selects files in Explorer and copies paths. UI tests substitute the service. |
 | `StatusBadge` / `StatusToneConverter` | Reusable UI element with text and a color role. A central mapping assigns roles to processing and signature states. The shared control defines corner rounding, spacing and palette. |
 
 Calls such as `AboutWindow.Create(width: 800, height: 640)` and `ShortcutsWindow.Create(height: 600)` can set the initial size in WPF units. Without a saved size, each dimension uses its argument or the XAML default if omitted. Once the user resizes or maximizes a dialog, the saved setting takes precedence the next time. Both apps store About and Keyboard shortcuts separately. The windows respect minimum sizes and the available work area.
@@ -284,7 +284,7 @@ The Windows integration uses C# declarations and P/Invoke calls to native system
 | Locate and verify catalog membership | `CryptCATOpen`, `CryptCATEnumerateMember`, `CryptCATAdminCalcHashFromFileHandle2`, `CryptCATAdminEnumCatalogFromHash` and `WinVerifyTrust` in `wintrust.dll` | `WindowsCatalogIndex`, `WindowsAuthenticodeInspector.VerifyMember` |
 | Read signers, certificates and timestamp attributes from verification state | `WTHelperProvDataFromStateData`, `WTHelperGetProvSignerFromChain`, `WTHelperGetProvCertFromChain` in `wintrust.dll` | `WindowsAuthenticodeInspector` |
 | Save and restore the native file pointer during version and catalog checks | `SetFilePointerEx` in `kernel32.dll` | `WindowsFilePointer` |
-| Show properties and select a file in Explorer | `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) for both apps |
+| Choose an app, show properties and select a file in Explorer | `SHOpenWithDialog`, `SHObjectProperties`, `SHParseDisplayName`, `SHOpenFolderAndSelectItems` in `shell32.dll` and `CoInitializeEx` / `CoUninitialize` in `ole32.dll` | `FileShellService` in [AppServices/Shell](src/AppServices/Shell) for both apps |
 
 #### Ownership and lifetime of native resources
 
@@ -312,12 +312,15 @@ Revocation checking stays active in both modes. For `OfflineCache`, the inspecto
 
 #### File context menu and Explorer
 
+Only an explicit **Open** request passes the full path to the default Windows action with `UseShellExecute = true`. **Open with…** invokes the [Windows application chooser](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenwithdialog). Both commands first check file availability in the background. Copying paths needs no file access.
+
 Both apps open properties with `SHObjectProperties` (`SHOP_FILEPATH`) on the WPF thread, with the main window as owner. Explorer path resolution and selection run on a COM-initialized background thread. For `SHOpenFolderAndSelectItems`, `cidl = 0` makes the PIDL identify the file to select. Windows opens the parent folder. This avoids building an Explorer command line. Imports use `LibraryImport`, UTF-16 paths and `System32` search paths. The `IntPtr` type fits both x64 and ARM64. See [SHObjectProperties](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shobjectproperties), [SHParseDisplayName](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shparsedisplayname) and [SHOpenFolderAndSelectItems](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems).
 
 The following table summarizes the contract of each call.
 
 | Call | Use in both apps | Return value and lifetime |
 | --- | --- | --- |
+| `SHOpenWithDialog` | The main window owns the chooser. `OPENASINFO` holds the UTF-16 path, a null class and `OAIF_EXEC`. | The path stays pinned for the call. A cancelled request produces no error message. |
 | `SHObjectProperties` | Borrowed window handle, `SHOP_FILEPATH = 0x2`, full file path and `null` for the default property page. | A nonzero 32-bit Windows `BOOL` means the properties command was invoked successfully. WPF retains ownership of the window handle. |
 | `SHParseDisplayName` | Resolves a path to an absolute shell item ID list (PIDL). The binding context is null and the attribute mask is `0`. No attributes are requested. | Returns an `HRESULT`. On success the caller owns the PIDL memory and must release it. |
 | `SHOpenFolderAndSelectItems` | Receives the file PIDL, `cidl = 0`, no child item array and flags `0` for normal selection. | Returns an `HRESULT`. The call borrows the PIDL, which must stay valid until it returns. |
@@ -444,9 +447,9 @@ The six MSTest projects have the following direct project references.
 | `FileScope.Architecture.Tests` | `FileScope.Analyzers` | 58 |
 | `FileScope.Core.Tests` | `FileScope.Core` | 70 |
 | `FileScope.Presentation.Tests` | `FileScope.Core`, `FileScope.Presentation` | 68 |
-| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 85 |
+| `FileScope.Ui.Tests` | `FileScope.App`, `ExplorerSelectionHost` | 88 |
 | `DuplicateFinder.Tests` | `DuplicateFinder.Core`, `FileScope.Presentation` | 138 |
-| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 147 |
+| `DuplicateFinder.Ui.Tests` | `DuplicateFinder.App` | 150 |
 
 The four Core tests interrupt individual transfers. The [WPF process tests](tests/FileScope.Ui.Tests/JobProcess.cs) also start each application in a separate test host with isolated files, settings and journals. The parent waits for a signal before terminating its child. It checks the files and journal, puts a new file at a vacated path and restarts the app twice. Deferring the report must preserve it. Acknowledging it must leave the other job intact. Neither action may repeat a transfer. Interrupting a read-only job must produce no report.
 
@@ -456,7 +459,7 @@ For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#tes
 
 **PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
 
-The suite contains **566 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **569**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
+The suite contains **572 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **575**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 
 The counts are updated when tests change. For platforms, optional sample
 files and setup, see

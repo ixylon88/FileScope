@@ -16,6 +16,17 @@ namespace DuplicateFinder.Ui.Tests;
 public sealed partial class WindowTests
 {
     [TestMethod]
+    public Task FileMenuSpacingSurvivesSavingAndRespectsCancel() => WpfTestHost.RunWithBindingChecksAsync((app, _) =>
+    {
+        var model = new ResultsViewModel();
+        model.Replace([FileAt(@"C:\copies\one.dat", 1), FileAt(@"C:\copies\two.dat", 2)]);
+        var window = ShowResults(model, new ThemeService(app), shell: new RecordingFileShell());
+        var grid = ExpandResults(window);
+        grid.SelectedItem = model.Rows[0];
+        CheckSpacing(grid, inspect => InOptions(window, inspect), () => Store.Load().MenuSpacing);
+    });
+
+    [TestMethod]
     public Task FileScopeMenuReusesTheExecutableIconAcrossReopensAndRefreshesWithSettings() => WpfTestHost.RunAsync((app, _) =>
     {
         var folder = Directory.CreateDirectory(Path.Combine(_settingsFolder, "FileScope 中文"));
@@ -209,6 +220,8 @@ public sealed partial class WindowTests
         Assert.IsNull(grid.ContextMenu);
         Assert.IsTrue(VisualChildren<GroupItem>(grid).All(group => group.ContextMenu == null));
         Assert.IsFalse(window.ShowFilePropertiesCommand.CanExecute(null) || window.ShowInExplorerCommand.CanExecute(null));
+        Assert.IsFalse(window.OpenFileCommand.CanExecute(null) || window.OpenWithCommand.CanExecute(null)
+            || window.CopyFolderPathCommand.CanExecute(null) || window.CopyFilePathCommand.CanExecute(null));
         Assert.IsFalse(window.AnalyzeInFileScopeCommand.CanExecute(null));
         Assert.IsFalse(window.RemoveFromSessionCommand.CanExecute(null));
 
@@ -236,6 +249,9 @@ public sealed partial class WindowTests
                 CheckAppearance(menu, theme);
                 Assert.AreSame(remove.Foreground, icon.Stroke, $"The icon should follow the menu text in {theme} mode.");
             }
+            model.Rows[0].Marked = true;
+            CheckOpenAndCopy(menu, shell, grid, model.Rows[0], clickedFile.Path, checkedFile.Path, errorText);
+            Assert.IsTrue(model.Rows[0].Marked && !model.Rows[1].Marked);
             CheckHighlight(analyze, properties);
             InvokeMenuItem(properties);
             DrainLayout();
@@ -247,7 +263,6 @@ public sealed partial class WindowTests
             Assert.AreEqual(strings.Format("FileExplorerError", clickedFile.Path), errorText.Text);
             CollectionAssert.AreEqual(new[] { ("properties", clickedFile.Path), ("explorer", clickedFile.Path) }, shell.Requests);
 
-            model.Rows[0].Marked = true;
             grid.SelectedItems.Add(model.Rows[0]);
             OpenOn(model.Rows[1]);
             Assert.HasCount(2, grid.SelectedItems);
@@ -274,7 +289,7 @@ public sealed partial class WindowTests
             var anyEnabledDuringJob = true;
             var job = window.RunJobAsync(_ =>
             {
-                anyEnabledDuringJob = properties.IsEnabled || explorer.IsEnabled || recycle.IsEnabled || analyze.IsEnabled || remove.IsEnabled;
+                anyEnabledDuringJob = menu.Items.OfType<MenuItem>().Any(item => item.IsEnabled);
                 return Task.CompletedTask;
             });
             Assert.IsTrue(job.IsCompletedSuccessfully);

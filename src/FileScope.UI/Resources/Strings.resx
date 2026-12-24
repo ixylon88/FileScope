@@ -414,6 +414,45 @@
   <data name="PathAutoWidthHint" xml:space="preserve">
     <value>Allow the full path width. When off, the column has a bounded width that you can adjust with the mouse.</value>
   </data>
+  <data name="FileOpenMenu" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="FileOpenWithMenu" xml:space="preserve">
+    <value>Open with…</value>
+  </data>
+  <data name="CopyFolderPathMenu" xml:space="preserve">
+    <value>Copy folder path</value>
+  </data>
+  <data name="CopyFilePathMenu" xml:space="preserve">
+    <value>Copy file path</value>
+  </data>
+  <data name="CopyFolderPathHint" xml:space="preserve">
+    <value>Copy the folders of the selected rows, one line per distinct folder.</value>
+  </data>
+  <data name="CopyFilePathHint" xml:space="preserve">
+    <value>Copy the full file paths, one per selected row.</value>
+  </data>
+  <data name="FileOpenError" xml:space="preserve">
+    <value>Windows could not open “{0}”. Check that the file is available and that an app can open it.</value>
+  </data>
+  <data name="FileClipboardError" xml:space="preserve">
+    <value>Could not copy the paths to the clipboard. Please try again.</value>
+  </data>
+  <data name="FileMenuSpacingTitle" xml:space="preserve">
+    <value>Row spacing in the file context menu</value>
+  </data>
+  <data name="FileMenuStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="FileMenuLarge" xml:space="preserve">
+    <value>Large</value>
+  </data>
+  <data name="FileMenuExtraLarge" xml:space="preserve">
+    <value>Extra large</value>
+  </data>
+  <data name="FileMenuSpacingHint" xml:space="preserve">
+    <value>Larger spacing makes each menu item in the results table easier to click. The font size stays the same.</value>
+  </data>
   <data name="FilePropertiesMenu" xml:space="preserve">
     <value>Properties</value>
   </data>

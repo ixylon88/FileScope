@@ -122,6 +122,12 @@ If the selected row stays visible, its details stay open. During scans and recyc
 
 **Right-click**, **Shift+F10** or the **Menu key** opens a file row's context menu. With exactly one selected row, **Properties** opens the Windows properties dialog and **Show in Explorer** selects the file in its parent folder. Right-clicking within a multi-selection keeps that selection. Right-clicking another file selects it alone.
 
+**Open** uses the default Windows action for the selected file. This can start a program if the file is executable. **Open with…** displays the Windows application chooser. Both require exactly one selected row.
+
+**Copy file path** puts one full path per line on the clipboard. **Copy folder path** lists each distinct folder path once. Both work even if a drive is disconnected. Opening and copying use the selected rows and leave the recycling check marks unchanged.
+
+Under **Options → Settings → Row spacing in the file context menu**, choose **Standard**, **Large** or **Extra large**. The added height is clickable and the font size stays the same. Each app saves its own choice.
+
 **Analyze in FileScope** opens a new FileScope window and analyzes the files from the selected rows using FileScope's saved analysis options. Use **Ctrl+click** to pass individual rows from several groups together. If `FileScope.App.exe` is in another directory, DuplicateFinder asks for the executable on first use and remembers its path. You can change it under **Options → Analysis → Open FileScope from the context menu → Set FileScope path…**. The full path appears below the button. Choose **Save** to apply it. Both programs must support the transfer. [FileScope analysis options](FILESCOPE.md#using-filescope)
 
 **Remove from this session** removes the selected rows from the current comparison. To select files from different groups, use **Ctrl+click**. Right-click one of the selected rows or press **Shift+F10**, choose the command and press **Enter**. A checked file outside the selection stays in the comparison. The files on disk stay where they are.

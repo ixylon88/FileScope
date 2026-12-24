@@ -64,6 +64,7 @@ public partial class OptionsWindow : Window
         _columns = columns ?? new ResultColumns(preferences, Strings);
         ColumnEditor.DataContext = _columns;
         _explorerSettings = new ExplorerMenuSettings(AppSettings, explorerMenu, () => SaveCommand.Execute(null));
+        AppSettings.MenuSpacing = preferences.MenuSpacing;
         if (_fileScopePath == null) _ = DetectFileScopeAsync();
         ShowFileScopePath();
         Result = preferences;
@@ -262,6 +263,7 @@ public partial class OptionsWindow : Window
         return await TrySavePreferencesAsync(_columns.Capture(DisplayChoices()) with
         {
             OptionsWindow = placement,
+            MenuSpacing = AppSettings.MenuSpacing,
             FileScopePath = _fileScopePath,
             Roots = roots,
             Hashes = HashOptions.Children.OfType<CheckBox>().Where(h => h.IsChecked == true).Select(h => (ChecksumAlgorithm)h.Tag).ToArray(),

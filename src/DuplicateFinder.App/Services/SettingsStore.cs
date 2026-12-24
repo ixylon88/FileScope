@@ -14,6 +14,7 @@ public sealed record Preferences
     public AppTheme Theme { get; init; }
     public HashFormat HashFormat { get; init; } = HashFormat.HexUpper;
     public bool PathAutoWidth { get; init; } = true;
+    public FileMenuSpacing MenuSpacing { get; init; }
     public string[]? ColumnOrder { get; init; }
     public string[]? HiddenColumns { get; init; }
     public bool CloseCandidateOverviewAfterScan { get; init; } = true;
@@ -211,7 +212,7 @@ public sealed class SettingsStore
     private static bool IsReadError(Exception ex) => ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException;
 
     private static bool IsUsable(Preferences settings) => settings.Hashes != null
-        && Enum.IsDefined(settings.CleanupRule)
+        && Enum.IsDefined(settings.CleanupRule) && Enum.IsDefined(settings.MenuSpacing)
         && LocalizationService.Instance.Languages.Any(l => l.CultureName == settings.Language) && Enum.IsDefined(settings.Theme)
         && Enum.IsDefined(settings.HashFormat) && Enum.IsDefined(settings.MinimumSizeUnit) && Enum.IsDefined(settings.MaximumSizeUnit);
 }

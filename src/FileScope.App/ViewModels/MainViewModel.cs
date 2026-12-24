@@ -69,6 +69,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ClearCommand => field ??= new(Clear, () => CanClear);
     public RelayCommand ResetFiltersCommand => field ??= new(ResetFilters, () => IsIdle);
 
+    public AsyncRelayCommand OpenFileCommand => _fileActions.Open;
+    public AsyncRelayCommand OpenWithCommand => _fileActions.OpenWith;
+    public RelayCommand CopyFolderPathCommand => _fileActions.CopyFolderPath;
+    public RelayCommand CopyFilePathCommand => _fileActions.CopyFilePath;
     public AsyncRelayCommand ShowFilePropertiesCommand => _fileActions.Properties;
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
     public AsyncRelayCommand MoveSelectedCommand => field ??= new(_ => MoveSelectedAsync(), OnCommandError, _ => CanMoveSelected);
@@ -118,7 +122,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RowsView = (ListCollectionView)CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = MatchesFilters;
 
-        _fileActions = new(fileShell, () => IsIdle ? SingleSelectedRow : null, row => row.FullPath,
+        _fileActions = new(fileShell, () => IsIdle ? SingleSelectedRow : null,
+            () => IsIdle ? _selectedRows.Where(ContainsRow) : [], row => row.FullPath,
             row => !_disposed && ContainsRow(row), NotifyFileActionErrorChanged, OnCommandError);
         strings.CultureChanged += OnCultureChanged;
         options.AnalysisRestored += ApplyAnalysisPreferences;

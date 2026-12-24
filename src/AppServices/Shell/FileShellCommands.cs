@@ -1,42 +1,46 @@
 namespace FileScope.AppServices;
 
-/// <summary>Resolves a single file from the live selection whenever a Shell action is invoked.</summary>
-public sealed class FileShellCommands<TRow>(IFileShellService shell, Func<TRow?> selectedRow, Func<TRow, string> pathOf,
-    Predicate<TRow> stillListed, Action errorChanged, Action<Exception> onError) where TRow : class
+/// <summary>Resolves the live row selection when a file action is invoked.</summary>
+public sealed class FileShellCommands<TRow>(IFileShellService shell, Func<TRow?> selectedRow, Func<IEnumerable<TRow>> selectedRows,
+    Func<TRow, string> pathOf, Predicate<TRow> stillListed, Action errorChanged, Action<Exception> onError) where TRow : class
 {
-    private (string Key, string Path)? _error;
+    private (string Key, string? Path)? _error;
 
-    public AsyncRelayCommand Properties => field ??= new(ShowPropertiesAsync, onError, HasSelection);
-    public AsyncRelayCommand Explorer => field ??= new(ShowInExplorerAsync, onError, HasSelection);
+    public AsyncRelayCommand Open => field ??= SingleFile(path => shell.TryOpenAsync(path, chooseApplication: false), "FileOpenError");
+    public AsyncRelayCommand OpenWith => field ??= SingleFile(path => shell.TryOpenAsync(path, chooseApplication: true), "FileOpenError");
+    public AsyncRelayCommand Properties => field ??= SingleFile(shell.TryShowPropertiesAsync, "FilePropertiesError");
+    public AsyncRelayCommand Explorer => field ??= SingleFile(shell.TryShowInExplorerAsync, "FileExplorerError");
+    public RelayCommand CopyFolderPath => field ??= new(() => CopyPaths(folders: true), HasSelection);
+    public RelayCommand CopyFilePath => field ??= new(() => CopyPaths(folders: false), HasSelection);
     public bool HasError => _error.HasValue;
-    public string GetErrorText(LocalizationService strings) => _error is { } error ? strings.Format(error.Key, error.Path) : "";
+    public string GetErrorText(LocalizationService strings) => _error is { } error
+        ? error.Path == null ? strings[error.Key] : strings.Format(error.Key, error.Path)
+        : "";
 
-    private bool HasSelection(object? parameter) => selectedRow() is not null;
-
-    private async Task ShowPropertiesAsync(object? parameter)
-    {
-        if (selectedRow() is { } row)
-        {
-            var path = pathOf(row);
-            var success = await shell.TryShowPropertiesAsync(path).ConfigureAwait(true);
-            if (stillListed(row)) SetError(success ? null : ("FilePropertiesError", path));
-        }
-    }
-
-    private async Task ShowInExplorerAsync(object? parameter)
+    private AsyncRelayCommand SingleFile(Func<string, Task<bool>> invoke, string errorKey) => new(async _ =>
     {
         if (selectedRow() is not { } row) return;
 
         var path = pathOf(row);
-        var success = await shell.TryShowInExplorerAsync(path).ConfigureAwait(true);
+        var success = await invoke(path).ConfigureAwait(true);
+        // A scan or cleanup may have replaced the result while the Shell was opening.
+        if (stillListed(row)) SetError(success ? null : (errorKey, path));
+    }, onError, _ => selectedRow() is not null);
 
-        // A scan or cleanup may have replaced the result while Explorer was opening.
-        if (stillListed(row)) SetError(success ? null : ("FileExplorerError", path));
+    private bool HasSelection() => selectedRows().Any();
+
+    private void CopyPaths(bool folders)
+    {
+        // Copy the path as listed, even for an offline drive. Keep case-distinct folders separate.
+        var paths = selectedRows().Select(pathOf);
+        if (folders) paths = paths.Select(Path.GetDirectoryName).OfType<string>().Distinct(StringComparer.Ordinal);
+        var text = string.Join(Environment.NewLine, paths);
+        SetError(text.Length > 0 && shell.TryCopyText(text) ? null : ("FileClipboardError", null));
     }
 
     public void ClearError() => SetError(null);
 
-    private void SetError((string Key, string Path)? error)
+    private void SetError((string Key, string? Path)? error)
     {
         if (_error == error) return;
 
@@ -46,7 +50,11 @@ public sealed class FileShellCommands<TRow>(IFileShellService shell, Func<TRow?>
 
     public void NotifyCanExecuteChanged()
     {
+        Open.NotifyCanExecuteChanged();
+        OpenWith.NotifyCanExecuteChanged();
         Properties.NotifyCanExecuteChanged();
         Explorer.NotifyCanExecuteChanged();
+        CopyFolderPath.NotifyCanExecuteChanged();
+        CopyFilePath.NotifyCanExecuteChanged();
     }
 }
