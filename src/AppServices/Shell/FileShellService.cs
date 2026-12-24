@@ -39,8 +39,11 @@ public sealed partial class FileShellService : IFileShellService
         }
     }
 
-    internal static bool AcceptedOpenWithResult(int result) =>
-        result >= 0 || result == unchecked((int)0x800704C7); // HRESULT_FROM_WIN32(ERROR_CANCELLED)
+    internal static bool AcceptedOpenWithResult(int result)
+    {
+        const int cancelled = unchecked((int)0x800704C7); // HRESULT_FROM_WIN32(ERROR_CANCELLED)
+        return result is >= 0 or cancelled;
+    }
 
     /// <inheritdoc/>
     public bool TryCopyText(string text)
