@@ -518,7 +518,9 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             Summary();
             var dialog = new FolderPriorityWindow(editor, SelectedRule, _store.FolderProfiles,
-                _savedProfile, _profilePath, _fileShell, token) { Owner = this };
+                _savedProfile, _profilePath, _fileShell, token)
+            { Owner = this };
+            using var invalidated = token.Register(dialog.ApplyCommand.NotifyCanExecuteChanged, useSynchronizationContext: true);
             if (dialog.ShowDialog() != true) return;
             token.ThrowIfCancellationRequested();
             _savedProfile = dialog.Saved;

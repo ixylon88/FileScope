@@ -42,12 +42,7 @@ public partial class FolderPriorityWindow : Window
         PreviewRule.Text = Strings[rule.ToString()];
         Editor.PropertyChanged += EditorChanged;
         Loaded += (_, _) => RefreshPreview();
-        var invalidated = session.Register(ApplyCommand.NotifyCanExecuteChanged, useSynchronizationContext: true);
-        Closed += (_, _) =>
-        {
-            invalidated.Dispose();
-            _preview?.Cancel();
-        };
+        Closed += (_, _) => _preview?.Cancel();
         Closing += (_, args) => args.Cancel = !ContentPanel.IsEnabled;
     }
 
