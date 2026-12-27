@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     private SearchRoot[]? _explorerSelection;
     private IReadOnlyList<ScanIssue> _issues = [];
     private WindowJob? _job;
-    private WindowJob? _cleanupPreview;
+    private WindowJob? _previewJob;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
     private readonly ResultColumns _columns;
@@ -54,7 +54,8 @@ public partial class MainWindow : Window
 
     public AsyncRelayCommand ScanCommand => field ??= new(StartScanAsync, ShowError, _ => CanScan);
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
-    public RelayCommand PrioritiesCommand => field ??= new(EditPriorities, () => CanClean && _explorerSelection == null);
+    public AsyncRelayCommand PrioritiesCommand => field ??= new(EditPrioritiesAsync, ShowError,
+        _ => CanClean && _explorerSelection == null);
     public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => _model.HasEditableMarks);
     public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
         _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
@@ -139,7 +140,7 @@ public partial class MainWindow : Window
         if (e.PropertyName is nameof(ResultsViewModel.IsFiltering) or nameof(ResultsViewModel.View)
             or nameof(ResultsViewModel.VisibleCount))
         {
-            _cleanupPreview?.Cancel();
+            _previewJob?.Cancel();
         }
 
         if (e.PropertyName == nameof(ResultsViewModel.ShowWholeGroups))
@@ -508,14 +509,24 @@ public partial class MainWindow : Window
 
     private CleanupRule SelectedRule => MainStreamOnly.IsChecked == true ? CleanupRule.MainStreamOnly : CleanupRule.AllStreams;
 
-    private void EditPriorities()
+    private async Task EditPrioritiesAsync(object? parameter)
     {
-        var dialog = new FolderPriorityWindow(_model, SelectedRule, _store.FolderProfiles, _savedProfile, _profilePath, _fileShell)
-        { Owner = this };
-        if (dialog.ShowDialog() != true) return;
-        _savedProfile = dialog.Saved;
-        _profilePath = dialog.LastFile;
-        _model.ApplyPriorities(dialog.Editor.Draft);
+        FolderPriorities? confirmed = null;
+        await RunPreviewAsync(async token =>
+        {
+            var editor = await _model.PreparePriorityEditorAsync(token);
+            token.ThrowIfCancellationRequested();
+            Summary();
+            var dialog = new FolderPriorityWindow(editor, SelectedRule, _store.FolderProfiles,
+                _savedProfile, _profilePath, _fileShell, token) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            token.ThrowIfCancellationRequested();
+            _savedProfile = dialog.Saved;
+            _profilePath = dialog.LastFile;
+            confirmed = editor.Draft;
+        });
+
+        if (confirmed != null) _model.ApplyPriorities(confirmed);
     }
 
     private void ShowCleanupRule() =>
@@ -523,7 +534,7 @@ public partial class MainWindow : Window
 
     private void CleanupRuleChanged(object sender, RoutedEventArgs e)
     {
-        _cleanupPreview?.Cancel();
+        _previewJob?.Cancel();
         var rule = SelectedRule;
         _ = _writes.EnqueueAsync(async () =>
         {
@@ -539,27 +550,32 @@ public partial class MainWindow : Window
         });
     }
 
-    private async Task ChooseScopeAsync(object? parameter)
-    {
-        IReadOnlyList<CleanupItem>? confirmed = null;
-        await RunJobAsync(async token =>
+    // Reserve the session through the modal loop. Both dialogs must discard a
+    // cancelled or superseded preview, even if it was already on screen.
+    private Task RunPreviewAsync(Func<CancellationToken, Task> preview) =>
+        RunJobAsync(async token =>
         {
-            _cleanupPreview = _job;
+            _previewJob = _job;
             try
             {
                 SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
-                var preview = await _model.PrepareCleanupAsync(SelectedRule, token);
-                token.ThrowIfCancellationRequested();
-
-                // Keep the session reserved through the modal loop. A cancelled or superseded
-                // preview must never start a transfer, even if the dialog was already open.
-                Summary();
-                var dialog = new ScopeWindow(preview) { Owner = this };
-                if (dialog.ShowDialog() != true) return;
-                token.ThrowIfCancellationRequested();
-                confirmed = (dialog.Filtered ? preview.Filtered : preview.All).Items;
+                await preview(token);
             }
-            finally { _cleanupPreview = null; }
+            finally { _previewJob = null; }
+        });
+
+    private async Task ChooseScopeAsync(object? parameter)
+    {
+        IReadOnlyList<CleanupItem>? confirmed = null;
+        await RunPreviewAsync(async token =>
+        {
+            var preview = await _model.PrepareCleanupAsync(SelectedRule, token);
+            token.ThrowIfCancellationRequested();
+            Summary();
+            var dialog = new ScopeWindow(preview) { Owner = this };
+            if (dialog.ShowDialog() != true) return;
+            token.ThrowIfCancellationRequested();
+            confirmed = (dialog.Filtered ? preview.Filtered : preview.All).Items;
         });
 
         if (confirmed != null) await RecycleAsync(confirmed);

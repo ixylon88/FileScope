@@ -36,14 +36,22 @@ internal sealed class FolderPriorityEditor : ObservableObject
     private readonly Dictionary<string, FolderNode> _folders = new(StringComparer.Ordinal);
     private string _input = "";
 
-    internal FolderPriorityEditor(ResultsViewModel results)
+    internal static Task<FolderPriorityEditor> PrepareAsync(IEnumerable<(FoundFile File, bool IsDuplicate)> files,
+        FolderPriorities priorities, CancellationToken token) =>
+        Task.Run(() => new FolderPriorityEditor(files, priorities, token), token);
+
+    // All nodes are still unbound here. Publish only the complete tree and its preview inputs.
+    private FolderPriorityEditor(IEnumerable<(FoundFile File, bool IsDuplicate)> files,
+        FolderPriorities priorities, CancellationToken token)
     {
-        Draft = results.Priorities;
+        Draft = priorities;
+        var copies = new List<FoundFile>();
         var roots = new Dictionary<string, FolderNode>(StringComparer.Ordinal);
         var pending = new Stack<string>();
-        foreach (var row in results.Rows)
+        foreach (var (file, isDuplicate) in files)
         {
-            var root = Draft.BaseFor(row.File.Root);
+            token.ThrowIfCancellationRequested();
+            var root = Draft.BaseFor(file.Root);
             if (!roots.TryGetValue(root.Path, out var current))
             {
                 current = new(root, root.Path, null);
@@ -53,7 +61,7 @@ internal sealed class FolderPriorityEditor : ObservableObject
             }
 
             // Stop at the first known directory. All its ancestors are already indexed.
-            foreach (var path in FolderPriorities.Subfolders(row.File))
+            foreach (var path in FolderPriorities.Subfolders(file))
             {
                 if (_folders.TryGetValue(path, out var existing))
                 {
@@ -70,23 +78,31 @@ internal sealed class FolderPriorityEditor : ObservableObject
                 current.Branches.Add(child);
                 current = child;
             }
-            if (row.CurrentGroup > 0) current.DuplicateCount++;
+            if (isDuplicate)
+            {
+                current.DuplicateCount++;
+                copies.Add(file);
+            }
         }
+        Copies = copies;
 
         // Every parent precedes its children. A reverse pass counts the whole subtree once.
         for (var index = _nodes.Count - 1; index >= 0; index--)
         {
+            token.ThrowIfCancellationRequested();
             var node = _nodes[index];
             if (node.Parent != null) node.Parent.DuplicateCount += node.DuplicateCount;
             node.Branches.Sort(CompareNames);
         }
         _roots.Sort(CompareNames);
-        Filter();
-        RefreshSources();
+        Filter(token);
+        RefreshSources(token);
+        token.ThrowIfCancellationRequested();
     }
 
     private static int CompareNames(FolderNode a, FolderNode b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
 
+    internal IReadOnlyList<FoundFile> Copies { get; }
     internal FolderPriorities Draft { get; private set; }
     public IReadOnlyList<FolderNode> Roots { get; private set => SetProperty(ref field, value); } = [];
     public bool DuplicatesOnly
@@ -95,10 +111,14 @@ internal sealed class FolderPriorityEditor : ObservableObject
         set { if (SetProperty(ref field, value)) Filter(); }
     } = true;
 
-    private void Filter()
+    private void Filter(CancellationToken token = default)
     {
         if (DuplicatesOnly && Selected?.DuplicateCount == 0) Selected = null;
-        foreach (var node in _nodes) node.Filter(DuplicatesOnly);
+        foreach (var node in _nodes)
+        {
+            token.ThrowIfCancellationRequested();
+            node.Filter(DuplicatesOnly);
+        }
         Roots = DuplicatesOnly ? _roots.Where(node => node.DuplicateCount > 0).ToArray() : _roots;
     }
 
@@ -135,16 +155,8 @@ internal sealed class FolderPriorityEditor : ObservableObject
         }
     }
 
-    public string ProfileSummary
-    {
-        get
-        {
-            var active = Draft.Overrides.Keys.Count(_folders.ContainsKey);
-            return Strings.Format("PrioritySummary", active, Draft.Overrides.Count - active);
-        }
-    }
-
-    public IEnumerable<string> Inactive => Draft.Overrides.Keys.Where(path => !_folders.ContainsKey(path)).Order(StringComparer.Ordinal);
+    public string ProfileSummary => Strings.Format("PrioritySummary", Draft.Overrides.Count - Inactive.Count, Inactive.Count);
+    public IReadOnlyList<string> Inactive { get; private set; } = [];
 
     internal void Load(IEnumerable<SearchRoot> entries)
     {
@@ -162,10 +174,14 @@ internal sealed class FolderPriorityEditor : ObservableObject
         OnPropertyChanged(nameof(Draft));
     }
 
-    private void RefreshSources()
+    private void RefreshSources(CancellationToken token = default)
     {
         foreach (var node in _nodes)
+        {
+            token.ThrowIfCancellationRequested();
             if (node.Parent != null) node.Source = Draft.Overrides.GetValueOrDefault(node.Path, node.Parent.Source);
+        }
+        Inactive = Draft.Overrides.Keys.Where(path => !_folders.ContainsKey(path)).Order(StringComparer.Ordinal).ToArray();
     }
 
     private void ShowSelection()

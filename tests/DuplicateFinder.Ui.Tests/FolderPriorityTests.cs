@@ -10,6 +10,13 @@ namespace DuplicateFinder.Ui.Tests;
 
 public sealed partial class WindowTests
 {
+    private static FolderPriorityEditor PrepareEditor(ResultsViewModel model)
+    {
+        var task = model.PreparePriorityEditorAsync(CancellationToken.None);
+        WpfTestHost.PumpUntil(() => task.IsCompleted, drainLayout: false);
+        return task.GetAwaiter().GetResult();
+    }
+
     private static FoundFile Photo(SearchRoot root, string relative, int group = 1) =>
         new(Path.Combine(root.Path, relative), root)
         {
@@ -29,7 +36,7 @@ public sealed partial class WindowTests
             var root = new SearchRoot(@"D:\Pictures", 5);
             var model = new ResultsViewModel();
             model.Replace([Photo(root, @"Family\Trip\a"), Photo(root, @"Family\Trip\b")]);
-            var dialog = new FolderPriorityWindow(model, CleanupRule.AllStreams, Store.FolderProfiles,
+            var dialog = new FolderPriorityWindow(PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
                 FolderProfile.Empty, null, new FileShellService());
             dialog.Show();
             WpfTestHost.DrainLayout();
@@ -63,7 +70,7 @@ public sealed partial class WindowTests
             var root = new SearchRoot(@"D:\Pictures", 5);
             var model = new ResultsViewModel();
             model.Replace([Photo(root, @"Keep\a"), Photo(root, "b"), Photo(root, "c")]);
-            var dialog = new FolderPriorityWindow(model, CleanupRule.AllStreams, Store.FolderProfiles,
+            var dialog = new FolderPriorityWindow(PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
                 FolderProfile.Empty, null, new FileShellService());
             dialog.Show();
             var editor = dialog.Editor;
@@ -99,7 +106,7 @@ public sealed partial class WindowTests
         var model = new ResultsViewModel();
         model.Replace([Photo(root, @"Family\Trip\Rome\a"), Photo(root, @"Family\Other\b"), Photo(root, @"Single\c", 0)]);
         model.Filter("no matches", ResultKind.Singles, SignatureFilter.All);
-        var editor = new FolderPriorityEditor(model);
+        var editor = PrepareEditor(model);
         var parent = editor.Roots.Single();
         Assert.AreEqual(2, parent.DuplicateCount);
         var family = parent.Children.Single();
@@ -185,7 +192,7 @@ public sealed partial class WindowTests
         Assert.AreEqual(8, row.PrioritySource.Priority);
         Assert.AreEqual(5, model.Rows[1].PrioritySource.Priority);
         Assert.AreSame(row.File, model.CreateCleanupPlans().All.Items.Single().Keeper);
-        Assert.AreEqual(8, new FolderPriorityEditor(model).Roots.Single().Source.Priority);
+        Assert.AreEqual(8, PrepareEditor(model).Roots.Single().Source.Priority);
     });
 
     [TestMethod]
@@ -237,7 +244,11 @@ public sealed partial class WindowTests
                         WpfTestHost.PumpUntil(() => !dialog.IsVisible);
                     }
                     else dialog.CloseCommand.Execute(null);
-                }, () => window.PrioritiesCommand.Execute(null));
+                }, () =>
+                {
+                    window.PrioritiesCommand.Execute(null);
+                    WpfTestHost.PumpUntil(() => window.PrioritiesCommand.CanExecute(null));
+                });
                 Assert.AreEqual(apply, Store.FolderProfiles.ReadAutomatic().Remember);
                 Assert.HasCount(apply ? 1 : 0, model.CreateCleanupPlans().All.Items);
                 Assert.IsEmpty(model.CreateCleanupPlans().Filtered.Items);
@@ -259,7 +270,7 @@ public sealed partial class WindowTests
 
         var model = new ResultsViewModel();
         model.Replace([Photo(pictures, @"Urlaub\Zürich\a"), Photo(network, @"Urlaub\b")]);
-        var editor = new FolderPriorityEditor(model);
+        var editor = PrepareEditor(model);
         var localTrip = editor.Roots.Single(node => node.Path == pictures.Path).Children.Single();
         editor.Selected = localTrip;
         editor.PriorityText = "99";
@@ -274,7 +285,7 @@ public sealed partial class WindowTests
         var original = Photo(external, @"Urlaub\Zürich\2025\a");
         model.Replace([Photo(pictures, @"Urlaub\Zürich\a"), original, Photo(network, @"Urlaub\b")]);
         model.ApplyPriorities(profiles.ReadAutomatic().ForScan());
-        Assert.IsEmpty(new FolderPriorityEditor(model).Inactive);
+        Assert.IsEmpty(PrepareEditor(model).Inactive);
         Assert.AreEqual(pictures, model.Rows[0].PrioritySource);
         Assert.AreEqual(trip, model.Rows[1].PrioritySource);
         Assert.AreEqual(backup, model.Rows[2].PrioritySource);
@@ -353,7 +364,7 @@ public sealed partial class WindowTests
 
         Scan();
         Assert.AreEqual(6, model.Rows[0].PrioritySource.Priority);
-        var editor = new FolderPriorityEditor(model);
+        var editor = PrepareEditor(model);
         Assert.AreEqual(@"E:\Camera", editor.Inactive.Single());
         editor.Selected = editor.Roots.Single().Children.Single(node => node.Name == "Trip");
         editor.PriorityText = "11";
@@ -374,7 +385,7 @@ public sealed partial class WindowTests
         var deep = Photo(root, Path.Combine(chain, "photo.jpg"));
         var model = new ResultsViewModel();
         model.Replace([deep, Photo(root, "photo.jpg")]);
-        var editor = new FolderPriorityEditor(model);
+        var editor = PrepareEditor(model);
         var branch = editor.Roots.Single();
         var levels = new List<FolderNode>();
         while (branch.Children.Count > 0)
@@ -442,7 +453,7 @@ public sealed partial class WindowTests
         }
         var model = new ResultsViewModel();
         model.Replace(files);
-        var editor = new FolderPriorityEditor(model);
+        var editor = PrepareEditor(model);
         Assert.AreEqual(10_000, editor.Roots.Single().DuplicateCount);
         var family = editor.Roots.Single().Children.Single(node => node.Name == "Family");
         Assert.HasCount(100, family.Children);

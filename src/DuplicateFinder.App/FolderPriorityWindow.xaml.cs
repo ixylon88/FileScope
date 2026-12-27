@@ -15,7 +15,7 @@ public partial class FolderPriorityWindow : Window
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly FolderProfileStore _store;
     private readonly IFileShellService _shell;
-    private readonly FoundFile[] _copies;
+    private readonly CancellationToken _session;
     private readonly CleanupRule _rule;
     private readonly FolderPriorities _original;
     private CancellationTokenSource? _preview;
@@ -24,16 +24,16 @@ public partial class FolderPriorityWindow : Window
     internal FolderProfile Saved { get; private set; }
     internal string? LastFile { get; private set; }
 
-    internal FolderPriorityWindow(ResultsViewModel results, CleanupRule rule, FolderProfileStore store,
-        FolderProfile saved, string? lastFile, IFileShellService shell)
+    internal FolderPriorityWindow(FolderPriorityEditor editor, CleanupRule rule, FolderProfileStore store,
+        FolderProfile saved, string? lastFile, IFileShellService shell, CancellationToken session = default)
     {
         _store = store;
         _shell = shell;
         _rule = rule;
         Saved = saved;
-        _original = results.Priorities;
-        _copies = results.Rows.Where(row => row.CurrentGroup > 0).Select(row => row.File).ToArray();
-        Editor = new(results);
+        _session = session;
+        _original = editor.Draft;
+        Editor = editor;
         InitializeComponent();
         DataContext = Editor;
         Remember.IsChecked = saved.Remember;
@@ -42,13 +42,19 @@ public partial class FolderPriorityWindow : Window
         PreviewRule.Text = Strings[rule.ToString()];
         Editor.PropertyChanged += EditorChanged;
         Loaded += (_, _) => RefreshPreview();
-        Closed += (_, _) => _preview?.Cancel();
+        var invalidated = session.Register(ApplyCommand.NotifyCanExecuteChanged, useSynchronizationContext: true);
+        Closed += (_, _) =>
+        {
+            invalidated.Dispose();
+            _preview?.Cancel();
+        };
         Closing += (_, args) => args.Cancel = !ContentPanel.IsEnabled;
     }
 
     public RelayCommand InheritCommand => field ??= new(() => Editor.PriorityText = "");
     public RelayCommand CloseCommand => field ??= new(Close);
-    public AsyncRelayCommand ApplyCommand => field ??= new(ApplyAsync, ShowError, _ => Editor.Valid && _ready);
+    public AsyncRelayCommand ApplyCommand => field ??= new(ApplyAsync, ShowError,
+        _ => !_session.IsCancellationRequested && Editor.Valid && _ready);
     public AsyncRelayCommand LoadCommand => field ??= new(LoadAsync, ShowError);
     public AsyncRelayCommand ExportCommand => field ??= new(ExportAsync, ShowError, _ => Editor.Valid);
     public AsyncRelayCommand LocateCommand => field ??= new(LocateAsync, ShowError, _ => LastFile != null);
@@ -118,9 +124,11 @@ public partial class FolderPriorityWindow : Window
 
     private async Task<string> EstimateAsync(FolderPriorities priorities, CancellationToken token)
     {
+        var copies = Editor.Copies;
+        var rule = _rule;
         var (files, groups, bytes) = await Task.Run(() =>
         {
-            var plan = CleanupPlan.Create(_copies.TakeWhile(_ => !token.IsCancellationRequested), rule: _rule, priorities: priorities);
+            var plan = CleanupPlan.Create(copies.TakeWhile(_ => !token.IsCancellationRequested), rule: rule, priorities: priorities);
             token.ThrowIfCancellationRequested();
             return (plan.Items.Count, plan.Groups, plan.Items.Sum(item => item.File.Size ?? 0L));
         }, token).ConfigureAwait(true);
