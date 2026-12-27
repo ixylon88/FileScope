@@ -323,12 +323,7 @@ public partial class MainWindow : Window
     private async Task OpenOptionsAsync()
     {
         await _writes.Pending.ConfigureAwait(true);
-        if (!IsLoaded || !IsEnabled || _job != null) return;
-        // Header drags save immediately. Dialog edits share the live layout but commit together.
-        _columns.ColumnOrderChanged -= SaveColumnOrder;
-        SearchRoot[]? changedWeights;
-        try { changedWeights = EditOptions(); }
-        finally { _columns.ColumnOrderChanged += SaveColumnOrder; }
+        var changedWeights = await Dispatcher.InvokeAsync(OpenOptions);
         if (changedWeights == null) return;
 
         // Settings have already been saved. Finish applying them to this session
@@ -348,6 +343,16 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             if (change != null) await _model.PublishPrioritiesAsync(change);
         });
+    }
+
+    private SearchRoot[]? OpenOptions()
+    {
+        Dispatcher.VerifyAccess();
+        if (!IsLoaded || !IsEnabled || _job != null) return null;
+        // Header drags save immediately. Dialog edits share the live layout but commit together.
+        _columns.ColumnOrderChanged -= SaveColumnOrder;
+        try { return EditOptions(); }
+        finally { _columns.ColumnOrderChanged += SaveColumnOrder; }
     }
 
     private void SaveColumnOrder(object? sender, EventArgs args)
