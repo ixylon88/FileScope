@@ -22,7 +22,8 @@ internal sealed class ResultTable
     internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
     internal void InvalidateSearchRows() => _searchRows = null;
     internal Dictionary<int, ResultGroup> Groups { get; } = [];
-    internal MarkedRows Marks { get; } = new();
+    internal MarkedRows Marks { get; }
+    internal IEnumerable<ResultRow> InDisplayOrder => _ordered.Select(key => key.Row);
     internal Dictionary<FoundFile, ResultRow> ByFile { get; } = [];
     // A completed scan installs a new table. A cancelled scan keeps this comparison and its exclusions.
     internal HashSet<string> ExcludedPaths { get; } = new(StringComparer.Ordinal);
@@ -53,6 +54,7 @@ internal sealed class ResultTable
         Rows = rows;
         Priorities = priorities ?? FolderPriorities.Default;
         _state = new(rows.Count);
+        Marks = new(rows.Count);
         for (var i = 0; i < rows.Count; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -67,7 +69,6 @@ internal sealed class ResultTable
             members.Add(row);
         }
 
-        Action<ResultRow, bool> markChanged = Marks.Update;
         var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
         _ordered = new(Comparer<SortKey>.Create((left, right) =>
         {
@@ -83,7 +84,7 @@ internal sealed class ResultTable
             token.ThrowIfCancellationRequested();
             var number = _members.TryGetValue(row.File.Group, out var members) && members.Count > 1 ? row.File.Group : 0;
             row.Group = Header(number, row.File.Size);
-            row.MarkChanged = markChanged;
+            row.Marks = Marks;
             _ordered.Add(new(row));
         }
     }
@@ -92,7 +93,7 @@ internal sealed class ResultTable
     {
         if (!Groups.TryGetValue(number, out var header))
         {
-            Groups.Add(number, header = new(number, size));
+            Groups.Add(number, header = new(number, size) { Marks = Marks });
             if (number > 0) UpdateMixedGroup(number, _members[number]);
         }
         return header;
@@ -170,9 +171,9 @@ internal sealed class ResultTable
             hide(row);
             _ordered.Remove(new(row));
             ByFile.Remove(row.File);
-            row.MarkChanged = null;
-            row.State = null;
             if (row.Marked) Marks.Update(row, false);
+            row.Marks = null;
+            row.State = null;
             if (_members.TryGetValue(row.File.Group, out var members))
             {
                 members.Remove(row);
@@ -213,15 +214,55 @@ internal sealed class ResultTable
     private static readonly IComparer<ResultRow> ScanOrder = Comparer<ResultRow>.Create((a, b) => a.ScanIndex.CompareTo(b.ScanIndex));
 
     // A retained row from an old grid can keep its counter without retaining the table or window.
-    internal sealed class MarkedRows
+    internal sealed class MarkedRows(int capacity)
     {
+        internal bool[] Flags { get; private set; } = new bool[capacity];
+        private Dictionary<int, int> _groups = [];
         internal int Count { get; private set; }
+        internal int CountIn(int number) => _groups.GetValueOrDefault(number);
         internal event Action<ResultRow>? Changed;
+
         internal void Update(ResultRow row, bool marked)
         {
-            Count += marked ? 1 : -1;
-            if (row.CurrentGroup > 0) row.Group!.MarkedCount += marked ? 1 : -1;
+            var delta = marked ? 1 : -1;
+            Count += delta;
+            var number = row.CurrentGroup;
+            if (number > 0) _groups[number] = CountIn(number) + delta;
             Changed?.Invoke(row);
         }
+
+        internal void Replace(MarkedRows next)
+        {
+            Flags = next.Flags;
+            _groups = next._groups;
+            Count = next.Count;
+        }
+
+        internal static MarkedRows Prepare(ResultRow.SearchEntry[] entries, int capacity, bool marked, CancellationToken token)
+        {
+            var next = new MarkedRows(capacity);
+            for (var i = 0; i < entries.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var entry = entries[i];
+                var number = entry.Group.Number;
+                entries[i] = entry with { MarkedGroup = marked && number > 0 };
+                if (!marked) continue;
+                next.Flags[entry.Row.ScanIndex] = true;
+                next.Count++;
+                if (number > 0) next._groups[number] = next.CountIn(number) + 1;
+            }
+            return next;
+        }
+    }
+
+    internal ResultRow.Values[]? PublishMarks(MarkedRows next, ResultRow.SearchEntry[] entries, ResultRow.Values[]? items)
+    {
+        Marks.Replace(next);
+        _searchRows = entries;
+        if (items == null) return null;
+        var previous = _state.Items;
+        _state.Items = items;
+        return previous;
     }
 }

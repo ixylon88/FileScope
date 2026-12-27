@@ -437,7 +437,7 @@ public sealed partial class WindowTests
         var copies = Enumerable.Range(0, 4_096).Select(i => Photo(root, $@"Copies\{i}.jpg")).ToArray();
         var model = new ResultsViewModel();
         model.Replace([first, second, link, .. copies]);
-        model.MarkAllCommand.Execute(null);
+        SetMarks(model, true);
         model.Filter(@"Copies\", ResultKind.MixedPriorities, SignatureFilter.All);
         Assert.AreEqual(0, model.VisibleCount);
         ApplyPriorities(model, new([new(@"D:\Pictures\Keep", int.MaxValue), new(@"D:\Pictures\Copies", int.MinValue)]));

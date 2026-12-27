@@ -106,9 +106,9 @@
                   </StackPanel>
                   <StackPanel Orientation="Vertical">
                     <UniformGrid Columns="2">
-                      <Button x:Name="MarkAllButton" Command="{Binding MarkAllCommand}" Content="{loc:Loc MarkAll}"
+                      <Button x:Name="MarkAllButton" Command="{Binding MarkAllCommand, ElementName=WindowRoot}" Content="{loc:Loc MarkAll}"
                               ToolTip="{loc:Loc MarkAllTip}" />
-                      <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand}" Content="{loc:Loc ClearMarks}"
+                      <Button x:Name="ClearMarksButton" Command="{Binding ClearMarksCommand, ElementName=WindowRoot}" Content="{loc:Loc ClearMarks}"
                               ToolTip="{loc:Loc ClearMarksTip}" />
                     </UniformGrid>
                     <Button x:Name="CandidateOverviewButton" Command="{Binding CandidateOverviewCommand, ElementName=WindowRoot}"
