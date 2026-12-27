@@ -1,4 +1,5 @@
 using System.Windows.Data;
+using System.Windows.Threading;
 using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
@@ -450,16 +451,30 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
-    public (CleanupPlan Filtered, CleanupPlan All) CreateCleanupPlans(CleanupRule rule = CleanupRule.AllStreams)
+    internal async Task<CleanupPreview> PrepareCleanupAsync(CleanupRule rule, CancellationToken token)
     {
-        var all = CleanupPlan.Create(Rows.Select(row => row.File), rule: rule, priorities: Priorities);
-        if (all.Items.Count == 0 || View.Count == Rows.Count) return (all, all);
+        // Only the dispatcher reads the live view. A filter or session change cancels
+        // this job before the next batch can read from a different set of rows.
+        const int batchSize = 2048;
+        var priorities = Priorities;
+        var files = new FoundFile[Rows.Count];
+        var visible = VisibleCount == files.Length ? null : new FoundFile[VisibleCount];
+        var comparisons = 0;
+        for (var i = 0; i < files.Length; i++)
+        {
+            if (i > 0 && i % batchSize == 0)
+            {
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                token.ThrowIfCancellationRequested();
+            }
+            var row = Rows[i];
+            files[i] = row.File;
+            if (row.IsComparisonCopy) comparisons++;
+            // The flat view includes collapsed groups, independent of realized grid containers.
+            if (visible != null && i < visible.Length) visible[i] = ((ResultRow)View.GetItemAt(i)).File;
+        }
 
-        // The collection view includes rows in collapsed groups. Filter only the removals
-        // so each candidate keeps its reference copy from the complete scan.
-        var visible = View.Cast<ResultRow>().Select(row => row.File).ToHashSet();
-        var filtered = all with { Items = all.Items.Where(item => visible.Contains(item.File)).ToArray() };
-        return (filtered, all);
+        return await CleanupPreview.PrepareAsync(files, visible, priorities, rule, comparisons, token);
     }
 
     public IReadOnlyList<CleanupItem> Manual() => Rows.Where(r => r.Marked).Select(r => new CleanupItem(r.File, null)).ToArray();

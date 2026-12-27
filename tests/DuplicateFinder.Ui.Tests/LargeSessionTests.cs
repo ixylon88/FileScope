@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using DuplicateFinder.App;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -76,19 +78,50 @@ public sealed partial class WindowTests
 
         for (int attempt = 1; attempt <= 3; attempt++)
         {
-            var seen = false;
-            clock.Restart();
-            WpfTestHost.InspectOwnedDialogs(window, dialog =>
+            TimeSpan? opened = null, rendered = null, input = null;
+            void ObserveOpening(object? sender, EventArgs args)
             {
-                var scope = Assert.IsInstanceOfType<ScopeWindow>(dialog);
-                Console.WriteLine($"Preview {attempt}, command to dialog idle: {clock.ElapsedMilliseconds} ms.");
-                Assert.IsTrue(scope.IsLoaded && scope.IsVisible);
-                Assert.AreEqual(strings.Format("Counts", fileCount / 4, fileCount / 4), ((TextBlock)scope.FindName("VisibleCount")).Text);
-                Assert.AreEqual(strings.Format("Counts", fileCount / 2, fileCount / 2), ((TextBlock)scope.FindName("AllCount")).Text);
-                Assert.IsTrue(((Button)scope.FindName("Confirm")).IsVisible);
-                seen = true;
-            }, () => window.CleanCommand.Execute(null));
-            Assert.IsTrue(seen, $"Missing cleanup preview on attempt {attempt}.");
+                var dialog = window.OwnedWindows.OfType<ScopeWindow>().SingleOrDefault();
+                if (dialog == null) return;
+                opened = clock.Elapsed;
+                dialog.ContentRendered += (_, _) =>
+                {
+                    rendered ??= clock.Elapsed;
+                    dialog.Dispatcher.InvokeAsync(() => { input ??= clock.Elapsed; }, DispatcherPriority.Input);
+                };
+            }
+
+            ComponentDispatcher.EnterThreadModal += ObserveOpening;
+            try
+            {
+                clock.Restart();
+                WpfTestHost.InspectOwnedDialogs(window, dialog =>
+                {
+                    var scope = Assert.IsInstanceOfType<ScopeWindow>(dialog);
+                    Assert.IsTrue(scope.IsLoaded && scope.IsVisible);
+                    Assert.AreEqual(strings.Format("Counts", fileCount / 4, fileCount / 4), ((TextBlock)scope.FindName("VisibleCount")).Text);
+                    Assert.AreEqual(strings.Format("Counts", fileCount / 2, fileCount / 2), ((TextBlock)scope.FindName("AllCount")).Text);
+                    Assert.IsTrue(((Button)scope.FindName("Confirm")).IsVisible);
+                }, () =>
+                {
+                    window.CleanCommand.Execute(null);
+                    WpfTestHost.CheckAtInputPriority(() =>
+                    {
+                        Assert.IsTrue(model.IsBusy && window.CancelCommand.CanExecute(null));
+                        Assert.IsFalse(window.CleanCommand.CanExecute(null));
+                        Assert.IsNull(opened, "Input must run before the preview opens.");
+                    });
+                    WpfTestHost.PumpUntil(() => window.CleanCommand.CanExecute(null), timeoutSeconds: 60);
+                });
+            }
+            finally { ComponentDispatcher.EnterThreadModal -= ObserveOpening; }
+
+            Assert.IsNotNull(opened);
+            Assert.IsNotNull(rendered);
+            Assert.IsNotNull(input);
+            Console.WriteLine($"Preview {attempt}, command to modal: {opened.Value.TotalMilliseconds:F1} ms, " +
+                $"modal to ContentRendered: {(rendered.Value - opened.Value).TotalMilliseconds:F1} ms, " +
+                $"then input: {(input.Value - rendered.Value).TotalMilliseconds:F1} ms.");
         }
 
         Assert.IsEmpty(bin.Paths);

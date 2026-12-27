@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private SearchRoot[]? _explorerSelection;
     private IReadOnlyList<ScanIssue> _issues = [];
     private WindowJob? _job;
+    private WindowJob? _cleanupPreview;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
     private readonly ResultColumns _columns;
@@ -134,6 +135,13 @@ public partial class MainWindow : Window
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // A new filter can have the same number of matches as the old one.
+        if (e.PropertyName is nameof(ResultsViewModel.IsFiltering) or nameof(ResultsViewModel.View)
+            or nameof(ResultsViewModel.VisibleCount))
+        {
+            _cleanupPreview?.Cancel();
+        }
+
         if (e.PropertyName == nameof(ResultsViewModel.ShowWholeGroups))
         {
             var wholeGroups = _model.ShowWholeGroups;
@@ -515,6 +523,7 @@ public partial class MainWindow : Window
 
     private void CleanupRuleChanged(object sender, RoutedEventArgs e)
     {
+        _cleanupPreview?.Cancel();
         var rule = SelectedRule;
         _ = _writes.EnqueueAsync(async () =>
         {
@@ -532,9 +541,28 @@ public partial class MainWindow : Window
 
     private async Task ChooseScopeAsync(object? parameter)
     {
-        var (filtered, all) = _model.CreateCleanupPlans(SelectedRule);
-        var dialog = new ScopeWindow(filtered, all, _model.ComparisonCount) { Owner = this };
-        if (dialog.ShowDialog() == true) await RecycleAsync((dialog.Filtered ? filtered : all).Items);
+        IReadOnlyList<CleanupItem>? confirmed = null;
+        await RunJobAsync(async token =>
+        {
+            _cleanupPreview = _job;
+            try
+            {
+                SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
+                var preview = await _model.PrepareCleanupAsync(SelectedRule, token);
+                token.ThrowIfCancellationRequested();
+
+                // Keep the session reserved through the modal loop. A cancelled or superseded
+                // preview must never start a transfer, even if the dialog was already open.
+                Summary();
+                var dialog = new ScopeWindow(preview) { Owner = this };
+                if (dialog.ShowDialog() != true) return;
+                token.ThrowIfCancellationRequested();
+                confirmed = (dialog.Filtered ? preview.Filtered : preview.All).Items;
+            }
+            finally { _cleanupPreview = null; }
+        });
+
+        if (confirmed != null) await RecycleAsync(confirmed);
     }
 
     private async Task ManualRecycleAsync(object? parameter)
