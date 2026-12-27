@@ -8,18 +8,29 @@ public sealed record AnalysisRunSummary(TimeSpan Elapsed, int ProcessedFiles, de
 {
     public static AnalysisRunSummary Capture(TimeSpan elapsed, IEnumerable<FileAnalysisResult> results)
     {
-        var processed = 0;
-        var unknown = 0;
-        decimal bytes = 0;
-        foreach (var result in results)
+        var totals = new Totals();
+        foreach (var result in results) totals.Add(result);
+        return totals.Snapshot(elapsed);
+    }
+
+    // Accumulate during publication. Cancellation must not count results
+    // left over from an earlier run or require another pass over the grid.
+    internal sealed class Totals
+    {
+        private int _processed;
+        private int _unknown;
+        private decimal _bytes;
+
+        internal void Add(FileAnalysisResult result)
         {
-            processed++;
-            if (result.Length is >= 0) bytes += result.Length.Value;
-            else unknown++;
+            _processed++;
+            if (result.Length is >= 0) _bytes += result.Length.Value;
+            else _unknown++;
         }
+
         // Decimal preserves exact integral totals even when their sum exceeds Int64.
         // These are logical file sizes per result, not measured physical I/O bytes.
-        return new(elapsed, processed, bytes, unknown);
+        internal AnalysisRunSummary Snapshot(TimeSpan elapsed) => new(elapsed, _processed, _bytes, _unknown);
     }
 
     public string Format(LocalizationService strings)

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
@@ -29,11 +30,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private HashSet<FileRowViewModel>? _listedRows;
     private readonly FileShellCommands<FileRowViewModel> _fileActions;
     private readonly LocalizationService _strings;
-    private readonly HashSet<string> _paths = new(StringComparer.Ordinal);
+    private HashSet<string> _paths = new(StringComparer.Ordinal);
     private readonly HashSet<string> _catalogPaths = new(StringComparer.Ordinal);
     private readonly HashSet<FileRowViewModel> _multipleSignatures = [];
     private readonly HashSet<FileRowViewModel> _diagnosticRows = [];
-    private bool _clearRequested, _disposed;
+    private bool _disposed;
     private int _processed, _batchTotal, _skipped;
     private string _searchText = "";
     private string _query = "";
@@ -48,12 +49,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _refreshingRowPresentation;
     private bool _diagnosticDisplayDirty;
     // One place to tune display cadence. The worker never waits for this timer.
+    private const int RowBatchSize = 512;
     public static TimeSpan StatusUpdateInterval { get; } = TimeSpan.FromMilliseconds(100);
     private FilterOption<RowStatus?> _stateFilter;
     private FilterOption<SignatureFilter> _signatureFilter;
 
     internal WindowJob? ActiveJob { get; private set; }
-    public ObservableCollection<FileRowViewModel> Rows { get; } = [];
+    private readonly ResultRows _rows = [];
+    public ObservableCollection<FileRowViewModel> Rows => _rows;
     public ListCollectionView RowsView { get; }
     public IReadOnlyList<ChecksumOption> ChecksumOptions { get; }
     public OptionsViewModel Options { get; }
@@ -64,9 +67,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand AddFolderCommand => field ??= new(_ => AddFolderAsync(), OnCommandError, _ => CanAddFiles);
     public AsyncRelayCommand ExportCommand => field ??= new(_ => ExportAsync(), OnCommandError, _ => CanExport);
     public AsyncRelayCommand DropFilesCommand => field ??= new(DropFilesAsync, OnCommandError, CanDropFiles);
-    public AsyncRelayCommand ReanalyseCommand => field ??= new(_ => RunBatchAsync(Rows.ToArray()), OnCommandError, _ => IsIdle && HasRows);
+    public AsyncRelayCommand ReanalyseCommand => field ??= new(_ => RunBatchAsync(Rows), OnCommandError, _ => IsIdle && HasRows);
     public RelayCommand CancelCommand => field ??= new(Cancel, () => CanCancel);
-    public RelayCommand ClearCommand => field ??= new(Clear, () => CanClear);
+    public AsyncRelayCommand ClearCommand => field ??= new(_ => ClearAsync(), OnCommandError, _ => CanClear);
     public RelayCommand ResetFiltersCommand => field ??= new(ResetFilters, () => IsIdle);
 
     public AsyncRelayCommand OpenFileCommand => _fileActions.Open;
@@ -164,7 +167,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private bool CanExport => IsIdle && HasRows && Options.HasExportColumns;
     private bool CanCancel => IsBusy && ActiveJob?.IsCancellationRequested == false;
-    private bool CanClear => IsIdle && (HasRows || _catalogPaths.Count > 0) && !_clearRequested;
+    private bool CanClear => IsIdle && (HasRows || _catalogPaths.Count > 0);
     private bool CanDropFiles(object? parameter) => CanAddFiles && parameter is string[] { Length: > 0 };
     public bool HasRows => Rows.Count > 0;
     public bool ShowEmptyState => Rows.Count == 0;
@@ -671,7 +674,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private WindowJob BeginFileOperation(string status)
     {
         ActiveJob = new WindowJob();
-        _clearRequested = false;
         LastError = "";
         OnPropertyChanged(nameof(HasError));
         Progress = 0;
@@ -688,7 +690,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsFileOperation = false;
         IsBusy = false;
         CurrentFile = "";
-        if (_clearRequested) ClearRows();
         NotifyCommands();
     }
 
@@ -706,6 +707,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasError));
         var added = new List<FileRowViewModel>();
         var catalogs = new List<string>();
+        var nextPaths = replace ? new HashSet<string>(StringComparer.Ordinal) : _paths;
         var existing = replace ? [] : _paths.ToArray();
         _skipped = 0;
         _intakeExcluded = 0;
@@ -739,17 +741,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     token.ThrowIfCancellationRequested();
                 }
                 var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
-                if (!replace) AppendRow(row);
+                nextPaths.Add(row.FullPath);
+                SubscribeRow(row);
+                if (!replace) Rows.Add(row);
                 added.Add(row);
             }
             token.ThrowIfCancellationRequested();
             // Keep the old results until folder discovery and cancellable intake have both succeeded.
             if (replace)
             {
-                ClearRows();
+                await ReplaceRowsAsync(added, nextPaths, token);
                 LastError = warning;
                 OnPropertyChanged(nameof(HasError));
-                foreach (var row in added) AppendRow(row);
             }
             _intakeExcluded = prepared.excluded;
             _skipped = prepared.skipped;
@@ -757,7 +760,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             cancelled = true;
-            foreach (var row in added) row.Cancel();
+            if (!replace)
+            {
+                for (var i = 0; i < added.Count; i++)
+                {
+                    if (i > 0 && i % RowBatchSize == 0) await Dispatcher.Yield(DispatcherPriority.Background);
+                    if (_disposed || ActiveJob?.CloseRequested == true) break;
+                    added[i].Cancel();
+                }
+            }
             SetStatus("IntakeCancelled");
         }
         catch (RegexMatchTimeoutException ex)
@@ -766,7 +777,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             SetStatus("IntakeFilterStopped");
             return;
         }
-        finally { EndFileOperation(); RefreshView(); }
+        finally { EndFileOperation(); RefreshAfterStateChange(); }
         if (cancelled || _disposed) return;
         _catalogPaths.UnionWith(catalogs);
         ClearCommand.NotifyCanExecuteChanged();
@@ -780,13 +791,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         await RunBatchAsync(added, warning, _intakeExcluded);
     }
 
-    private void AppendRow(FileRowViewModel row)
+    private void SubscribeRow(FileRowViewModel row)
     {
-        _paths.Add(row.FullPath);
         row.PropertyChanged += OnRowPropertyChanged;
         row.SignaturesChanged += OnSignaturesChanged;
         row.SignatureSelectionChanged += OnSignatureSelectionChanged;
-        Rows.Add(row);
     }
 
     private static string NormalizeFilePath(string path)
@@ -826,33 +835,69 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var token = ActiveJob.Token;
         _processed = 0;
         _batchTotal = batch.Count;
-        _clearRequested = false;
         LastError = warning;
         OnPropertyChanged(nameof(HasError));
         IsBusy = true;
         Progress = 0;
         _runningOptions = options;
-        var paths = batch.Select(row => row.FullPath).ToArray();
+        var paths = new string[batch.Count];
         var buffer = new AnalysisProgressBuffer();
+        var totals = new AnalysisRunSummary.Totals();
+        var pendingDisplay = Task.CompletedTask;
+        var cancelled = false;
+        var prepared = 0;
         _analysisDisplay = buffer;
-        foreach (var row in batch) row.Reset();
         // Preserve filtered/sorted membership until the single final refresh.
         SetStatus("Processing");
         _displayTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = StatusUpdateInterval };
         _displayTimer.Tick += OnDisplayTick;
-        _displayTimer.Start();
         try
         {
-            // No per-file dispatcher round trips: the worker owns the whole loop.
-            await Task.Run(() => AnalyzeBatchAsync(paths, options, buffer, token), token);
-            PublishDisplay();
-            SetStatus("CompletedSummary");
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            PublishDisplay(); // Retain results completed before cancellation.
-            foreach (var row in batch.Where(r => r.State is RowStatus.Queued or RowStatus.Running)) row.Cancel();
-            SetStatus("CancelledSummary");
+            try
+            {
+                // Capture paths and reset previous results in one pass. Newly
+                // added rows are already queued and have no values to clear.
+                for (; prepared < batch.Count; prepared++)
+                {
+                    if (prepared > 0 && prepared % RowBatchSize == 0)
+                    {
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                        token.ThrowIfCancellationRequested();
+                    }
+                    var row = batch[prepared];
+                    paths[prepared] = row.FullPath;
+                    if (row.State != RowStatus.Queued) row.Reset();
+                }
+
+                _displayTimer.Start();
+                // No per-file dispatcher round trips. The worker owns the whole loop.
+                await Task.Run(() => AnalyzeBatchAsync(paths, options, buffer, token), token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                cancelled = true;
+            }
+
+            // Serialize the last timer delivery with the final drain. Even
+            // after cancellation every completed analysis belongs to this run.
+            _displayTimer.Stop();
+            await pendingDisplay;
+            await PublishDisplayAsync();
+            if (cancelled)
+            {
+                for (var index = _processed; index < batch.Count; index++)
+                {
+                    if (index > _processed && (index - _processed) % RowBatchSize == 0)
+                    {
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                    }
+                    if (_disposed || ActiveJob.CloseRequested) break;
+                    var row = batch[index];
+                    if (index >= prepared) row.Reset();
+                    row.Cancel();
+                }
+            }
+            SetStatus(cancelled ? "CancelledSummary" : "CompletedSummary");
         }
         finally
         {
@@ -864,29 +909,40 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _displayedAnalysis = null;
             _runningOptions = null;
             timer.Stop();
-            LastRunSummary = AnalysisRunSummary.Capture(timer.Elapsed,
-                batch.Where(row => row.State is RowStatus.Completed or RowStatus.Failed)
-                    .Select(row => row.Result).OfType<FileAnalysisResult>());
+            LastRunSummary = totals.Snapshot(timer.Elapsed);
             ActiveJob.Dispose();
             ActiveJob = null;
             IsBusy = false;
             IsCheckingSignature = false;
             CurrentFile = "";
-            if (_clearRequested) ClearRows();
             FlushDiagnosticDisplay();
-            RefreshView();
-            NotifyCommands();
+            RefreshAfterStateChange();
         }
 
-        void OnDisplayTick(object? sender, EventArgs args) => PublishDisplay();
+        void OnDisplayTick(object? sender, EventArgs args)
+        {
+            // A previous delivery may be yielding to input. Never let a
+            // later timer tick overtake its remaining results.
+            if (pendingDisplay.IsCompletedSuccessfully) pendingDisplay = PublishDisplayAsync();
+        }
 
-        void PublishDisplay()
+        async Task PublishDisplayAsync()
         {
             if (_disposed || ActiveJob?.CloseRequested == true) return;
             var update = buffer.Drain();
-            foreach (var completed in update.Completed)
+            for (var index = 0; index < update.Completed.Count; index++)
             {
+                if (index > 0 && index % RowBatchSize == 0)
+                {
+                    Progress = 100.0 * _processed / _batchTotal;
+                    FlushDiagnosticDisplay();
+                    OnPropertyChanged(nameof(StatusText));
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    if (_disposed || ActiveJob?.CloseRequested == true) return;
+                }
+                var completed = update.Completed[index];
                 batch[completed.Index].Complete(completed.Result);
+                totals.Add(completed.Result);
                 _processed++;
             }
             var current = update.Current;
@@ -950,44 +1006,83 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         NotifyCommands();
     }
 
-    private void Clear()
+    private async Task ClearAsync()
     {
-        if (IsBusy)
-        {
-            _clearRequested = true;
-            ActiveJob?.Cancel();
-            SetStatus("Clearing");
-            NotifyCommands();
-        }
-        else
-        {
-            ClearRows();
-        }
+        // Clear is only enabled while idle. Keep the previous session intact
+        // until its subscriptions have been detached successfully.
+        var previousStatus = _statusKey;
+        ActiveJob = new WindowJob();
+        var token = ActiveJob.Token;
+        IsFileOperation = true;
+        IsBusy = true;
+        SetStatus("Clearing");
+        try { await ReplaceRowsAsync([], new(StringComparer.Ordinal), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { SetStatus(previousStatus); }
+        finally { EndFileOperation(); }
     }
 
-    private void ClearRows()
+    private async Task ReplaceRowsAsync(List<FileRowViewModel> replacement, HashSet<string> paths, CancellationToken token)
     {
+        // The live collection, filter, selection and path index stay unchanged
+        // throughout preparation. Restore subscriptions if cancellation wins.
+        var detached = 0;
+        try
+        {
+            for (; detached < Rows.Count; detached++)
+            {
+                if (detached > 0 && detached % RowBatchSize == 0)
+                {
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    token.ThrowIfCancellationRequested();
+                }
+                UnsubscribeRow(Rows[detached]);
+            }
+            token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            while (!_disposed && detached > 0)
+            {
+                SubscribeRow(Rows[--detached]);
+                if (detached > 0 && detached % RowBatchSize == 0) await Dispatcher.Yield(DispatcherPriority.Background);
+            }
+            throw;
+        }
+
         _fileActions.ClearError();
         LastRunSummary = null;
-        foreach (var row in Rows) UnsubscribeRow(row);
         _multipleSignatures.Clear();
         OnPropertyChanged(nameof(ShowSignatureSelectorColumn));
         _diagnosticRows.Clear();
         NotifyDiagnosticsChanged();
-        Rows.Clear();
-        _paths.Clear();
+        _paths = paths;
+        _textMatches = null;
         _catalogPaths.Clear();
         SetSelectedRows([]);
         SelectedRow = null;
-        _clearRequested = false;
         _processed = _batchTotal = _skipped = _intakeExcluded = 0;
         Progress = 0;
         LastError = "";
         OnPropertyChanged(nameof(HasError));
         ResetFilters();
+        _rows.ReplaceWith(replacement);
         SetStatus("Cleared");
         NotifyRowsChanged();
         Options.RequestColumnSizing();
+    }
+
+    private sealed class ResultRows : ObservableCollection<FileRowViewModel>
+    {
+        internal void ReplaceWith(List<FileRowViewModel> replacement)
+        {
+            CheckReentrancy();
+            var items = (List<FileRowViewModel>)Items;
+            items.Clear();
+            items.AddRange(replacement);
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
+        }
     }
 
     private void OnSignaturesChanged(object? sender, EventArgs args)

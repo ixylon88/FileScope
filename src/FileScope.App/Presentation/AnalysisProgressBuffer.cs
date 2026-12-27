@@ -10,7 +10,7 @@ public sealed record AnalysisDisplayUpdate(IReadOnlyList<CompletedAnalysis> Comp
 public sealed class AnalysisProgressBuffer
 {
     private readonly Lock _gate = new();
-    private readonly List<CompletedAnalysis> _completed = [];
+    private List<CompletedAnalysis> _completed = [];
     private CurrentAnalysis? _current;
     private bool _closed;
 
@@ -37,9 +37,12 @@ public sealed class AnalysisProgressBuffer
     {
         lock (_gate)
         {
-            var update = new AnalysisDisplayUpdate(_completed.ToArray(), _current);
-            _completed.Clear();
-            return update;
+            // Transfer the entire batch in constant time. The producer may
+            // continue while the dispatcher publishes this list in chunks.
+            if (_completed.Count == 0) return new([], _current);
+            var completed = _completed;
+            _completed = [];
+            return new(completed, _current);
         }
     }
 
