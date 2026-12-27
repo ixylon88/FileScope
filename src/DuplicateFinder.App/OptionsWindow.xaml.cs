@@ -271,18 +271,20 @@ public partial class OptionsWindow : Window
     private Task RemoveFoldersAsync()
     {
         var selection = RootsGrid.SelectedItems;
-        if (selection.Count == 1)
+        // Clearing the whole list needs neither a snapshot nor a worker.
+        if (selection.Count > 1 && selection.Count == _roots.Count) return ChangeFoldersAsync(_roots.Replace);
+
+        var selected = selection.Cast<RootEditor>().ToArray();
+        // A reset would make WPF sort every surviving row again for just a few removals.
+        const int maxSortedRemovals = 8;
+        if (selected.Length == 1 || (selected.Length <= maxSortedRemovals && RootsGrid.Items.SortDescriptions.Count > 0))
         {
-            _roots.Remove((RootEditor)selection[0]!);
+            foreach (var root in selected) _roots.Remove(root);
             return Task.CompletedTask;
         }
 
-        // All rows are going away. No snapshot or worker is needed for an empty result.
-        if (selection.Count == _roots.Count) return ChangeFoldersAsync(_roots.Replace);
-
         // Only copy references on the dispatcher. Selection order may differ from storage order.
         var existing = _roots.ToArray();
-        var selected = selection.Cast<RootEditor>().ToArray();
         return ChangeFoldersAsync(_roots.Replace, token => _prepareRemoval(existing, selected, token));
     }
 

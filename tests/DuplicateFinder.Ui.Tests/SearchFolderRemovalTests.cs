@@ -84,11 +84,16 @@ public sealed partial class WindowTests
                     grid.SelectedItems.Add(rows[0]);
                     Assert.AreEqual(3, grid.SelectedItems.Count);
 
-                    var changes = 0;
-                    ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
+                    var changes = new List<NotifyCollectionChangedAction>();
+                    ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, e) => changes.Add(e.Action);
+                    var clock = Stopwatch.StartNew();
                     dialog.RemoveFoldersCommand.Execute(null);
                     WpfTestHost.PumpUntil(() => dialog.SaveCommand.CanExecute(null));
-                    Assert.AreEqual(1, changes);
+                    Console.WriteLine($"DF remove three of {folderCount} sorted folders through layout in " +
+                        $"{clock.Elapsed.TotalMilliseconds:F1} ms.");
+                    Assert.HasCount(3, changes);
+                    Assert.IsTrue(changes.All(action => action == NotifyCollectionChangedAction.Remove),
+                        "A small selection must not force a full re-sort.");
                     Assert.AreEqual(folderCount - 3, grid.Items.Count);
                     Assert.IsEmpty(grid.SelectedItems);
                     Assert.IsFalse(dialog.RemoveFoldersCommand.CanExecute(null));
@@ -157,6 +162,8 @@ public sealed partial class WindowTests
             var grid = (DataGrid)dialog.FindName("RootsGrid");
             var first = (OptionsWindow.RootEditor)grid.Items[0];
             var middle = (OptionsWindow.RootEditor)grid.Items[folderCount / 2];
+            grid.Items.SortDescriptions.Add(new SortDescription(nameof(OptionsWindow.RootEditor.Path),
+                ListSortDirection.Descending));
             grid.SelectAll();
             grid.SelectedItems.Remove(first);
             grid.SelectedItems.Remove(middle);
@@ -199,8 +206,8 @@ public sealed partial class WindowTests
 
             Assert.AreEqual(1, changes);
             Assert.AreEqual(2, grid.Items.Count);
-            Assert.AreSame(first, grid.Items[0]);
-            Assert.AreSame(middle, grid.Items[1]);
+            Assert.AreSame(middle, grid.Items[0]);
+            Assert.AreSame(first, grid.Items[1]);
             Assert.AreEqual("23", middle.Priority);
             Assert.IsEmpty(grid.SelectedItems);
             Assert.IsTrue(dialog.AddFoldersCommand.CanExecute(null));
