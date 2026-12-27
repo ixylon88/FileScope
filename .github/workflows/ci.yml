@@ -32,9 +32,7 @@ jobs:
   verify:
     name: Verify and publish (${{ matrix.runtime }})
     runs-on: ${{ matrix.runner }}
-    # The unbatched 100,000-folder removal runs in Release and Debug.
-    # Restore 30 minutes once the grid updates are batched.
-    timeout-minutes: 75
+    timeout-minutes: 30
     env:
       FileScopeCrashDiagnostics: ${{ (!inputs.source_sha || inputs.prerelease) && 'true' || 'false' }}
     strategy:

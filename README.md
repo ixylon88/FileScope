@@ -11,7 +11,7 @@ FileScope and DuplicateFinder run on Windows x64 and ARM64. Both apps are availa
 
 **Use them together.** In DuplicateFinder, select the rows you want to inspect, right-click and choose **Analyze in FileScope**. A new FileScope window opens with the selected files. The checkboxes for cleanup have no effect on this selection.
 
-[Getting started](#getting-started) · [Shared features](#shared-features) · [Architecture](#architecture) · [Build and tests](#development-and-testing) · [Diagnostics](#diagnostics)
+[Getting started](#getting-started) · [Shared features](#shared-features) · [Performance](docs/PERFORMANCE.md) · [Architecture](#architecture) · [Build and tests](#development-and-testing) · [Diagnostics](#diagnostics)
 
 ## Getting started
 

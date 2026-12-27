@@ -35,8 +35,16 @@ public partial class OptionsWindow : Window
 
             // WPF accepts a single Add or a Reset. Retain the collection and
             // existing editor instances so selection and pending edits survive.
+            UpdateRows(additions, replace: false);
+        }
+
+        internal void Replace(List<RootEditor> remaining) => UpdateRows(remaining, replace: true);
+
+        private void UpdateRows(List<RootEditor> rows, bool replace)
+        {
             CheckReentrancy();
-            ((List<RootEditor>)Items).AddRange(additions);
+            if (replace) Items.Clear();
+            ((List<RootEditor>)Items).AddRange(rows);
             OnPropertyChanged(new(nameof(Count)));
             OnPropertyChanged(new("Item[]"));
             OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
@@ -44,9 +52,10 @@ public partial class OptionsWindow : Window
     }
 
     private readonly RootEditors _roots = [];
-    private CancellationTokenSource? _addingFolders;
+    private CancellationTokenSource? _folderChange;
     private readonly Func<SearchRoot[]> _loadSavedRoots;
     private readonly Func<Window, IReadOnlyList<string>?> _pickFolders;
+    private readonly Func<RootEditor[], RootEditor[], CancellationToken, List<RootEditor>> _prepareRemoval;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
     private readonly ExplorerMenuSettings _explorerSettings;
@@ -68,11 +77,12 @@ public partial class OptionsWindow : Window
     internal bool RestoredDefaults { get; private set; }
     public Preferences Result { get; private set; }
 
-    public AsyncRelayCommand AddFoldersCommand => field ??= new(_ => AddFoldersAsync(), ShowUnexpectedError, _ => !UsesStartupItems && !_saving);
-    public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders,
-        () => !UsesStartupItems && _addingFolders == null && RootsGrid?.SelectedItems.Count > 0);
+    private bool CanEditFolders => !UsesStartupItems && !_saving && _folderChange == null;
+    public AsyncRelayCommand AddFoldersCommand => field ??= new(_ => AddFoldersAsync(), ShowUnexpectedError, _ => CanEditFolders);
+    public AsyncRelayCommand RemoveFoldersCommand => field ??= new(_ => RemoveFoldersAsync(), ShowUnexpectedError,
+        _ => CanEditFolders && RootsGrid?.SelectedItems.Count > 0);
     public AsyncRelayCommand UseSavedFoldersCommand => field ??= new(_ => UseSavedFoldersAsync(), ShowUnexpectedError, _ => UsesStartupItems);
-    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ShowUnexpectedError, _ => !_readingRoots && _addingFolders == null);
+    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ShowUnexpectedError, _ => !_readingRoots && _folderChange == null);
     public RelayCommand CloseCommand => field ??= new(Close);
     public RelayCommand ChooseFileScopeCommand => field ??= new(ChooseFileScope);
 
@@ -81,11 +91,13 @@ public partial class OptionsWindow : Window
     internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
         ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null,
         Func<SearchRoot[]>? loadSavedRoots = null, ResultColumns? columns = null,
-        Func<Window, IReadOnlyList<string>?>? pickFolders = null)
+        Func<Window, IReadOnlyList<string>?>? pickFolders = null,
+        Func<RootEditor[], RootEditor[], CancellationToken, List<RootEditor>>? prepareRemoval = null)
     {
         OpeningRoots = preferences.Roots;
         _loadSavedRoots = loadSavedRoots ?? (() => preferences.Roots);
         _pickFolders = pickFolders ?? PickFolders;
+        _prepareRemoval = prepareRemoval ?? PrepareRemoval;
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
@@ -199,7 +211,7 @@ public partial class OptionsWindow : Window
         base.OnClosing(e);
         if (_saving) e.Cancel = true;
         if (e.Cancel || DialogResult == true) return;
-        _addingFolders?.Cancel();
+        _folderChange?.Cancel();
         var placement = _placement.Capture();
         if (placement != _placement.OpeningPlacement)
             ChangedPlacement = placement;
@@ -249,32 +261,56 @@ public partial class OptionsWindow : Window
         return picker.ShowDialog(owner) == true ? picker.FolderNames : null;
     }
 
-    private async Task AddFoldersAsync()
+    private Task AddFoldersAsync()
     {
-        if (_pickFolders(this) is not { } paths) return;
-
-        using var source = new CancellationTokenSource();
-        var token = source.Token;
-        SetFolderAddition(source);
-        try
-        {
-            // Copy references in one pass. Only Path is read on the worker.
-            // Priority edits stay on the original rows throughout preparation.
-            var existing = _roots.ToArray();
-            var additions = await Task.Run(() => PrepareFolders(existing, paths, token), token);
-            // Even a fast worker must let pending input (including Close) run before publication.
-            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
-            if (!token.IsCancellationRequested && IsVisible) _roots.Append(additions);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { SetFolderAddition(null); }
+        if (_pickFolders(this) is not { } paths) return Task.CompletedTask;
+        var existing = _roots.ToArray();
+        return ChangeFoldersAsync(_roots.Append, token => PrepareFolders(existing, paths, token));
     }
 
-    private void SetFolderAddition(CancellationTokenSource? source)
+    private Task RemoveFoldersAsync()
     {
-        _addingFolders = source;
+        var selection = RootsGrid.SelectedItems;
+        // Clearing the whole list needs neither a snapshot nor a worker.
+        if (selection.Count > 1 && selection.Count == _roots.Count) return ChangeFoldersAsync(_roots.Replace);
+
+        var selected = selection.Cast<RootEditor>().ToArray();
+        // A reset would make WPF sort every surviving row again for just a few removals.
+        const int maxSortedRemovals = 8;
+        if (selected.Length == 1 || (selected.Length <= maxSortedRemovals && RootsGrid.Items.SortDescriptions.Count > 0))
+        {
+            foreach (var root in selected) _roots.Remove(root);
+            return Task.CompletedTask;
+        }
+
+        // Only copy references on the dispatcher. Selection order may differ from storage order.
+        var existing = _roots.ToArray();
+        return ChangeFoldersAsync(_roots.Replace, token => _prepareRemoval(existing, selected, token));
+    }
+
+    private async Task ChangeFoldersAsync(Action<List<RootEditor>> publish,
+        Func<CancellationToken, List<RootEditor>>? prepare = null)
+    {
+        using var source = new CancellationTokenSource();
+        var token = source.Token;
+        SetFolderChange(source);
+        try
+        {
+            List<RootEditor> rows = prepare == null ? [] : await Task.Run(() => prepare(token), token);
+            // Even a fast worker must let pending input (including Close) run before publication.
+            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+            if (!token.IsCancellationRequested && IsVisible) publish(rows);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { SetFolderChange(null); }
+    }
+
+    private void SetFolderChange(CancellationTokenSource? source)
+    {
+        _folderChange = source;
         // A factory reset also saves and closes this dialog.
         AppSettings.IsEnabled = source == null;
+        AddFoldersCommand.NotifyCanExecuteChanged();
         RemoveFoldersCommand.NotifyCanExecuteChanged();
         SaveCommand.NotifyCanExecuteChanged();
     }
@@ -296,9 +332,17 @@ public partial class OptionsWindow : Window
         return additions;
     }
 
-    private void RemoveFolders()
+    internal static List<RootEditor> PrepareRemoval(RootEditor[] existing, RootEditor[] selected, CancellationToken token)
     {
-        foreach (var root in RootsGrid.SelectedItems.Cast<RootEditor>().ToArray()) _roots.Remove(root);
+        // Match editor identity even when a path occurs twice. Keep pending priority edits on the same objects.
+        var removed = new HashSet<RootEditor>(selected, ReferenceEqualityComparer.Instance);
+        var remaining = new List<RootEditor>(existing.Length - removed.Count);
+        foreach (var root in existing)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!removed.Contains(root)) remaining.Add(root);
+        }
+        return remaining;
     }
 
     private async Task<bool> TrySaveAsync(WindowPreferences placement, bool reset)
