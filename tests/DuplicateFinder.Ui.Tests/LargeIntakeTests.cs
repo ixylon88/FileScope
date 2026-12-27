@@ -195,7 +195,8 @@ public sealed partial class WindowTests
                     var changes = 0;
                     ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
 
-                    // Record the first input position so a later batching change can be measured.
+                    // Keep the timing boundary from the per-folder baseline. The first input
+                    // must see the original list even if preparation finishes immediately.
                     var clock = Stopwatch.StartNew();
                     var input = dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, grid.Items.Count), DispatcherPriority.Input);
                     dialog.AddFoldersCommand.Execute(null);
@@ -207,7 +208,8 @@ public sealed partial class WindowTests
 
                     Assert.AreEqual(folderCount + 1, grid.Items.Count);
                     Assert.AreSame(original, grid.SelectedItem);
-                    Assert.IsTrue(changes > 0 && changes <= folderCount, $"Observed {changes} grid changes.");
+                    Assert.AreEqual(1, input.Result.Count, "Input must run before publication.");
+                    Assert.AreEqual(1, changes, "Publish the entire selection in one grid update.");
                     Assert.IsTrue(grid.Items.Cast<OptionsWindow.RootEditor>().Skip(1).Select(row => row.Path).SequenceEqual(paths));
                     dialog.SaveCommand.Execute(null);
                 }
@@ -221,5 +223,112 @@ public sealed partial class WindowTests
             Assert.AreEqual(saved with { Priority = 17 }, roots[0]);
             Assert.IsTrue(roots.Skip(1).Select(root => root.Path).SequenceEqual(paths));
             Assert.IsTrue(roots.Skip(1).All(root => root.Priority == 0));
+
+            var reopened = new OptionsWindow(dialog.Result);
+            var restored = (DataGrid)reopened.FindName("RootsGrid");
+            Assert.AreEqual(roots.Length, restored.Items.Count);
+            Assert.AreEqual("17", ((OptionsWindow.RootEditor)restored.Items[0]).Priority);
+            Assert.AreEqual(paths[^1], ((OptionsWindow.RootEditor)restored.Items[^1]).Path);
+            reopened.Close();
+        });
+
+    [TestMethod]
+    [DataRow(10_000, false)]
+    [DataRow(100_000, false)]
+    [DataRow(10_000, true)]
+    [DataRow(100_000, true)]
+    public Task LargeFolderSelectionAcceptsEditsAndDiscardsWorkOnClose(int folderCount, bool close) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            var paths = Enumerable.Range(0, folderCount).Select(i => $@"D:\Photos\{i:D6}").ToArray();
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var paused = new PausedCandidatePaths(paths, app.Dispatcher, entered, release);
+            var settings = new Preferences { Roots = [new(@"C:\First", 1), new(@"C:\Second", 2)] };
+            var dialog = new OptionsWindow(settings, (_, _) => null, pickFolders: _ => paused);
+            dialog.Show();
+            DrainLayout();
+            var grid = (DataGrid)dialog.FindName("RootsGrid");
+            var original = grid.Items.Cast<OptionsWindow.RootEditor>().ToArray();
+            grid.SelectedItem = original[0];
+            grid.SelectedItems.Add(original[1]);
+            var changes = 0;
+            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
+            dialog.AddFoldersCommand.Execute(null);
+            try
+            {
+                WpfTestHost.PumpUntil(() => entered.IsSet || dialog.AddFoldersCommand.CanExecute(null));
+                Assert.IsTrue(entered.IsSet);
+                Assert.IsFalse(paused.ReadOnDispatcher);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.AreEqual(0, changes);
+                    Assert.AreEqual(original.Length, grid.Items.Count);
+                    Assert.IsFalse(dialog.AddFoldersCommand.CanExecute(null));
+                    Assert.IsFalse(dialog.RemoveFoldersCommand.CanExecute(null));
+                    Assert.IsFalse(dialog.SaveCommand.CanExecute(null));
+                    Assert.IsTrue(dialog.CloseCommand.CanExecute(null));
+                    original[1].Priority = "23";
+                    if (close) dialog.CloseCommand.Execute(null);
+                });
+            }
+            finally
+            {
+                release.Set();
+                WpfTestHost.PumpUntil(() => dialog.AddFoldersCommand.CanExecute(null), timeoutSeconds: 60);
+            }
+
+            Assert.AreEqual(1, paused.Enumerations);
+            Assert.IsFalse(paused.ReadOnDispatcher);
+            if (close)
+            {
+                Assert.IsFalse(dialog.IsVisible);
+                Assert.IsTrue(paused.ReadPaths < folderCount, "Closing must stop preparation.");
+                Assert.AreEqual(0, changes);
+                Assert.AreSame(settings, dialog.Result);
+                return;
+            }
+
+            Assert.AreEqual(1, changes);
+            Assert.AreEqual(folderCount + original.Length, grid.Items.Count);
+            CollectionAssert.AreEquivalent(original, grid.SelectedItems.Cast<OptionsWindow.RootEditor>().ToArray());
+            Assert.AreEqual("23", ((OptionsWindow.RootEditor)grid.Items[1]).Priority);
+            Assert.IsTrue(dialog.SaveCommand.CanExecute(null));
+            Assert.IsTrue(dialog.RemoveFoldersCommand.CanExecute(null));
+        });
+
+    [TestMethod]
+    public Task AddingOnlyKnownFoldersOrCancellingThePickerLeavesTheGridUntouched() =>
+        WpfTestHost.RunAsync((_, _) =>
+        {
+            var root = new SearchRoot(@"D:\Archive", 9);
+            string[]? picked = null;
+            var dialog = new OptionsWindow(new Preferences { Roots = [root] }, (_, _) => null, pickFolders: _ => picked);
+            dialog.Show();
+            DrainLayout();
+            var grid = (DataGrid)dialog.FindName("RootsGrid");
+            var original = grid.Items[0];
+            grid.SelectedItem = original;
+            var changes = 0;
+            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
+
+            Add();
+            picked = [root.Path, root.Path];
+            Add();
+            Assert.AreEqual(0, changes);
+            Assert.AreSame(original, grid.SelectedItem);
+
+            dialog.RemoveFoldersCommand.Execute(null);
+            Assert.IsEmpty(grid.Items);
+            Add();
+            var restored = grid.Items.Cast<OptionsWindow.RootEditor>().Single();
+            Assert.AreEqual(root.Path, restored.Path);
+            Assert.AreEqual("0", restored.Priority);
+
+            void Add()
+            {
+                dialog.AddFoldersCommand.Execute(null);
+                WpfTestHost.PumpUntil(() => dialog.AddFoldersCommand.CanExecute(null));
+            }
         });
 }

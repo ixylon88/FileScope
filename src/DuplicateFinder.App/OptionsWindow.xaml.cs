@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using DuplicateFinder.App.Presentation;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -20,9 +22,31 @@ public partial class OptionsWindow : Window
         public string Priority { get; set; } = priority;
     }
 
-    private readonly ObservableCollection<RootEditor> _roots = [];
+    private sealed class RootEditors : ObservableCollection<RootEditor>
+    {
+        internal void Append(List<RootEditor> additions)
+        {
+            if (additions.Count == 0) return;
+            if (additions.Count == 1)
+            {
+                Add(additions[0]);
+                return;
+            }
+
+            // WPF accepts a single Add or a Reset. Retain the collection and
+            // existing editor instances so selection and pending edits survive.
+            CheckReentrancy();
+            ((List<RootEditor>)Items).AddRange(additions);
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
+        }
+    }
+
+    private readonly RootEditors _roots = [];
+    private CancellationTokenSource? _addingFolders;
     private readonly Func<SearchRoot[]> _loadSavedRoots;
-    private readonly Func<Window, string[]> _pickFolders;
+    private readonly Func<Window, IReadOnlyList<string>?> _pickFolders;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
     private readonly ExplorerMenuSettings _explorerSettings;
@@ -44,10 +68,11 @@ public partial class OptionsWindow : Window
     internal bool RestoredDefaults { get; private set; }
     public Preferences Result { get; private set; }
 
-    public RelayCommand AddFoldersCommand => field ??= new(AddFolders, () => !UsesStartupItems);
-    public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders, () => !UsesStartupItems && RootsGrid?.SelectedItems.Count > 0);
+    public AsyncRelayCommand AddFoldersCommand => field ??= new(_ => AddFoldersAsync(), ShowUnexpectedError, _ => !UsesStartupItems && !_saving);
+    public RelayCommand RemoveFoldersCommand => field ??= new(RemoveFolders,
+        () => !UsesStartupItems && _addingFolders == null && RootsGrid?.SelectedItems.Count > 0);
     public AsyncRelayCommand UseSavedFoldersCommand => field ??= new(_ => UseSavedFoldersAsync(), ShowUnexpectedError, _ => UsesStartupItems);
-    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ShowUnexpectedError, _ => !_readingRoots);
+    public AsyncRelayCommand SaveCommand => field ??= new(_ => SaveAndCloseAsync(), ShowUnexpectedError, _ => !_readingRoots && _addingFolders == null);
     public RelayCommand CloseCommand => field ??= new(Close);
     public RelayCommand ChooseFileScopeCommand => field ??= new(ChooseFileScope);
 
@@ -56,7 +81,7 @@ public partial class OptionsWindow : Window
     internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
         ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null,
         Func<SearchRoot[]>? loadSavedRoots = null, ResultColumns? columns = null,
-        Func<Window, string[]>? pickFolders = null)
+        Func<Window, IReadOnlyList<string>?>? pickFolders = null)
     {
         OpeningRoots = preferences.Roots;
         _loadSavedRoots = loadSavedRoots ?? (() => preferences.Roots);
@@ -174,6 +199,7 @@ public partial class OptionsWindow : Window
         base.OnClosing(e);
         if (_saving) e.Cancel = true;
         if (e.Cancel || DialogResult == true) return;
+        _addingFolders?.Cancel();
         var placement = _placement.Capture();
         if (placement != _placement.OpeningPlacement)
             ChangedPlacement = placement;
@@ -188,8 +214,8 @@ public partial class OptionsWindow : Window
         SearchTab.SetBinding(HeaderedContentControl.HeaderProperty, LocExtension.CreateBinding(UsesStartupItems ? "StartupItems" : "SearchFolders"));
         if (!UsesStartupItems)
         {
-            foreach (var root in OpeningRoots)
-                _roots.Add(new RootEditor(root.Path, root.Priority.ToString(Strings.Culture)));
+            var culture = Strings.Culture;
+            _roots.Append(OpeningRoots.Select(root => new RootEditor(root.Path, root.Priority.ToString(culture))).ToList());
         }
         UseSavedFoldersCommand.NotifyCanExecuteChanged();
         AddFoldersCommand.NotifyCanExecuteChanged();
@@ -217,21 +243,57 @@ public partial class OptionsWindow : Window
         }
     }
 
-    private static string[] PickFolders(Window owner)
+    private static string[]? PickFolders(Window owner)
     {
         var picker = new OpenFolderDialog { Multiselect = true, Title = Strings["Add"] };
-        return picker.ShowDialog(owner) == true ? picker.FolderNames : [];
+        return picker.ShowDialog(owner) == true ? picker.FolderNames : null;
     }
 
-    private void AddFolders()
+    private async Task AddFoldersAsync()
     {
-        foreach (var path in _pickFolders(this))
+        if (_pickFolders(this) is not { } paths) return;
+
+        using var source = new CancellationTokenSource();
+        var token = source.Token;
+        SetFolderAddition(source);
+        try
         {
-            if (!_roots.Any(r => string.Equals(path, r.Path, StringComparison.Ordinal)))
-            {
-                _roots.Add(new(path, "0"));
-            }
+            // Copy references in one pass. Only Path is read on the worker.
+            // Priority edits stay on the original rows throughout preparation.
+            var existing = _roots.ToArray();
+            var additions = await Task.Run(() => PrepareFolders(existing, paths, token), token);
+            // Even a fast worker must let pending input (including Close) run before publication.
+            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
+            if (!token.IsCancellationRequested && IsVisible) _roots.Append(additions);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { SetFolderAddition(null); }
+    }
+
+    private void SetFolderAddition(CancellationTokenSource? source)
+    {
+        _addingFolders = source;
+        // A factory reset also saves and closes this dialog.
+        AppSettings.IsEnabled = source == null;
+        RemoveFoldersCommand.NotifyCanExecuteChanged();
+        SaveCommand.NotifyCanExecuteChanged();
+    }
+
+    private static List<RootEditor> PrepareFolders(RootEditor[] existing, IReadOnlyList<string> paths, CancellationToken token)
+    {
+        var seen = new HashSet<string>(existing.Length + paths.Count, StringComparer.Ordinal);
+        foreach (var root in existing)
+        {
+            token.ThrowIfCancellationRequested();
+            seen.Add(root.Path);
+        }
+        var additions = new List<RootEditor>(paths.Count);
+        foreach (var path in paths)
+        {
+            token.ThrowIfCancellationRequested();
+            if (seen.Add(path)) additions.Add(new(path, "0"));
+        }
+        return additions;
     }
 
     private void RemoveFolders()
