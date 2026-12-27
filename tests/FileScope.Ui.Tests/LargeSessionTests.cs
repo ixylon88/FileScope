@@ -99,7 +99,8 @@ public sealed partial class UiTests
             var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
             window.Show();
             var grid = (DataGrid)window.FindName("ResultsGrid");
-            vm.BrowseCommand.Execute(new[] { @"C:\Previous\old.bin" });
+            string[] previous = [@"C:\Previous\old.bin"];
+            vm.BrowseCommand.Execute(previous);
             WpfTestHost.PumpUntil(() => vm.IsIdle);
             var old = vm.Rows.Single();
             grid.SelectedItem = old;
@@ -141,7 +142,7 @@ public sealed partial class UiTests
             Assert.AreEqual(fileCount, grid.Items.Count);
             Assert.IsTrue(vm.Rows.Select(row => row.Result?.FullPath).SequenceEqual(paths));
             Assert.AreEqual(fileCount, vm.LastRunSummary!.ProcessedFiles);
-            Assert.AreEqual((decimal)fileCount, vm.LastRunSummary.TotalBytes);
+            Assert.AreEqual(fileCount, vm.LastRunSummary.TotalBytes);
             Assert.AreEqual(100d, vm.Progress);
             old.Complete(FileAnalysisResult.Failure(old.FullPath, AnalysisError.ReadFailure, "detached"));
             Assert.AreEqual(0, vm.DiagnosticRowCount);
@@ -177,7 +178,7 @@ public sealed partial class UiTests
             Console.WriteLine($"Reanalyze {fileCount} files and cancel halfway took {clock.ElapsedMilliseconds} ms.");
             Assert.IsFalse(analysis.ReadOnDispatcher);
             Assert.AreEqual(half, vm.LastRunSummary!.ProcessedFiles);
-            Assert.AreEqual((decimal)half, vm.LastRunSummary.TotalBytes);
+            Assert.AreEqual(half, vm.LastRunSummary.TotalBytes);
             Assert.IsTrue(vm.Rows.Take(half).Select(row => row.Result?.FullPath).SequenceEqual(paths.Take(half)));
             Assert.IsTrue(vm.Rows.Skip(half).All(row => row.State == RowStatus.Cancelled && row.Result == null));
             Assert.AreSame(retained, grid.SelectedItem);
