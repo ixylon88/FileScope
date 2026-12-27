@@ -20,7 +20,7 @@ $source = Split-Path $PSScriptRoot -Parent
 . (Join-Path $source 'build/ScriptSupport.ps1') -NoColor:$NoColor
 $Runtime = $Runtime.ToLowerInvariant()
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('FS-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
-$checkouts = @()
+$checkouts = @{}
 $builds = @()
 $verified = $false
 Push-Location $source
@@ -39,7 +39,7 @@ try {
         $auto = if ($alt) { 'false' } else { 'true' }
         git -c "core.autocrlf=$auto" worktree add --quiet --detach $tree $commit
         if ($LASTEXITCODE -ne 0) { throw "Cannot create checkout $tree." }
-        $checkouts += $tree
+        $checkouts[$tree] = $auto
         $builds += $tree
         foreach ($app in 'FileScope', 'DuplicateFinder') {
             foreach ($standalone in $false, $true) {
@@ -66,6 +66,8 @@ try {
     $report = Join-Path $output "$Runtime-comparison.txt"
     $record = @("Commit $commit", "Runtime $Runtime", "SDK $sdk", "FileScopeCrashDiagnostics $diagnostics")
     foreach ($app in 'FileScope', 'DuplicateFinder') {
+        $assembly = Join-Path $builds[0] "artifacts/publish/$app/$Runtime/$app.App.dll"
+        $record += "$app $([Diagnostics.FileVersionInfo]::GetVersionInfo($assembly).ProductVersion)"
         foreach ($mode in 'framework-dependent', 'self-contained') {
             $checksum = Join-Path $output "$app-$Runtime-$mode.zip.sha256"
             $record += [IO.File]::ReadAllText($checksum).TrimEnd()
@@ -77,14 +79,17 @@ try {
 }
 finally {
     if ($verified) {
-        foreach ($tree in $checkouts) {
-            git worktree remove $tree
+        foreach ($tree in $checkouts.Keys) {
+            # Use the same line-ending policy for Git's clean-worktree check.
+            git -c "core.autocrlf=$($checkouts[$tree])" worktree remove $tree
             if ($LASTEXITCODE -ne 0) { Write-Warning "Checkout retained at $tree" }
         }
         if ([IO.Directory]::GetFileSystemEntries($temporary).Length -eq 0) { [IO.Directory]::Delete($temporary) }
     }
     elseif ($checkouts.Count -gt 0) {
-        Write-Warning "Builds retained in $temporary. After inspection remove each checkout with git worktree remove."
+        foreach ($tree in $checkouts.Keys) {
+            Write-Warning "Build retained. After inspection: git -c core.autocrlf=$($checkouts[$tree]) worktree remove `"$tree`""
+        }
     }
     Pop-Location
 }

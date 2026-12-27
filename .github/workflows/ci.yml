@@ -98,7 +98,7 @@ jobs:
           name: FileScope-test-results-${{ matrix.runtime }}
           path: artifacts/test-results/**/*.trx
           if-no-files-found: ${{ inputs.source_sha && 'error' || 'warn' }}
-          retention-days: 14
+          retention-days: 7
 
       # Each Release variant has isolated intermediates and a canonical ZIP.
       - name: Publish FileScope framework-dependent
@@ -140,7 +140,7 @@ jobs:
           archive: false
           path: artifacts/packages/FileScope-${{ matrix.runtime }}-framework-dependent.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload FileScope self-contained package
         id: fs_standalone
@@ -150,7 +150,7 @@ jobs:
           archive: false
           path: artifacts/packages/FileScope-${{ matrix.runtime }}-self-contained.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload DuplicateFinder framework-dependent package
         id: df_framework
@@ -160,7 +160,7 @@ jobs:
           archive: false
           path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-framework-dependent.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload DuplicateFinder self-contained package
         id: df_standalone
@@ -170,7 +170,7 @@ jobs:
           archive: false
           path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-self-contained.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Verify the four uploaded archive digests
         if: ${{ !inputs.reports_only }}
@@ -206,7 +206,7 @@ jobs:
           name: DuplicateFinder-${{ matrix.runtime }}-debug
           path: artifacts/publish/DuplicateFinder/${{ matrix.runtime }}_self-contained_debug/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Exercise crashes in the published applications
         if: ${{ !inputs.reports_only }}

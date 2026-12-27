@@ -112,6 +112,12 @@ static SortedSet<string> BuildInputs(string objects, string app)
         }
     }
     if (records.Count == 0) throw new InvalidDataException($"Missing NuGet input hashes in {objects}");
+    // The pinned SDK can still run the ZIP writer on a later installed runtime patch.
+    var writer = typeof(ZipArchive).Assembly.Location;
+    var native = Path.Combine(Path.GetDirectoryName(writer)!, "System.IO.Compression.Native.dll");
+    records.Add($"Writer .NET {Environment.Version} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+    records.Add($"Writer {Path.GetFileName(writer)} {Digest(writer)}");
+    if (File.Exists(native)) records.Add($"Writer {Path.GetFileName(native)} {Digest(native)}");
     foreach (var assembly in new[] { "FileScope.UI", $"{app}.App" })
     {
         var resource = assembly + ".g.resources";

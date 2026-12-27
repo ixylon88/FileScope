@@ -379,7 +379,18 @@ Er kann außerdem unter **Actions → CI → Run workflow** manuell gestartet we
 `Verify.ps1` läuft auf Windows x64 und Windows ARM64, jeweils einschließlich der
 nativen Prüfungen und WPF-Tests. Das SDK stammt aus `global.json`.
 
-Nach erfolgreicher Prüfung baut `Build.ps1` beide Anwendungen für x64 und ARM64, jeweils mit und ohne Runtime. Die acht Release-ZIP-Dateien liegen 14 Tage lang als **Artifacts** beim Workflow-Lauf. [Build und Release-Plan](docs/BUILD-RELEASE.md)
+Die CI baut jedes der acht Release-ZIPs zweimal in verschiedenen Arbeitsverzeichnissen. Sie vergleicht die veröffentlichten Dateien und die ZIPs per SHA-256 und prüft, ob die hochgeladenen Bytes übereinstimmen. Unter **Artifacts** liegen sieben Tage lang die ZIPs und je Architektur ein eigener Prüfbericht `FileScope-reproducibility-<Runtime>`.
+
+### Einen Build reproduzieren
+
+Der Vergleich baut beide Anwendungen mit und ohne Runtime aus dem eingecheckten Stand `HEAD`. Dafür ist die vollständige Git-Historie mit Versions-Tags nötig. Beim Nachbau müssen Commit, SDK, Abhängigkeiten und Diagnoseeinstellung mit dem ursprünglichen Build übereinstimmen. Für eine CI-Vorabversion oder einen Release-Kandidaten vorab `$env:FileScopeCrashDiagnostics = 'true'` setzen. Stabile Releases verwenden den Standardwert `false`. Die geprüften ZIPs und Prüfsummen liegen unter `artifacts/packages/`.
+
+```powershell
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-x64
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-arm64
+```
+
+Für ein einzelnes Release-ZIP genügt in den folgenden Beispielen `-Package` statt `-Publish`. [Build- und Release-Anleitung](docs/BUILD-RELEASE.md#release-pakete-reproduzieren)
 
 ### Windows-Ausgabe mit und ohne Runtime
 
@@ -457,7 +468,7 @@ Die vier Core-Tests unterbrechen einzelne Dateitransfers. Die [WPF-Prozesstests]
 
 Die Handbücher für [FileScope](docs/FILESCOPE.de.md#testabdeckung) und [DuplicateFinder](docs/DUPLICATEFINDER.de.md#testabdeckung) beschreiben die Testfälle der einzelnen Projekte.
 
-**PowerShell-Skripte.** Unter Linux waren alle **139 Prüfungen** erfolgreich. Sie betreffen VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen.
+**PowerShell-Skripte.** Die Prüfungen decken VS-Code-Aufgaben, App-Auswahl, getrennte Publish-Ordner, Release-Pakete, Fehlerabbruch, Farben, Pfade und gemeinsame Testeinstellungen ab.
 
 Die Suite umfasst **572 C#-Testfälle**. Drei zusätzliche Fälle für Speicherfehler beim Schreiben von Minidumps erhöhen die Zahl in Diagnose-Builds auf **575**. Bei beiden Apps prüfen Tests auch eine nachträglich geänderte Auswahlliste und einen tatsächlich ausgeführten Dateitransfer, dessen Bestätigung ausbleibt. Ausführungsergebnisse und plattformabhängige Fälle stehen im [Prüfstand](VALIDATION.md).
 

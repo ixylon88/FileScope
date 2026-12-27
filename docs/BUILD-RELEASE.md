@@ -46,7 +46,8 @@ vorher relativ zum aufrufenden Verzeichnis aufgelöst.
 ### Expliziter Restore
 
 Alle VS-Code-Aufgaben übergeben `-Restore`. Im Terminal ist der Schalter optional.
-Ohne ihn übernehmen die .NET-Befehle wie bisher den Restore selbst.
+Ohne ihn übernehmen die .NET-Befehle den Restore selbst. Für `-Package` führt
+das Skript immer einen expliziten Restore aus.
 
 ```powershell
 .\Build.ps1 -Restore -Publish -Runtime win-x64
@@ -303,15 +304,6 @@ listet beispielsweise nur x86-SDKs auf, auch bei `-Runtime win-x64`.
   selben Checkout werden nicht unterstützt: NuGet-Zwischendateien in `obj`
   werden weiterhin gemeinsam verwendet. CI-Matrixjobs benötigen eigene Checkouts.
 
-Gleiche Skripte und ein festgelegtes SDK machen Builds nachvollziehbar, sind aber
-noch keine Zusage byteidentischer ZIPs. Dafür müssten zusätzlich Commit/Tag,
-Paketauflösung und Paketquellen, Build-Eigenschaften, Werkzeug-/Runner-Versionen,
-Quellpfade und Archivmetadaten kontrolliert werden. NuGet-Lockdateien und
-`--locked-mode` sind mögliche weitere Schritte. Derzeit ist
-kein Build-Zeitstempel als Assembly-Attribut eingebunden; die Copyright-Jahreszahl
-in `Directory.Build.props` hängt allerdings vom Buildjahr ab. Signierung und
-ZIP-Zeitstempel können spätere Paketvergleiche ebenfalls beeinflussen.
-
 SDK-Patches werden bewusst aktualisiert und verifiziert. Eine feste Version
 bedeutet keine dauerhafte Sperre gegen Updates. `latestPatch` wäre eine mögliche
 Lockerung für lokale Entwicklung, würde aber wieder unterschiedliche installierte
@@ -322,6 +314,52 @@ Microsoft-Referenzen:
 [Runtime-Patchauswahl](https://learn.microsoft.com/en-us/dotnet/core/deploying/runtime-patch-selection),
 [Bereitstellungsvarianten](https://learn.microsoft.com/en-us/dotnet/core/deploying/),
 [SDK-Fehler einschließlich NETSDK1134](https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/).
+
+### Release-Pakete reproduzieren
+
+Ein einzelnes ZIP entsteht mit `-Package`. Das schließt Restore und Publish ein.
+Für den Vergleich beider Anwendungen mit und ohne Runtime genügt je Architektur
+ein Aufruf des Prüfskripts aus einem vollständigen Git-Checkout.
+
+```powershell
+.\Build.ps1 -Application DuplicateFinder -Runtime win-x64 -SelfContained -Package
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-x64
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-arm64
+```
+
+Der Vergleich baut den Commit `HEAD` zweimal in neuen Git-Arbeitsverzeichnissen
+mit unterschiedlichen Pfaden und `core.autocrlf`-Einstellungen. Lokale Änderungen
+bleiben außen vor. Nach Erfolg liegen die vier geprüften ZIPs je Architektur
+unter `artifacts/packages/`. Bei einem Fehler bleiben die Arbeitsverzeichnisse
+erhalten. `git worktree list` zeigt die Pfade an. Das Skript gibt je Verzeichnis
+den passenden Befehl für `git worktree remove` aus.
+
+Für den Nachbau eines früheren Pakets sind folgende Angaben wichtig.
+
+- Den tatsächlich gebauten Commit und alle für MinVer erreichbaren Versions-Tags
+  verwenden. Bei einem Pull Request kann das der von GitHub erzeugte Merge-Commit
+  sein. Der Prüfbericht `<Runtime>-comparison.txt` nennt den Commit und die
+  eingebetteten Produktversionen.
+- Normale CI-Läufe und Vorabversionen verwenden eingebettete Diagnosesymbole.
+  Dafür in PowerShell vor dem Build `$env:FileScopeCrashDiagnostics = 'true'`
+  setzen. Stabile Releases verwenden `'false'`, den lokalen Standard.
+- Windows- und SDK-Architektur, SDK aus `global.json`, .NET-Laufzeit des
+  Packwerkzeugs, Zielarchitektur und Bereitstellungsart müssen zusammenpassen.
+  Die Prüfung vergleicht die aufgelösten NuGet-Pakete samt SHA-512 und die
+  generierten WPF-Ressourcen sowie die Version und Prüfsummen der
+  ZIP-Bibliothek in `*.zip.inputs.txt`. Ein späterer Restore
+  benötigt dieselben Abhängigkeiten. Der Bericht enthält keine Paketkopien.
+
+Der Compiler normalisiert Quellpfade mit `ContinuousIntegrationBuild`.
+`.gitattributes` legt die Zeilenenden für Quelltexte, Ressourcen und Lizenz fest.
+Das Copyright stammt aus dem Repository. `build/Package.cs` prüft Pflichtdateien,
+schreibt die Einträge in fester Reihenfolge mit einheitlichen Attributen und
+dem ZIP-Datum 01.01.1980 und liest sie zur Kontrolle wieder ein.
+`*.zip.files.sha256` führt alle Pfade mit ihren Prüfsummen auf.
+`*.zip.sha256` enthält den Hash des fertigen ZIPs. Für einen späteren Vergleich
+mit einem Release ist der entsprechende Eintrag in `SHA256SUMS` maßgeblich.
+Die beiden Testberichte enthalten laufabhängige Daten. Sie und das zusätzliche
+Debug-Paket liegen außerhalb des Bytevergleichs.
 
 ## GitHub-CI
 
@@ -343,7 +381,8 @@ dadurch bleiben beide Ergebnisse verfügbar. Ein neuer Lauf desselben Branches
 oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 
 Die zusätzlichen Debug-Schritte für DuplicateFinder prüfen Verify und Publish
-mit `-Restore`. Die Release-Schritte nutzen weiterhin den impliziten Restore.
+mit `-Restore`. Die Release-Schritte verwenden `-Package` mit eigenen
+Zwischendateien für jede Variante.
 
 Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Wie MinVer
 daraus die Versionen beider Programme ableitet, zeigt der Abschnitt
@@ -353,12 +392,14 @@ Vor dem Upload prüft die CI in jeder Paketvariante die Produkt- und Dateiversio
 der App-EXE, der App-DLL und von `FileScope.Contracts.dll`. Der Über-Dialog
 zeigt die vollständige Produktversion.
 
-Erst nach erfolgreichem Verify veröffentlicht `Build.ps1` nacheinander
-framework-dependent und self-contained. Die Upload-Schritte archivieren jeweils
-den vollständigen Publish-Ordner einschließlich Lizenz und Sprachressourcen.
-Pro App entstehen vier Artefakte. Ihre Namen beginnen mit `FileScope-` oder `DuplicateFinder-`, gefolgt von Runtime und Bereitstellungsart. Sie bleiben 14 Tage verfügbar. Ein fehlender
-Publish-Ordner ist ein Fehler. Die Freigabe der ZIPs erfolgt über den
-[Release-Workflow](#tagbasierte-releases).
+Die CI verwendet die vier Pakete des ersten Checkouts je Architektur als
+Vergleichsbasis (`-ComparePublished`). Ein weiterer Checkout baut alle vier
+erneut. Bei abweichenden Eingaben, Dateilisten, Dateiinhalten oder ZIP-Hashes
+bricht der Job vor dem Paket-Upload ab. Die CI lädt jedes geprüfte ZIP direkt
+hoch und vergleicht den gemeldeten SHA-256 mit dem lokalen Wert.
+`FileScope-reproducibility-<Runtime>` enthält den Prüfbericht und alle
+Prüfsummen separat. Der [Release-Workflow](#tagbasierte-releases) prüft
+die Downloads erneut und ergänzt die Version im Dateinamen.
 
 Der Workflow benötigt nur `contents: read`, keine zusätzlichen Secrets und
 keine Schreibrechte auf Branches oder Releases. Die verwendeten GitHub-Actions
