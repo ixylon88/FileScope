@@ -15,6 +15,7 @@ public sealed class ResultsViewModel : ObservableObject
     private ResultKind _kind;
     private SignatureFilter _signature;
     private bool _batchingMarks;
+    private int _priorityRequest;
     private CancellationTokenSource? _search;
     private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
 
@@ -28,7 +29,7 @@ public sealed class ResultsViewModel : ObservableObject
         var strings = LocalizationService.Instance;
         ResultKinds = Enum.GetValues<ResultKind>().Select(kind => new FilterOption<ResultKind>(kind, kind.ToString(), strings)).ToArray();
         SignatureFilters = SignatureFilter.Options(strings);
-        _view = new(_table.Ordered, new());
+        _view = new(_table.Order, new());
     }
 
     public IReadOnlyList<FilterOption<ResultKind>> ResultKinds { get; }
@@ -100,10 +101,67 @@ public sealed class ResultsViewModel : ObservableObject
         Install(table, CurrentFilter.Prepare(table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
     }
 
-    internal void ApplyPriorities(FolderPriorities priorities)
+    internal sealed record PriorityChange(int Request, ResultFilter Filter, ResultTable.PriorityUpdate Update,
+        ResultListView.Display Display, int VisibleMarks);
+
+    internal async Task<PriorityChange?> PreparePrioritiesAsync(FolderPriorities priorities, CancellationToken token)
     {
-        _table.ApplyPriorities(priorities);
-        RefreshView();
+        token.ThrowIfCancellationRequested();
+        var request = ++_priorityRequest;
+        var order = _table.Order;
+        var snapshot = new ResultRow.SearchEntry[Rows.Count];
+        var marked = new bool[Rows.Count == 0 ? 0 : Rows[^1].ScanIndex + 1];
+        await VisitRowsAsync((i, row) =>
+        {
+            snapshot[i] = row.ForSearch();
+            marked[row.ScanIndex] = row.Marked;
+        }, token);
+        if (request != _priorityRequest) return null;
+
+        var update = await Task.Run(() => ResultTable.PreparePriorities(snapshot, priorities, order, token), token)
+            .ConfigureAwait(true);
+        while (request == _priorityRequest)
+        {
+            // The options dialog may already be closed. Reuse the new order
+            // if the user types another query while the worker is filtering.
+            var filter = CurrentFilter;
+            var strings = LocalizationService.Instance.Snapshot();
+            var change = await Task.Run(() =>
+            {
+                var display = filter.Prepare(update.SearchRows, strings, token);
+                foreach (var entry in update.SearchRows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var row = entry.Row;
+                    update.State.Items[row.ScanIndex].Hint = display.Hints.GetValueOrDefault(row);
+                }
+                var visibleMarks = 0;
+                foreach (var row in display.Rows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (marked[row.ScanIndex]) visibleMarks++;
+                }
+                return new PriorityChange(request, filter, update, display, visibleMarks);
+            }, token).ConfigureAwait(true);
+            token.ThrowIfCancellationRequested();
+            if (filter == CurrentFilter && request == _priorityRequest) return change;
+        }
+        return null;
+    }
+
+    internal Task PublishPrioritiesAsync(PriorityChange change)
+    {
+        if (change.Request != _priorityRequest || change.Filter != CurrentFilter) return Task.CompletedTask;
+        _priorityRequest++;
+        CancelPendingSearch();
+        _displayFilter = CurrentFilter;
+
+        // Commit once, before yielding. From this point cancellation must not
+        // leave bindings half notified or roll back an already saved profile.
+        var previous = _table.PublishPriorities(change.Update);
+        _view.ApplyPriorities(change.Display, change.VisibleMarks);
+        NotifyVisibleCountChanged();
+        return VisitRowsAsync((_, row) => row.NotifyChanges(previous[row.ScanIndex]), CancellationToken.None);
     }
 
     internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token, FolderPriorities? priorities = null)
@@ -146,6 +204,7 @@ public sealed class ResultsViewModel : ObservableObject
     {
         if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
         if (_hashFormat == format) return;
+        _priorityRequest++;
         _hashFormat = format;
         foreach (var row in Rows) row.SetHashFormat(format);
         _table.InvalidateSearchRows();
@@ -154,6 +213,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void Relocalize()
     {
+        _priorityRequest++;
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
         foreach (var group in _table.Groups.Values) group.Relocalize();
@@ -216,6 +276,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void ApplyRowChanges(HashSet<ResultRow> removed, HashSet<int> affectedGroups, bool visibilityChanged = false)
     {
+        _priorityRequest++;
         if (removed.Count > 0)
         {
             foreach (var row in removed)
@@ -238,9 +299,10 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void Install(ResultTable table, ResultListView.Display display)
     {
+        _priorityRequest++;
         CancelPendingSearch();
         _displayFilter = CurrentFilter;
-        var view = new ResultListView(table.Ordered, display);
+        var view = new ResultListView(table.Order, display);
         _table.Marks.Changed -= MarkChanged;
         _table = table;
         _table.Marks.Changed += MarkChanged;
@@ -268,6 +330,7 @@ public sealed class ResultsViewModel : ObservableObject
     private void MarkChanged(ResultRow row)
     {
         if (_batchingMarks) return;
+        _priorityRequest++;
         _view.MarkChanged(row);
         // Only the first and last check in a group can change membership in the review view.
         if (row.CurrentGroup > 0 && row.Group!.MarkedCount == (row.Marked ? 1 : 0))
@@ -285,6 +348,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void SetAllMarks(bool marked)
     {
+        _priorityRequest++;
         // Both commands cover the entire session, including rows outside the current view.
         _batchingMarks = true;
         try
@@ -403,7 +467,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private ResultFilter CurrentFilter => new(_query, _kind, _signature, ShowWholeGroups);
 
-    private readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature, bool WholeGroups)
+    internal readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature, bool WholeGroups)
     {
         internal bool IncludePeers => WholeGroups && Kind != ResultKind.Singles &&
             (Query.Length > 0 || Signature != SignatureFilter.All || Kind == ResultKind.Diagnostics);
@@ -451,9 +515,8 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
-    // Only the dispatcher reads live rows and views. A filter or session change
-    // cancels the preview before the next batch can read a different set of rows.
-    private async Task CaptureRowsAsync(Action<int, ResultRow> capture, CancellationToken token)
+    // Snapshot reads and binding notifications stay on the dispatcher in short batches.
+    private async Task VisitRowsAsync(Action<int, ResultRow> capture, CancellationToken token)
     {
         const int batchSize = 2048;
         var rows = Rows;
@@ -474,7 +537,7 @@ public sealed class ResultsViewModel : ObservableObject
         var files = new (FoundFile File, bool IsDuplicate)[Rows.Count];
         // A group can have only one remaining member after session removals.
         // Its original scan number still exists on FoundFile.
-        await CaptureRowsAsync((i, row) => files[i] = (row.File, row.CurrentGroup > 0), token);
+        await VisitRowsAsync((i, row) => files[i] = (row.File, row.CurrentGroup > 0), token);
         return await FolderPriorityEditor.PrepareAsync(files, priorities, token);
     }
 
@@ -484,7 +547,7 @@ public sealed class ResultsViewModel : ObservableObject
         var files = new FoundFile[Rows.Count];
         var visible = VisibleCount == files.Length ? null : new FoundFile[VisibleCount];
         var comparisons = 0;
-        await CaptureRowsAsync((i, row) =>
+        await VisitRowsAsync((i, row) =>
         {
             files[i] = row.File;
             if (row.IsComparisonCopy) comparisons++;

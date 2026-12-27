@@ -7,10 +7,19 @@ namespace DuplicateFinder.App.ViewModels;
 internal sealed class ResultTable
 {
     internal List<ResultRow> Rows { get; }
-    internal FolderPriorities Priorities { get; private set; } = FolderPriorities.Default;
-    internal SortedSet<ResultRow> Ordered { get; }
+    internal FolderPriorities Priorities { get; private set; }
+
+    // Never use live priorities or group membership as keys in the worker's tree.
+    internal readonly record struct SortKey(ResultRow Row, int Group, int Priority)
+    {
+        internal SortKey(ResultRow row) : this(row, row.CurrentGroup, row.PrioritySource.Priority) { }
+    }
+
+    private SortedSet<SortKey> _ordered;
+    internal IComparer<SortKey> Order => _ordered.Comparer;
+    private readonly ResultRow.Presentation _state;
     private ResultRow.SearchEntry[]? _searchRows;
-    internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= Ordered.Select(row => row.ForSearch()).ToArray();
+    internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
     internal void InvalidateSearchRows() => _searchRows = null;
     internal Dictionary<int, ResultGroup> Groups { get; } = [];
     internal MarkedRows Marks { get; } = new();
@@ -27,25 +36,30 @@ internal sealed class ResultTable
     internal static ResultTable FromFiles(IEnumerable<FoundFile> files, HashFormat format, CultureInfo? culture,
         CancellationToken token, IReadOnlySet<string>? excludedPaths = null, FolderPriorities? priorities = null)
     {
-        priorities ??= FolderPriorities.Default;
         var rows = new List<ResultRow>();
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
             if (excludedPaths?.Contains(file.Path) == true) continue;
-            rows.Add(new(file, format) { PrioritySource = priorities.Resolve(file) });
+            rows.Add(new(file, format));
         }
-        var table = new ResultTable(rows, culture, token) { Priorities = priorities };
+        var table = new ResultTable(rows, culture, token, priorities);
         if (excludedPaths != null) table.ExcludedPaths.UnionWith(excludedPaths);
         return table;
     }
 
-    internal ResultTable(List<ResultRow> rows, CultureInfo? culture, CancellationToken token)
+    internal ResultTable(List<ResultRow> rows, CultureInfo? culture, CancellationToken token, FolderPriorities? priorities = null)
     {
         Rows = rows;
-        foreach (var row in rows)
+        Priorities = priorities ?? FolderPriorities.Default;
+        _state = new(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
         {
             token.ThrowIfCancellationRequested();
+            var row = rows[i];
+            row.ScanIndex = i;
+            _state.Items[i].Source = Priorities.Resolve(row.File);
+            row.State = _state;
             ByFile.Add(row.File, row);
             if (row.File.NotFound?.Path is { } missing) UnavailableCopies.Add(missing);
             if (row.File.Group == 0) continue;
@@ -55,24 +69,22 @@ internal sealed class ResultTable
 
         Action<ResultRow, bool> markChanged = Marks.Update;
         var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
-        Ordered = new(Comparer<ResultRow>.Create((left, right) =>
+        _ordered = new(Comparer<SortKey>.Create((left, right) =>
         {
-            var group = right.CurrentGroup.CompareTo(left.CurrentGroup);
+            var group = right.Group.CompareTo(left.Group);
             if (group != 0) return group;
-            var priority = right.PrioritySource.Priority.CompareTo(left.PrioritySource.Priority);
+            var priority = right.Priority.CompareTo(left.Priority);
             if (priority != 0) return priority;
-            var path = paths.Compare(left.File.Path, right.File.Path);
-            return path != 0 ? path : left.ScanIndex.CompareTo(right.ScanIndex);
+            var path = paths.Compare(left.Row.File.Path, right.Row.File.Path);
+            return path != 0 ? path : left.Row.ScanIndex.CompareTo(right.Row.ScanIndex);
         }));
-        for (var i = 0; i < rows.Count; i++)
+        foreach (var row in rows)
         {
             token.ThrowIfCancellationRequested();
-            var row = rows[i];
             var number = _members.TryGetValue(row.File.Group, out var members) && members.Count > 1 ? row.File.Group : 0;
             row.Group = Header(number, row.File.Size);
-            row.ScanIndex = i;
             row.MarkChanged = markChanged;
-            Ordered.Add(row);
+            _ordered.Add(new(row));
         }
     }
 
@@ -81,31 +93,72 @@ internal sealed class ResultTable
         if (!Groups.TryGetValue(number, out var header))
         {
             Groups.Add(number, header = new(number, size));
-            if (number > 0) header.HasMixedPriorities = HasMixedPriorities(_members[number]);
+            if (number > 0) UpdateMixedGroup(number, _members[number]);
         }
         return header;
     }
 
-    private static bool HasMixedPriorities(HashSet<ResultRow> members)
+    private void UpdateMixedGroup(int number, HashSet<ResultRow> members)
     {
         var priority = members.First().PrioritySource.Priority;
-        return members.Any(row => row.PrioritySource.Priority != priority);
+        if (members.Any(row => row.PrioritySource.Priority != priority)) _state.MixedGroups.Add(number);
+        else _state.MixedGroups.Remove(number);
     }
 
-    internal void ApplyPriorities(FolderPriorities priorities)
+    internal sealed record PriorityUpdate(FolderPriorities Priorities, ResultRow.Presentation State,
+        SortedSet<SortKey> Ordered, ResultRow.SearchEntry[] SearchRows);
+
+    internal static PriorityUpdate PreparePriorities(ResultRow.SearchEntry[] snapshot, FolderPriorities priorities,
+        IComparer<SortKey> order, CancellationToken token)
     {
-        // Keep row identity, checks, group expansion, diagnostics and session exclusions.
-        // Changing a key while the row is still in the sorted set would invalidate later removals.
-        Ordered.Clear();
-        Priorities = priorities;
-        foreach (var row in Rows)
+        // The snapshot is in scan order, possibly with gaps after session removals.
+        var capacity = snapshot.Length == 0 ? 0 : snapshot[^1].Row.ScanIndex + 1;
+        var state = new ResultRow.Presentation(capacity);
+        var positions = new int[capacity];
+        var ordered = new SortedSet<SortKey>(order);
+        for (var i = 0; i < snapshot.Length; i++)
         {
-            row.PrioritySource = priorities.Resolve(row.File);
-            Ordered.Add(row);
+            token.ThrowIfCancellationRequested();
+            var entry = snapshot[i];
+            var row = entry.Row;
+            var source = priorities.Resolve(row.File);
+            state.Items[row.ScanIndex].Source = source;
+            positions[row.ScanIndex] = i;
+            ordered.Add(new(row, entry.Group.Number, source.Priority));
         }
-        foreach (var (number, members) in _members)
-            if (members.Count > 1) Groups[number].HasMixedPriorities = HasMixedPriorities(members);
-        InvalidateSearchRows();
+
+        // Equal group numbers are adjacent in display order. A change of priority
+        // inside a group makes every member eligible for the mixed-priority filter.
+        var sorted = new ResultRow.SearchEntry[snapshot.Length];
+        var index = 0;
+        SortKey previous = default;
+        foreach (var key in ordered)
+        {
+            token.ThrowIfCancellationRequested();
+            if (key.Group > 0 && key.Group == previous.Group && key.Priority != previous.Priority)
+            {
+                state.MixedGroups.Add(key.Group);
+            }
+            sorted[index++] = snapshot[positions[key.Row.ScanIndex]];
+            previous = key;
+        }
+        for (var i = 0; i < sorted.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            sorted[i] = sorted[i] with { MixedPriorities = state.MixedGroups.Contains(sorted[i].Group.Number) };
+        }
+        return new(priorities, state, ordered, sorted);
+    }
+
+    internal ResultRow.Values[] PublishPriorities(PriorityUpdate update)
+    {
+        var previous = _state.Items;
+        Priorities = update.Priorities;
+        _state.Items = update.State.Items;
+        _state.MixedGroups = update.State.MixedGroups;
+        _ordered = update.Ordered;
+        _searchRows = update.SearchRows;
+        return previous;
     }
 
     // Tell the view before changing a survivor's sort key so it can remove the old position.
@@ -115,9 +168,10 @@ internal sealed class ResultTable
         foreach (var row in removed)
         {
             hide(row);
-            Ordered.Remove(row);
+            _ordered.Remove(new(row));
             ByFile.Remove(row.File);
             row.MarkChanged = null;
+            row.State = null;
             if (row.Marked) Marks.Update(row, false);
             if (_members.TryGetValue(row.File.Group, out var members))
             {
@@ -140,17 +194,18 @@ internal sealed class ResultTable
             var members = _members[number];
             if (members.Count > 1)
             {
-                Groups[number].HasMixedPriorities = HasMixedPriorities(members);
+                UpdateMixedGroup(number, members);
                 continue;
             }
             _members.Remove(number);
+            _state.MixedGroups.Remove(number);
             Groups.Remove(number);
             if (members.Count == 0) continue;
             var survivor = members.Single();
             hide(survivor);
-            Ordered.Remove(survivor);
+            _ordered.Remove(new(survivor));
             survivor.Group = Header(0, null);
-            Ordered.Add(survivor);
+            _ordered.Add(new(survivor));
             showIfMatched(survivor);
         }
     }

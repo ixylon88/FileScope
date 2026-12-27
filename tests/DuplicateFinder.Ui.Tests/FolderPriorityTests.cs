@@ -17,6 +17,17 @@ public sealed partial class WindowTests
         return task.GetAwaiter().GetResult();
     }
 
+    private static void ApplyPriorities(ResultsViewModel model, FolderPriorities priorities)
+    {
+        var prepare = model.PreparePrioritiesAsync(priorities, CancellationToken.None);
+        WpfTestHost.PumpUntil(() => prepare.IsCompleted, drainLayout: false);
+        var change = prepare.GetAwaiter().GetResult();
+        Assert.IsNotNull(change);
+        var publish = model.PublishPrioritiesAsync(change);
+        WpfTestHost.PumpUntil(() => publish.IsCompleted, drainLayout: false);
+        publish.GetAwaiter().GetResult();
+    }
+
     private static FoundFile Photo(SearchRoot root, string relative, int group = 1) =>
         new(Path.Combine(root.Path, relative), root)
         {
@@ -36,7 +47,7 @@ public sealed partial class WindowTests
             var root = new SearchRoot(@"D:\Pictures", 5);
             var model = new ResultsViewModel();
             model.Replace([Photo(root, @"Family\Trip\a"), Photo(root, @"Family\Trip\b")]);
-            var dialog = new FolderPriorityWindow(PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
+            var dialog = new FolderPriorityWindow(model, PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
                 FolderProfile.Empty, null, new FileShellService());
             dialog.Show();
             WpfTestHost.DrainLayout();
@@ -70,7 +81,7 @@ public sealed partial class WindowTests
             var root = new SearchRoot(@"D:\Pictures", 5);
             var model = new ResultsViewModel();
             model.Replace([Photo(root, @"Keep\a"), Photo(root, "b"), Photo(root, "c")]);
-            var dialog = new FolderPriorityWindow(PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
+            var dialog = new FolderPriorityWindow(model, PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
                 FolderProfile.Empty, null, new FileShellService());
             dialog.Show();
             var editor = dialog.Editor;
@@ -147,7 +158,7 @@ public sealed partial class WindowTests
         model.Filter("Other", ResultKind.MixedPriorities, SignatureFilter.All);
         Assert.AreEqual(0, model.VisibleCount);
         var draft = new FolderPriorities([new(@"D:\Pictures\Keep", 10)]);
-        model.ApplyPriorities(draft);
+        ApplyPriorities(model, draft);
         Assert.AreSame(candidate, model.View.Cast<ResultRow>().Single().File);
         var plan = model.CreateCleanupPlans().Filtered.Items.Single();
         Assert.AreSame(preferred, plan.Keeper);
@@ -161,10 +172,10 @@ public sealed partial class WindowTests
         Assert.HasCount(1, model.ExcludedPaths);
         model.Filter("", ResultKind.MixedPriorities, SignatureFilter.All);
         Assert.AreSame(first, model.View.GetItemAt(0));
-        model.ApplyPriorities(FolderPriorities.Default);
+        ApplyPriorities(model, FolderPriorities.Default);
         Assert.AreEqual(0, model.VisibleCount);
         Assert.IsEmpty(model.CreateCleanupPlans().All.Items);
-        model.ApplyPriorities(draft);
+        ApplyPriorities(model, draft);
         model.RemoveFromSession([first]);
         Assert.AreEqual(0, model.Rows.Single().CurrentGroup);
         Assert.AreEqual(0, model.VisibleCount);
@@ -177,7 +188,7 @@ public sealed partial class WindowTests
         Store.Save(new Preferences { Roots = [root] });
         var model = new ResultsViewModel();
         model.Replace([Photo(root, @"Family\a"), Photo(root, @"Family\Trip\2025\b")]);
-        model.ApplyPriorities(new([new(Path.Combine(root.Path, @"Family\Trip"), 5)]));
+        ApplyPriorities(model, new([new(Path.Combine(root.Path, @"Family\Trip"), 5)]));
         var row = model.Rows[0];
         var scanner = new FinishingScanner();
         var window = ShowResults(model, new ThemeService(app), Store.Load(), scanner: scanner);
@@ -284,7 +295,7 @@ public sealed partial class WindowTests
         // Simulate reconnecting the drive. The matching branch on D: must still inherit.
         var original = Photo(external, @"Urlaub\Zürich\2025\a");
         model.Replace([Photo(pictures, @"Urlaub\Zürich\a"), original, Photo(network, @"Urlaub\b")]);
-        model.ApplyPriorities(profiles.ReadAutomatic().ForScan());
+        ApplyPriorities(model, profiles.ReadAutomatic().ForScan());
         Assert.IsEmpty(PrepareEditor(model).Inactive);
         Assert.AreEqual(pictures, model.Rows[0].PrioritySource);
         Assert.AreEqual(trip, model.Rows[1].PrioritySource);
@@ -324,7 +335,7 @@ public sealed partial class WindowTests
         var preferred = Photo(root, @"Keep\a");
         var model = new ResultsViewModel();
         model.Replace([preferred, Photo(root, @"Other\b")]);
-        model.ApplyPriorities(new([new(@"D:\Photos\Keep", 8)]));
+        ApplyPriorities(model, new([new(@"D:\Photos\Keep", 8)]));
         model.Rows[0].Marked = true;
         var scanner = new FinishingScanner();
         var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] }, scanner: scanner);
@@ -369,7 +380,7 @@ public sealed partial class WindowTests
         editor.Selected = editor.Roots.Single().Children.Single(node => node.Name == "Trip");
         editor.PriorityText = "11";
         Assert.AreEqual(20, editor.Draft.Overrides[@"E:\Camera"].Priority);
-        model.ApplyPriorities(editor.Draft);
+        ApplyPriorities(model, editor.Draft);
         Store.FolderProfiles.SaveAutomatic(saved, editor.Draft, false);
         scanner.NextRun();
         Scan();
@@ -409,7 +420,7 @@ public sealed partial class WindowTests
 
         editor.Selected = levels[95];
         editor.PriorityText = "";
-        model.ApplyPriorities(editor.Draft);
+        ApplyPriorities(model, editor.Draft);
         Assert.AreEqual(8, branch.Source.Priority);
         Assert.AreEqual(branch.Source, model.Rows[0].PrioritySource);
         Assert.AreSame(deep, model.CreateCleanupPlans().All.Items.Single().Keeper);
@@ -429,7 +440,7 @@ public sealed partial class WindowTests
         model.MarkAllCommand.Execute(null);
         model.Filter(@"Copies\", ResultKind.MixedPriorities, SignatureFilter.All);
         Assert.AreEqual(0, model.VisibleCount);
-        model.ApplyPriorities(new([new(@"D:\Pictures\Keep", int.MaxValue), new(@"D:\Pictures\Copies", int.MinValue)]));
+        ApplyPriorities(model, new([new(@"D:\Pictures\Keep", int.MaxValue), new(@"D:\Pictures\Copies", int.MinValue)]));
 
         Assert.AreEqual(3, model.HiddenMarks);
         Assert.AreEqual(copies.Length, model.VisibleCount);
@@ -460,7 +471,7 @@ public sealed partial class WindowTests
         Assert.IsEmpty(family.Children[0].Children.Single().Children);
         editor.Selected = family;
         editor.PriorityText = "10";
-        model.ApplyPriorities(editor.Draft);
+        ApplyPriorities(model, editor.Draft);
         var plan = model.CreateCleanupPlans().All;
         Assert.HasCount(5_000, plan.Items);
         Assert.AreEqual(5_000, plan.Groups);
