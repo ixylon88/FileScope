@@ -48,8 +48,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _applyingAnalysisPreferences;
     private bool _refreshingRowPresentation;
     private bool _diagnosticDisplayDirty;
-    // One place to tune display cadence. The worker never waits for this timer.
+    private const int IntakeBatchSize = 128;
+    private const int MaxAppendUpdates = 8;
     private const int RowBatchSize = 512;
+    // One place to tune display cadence. The worker never waits for this timer.
     public static TimeSpan StatusUpdateInterval { get; } = TimeSpan.FromMilliseconds(100);
     private FilterOption<RowStatus?> _stateFilter;
     private FilterOption<SignatureFilter> _signatureFilter;
@@ -712,7 +714,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _skipped = 0;
         _intakeExcluded = 0;
         var cancelled = false;
-        var visited = 0;
+        var published = 0;
         try
         {
             // Case-only aliases may require a directory or file handle. Finish all such lookups before publishing rows.
@@ -729,22 +731,31 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
                 return (accepted, excluded, skipped: matches.Count - accepted.Count);
             }, token);
-            // Keep the view readable during synchronous collection notifications.
-            // Yield in chunks so a large folder can render and accept Cancel.
+            // Input cadence is independent of grid updates. A reset makes WPF
+            // reapply filters and sorting to existing rows too, so bound the
+            // number of resets even for very large additions.
+            var count = prepared.accepted.Count;
+            var publishSize = count <= IntakeBatchSize ? 1 :
+                Math.Max(IntakeBatchSize, 1 + (count - 1) / MaxAppendUpdates);
             foreach (var normalized in prepared.accepted)
             {
                 token.ThrowIfCancellationRequested();
-                if (++visited % 128 == 0)
-                {
-                    NotifyRowsChanged();
-                    await Dispatcher.Yield(DispatcherPriority.Background);
-                    token.ThrowIfCancellationRequested();
-                }
                 var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
                 nextPaths.Add(row.FullPath);
                 SubscribeRow(row);
-                if (!replace) Rows.Add(row);
                 added.Add(row);
+
+                var publish = !replace && (added.Count - published == publishSize || added.Count == count);
+                if (publish)
+                {
+                    _rows.AppendFrom(added, published);
+                    published = added.Count;
+                }
+                if (added.Count < count && (added.Count % IntakeBatchSize == 0 || (publish && publishSize > 1)))
+                {
+                    if (replace || publish) NotifyRowsChanged();
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                }
             }
             token.ThrowIfCancellationRequested();
             // Keep the old results until folder discovery and cancellable intake have both succeeded.
@@ -766,7 +777,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 {
                     if (i > 0 && i % RowBatchSize == 0) await Dispatcher.Yield(DispatcherPriority.Background);
                     if (_disposed || ActiveJob?.CloseRequested == true) break;
-                    added[i].Cancel();
+                    if (i < published)
+                    {
+                        added[i].Cancel();
+                    }
+                    else
+                    {
+                        // A retry must be able to add every unpublished path.
+                        UnsubscribeRow(added[i]);
+                        _paths.Remove(added[i].FullPath);
+                    }
                 }
             }
             SetStatus("IntakeCancelled");
@@ -866,7 +886,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     }
                     var row = batch[prepared];
                     paths[prepared] = row.FullPath;
-                    if (row.State != RowStatus.Queued) row.Reset();
+                    // Staged rows can miss a format change before publication.
+                    if (row.State == RowStatus.Queued) row.SetHashFormat(Options.SelectedHashFormat.Value);
+                    else row.Reset();
                 }
 
                 _displayTimer.Start();
@@ -1079,6 +1101,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var items = (List<FileRowViewModel>)Items;
             items.Clear();
             items.AddRange(replacement);
+            NotifyReset();
+        }
+
+        internal void AppendFrom(List<FileRowViewModel> rows, int start)
+        {
+            var count = rows.Count - start;
+            if (count == 1)
+            {
+                Add(rows[start]);
+                return;
+            }
+
+            // ListCollectionView accepts a single Add or a Reset. Keep this
+            // collection and existing rows so selection and the current item survive.
+            CheckReentrancy();
+            ((List<FileRowViewModel>)Items).AddRange(rows.GetRange(start, count));
+            NotifyReset();
+        }
+
+        private void NotifyReset()
+        {
             OnPropertyChanged(new(nameof(Count)));
             OnPropertyChanged(new("Item[]"));
             OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
