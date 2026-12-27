@@ -34,12 +34,12 @@ public sealed partial class WindowTests
             using var release = new ManualResetEventSlim();
             var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
             files[^4].Hashes = hashes;
-            var model = new ResultsViewModel();
+            var model = new ResultsViewModel { ShowWholeGroups = true };
             var load = model.ReplaceAsync(files, CancellationToken.None, priorities);
             WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
             load.GetAwaiter().GetResult();
-            var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root], ShowWholeGroups = true });
             model.Filter("Copies", ResultKind.MixedPriorities, SignatureFilter.All);
+            var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root], ShowWholeGroups = true });
             var grid = (DataGrid)window.FindName("Files");
             var selected = model.Rows[^1];
             var other = model.Rows[^201];
@@ -116,7 +116,7 @@ public sealed partial class WindowTests
             Assert.AreSame(selected, model.View.GetItemAt(1));
             Assert.AreSame(header, promoted.Group);
             Assert.IsTrue(header.IsExpanded);
-            CollectionAssert.AreEquivalent(new ResultRow[] { selected, other }, grid.SelectedItems.Cast<ResultRow>().ToArray());
+            CollectionAssert.AreEquivalent(new[] { selected, other }, grid.SelectedItems.Cast<ResultRow>().ToArray());
             Assert.AreEqual(3, model.Rows[0].PrioritySource.Priority);
             Assert.AreEqual(9, model.Rows[2].PrioritySource.Priority);
             Assert.AreEqual(2, model.MarkedCount);
@@ -126,6 +126,45 @@ public sealed partial class WindowTests
             Assert.IsTrue(model.View.Cast<ResultRow>().Chunk(2).All(pair =>
                 pair[0].CurrentGroup == pair[1].CurrentGroup && pair[0].PrioritySource.Priority > pair[1].PrioritySource.Priority));
         });
+
+    [TestMethod]
+    public Task PriorityChangeReusesTheOrderWithTheLatestFilterAndSurvivingRows() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var root = new SearchRoot(@"D:\Photos", 3);
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var file = Photo(root, @"Keep\a.jpg");
+        file.Hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
+        var model = new ResultsViewModel();
+        model.Replace([Photo(root, @"Gone\x"), file, Photo(root, @"Copies\b.jpg"), Photo(root, @"Keep\c", 2),
+            Photo(root, @"Gone\y", 2)]);
+        model.RemoveFromSession([model.Rows[0], model.Rows[^1]]);
+        model.Filter("Copies", ResultKind.MixedPriorities, SignatureFilter.All);
+        var prepare = model.PreparePrioritiesAsync(new([new(@"D:\Photos\Keep", 9)]), CancellationToken.None);
+        try
+        {
+            WpfTestHost.PumpUntil(() => entered.IsSet || prepare.IsCompleted);
+            Assert.IsTrue(entered.IsSet);
+            WpfTestHost.CheckAtInputPriority(() => model.Filter("a.jpg", ResultKind.MixedPriorities, SignatureFilter.All));
+        }
+        finally { release.Set(); }
+        WpfTestHost.PumpUntil(() => prepare.IsCompleted);
+        var change = prepare.GetAwaiter().GetResult();
+        Assert.IsNotNull(change);
+        var publish = model.PublishPrioritiesAsync(change);
+        WpfTestHost.PumpUntil(() => publish.IsCompleted);
+        publish.GetAwaiter().GetResult();
+        Assert.AreSame(file, model.View.Cast<ResultRow>().Single().File);
+        Assert.IsTrue(model.Rows.All(row => row.MatchHint == null));
+        Assert.AreEqual(0, model.Rows[^1].CurrentGroup);
+        Assert.AreEqual(9, model.Rows[^1].PrioritySource.Priority);
+        Assert.HasCount(2, model.ExcludedPaths);
+        model.RemoveFromSession([model.Rows[0]]);
+        Assert.AreEqual(0, model.VisibleCount);
+        model.Filter("", ResultKind.Singles, SignatureFilter.All);
+        Assert.AreEqual(2, model.VisibleCount);
+        Assert.AreSame(model.Rows[^1], model.View.GetItemAt(0));
+    });
 
     [TestMethod]
     [DataRow(false)]
@@ -140,8 +179,8 @@ public sealed partial class WindowTests
             file.Hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
             var model = new ResultsViewModel();
             model.Replace([file, Photo(root, @"Copies\b.jpg")]);
-            var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] });
             model.Filter("Copies", ResultKind.MixedPriorities, SignatureFilter.All);
+            var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] });
             var original = model.Rows[0];
             original.Marked = true;
             WpfTestHost.InspectOwnedDialogs(window, child =>

@@ -323,7 +323,6 @@ public partial class MainWindow : Window
     private async Task OpenOptionsAsync()
     {
         await _writes.Pending.ConfigureAwait(true);
-        Dispatcher.VerifyAccess();
         if (!IsLoaded || !IsEnabled || _job != null) return;
         // Header drags save immediately. Dialog edits share the live layout but commit together.
         _columns.ColumnOrderChanged -= SaveColumnOrder;

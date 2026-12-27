@@ -149,9 +149,9 @@ public sealed class ResultsViewModel : ObservableObject
         return null;
     }
 
-    internal async Task PublishPrioritiesAsync(PriorityChange change)
+    internal Task PublishPrioritiesAsync(PriorityChange change)
     {
-        if (change.Request != _priorityRequest || change.Filter != CurrentFilter) return;
+        if (change.Request != _priorityRequest || change.Filter != CurrentFilter) return Task.CompletedTask;
         _priorityRequest++;
         CancelPendingSearch();
         _displayFilter = CurrentFilter;
@@ -161,7 +161,7 @@ public sealed class ResultsViewModel : ObservableObject
         var previous = _table.PublishPriorities(change.Update);
         _view.ApplyPriorities(change.Display, change.VisibleMarks);
         NotifyVisibleCountChanged();
-        await VisitRowsAsync((_, row) => row.NotifyChanges(previous[row.ScanIndex]), CancellationToken.None);
+        return VisitRowsAsync((_, row) => row.NotifyChanges(previous[row.ScanIndex]), CancellationToken.None);
     }
 
     internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token, FolderPriorities? priorities = null)
