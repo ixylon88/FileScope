@@ -34,7 +34,7 @@ internal sealed class ResultListView : ListCollectionView
     public override ReadOnlyObservableCollection<object> Groups => _groupView;
 
     internal int VisibleMarks => _visibleMarks ??= _visible.Count(row => row.Marked);
-    internal void ResetMarkCount() => _visibleMarks = null;
+    internal void SetVisibleMarks(int count) => _visibleMarks = count;
     internal int ComparisonCount => _hints.Values.Count(hit => hit == SearchHit.Comparison);
 
     internal void MarkChanged(ResultRow row)
@@ -94,9 +94,9 @@ internal sealed class ResultListView : ListCollectionView
         Reset(display, null);
     }
 
-    // A priority update already includes every hint in its new row values.
+    // A prepared update already includes every hint in its new row values.
     // Avoid a second pass over the old and new matches on the dispatcher.
-    internal void ApplyPriorities(Display display, int visibleMarks)
+    internal void ApplyPrepared(Display display, int visibleMarks)
     {
         _hints = display.Hints;
         Reset(display, visibleMarks);

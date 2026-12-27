@@ -44,12 +44,19 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     public bool IsComparisonCopy => MatchHint == SearchHit.Comparison;
     internal int ScanIndex { get; set; }
-    internal Action<ResultRow, bool>? MarkChanged { get; set; }
+    internal ResultTable.MarkedRows? Marks { get; set; }
     public bool Marked
     {
-        get;
-        set { if (SetProperty(ref field, value)) MarkChanged?.Invoke(this, value); }
+        get => Marks?.Flags[ScanIndex] ?? field;
+        set
+        {
+            if (Marks is not { } marks) SetProperty(ref field, value);
+            else if (SetProperty(ref marks.Flags[ScanIndex], value)) marks.Update(this, value);
+        }
     }
+
+    internal void NotifyMarkChanged() => OnPropertyChanged(nameof(Marked));
+
     internal RecycleResult? RecycleFailure
     {
         get;

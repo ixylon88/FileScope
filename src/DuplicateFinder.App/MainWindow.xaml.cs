@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<ScanIssue> _issues = [];
     private WindowJob? _job;
     private WindowJob? _previewJob;
-    private bool _committingPriorities;
+    private bool _committing;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
     private readonly ResultColumns _columns;
@@ -57,6 +57,9 @@ public partial class MainWindow : Window
     public AsyncRelayCommand CleanCommand => field ??= new(ChooseScopeAsync, ShowError, _ => CanClean);
     public AsyncRelayCommand PrioritiesCommand => field ??= new(EditPrioritiesAsync, ShowError,
         _ => CanClean && _explorerSelection == null);
+    public AsyncRelayCommand MarkAllCommand => field ??= new(_ => SetAllMarksAsync(true), ShowError,
+        _ => _model.CanMark && _model.MarkedCount < _model.Rows.Count);
+    public AsyncRelayCommand ClearMarksCommand => field ??= new(_ => SetAllMarksAsync(false), ShowError, _ => _model.HasEditableMarks);
     public AsyncRelayCommand RecycleCommand => field ??= new(ManualRecycleAsync, ShowError, _ => _model.HasEditableMarks);
     public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
         _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
@@ -72,7 +75,7 @@ public partial class MainWindow : Window
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
 
     public AsyncRelayCommand OptionsCommand => field ??= new(_ => OpenOptionsAsync(), ShowError, _ => _job is null);
-    public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null && !_committingPriorities);
+    public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null && !_committing);
     public RelayCommand IssuesCommand => field ??= new(ShowIssues, () => _job is null && _issues.Count > 0);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
 
@@ -330,7 +333,7 @@ public partial class MainWindow : Window
         // before accepting another command. Closing the window still cancels work.
         await RunJobAsync(async token =>
         {
-            BeginPriorityCommit();
+            BeginCommit();
             SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
             var overrides = _model.Priorities.Overrides.Values;
             var priorities = await Task.Run(() =>
@@ -524,10 +527,17 @@ public partial class MainWindow : Window
 
     private CleanupRule SelectedRule => MainStreamOnly.IsChecked == true ? CleanupRule.MainStreamOnly : CleanupRule.AllStreams;
 
-    private void BeginPriorityCommit()
+    private Task SetAllMarksAsync(bool marked) =>
+        RunJobAsync(token =>
+        {
+            SetStatus(ScanStage.Summary, Strings[marked ? "MarkAll" : "ClearMarks"]);
+            return _model.SetAllMarksAsync(marked, token, BeginCommit);
+        });
+
+    private void BeginCommit()
     {
         _previewJob = null;
-        _committingPriorities = true;
+        _committing = true;
         CancelCommand.NotifyCanExecuteChanged();
     }
 
@@ -543,7 +553,7 @@ public partial class MainWindow : Window
             using var invalidated = token.Register(dialog.ApplyCommand.NotifyCanExecuteChanged, useSynchronizationContext: true);
             if (dialog.ShowDialog() != true || dialog.Prepared is not { } change) return;
             token.ThrowIfCancellationRequested();
-            BeginPriorityCommit();
+            BeginCommit();
             _savedProfile = dialog.Saved;
             _profilePath = dialog.LastFile;
             await _model.PublishPrioritiesAsync(change);
@@ -695,7 +705,7 @@ public partial class MainWindow : Window
             _timer.Stop();
             _progress.Take();
             _job = null;
-            _committingPriorities = false;
+            _committing = false;
             UpdateButtons();
             Summary(cancelled);
             Meter.IsIndeterminate = false;
@@ -710,6 +720,8 @@ public partial class MainWindow : Window
         ScanCommand.NotifyCanExecuteChanged();
         CleanCommand.NotifyCanExecuteChanged();
         PrioritiesCommand.NotifyCanExecuteChanged();
+        MarkAllCommand.NotifyCanExecuteChanged();
+        ClearMarksCommand.NotifyCanExecuteChanged();
         RecycleCommand.NotifyCanExecuteChanged();
         UpdateFileSelectionCommands();
         OptionsCommand.NotifyCanExecuteChanged();
