@@ -345,7 +345,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     // Capture in display order so the marked-groups view can be prepared
     // without touching the live sort tree or changing any bound checkbox.
-    internal async Task SetAllMarksAsync(bool marked, CancellationToken token, Action committing)
+    internal async Task SetAllMarksAsync(bool marked, Action committing, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var revision = ++_resultsRevision;
@@ -402,7 +402,10 @@ public sealed class ResultsViewModel : ObservableObject
             _view.ApplyPrepared(display, marked ? display.Rows.Count : 0);
             NotifyVisibleCountChanged();
         }
-        else _view.SetVisibleMarks(marked ? VisibleCount : 0);
+        else
+        {
+            _view.SetVisibleMarks(marked ? VisibleCount : 0);
+        }
         if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
         NotifyMarkedCountChanged();
         await VisitRowsAsync((_, row) =>

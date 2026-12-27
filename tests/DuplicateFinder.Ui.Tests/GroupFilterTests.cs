@@ -19,7 +19,7 @@ public sealed partial class WindowTests
 {
     private static void SetMarks(ResultsViewModel model, bool marked)
     {
-        var task = model.SetAllMarksAsync(marked, CancellationToken.None, () => { });
+        var task = model.SetAllMarksAsync(marked, () => { }, CancellationToken.None);
         WpfTestHost.PumpUntil(() => task.IsCompleted, drainLayout: false);
         task.GetAwaiter().GetResult();
     }

@@ -531,7 +531,7 @@ public partial class MainWindow : Window
         RunJobAsync(token =>
         {
             SetStatus(ScanStage.Summary, Strings[marked ? "MarkAll" : "ClearMarks"]);
-            return _model.SetAllMarksAsync(marked, token, BeginCommit);
+            return _model.SetAllMarksAsync(marked, BeginCommit, token);
         });
 
     private void BeginCommit()
