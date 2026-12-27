@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private IReadOnlyList<ScanIssue> _issues = [];
     private WindowJob? _job;
     private WindowJob? _previewJob;
+    private bool _committingPriorities;
     private readonly LatestProgress _progress = new();
     private readonly DispatcherTimer _timer;
     private readonly ResultColumns _columns;
@@ -71,7 +72,7 @@ public partial class MainWindow : Window
     public AsyncRelayCommand ShowInExplorerCommand => _fileActions.Explorer;
 
     public AsyncRelayCommand OptionsCommand => field ??= new(_ => OpenOptionsAsync(), ShowError, _ => _job is null);
-    public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null);
+    public RelayCommand CancelCommand => field ??= new(() => _job?.Cancel(), () => _job is not null && !_committingPriorities);
     public RelayCommand IssuesCommand => field ??= new(ShowIssues, () => _job is null && _issues.Count > 0);
     public RelayCommand AboutCommand => field ??= new(OpenAbout);
 
@@ -321,18 +322,33 @@ public partial class MainWindow : Window
 
     private async Task OpenOptionsAsync()
     {
-        await _writes.Pending.ConfigureAwait(false);
-        await Dispatcher.InvokeAsync(OpenOptions);
-    }
-
-    private void OpenOptions()
-    {
+        await _writes.Pending.ConfigureAwait(true);
         Dispatcher.VerifyAccess();
         if (!IsLoaded || !IsEnabled || _job != null) return;
         // Header drags save immediately. Dialog edits share the live layout but commit together.
         _columns.ColumnOrderChanged -= SaveColumnOrder;
-        try { EditOptions(); }
+        SearchRoot[]? changedWeights;
+        try { changedWeights = EditOptions(); }
         finally { _columns.ColumnOrderChanged += SaveColumnOrder; }
+        if (changedWeights == null) return;
+
+        // Settings have already been saved. Finish applying them to this session
+        // before accepting another command. Closing the window still cancels work.
+        await RunJobAsync(async token =>
+        {
+            BeginPriorityCommit();
+            SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
+            var overrides = _model.Priorities.Overrides.Values;
+            var priorities = await Task.Run(() =>
+            {
+                var roots = changedWeights.Select(root => root with { Path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path)) })
+                    .GroupBy(root => root.Path, StringComparer.Ordinal).Select(group => group.MaxBy(root => root.Priority)!);
+                return new FolderPriorities(overrides, roots);
+            }, token).ConfigureAwait(true);
+            var change = await _model.PreparePrioritiesAsync(priorities, token);
+            token.ThrowIfCancellationRequested();
+            if (change != null) await _model.PublishPrioritiesAsync(change);
+        });
     }
 
     private void SaveColumnOrder(object? sender, EventArgs args)
@@ -341,7 +357,7 @@ public partial class MainWindow : Window
         SavePreference(current => current with { ColumnOrder = order });
     }
 
-    private void EditOptions()
+    private SearchRoot[]? EditOptions()
     {
         Dispatcher.VerifyAccess();
         var original = _preferences;
@@ -369,7 +385,7 @@ public partial class MainWindow : Window
             restoreWidths();
             if (dialog.ChangedPlacement is { } placement)
                 SavePreference(current => current with { OptionsWindow = placement });
-            return;
+            return null;
         }
 
         var next = dialog.Result;
@@ -395,15 +411,10 @@ public partial class MainWindow : Window
             SetOverview(null);
             _candidateWindow?.CloseIfOpen();
         }
-        else if (changedRoots && _model.Rows.Count > 0)
-        {
-            // Only weights changed. Keep the comparison and its subfolder boundaries intact.
-            var roots = next.Roots.Select(root => root with { Path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path)) })
-                .GroupBy(root => root.Path, StringComparer.Ordinal).Select(group => group.MaxBy(root => root.Priority)!);
-            _model.ApplyPriorities(new(_model.Priorities.Overrides.Values, roots));
-        }
         UpdateButtons();
         Summary();
+        // Only weights changed. Keep the comparison and its subfolder boundaries intact.
+        return !rescan && changedRoots && _model.Rows.Count > 0 ? next.Roots : null;
     }
 
     private void SavePreference(Func<Preferences, Preferences> change) => _ = _writes.EnqueueAsync(async () =>
@@ -509,27 +520,30 @@ public partial class MainWindow : Window
 
     private CleanupRule SelectedRule => MainStreamOnly.IsChecked == true ? CleanupRule.MainStreamOnly : CleanupRule.AllStreams;
 
-    private async Task EditPrioritiesAsync(object? parameter)
+    private void BeginPriorityCommit()
     {
-        FolderPriorities? confirmed = null;
-        await RunPreviewAsync(async token =>
+        _previewJob = null;
+        _committingPriorities = true;
+        CancelCommand.NotifyCanExecuteChanged();
+    }
+
+    private Task EditPrioritiesAsync(object? parameter) =>
+        RunPreviewAsync(async token =>
         {
             var editor = await _model.PreparePriorityEditorAsync(token);
             token.ThrowIfCancellationRequested();
             Summary();
-            var dialog = new FolderPriorityWindow(editor, SelectedRule, _store.FolderProfiles,
+            var dialog = new FolderPriorityWindow(_model, editor, SelectedRule, _store.FolderProfiles,
                 _savedProfile, _profilePath, _fileShell, token)
             { Owner = this };
             using var invalidated = token.Register(dialog.ApplyCommand.NotifyCanExecuteChanged, useSynchronizationContext: true);
-            if (dialog.ShowDialog() != true) return;
+            if (dialog.ShowDialog() != true || dialog.Prepared is not { } change) return;
             token.ThrowIfCancellationRequested();
+            BeginPriorityCommit();
             _savedProfile = dialog.Saved;
             _profilePath = dialog.LastFile;
-            confirmed = editor.Draft;
+            await _model.PublishPrioritiesAsync(change);
         });
-
-        if (confirmed != null) _model.ApplyPriorities(confirmed);
-    }
 
     private void ShowCleanupRule() =>
         (_preferences.CleanupRule == CleanupRule.MainStreamOnly ? MainStreamOnly : AllStreams).IsChecked = true;
@@ -677,6 +691,7 @@ public partial class MainWindow : Window
             _timer.Stop();
             _progress.Take();
             _job = null;
+            _committingPriorities = false;
             UpdateButtons();
             Summary(cancelled);
             Meter.IsIndeterminate = false;

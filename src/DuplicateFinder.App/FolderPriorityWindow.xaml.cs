@@ -13,20 +13,24 @@ namespace DuplicateFinder.App;
 public partial class FolderPriorityWindow : Window
 {
     private static LocalizationService Strings => LocalizationService.Instance;
+    private readonly ResultsViewModel _results;
     private readonly FolderProfileStore _store;
     private readonly IFileShellService _shell;
     private readonly CancellationToken _session;
     private readonly CleanupRule _rule;
     private readonly FolderPriorities _original;
     private CancellationTokenSource? _preview;
+    private CancellationTokenSource? _applying;
+    internal ResultsViewModel.PriorityChange? Prepared { get; private set; }
     private bool _ready;
     internal FolderPriorityEditor Editor { get; }
     internal FolderProfile Saved { get; private set; }
     internal string? LastFile { get; private set; }
 
-    internal FolderPriorityWindow(FolderPriorityEditor editor, CleanupRule rule, FolderProfileStore store,
+    internal FolderPriorityWindow(ResultsViewModel results, FolderPriorityEditor editor, CleanupRule rule, FolderProfileStore store,
         FolderProfile saved, string? lastFile, IFileShellService shell, CancellationToken session = default)
     {
+        _results = results;
         _store = store;
         _shell = shell;
         _rule = rule;
@@ -42,7 +46,11 @@ public partial class FolderPriorityWindow : Window
         PreviewRule.Text = Strings[rule.ToString()];
         Editor.PropertyChanged += EditorChanged;
         Loaded += (_, _) => RefreshPreview();
-        Closed += (_, _) => _preview?.Cancel();
+        Closed += (_, _) =>
+        {
+            _preview?.Cancel();
+            _applying?.Cancel();
+        };
         Closing += (_, args) => args.Cancel = !ContentPanel.IsEnabled;
     }
 
@@ -168,9 +176,30 @@ public partial class FolderPriorityWindow : Window
     {
         var remember = Remember.IsChecked == true;
         var draft = Editor.Draft;
-        Saved = await RunFileActionAsync(() => _store.SaveAutomatic(Saved, draft, remember)).ConfigureAwait(true);
-        if (remember) LastFile = _store.AutomaticPath;
-        DialogResult = true;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_session);
+        _applying = request;
+        var estimate = After.Text;
+        After.Text = Strings["PriorityCalculating"];
+        EditorPanel.IsEnabled = ProfilePanel.IsEnabled = Remember.IsEnabled = false;
+        try
+        {
+            // Esc and the close button can still abandon the calculation. Save
+            // the profile only after a complete, current result is available.
+            var change = await _results.PreparePrioritiesAsync(draft, request.Token).ConfigureAwait(true);
+            if (change == null || request.IsCancellationRequested) return;
+            Saved = await RunFileActionAsync(() => _store.SaveAutomatic(Saved, draft, remember)).ConfigureAwait(true);
+            if (remember) LastFile = _store.AutomaticPath;
+            Prepared = change;
+            _applying = null;
+            DialogResult = true;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        finally
+        {
+            _applying = null;
+            After.Text = estimate;
+            EditorPanel.IsEnabled = ProfilePanel.IsEnabled = Remember.IsEnabled = true;
+        }
     }
 
     private async Task<T> RunFileActionAsync<T>(Func<T> action)

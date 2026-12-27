@@ -7,7 +7,8 @@ namespace DuplicateFinder.App.ViewModels;
 /// <summary>The grid and its group items share the same prepared display order.</summary>
 internal sealed class ResultListView : ListCollectionView
 {
-    private readonly SortedSet<ResultRow> _ordered;
+    private readonly IComparer<ResultTable.SortKey> _order;
+    private int Compare(ResultRow left, ResultRow right) => _order.Compare(new(left), new(right));
     private readonly VisibleRows _visible;
     private Dictionary<ResultRow, SearchHit> _hints = [];
     private int? _visibleMarks;
@@ -21,9 +22,9 @@ internal sealed class ResultListView : ListCollectionView
         internal Dictionary<ResultRow, SearchHit> Hints { get; } = [];
     }
 
-    internal ResultListView(SortedSet<ResultRow> ordered, Display display) : base(display.Rows)
+    internal ResultListView(IComparer<ResultTable.SortKey> order, Display display) : base(display.Rows)
     {
-        _ordered = ordered;
+        _order = order;
         _visible = display.Rows;
         PublishHints(display.Hints);
         _groups = display.Groups;
@@ -39,7 +40,7 @@ internal sealed class ResultListView : ListCollectionView
     internal void MarkChanged(ResultRow row)
     {
         if (_visibleMarks == null) return;
-        var index = LowerBound(_visible, item => _ordered.Comparer.Compare(item, row));
+        var index = LowerBound(_visible, item => Compare(item, row));
         if (index < _visible.Count && ReferenceEquals(_visible[index], row))
         {
             _visibleMarks += row.Marked ? 1 : -1;
@@ -90,7 +91,20 @@ internal sealed class ResultListView : ListCollectionView
     internal void Apply(Display display)
     {
         PublishHints(display.Hints);
-        _visibleMarks = null;
+        Reset(display, null);
+    }
+
+    // A priority update already includes every hint in its new row values.
+    // Avoid a second pass over the old and new matches on the dispatcher.
+    internal void ApplyPriorities(Display display, int visibleMarks)
+    {
+        _hints = display.Hints;
+        Reset(display, visibleMarks);
+    }
+
+    private void Reset(Display display, int? visibleMarks)
+    {
+        _visibleMarks = visibleMarks;
         _groups = display.Groups;
         _groupView = new(_groups);
         _visible.ResetTo(display.Rows);
@@ -115,8 +129,7 @@ internal sealed class ResultListView : ListCollectionView
         if (hint == null) _hints.Remove(row);
         else _hints[row] = hint;
         row.MatchHint = hint;
-        var order = _ordered.Comparer;
-        var flatIndex = LowerBound(_visible, item => order.Compare(item, row));
+        var flatIndex = LowerBound(_visible, item => Compare(item, row));
         var present = flatIndex < _visible.Count && ReferenceEquals(_visible[flatIndex], row);
         if (present == visible) return;
         if (row.Marked) _visibleMarks += visible ? 1 : -1;
@@ -127,7 +140,7 @@ internal sealed class ResultListView : ListCollectionView
             group = new(row.Group!);
             _groups.Insert(groupIndex, group);
         }
-        var localIndex = LowerBound(group.Items, item => order.Compare((ResultRow)item, row));
+        var localIndex = LowerBound(group.Items, item => Compare((ResultRow)item, row));
         if (visible)
         {
             group.InsertRow(localIndex, row);

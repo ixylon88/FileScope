@@ -10,19 +10,38 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     private Task? _hardLinkCheck;
 
     public FoundFile File { get; } = file;
-    public SearchRoot PrioritySource
+    // Only the indexed values are shared. A retained grid row must not keep the
+    // other rows, their view or the window alive. Scan indices survive removals.
+    internal struct Values
     {
-        get;
-        internal set
+        internal SearchRoot Source;
+        internal SearchHit? Hint;
+    }
+
+    internal sealed class Presentation(int count)
+    {
+        internal Values[] Items { get; set; } = new Values[count];
+        internal HashSet<int> MixedGroups { get; set; } = [];
+    }
+
+    internal Presentation? State { get; set; }
+    public SearchRoot PrioritySource => State?.Items[ScanIndex].Source ?? File.Root;
+    public SearchHit? MatchHint
+    {
+        get => State?.Items[ScanIndex].Hint;
+        internal set => SetProperty(ref State!.Items[ScanIndex].Hint, value);
+    }
+
+    internal void NotifyChanges(Values previous)
+    {
+        if (previous.Source != PrioritySource)
         {
-            if (field == value) return;
-            field = value;
-            _details.Clear();
-            OnPropertyChanged();
+            OnPropertyChanged(nameof(PrioritySource));
             OnPropertyChanged(nameof(Details));
         }
-    } = file.Root;
-    public SearchHit? MatchHint { get; internal set => SetProperty(ref field, value); }
+        if (previous.Hint != MatchHint) OnPropertyChanged(nameof(MatchHint));
+    }
+
     public bool IsComparisonCopy => MatchHint == SearchHit.Comparison;
     internal int ScanIndex { get; set; }
     internal Action<ResultRow, bool>? MarkChanged { get; set; }
@@ -86,7 +105,21 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     public IEnumerable<SignatureBadgeItem> CatalogBadges => CatalogResult.Badges(Strings);
     public string Catalog => CatalogResult.Summary(Strings);
 
-    public string Details => _details[Strings.Culture] ??= BuildDetails();
+    // Bindings can read the new source as soon as the view resets, before
+    // the first batch of property notifications reaches this row.
+    private SearchRoot? _detailsSource;
+    public string Details
+    {
+        get
+        {
+            if (_detailsSource != PrioritySource)
+            {
+                _details.Clear();
+                _detailsSource = PrioritySource;
+            }
+            return _details[Strings.Culture] ??= BuildDetails();
+        }
+    }
 
     public Task LoadDetailsAsync(CancellationToken token)
     {
@@ -149,7 +182,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes,
         bool MixedPriorities, bool MarkedGroup);
     internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes,
-        Group!.HasMixedPriorities, Group.Number > 0 && Group.MarkedCount > 0);
+        State!.MixedGroups.Contains(CurrentGroup), CurrentGroup > 0 && Group!.MarkedCount > 0);
 
     internal void Relocalize()
     {

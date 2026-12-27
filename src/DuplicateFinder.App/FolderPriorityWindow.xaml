@@ -54,7 +54,7 @@
       <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <TextBlock Text="{loc:Loc PriorityGuide}" TextWrapping="Wrap" Margin="0,0,0,12" />
-    <Grid Grid.Row="1">
+    <Grid x:Name="EditorPanel" Grid.Row="1">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="3*" MinWidth="280" /><ColumnDefinition Width="10" /><ColumnDefinition Width="2*" MinWidth="330" />
       </Grid.ColumnDefinitions>
@@ -120,7 +120,7 @@
         </StackPanel>
       </ScrollViewer>
     </Grid>
-    <Border Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,12,0,10">
+    <Border x:Name="ProfilePanel" Grid.Row="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1" Padding="0,10" Margin="0,12,0,10">
       <StackPanel>
         <DockPanel>
           <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
