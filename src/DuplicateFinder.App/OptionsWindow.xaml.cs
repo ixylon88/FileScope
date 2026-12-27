@@ -22,6 +22,7 @@ public partial class OptionsWindow : Window
 
     private readonly ObservableCollection<RootEditor> _roots = [];
     private readonly Func<SearchRoot[]> _loadSavedRoots;
+    private readonly Func<Window, string[]> _pickFolders;
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly WindowPlacement _placement;
     private readonly ExplorerMenuSettings _explorerSettings;
@@ -54,10 +55,12 @@ public partial class OptionsWindow : Window
 
     internal OptionsWindow(Preferences preferences, Func<Window, string?, string?> pickFileScope,
         ExplorerMenuRegistration? explorerMenu = null, IReadOnlyList<SearchRoot>? startupItems = null,
-        Func<SearchRoot[]>? loadSavedRoots = null, ResultColumns? columns = null)
+        Func<SearchRoot[]>? loadSavedRoots = null, ResultColumns? columns = null,
+        Func<Window, string[]>? pickFolders = null)
     {
         OpeningRoots = preferences.Roots;
         _loadSavedRoots = loadSavedRoots ?? (() => preferences.Roots);
+        _pickFolders = pickFolders ?? PickFolders;
         _pickFileScope = pickFileScope;
         _fileScopePath = preferences.FileScopePath;
         InitializeComponent();
@@ -214,11 +217,15 @@ public partial class OptionsWindow : Window
         }
     }
 
-    private void AddFolders()
+    private static string[] PickFolders(Window owner)
     {
         var picker = new OpenFolderDialog { Multiselect = true, Title = Strings["Add"] };
-        if (picker.ShowDialog(this) != true) return;
-        foreach (var path in picker.FolderNames)
+        return picker.ShowDialog(owner) == true ? picker.FolderNames : [];
+    }
+
+    private void AddFolders()
+    {
+        foreach (var path in _pickFolders(this))
         {
             if (!_roots.Any(r => string.Equals(path, r.Path, StringComparison.Ordinal)))
             {
