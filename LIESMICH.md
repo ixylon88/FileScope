@@ -11,7 +11,7 @@ FileScope und DuplicateFinder laufen unter Windows auf x64 und ARM64. Beide Anwe
 
 **Beide zusammen nutzen.** Markiere in DuplicateFinder die gewünschten Tabellenzeilen und wähle im Kontextmenü **In FileScope analysieren**. Die ausgewählten Dateien öffnen sich in einem neuen FileScope-Fenster. Die Häkchen für die Bereinigung haben auf diese Auswahl keinen Einfluss.
 
-[Starten](#starten) · [Gemeinsame Funktionen](#gemeinsame-funktionen) · [Architektur](#architektur) · [Build und Tests](#entwicklung-und-tests) · [Diagnose](#diagnose)
+[Starten](#starten) · [Gemeinsame Funktionen](#gemeinsame-funktionen) · [Leistung](docs/LEISTUNG.md) · [Architektur](#architektur) · [Build und Tests](#entwicklung-und-tests) · [Diagnose](#diagnose)
 
 ## Starten
 
