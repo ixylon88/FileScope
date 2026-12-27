@@ -379,7 +379,18 @@ You can also start it manually under **Actions → CI → Run workflow**.
 Both Windows x64 and Windows ARM64 run `Verify.ps1`, including native checks and WPF tests.
 The workflow uses the SDK specified in `global.json`.
 
-After verification, `Build.ps1` builds both apps for x64 and ARM64, each with and without the runtime. The eight Release ZIP files are available under **Artifacts** on the workflow run for 14 days. [Build and release plan (German)](docs/BUILD-RELEASE.md)
+CI builds each of the eight Release ZIPs twice in different checkout directories. It compares the published files and ZIPs by SHA-256 and checks that the uploaded bytes match. The ZIPs and a separate `FileScope-reproducibility-<runtime>` report for each architecture are available under **Artifacts** for seven days.
+
+### Reproducing a build
+
+Use a full Git checkout with the same commit, version tags, SDK, dependencies and diagnostic setting. The comparison builds both applications with and without the runtime from the committed `HEAD`. It writes verified ZIPs and checksums to `artifacts/packages/`. To match a CI preview or release candidate, set `$env:FileScopeCrashDiagnostics = 'true'` first. Stable releases use the default setting of `false`.
+
+```powershell
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-x64
+.\scripts\Test-ReproducibleBuild.ps1 -Runtime win-arm64
+```
+
+For a single Release ZIP, use `-Package` in place of `-Publish` in the examples below. [Build and release guide (German)](docs/BUILD-RELEASE.md#release-pakete-reproduzieren)
 
 ### Windows packages with and without the runtime
 
@@ -457,7 +468,7 @@ The four Core tests interrupt individual transfers. The [WPF process tests](test
 
 For the cases covered by each project, see the [FileScope](docs/FILESCOPE.md#test-coverage) and [DuplicateFinder](docs/DUPLICATEFINDER.md#test-coverage) guides.
 
-**PowerShell scripts.** All **139 checks** passed on Linux. They cover VS Code tasks, application selection, separate publish directories, stopping on errors, colors, paths and shared test settings.
+**PowerShell scripts.** The checks cover VS Code tasks, application selection, separate publish directories, Release packaging, stopping on errors, colors, paths and shared test settings.
 
 The suite contains **572 C# test cases**. Three additional tests for write failures while saving minidumps bring diagnostic builds to **575**. Tests for both apps also cover changes to a selection after submission and moves that take place without a confirmation from the file system. See the [validation log](VALIDATION.md) for execution results and platform-specific cases.
 

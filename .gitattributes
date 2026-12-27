@@ -1,0 +1,13 @@
+# The compiler, embedded resources and published license must see the same
+# bytes on checkouts with different core.autocrlf settings.
+*.cs         text eol=crlf
+*.xaml       text eol=crlf
+*.resx       text eol=crlf
+*.csproj     text eol=crlf
+*.props      text eol=crlf
+*.targets    text eol=crlf
+*.manifest   text eol=crlf
+*.ico        binary
+*.png        binary
+/LICENSE     text eol=lf
+*.sh         text eol=lf

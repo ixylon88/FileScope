@@ -26,7 +26,10 @@ function Invoke-Scenario {
         $arguments = [string[]]$args
         $name = $arguments[0]
         $xml = $null
-        if ($name -in @('run', 'test')) {
+        if ($name -eq 'run' -and $arguments[1] -eq '--file') {
+            $name = 'package'
+        }
+        elseif ($name -in @('run', 'test')) {
             $project = $arguments[[Array]::IndexOf($arguments, '--project') + 1]
             $name = [System.IO.Path]::GetFileNameWithoutExtension($project)
             $xml = [xml](Get-Content -LiteralPath $project -Raw)
@@ -238,9 +241,26 @@ try {
                     $_.Arguments -notcontains "-p:Platform=$platform" -or $_.Arguments -notcontains '-p:PublishTrimmed=false' -or
                     (($_.Arguments -contains '-p:TargetLatestRuntimePatch=true') -ne $selfContained)
                 }).Count -eq 0) "$product restore and publish share RID, platform, deployment and isolated assets: $name"
+
+                $result = Invoke-Scenario 'Build.ps1' @{ Application = $product; Runtime = $runtime; SelfContained = $selfContained; Package = $true }
+                $steps = @($result.Calls | Where-Object Name -in @('restore', 'publish', 'package'))
+                $mode = if ($selfContained) { 'self-contained' } else { 'framework-dependent' }
+                Check ($result.Error -eq '' -and ($steps.Name -join ',') -eq 'restore,publish,package' -and
+                    $steps[0].Arguments -contains '-p:ContinuousIntegrationBuild=true' -and
+                    $steps[1].Arguments -contains '-p:ContinuousIntegrationBuild=true' -and
+                    (Has-Option $steps[1] '--artifacts-path' $workingPath) -and
+                    (Has-Option $steps[2] '--file' 'build/Package.cs') -and
+                    ($steps[2].Arguments[-3..-1] -join ',') -eq "$product,$runtime,$mode") "$product packages an isolated, path-normalized Release: $name"
             }
         }
     }
+
+    $result = Invoke-Scenario 'Build.ps1' @{ Package = $true; Configuration = 'Debug' }
+    Check ($result.Error -like '*requires Release*' -and $result.Calls.Count -eq 0) 'Debug cannot replace a Release ZIP'
+    $result = Invoke-Scenario 'Build.ps1' @{ Package = $true } 'publish'
+    Check ($result.Error -like '*exit 23*' -and $result.Calls.Name -notcontains 'package') 'a failed publish cannot start packaging'
+    $result = Invoke-Scenario 'Build.ps1' @{ Package = $true } 'package'
+    Check ($result.Error -like '*exit 23*' -and -not $result.Log.Contains('[SUCCESS]')) 'a packaging failure stops the build'
 
     $releaseMarker = Join-Path $fixture 'artifacts/publish/DuplicateFinder/win-x64_self-contained/keep-release.txt'
     [void](New-Item -ItemType Directory -Path (Split-Path $releaseMarker -Parent) -Force)

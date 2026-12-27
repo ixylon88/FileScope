@@ -12,7 +12,7 @@ download_url="$GITHUB_SERVER_URL/$GH_REPO/releases/download/$TAG"
 reports_only=false
 if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then reports_only=true; fi
 
-# The ZIP returned by Actions is already the complete distribution / TRX archive.
+# Distribution ZIPs are uploaded verbatim. Actions creates only the TRX archives.
 artifacts=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100")
 collect() {
   local name=$1 file=$2 metadata id digest
@@ -45,7 +45,7 @@ for runtime in win-x64 win-arm64; do
   if [[ $reports_only == false ]]; then
     for app in "${products[@]}"; do
       for mode in framework-dependent self-contained; do
-        collect "$app-$runtime-$mode" "$app-$version-$runtime-$mode.zip"
+        collect "$app-$runtime-$mode.zip" "$app-$version-$runtime-$mode.zip"
       done
     done
   fi
