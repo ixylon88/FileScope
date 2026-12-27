@@ -46,7 +46,19 @@ public sealed partial class WindowTests
     [DataRow("rule")]
     [DataRow("replace")]
     [DataRow("close")]
-    public Task InterruptedCleanupDoesNotOpenAPreviewOrStartATransfer(string action) => WpfTestHost.RunAsync((app, _) =>
+    public Task InterruptedCleanupDoesNotOpenAPreviewOrStartATransfer(string action) =>
+        InterruptPreviewAsync(action, priorities: false);
+
+    [TestMethod]
+    [DataRow("cancel")]
+    [DataRow("filter")]
+    [DataRow("rule")]
+    [DataRow("replace")]
+    [DataRow("close")]
+    public Task InterruptedPriorityTreeDoesNotOpenOrApply(string action) =>
+        InterruptPreviewAsync(action, priorities: true);
+
+    private Task InterruptPreviewAsync(string action, bool priorities) => WpfTestHost.RunAsync((app, _) =>
     {
         var model = new ResultsViewModel();
         model.Replace(Enumerable.Range(0, 10_000).Select(i =>
@@ -57,14 +69,17 @@ public sealed partial class WindowTests
         model.Filter("west", ResultKind.AllFiles, SignatureFilter.All);
         Assert.AreEqual(5_000, model.VisibleCount);
 
+        var command = priorities ? window.PrioritiesCommand : window.CleanCommand;
+        Assert.IsTrue(command.CanExecute(null));
         var dialogs = 0;
         WpfTestHost.InspectOwnedDialogs(window, _ => dialogs++, () =>
         {
-            window.CleanCommand.Execute(null);
+            command.Execute(null);
             WpfTestHost.CheckAtInputPriority(() =>
             {
                 Assert.IsTrue(model.IsBusy && window.CancelCommand.CanExecute(null));
                 Assert.IsFalse(window.PrioritiesCommand.CanExecute(null));
+                Assert.IsFalse(window.CleanCommand.CanExecute(null));
                 switch (action)
                 {
                     case "cancel": JobFixture.PressEscape(window); break;
@@ -81,8 +96,10 @@ public sealed partial class WindowTests
         Assert.AreEqual(0, dialogs);
         Assert.IsEmpty(bin.Paths);
         Assert.IsEmpty(FileOperationJournal.PendingFiles(_settingsFolder));
+        Assert.IsEmpty(model.Priorities.Overrides);
+        Assert.IsFalse(Store.FolderProfiles.ReadAutomatic().Remember);
         if (action == "close") return;
-        Assert.IsTrue(window.CleanCommand.CanExecute(null));
+        Assert.IsTrue(command.CanExecute(null));
         Assert.AreEqual(action == "replace" ? 1 : 5_000, model.VisibleCount);
         if (action == "filter") Assert.AreEqual("east", model.SearchText);
     });

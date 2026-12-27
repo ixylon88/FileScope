@@ -451,28 +451,46 @@ public sealed class ResultsViewModel : ObservableObject
         }
     }
 
-    internal async Task<CleanupPreview> PrepareCleanupAsync(CleanupRule rule, CancellationToken token)
+    // Only the dispatcher reads live rows and views. A filter or session change
+    // cancels the preview before the next batch can read a different set of rows.
+    private async Task CaptureRowsAsync(Action<int, ResultRow> capture, CancellationToken token)
     {
-        // Only the dispatcher reads the live view. A filter or session change cancels
-        // this job before the next batch can read from a different set of rows.
         const int batchSize = 2048;
-        var priorities = Priorities;
-        var files = new FoundFile[Rows.Count];
-        var visible = VisibleCount == files.Length ? null : new FoundFile[VisibleCount];
-        var comparisons = 0;
-        for (var i = 0; i < files.Length; i++)
+        var rows = Rows;
+        for (var i = 0; i < rows.Count; i++)
         {
             if (i > 0 && i % batchSize == 0)
             {
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
             }
-            var row = Rows[i];
+            capture(i, rows[i]);
+        }
+    }
+
+    internal async Task<FolderPriorityEditor> PreparePriorityEditorAsync(CancellationToken token)
+    {
+        var priorities = Priorities;
+        var files = new (FoundFile File, bool IsDuplicate)[Rows.Count];
+        // A group can have only one remaining member after session removals.
+        // Its original scan number still exists on FoundFile.
+        await CaptureRowsAsync((i, row) => files[i] = (row.File, row.CurrentGroup > 0), token);
+        return await FolderPriorityEditor.PrepareAsync(files, priorities, token);
+    }
+
+    internal async Task<CleanupPreview> PrepareCleanupAsync(CleanupRule rule, CancellationToken token)
+    {
+        var priorities = Priorities;
+        var files = new FoundFile[Rows.Count];
+        var visible = VisibleCount == files.Length ? null : new FoundFile[VisibleCount];
+        var comparisons = 0;
+        await CaptureRowsAsync((i, row) =>
+        {
             files[i] = row.File;
             if (row.IsComparisonCopy) comparisons++;
             // The flat view includes collapsed groups, independent of realized grid containers.
             if (visible != null && i < visible.Length) visible[i] = ((ResultRow)View.GetItemAt(i)).File;
-        }
+        }, token);
 
         return await CleanupPreview.PrepareAsync(files, visible, priorities, rule, comparisons, token);
     }
