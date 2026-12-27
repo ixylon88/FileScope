@@ -22,7 +22,8 @@
     <Company></Company>
     <Owners>ixylon88</Owners>
     <Authors>ixylon88</Authors>
-    <Copyright>Copyright © $([System.DateTime]::UtcNow.Year) ixylon88</Copyright>
+    <!-- Match the tracked LICENSE even when a release is rebuilt in a later year. -->
+    <Copyright>Copyright © 2026 ixylon88</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PackageProjectUrl>https://github.com/ixylon88/FileScope</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ixylon88/FileScope.git</RepositoryUrl>

@@ -5,6 +5,9 @@ Builds the solution, or builds, runs and publishes an individual application.
 Without -Application, build the whole solution. Run and publish default to FileScope.
 Use -Application DuplicateFinder to select its project, executable and publish directory.
 -Restore explicitly refreshes the assets for the selected build or publish target.
+-Package publishes a Release ZIP and checksums with isolated restore and normalized compiler paths.
+.EXAMPLE
+.\Build.ps1 -Package -Application DuplicateFinder -Runtime win-x64 -SelfContained
 .EXAMPLE
 .\Build.ps1 -Restore -Publish -Runtime win-x64
 .EXAMPLE
@@ -26,7 +29,8 @@ param(
     [ValidateSet('quiet', 'minimal', 'normal', 'detailed', 'diagnostic')][string]$Verbosity = 'minimal',
     [switch]$NoColor,
     [ValidateSet('FileScope', 'DuplicateFinder')][string]$Application = 'FileScope',
-    [switch]$Restore
+    [switch]$Restore,
+    [switch]$Package
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -42,6 +46,11 @@ $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 Push-Location $PSScriptRoot
 try {
     Write-BuildMessage "$product BUILD | $Configuration | $Runtime" -Kind Header
+    if ($Package) {
+        if ($Configuration -ne 'Release') { throw '-Package requires Release.' }
+        $Publish = $true
+        $Restore = $true
+    }
     if ($SelfContained -and -not $Publish) { throw '-SelfContained requires -Publish.' }
     if ($Run) { Assert-RuntimeExecution -Runtime $Runtime }
     Initialize-BuildEnvironment -RepositoryRoot $PSScriptRoot
@@ -56,6 +65,7 @@ try {
         $options = @('--runtime', $Runtime, '--verbosity', $Verbosity, '--tl:off',
             '-p:PublishTrimmed=false', "-p:Platform=$(Get-BuildPlatform $Runtime)")
         if ($SelfContained) { $options += '-p:TargetLatestRuntimePatch=true' }
+        if ($Package) { $options += '-p:ContinuousIntegrationBuild=true' }
         if ($Restore) {
             # Keep the RID-specific assets separate from ordinary IDE and solution restores.
             $options += @('--artifacts-path', (Join-Path $PSScriptRoot "artifacts/restore/$outputName"))
@@ -71,6 +81,10 @@ try {
         $arguments = @('publish', $appProject, '--configuration', $Configuration,
             '--self-contained', $selfContainedValue, '--output', $outputPath) + $options
         Invoke-DotNet -Name 'Publish' -Arguments $arguments
+        if ($Package) {
+            Invoke-DotNet -Name 'Package' -Arguments @('run', '--file', 'build/Package.cs', '--',
+                'pack', $PSScriptRoot, $product, $Runtime, $mode)
+        }
         Write-BuildMessage "Published to $outputPath" -Kind Success
     }
     else {
