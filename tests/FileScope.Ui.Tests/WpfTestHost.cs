@@ -56,7 +56,14 @@ internal static class WpfTestHost
         foreach (var inspection in inspections) inspection.Task.GetAwaiter().GetResult();
     }
 
-    internal static void PumpUntil(Func<bool> condition, bool drainLayout = true)
+    internal static void CheckAtInputPriority(Action check)
+    {
+        var input = Dispatcher.CurrentDispatcher.InvokeAsync(check, DispatcherPriority.Input);
+        PumpUntil(() => input.Task.IsCompleted, drainLayout: false);
+        input.Task.GetAwaiter().GetResult();
+    }
+
+    internal static void PumpUntil(Func<bool> condition, bool drainLayout = true, int timeoutSeconds = 10)
     {
         if (condition())
         {
@@ -67,7 +74,7 @@ internal static class WpfTestHost
         var clock = Stopwatch.StartNew();
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(10) };
-        timer.Tick += (_, _) => { if (condition() || clock.Elapsed > TimeSpan.FromSeconds(10)) frame.Continue = false; };
+        timer.Tick += (_, _) => { if (condition() || clock.Elapsed > TimeSpan.FromSeconds(timeoutSeconds)) frame.Continue = false; };
         timer.Start();
         try { Dispatcher.PushFrame(frame); }
         finally { timer.Stop(); }
