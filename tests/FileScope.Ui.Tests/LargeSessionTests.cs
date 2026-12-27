@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -32,9 +33,14 @@ public sealed partial class UiTests
         // Input queued at each quarter must run before the next quarter, regardless of batch size.
         var quarter = fileCount / 4;
         var observed = new List<int>();
+        var clock = new Stopwatch();
+        long intake = 0;
+        var updates = 0;
         vm.Rows.CollectionChanged += (_, _) =>
         {
+            updates++;
             int count = vm.Rows.Count;
+            if (count == fileCount) intake = clock.ElapsedMilliseconds;
             if (count == 0 || count == fileCount || count % quarter != 0) return;
             window.Dispatcher.InvokeAsync(() =>
             {
@@ -42,13 +48,14 @@ public sealed partial class UiTests
             }, DispatcherPriority.Input);
         };
 
-        var clock = Stopwatch.StartNew();
+        clock.Start();
         try
         {
             vm.BrowseCommand.Execute(paths);
             WpfTestHost.PumpUntil(() => vm.IsIdle ||
                 (gate.Entered && vm.Rows.Count == fileCount && vm.Rows[half].State == RowStatus.Running), timeoutSeconds: 60);
             Assert.IsTrue(gate.Entered, "Analysis should reach the worker checkpoint.");
+            Assert.IsTrue(updates <= 8, $"Expected bounded grid updates, received {updates}.");
             Assert.HasCount(3, observed);
             for (int i = 0; i < observed.Count; i++)
             {
@@ -72,7 +79,8 @@ public sealed partial class UiTests
             WpfTestHost.PumpUntil(() => vm.IsIdle, timeoutSeconds: 60);
         }
 
-        Console.WriteLine($"FileScope {fileCount} files, intake through completion: {clock.ElapsedMilliseconds} ms.");
+        Console.WriteLine($"FileScope {fileCount} files, intake through completion: {clock.ElapsedMilliseconds} ms. " +
+            $"Last intake notification at {intake} ms, {updates} collection changes.");
         Assert.IsFalse(analysis.ReadOnDispatcher);
         Assert.IsFalse(vm.HasError);
         Assert.AreEqual(fileCount, vm.LastRunSummary!.ProcessedFiles);
@@ -236,6 +244,140 @@ public sealed partial class UiTests
             first.Complete(FileAnalysisResult.Failure(first.FullPath, AnalysisError.ReadFailure, "detached"));
             Assert.AreEqual(0, vm.DiagnosticRowCount);
         });
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task LargeAppendPreservesSortedFilteredSelectionAndAnalyzesOnlyNewRows(int fileCount) =>
+        WpfTestHost.RunAsync((_, strings) =>
+        {
+            string[] original = [@"C:\Archive\shown-z.bin", @"C:\Archive\shown-y.bin", @"C:\Archive\hidden.bin"];
+            var paths = Enumerable.Range(0, fileCount).Select(i =>
+                $@"D:\Incoming\{(i % 2 == 0 ? "shown" : "hidden")}-{i:D6}.bin").ToArray();
+            string[] input = [original[0], .. paths, paths[0], original[2], paths[^1]];
+            using var gate = new JobGate();
+            var analysis = new LargeSessionAnalysis(Dispatcher.CurrentDispatcher, original.Length + 1, gate);
+            using var options = CreateOptions(strings);
+            using var vm = CreateMainViewModel(analysis, new EmptyPicker(), strings, options);
+            var window = new MainWindow(vm) { ShowActivated = false, ShowInTaskbar = false };
+            window.Show();
+            var grid = (DataGrid)window.FindName("ResultsGrid");
+            vm.BrowseCommand.Execute(original);
+            WpfTestHost.PumpUntil(() => vm.IsIdle);
+            var previous = vm.Rows.ToArray();
+            var oldResult = previous[0].Result;
+            FilterByText(vm, "shown");
+            vm.RowsView.SortDescriptions.Add(new SortDescription(nameof(FileRowViewModel.FileName), ListSortDirection.Descending));
+            grid.SelectedItem = previous[0];
+            grid.SelectedItems.Add(previous[1]);
+            vm.RowsView.MoveCurrentTo(previous[0]);
+            var updates = new List<(int All, int Visible)>();
+            vm.Rows.CollectionChanged += (_, _) =>
+            {
+                updates.Add((vm.Rows.Count, vm.RowsView.Count));
+                if (updates.Count == 1)
+                {
+                    AfterNextIntakeSlice(window.Dispatcher, () =>
+                        options.SelectedHashFormat = options.HashFormats.Single(option => option.Value == HashFormat.Base64));
+                }
+            };
+            var clock = Stopwatch.StartNew();
+            try
+            {
+                vm.BrowseCommand.Execute(input);
+                WpfTestHost.PumpUntil(() => gate.Entered || vm.IsIdle, timeoutSeconds: 60);
+                Assert.IsTrue(gate.Entered);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsTrue(vm.IsBusy && vm.CancelCommand.CanExecute(null));
+                    Assert.AreEqual(fileCount + original.Length, vm.Rows.Count);
+                    Assert.IsTrue(updates.Count is > 1 and <= 8);
+                    Assert.IsTrue(updates.All(update => update.Visible == 2));
+                    Assert.AreSame(previous[0], vm.RowsView.CurrentItem);
+                    CollectionAssert.AreEquivalent(previous[..2], grid.SelectedItems.Cast<FileRowViewModel>().ToArray());
+                });
+            }
+            finally
+            {
+                gate.Release();
+                WpfTestHost.PumpUntil(() => vm.IsIdle && !vm.IsFiltering, timeoutSeconds: 60);
+            }
+            Console.WriteLine($"Append {fileCount} files to a filtered and sorted list took {clock.ElapsedMilliseconds} ms.");
+            Assert.IsFalse(vm.HasError, vm.LastError);
+            Assert.IsFalse(analysis.ReadOnDispatcher);
+            Assert.IsTrue(vm.Rows.Take(original.Length).SequenceEqual(previous));
+            Assert.AreSame(oldResult, previous[0].Result);
+            Assert.IsTrue(vm.Rows.All(row => row.CaptureDisplayState().Hashes.Format == HashFormat.Base64));
+            Assert.IsTrue(vm.Rows.Skip(original.Length).Select(row => row.Result?.FullPath).SequenceEqual(paths));
+            Assert.AreEqual(fileCount, vm.LastRunSummary!.ProcessedFiles);
+            Assert.AreEqual(fileCount / 2 + 2, grid.Items.Count);
+            Assert.AreEqual("shown", vm.SearchText);
+            Assert.AreEqual(ListSortDirection.Descending, vm.RowsView.SortDescriptions.Single().Direction);
+            Assert.AreSame(previous[0], vm.RowsView.CurrentItem);
+            CollectionAssert.AreEquivalent(previous[..2], grid.SelectedItems.Cast<FileRowViewModel>().ToArray());
+            Assert.AreEqual(paths[0], ((FileRowViewModel)vm.RowsView.GetItemAt(vm.RowsView.Count - 1)).FullPath);
+        });
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task LargeAppendCancellationRetainsOnlyPublishedRowsAndAllowsRetry(int fileCount) =>
+        WpfTestHost.RunAsync((_, strings) =>
+        {
+            var paths = Enumerable.Range(0, fileCount).Select(i => $@"D:\Incoming\{i:D6}.bin").ToArray();
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            using var gate = new JobGate();
+            var analysis = new LargeSessionAnalysis(dispatcher, int.MaxValue, gate);
+            using var options = CreateOptions(strings);
+            using var vm = CreateMainViewModel(analysis, new EmptyPicker(), strings, options);
+            vm.BrowseCommand.Execute(new[] { paths[0] });
+            WpfTestHost.PumpUntil(() => vm.IsIdle);
+            var original = vm.Rows[0];
+            var previous = original.Result;
+            var firstPublication = 0;
+            var cancelledAt = 0;
+            vm.Rows.CollectionChanged += (_, _) =>
+            {
+                if (firstPublication != 0) return;
+                firstPublication = vm.Rows.Count;
+                // Let the next preparation slice run before cancelling. It
+                // has indexed paths that have not yet appeared in the grid.
+                AfterNextIntakeSlice(dispatcher, () =>
+                {
+                    cancelledAt = vm.Rows.Count;
+                    vm.CancelCommand.Execute(null);
+                });
+            };
+
+            vm.BrowseCommand.Execute(paths);
+            WpfTestHost.PumpUntil(() => vm.IsIdle, timeoutSeconds: 60);
+            Assert.IsTrue(firstPublication > 1 && firstPublication < fileCount);
+            Assert.AreEqual(firstPublication, cancelledAt);
+            Assert.AreEqual(cancelledAt, vm.Rows.Count);
+            Assert.AreSame(previous, original.Result);
+            Assert.AreEqual(strings["IntakeCancelled"], vm.StatusText);
+            Assert.IsTrue(vm.Rows.Skip(1).All(row => row.State == RowStatus.Cancelled && row.Result == null));
+
+            vm.BrowseCommand.Execute(paths);
+            WpfTestHost.PumpUntil(() => vm.IsIdle, timeoutSeconds: 60);
+            Assert.IsFalse(vm.HasError, vm.LastError);
+            Assert.AreSame(original, vm.Rows[0]);
+            Assert.AreSame(previous, original.Result);
+            Assert.IsTrue(vm.Rows.Select(row => row.FullPath).SequenceEqual(paths));
+            Assert.AreEqual(fileCount - cancelledAt, vm.LastRunSummary!.ProcessedFiles);
+            Assert.IsTrue(vm.Rows.Skip(1).Take(cancelledAt - 1).All(row => row.State == RowStatus.Cancelled));
+            Assert.IsTrue(vm.Rows.Skip(cancelledAt).All(row => row.State == RowStatus.Completed));
+        });
+
+    private static void AfterNextIntakeSlice(Dispatcher dispatcher, Action action)
+    {
+        // Queue before the next yield, then behind its continuation at the
+        // same priority. No timer or assumption about the runner speed.
+        dispatcher.InvokeAsync(() =>
+        {
+            dispatcher.InvokeAsync(action, DispatcherPriority.Background);
+        }, DispatcherPriority.Background);
+    }
 
     private sealed class SyntheticFolder(string[] paths) : IFolderScanner
     {
