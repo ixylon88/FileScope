@@ -171,11 +171,18 @@ public sealed partial class WindowTests
             Assert.AreEqual(3, model.MarkedCount);
         }
 
+        var confirmed = false;
         WpfTestHost.InspectOwnedDialogs(window, child =>
         {
             if (job == Job.Manual) Assert.IsInstanceOfType<ReportDialog>(child).ConfirmCommand.Execute(null);
             else Assert.IsInstanceOfType<ScopeWindow>(child).ConfirmCommand.Execute(null);
-        }, () => (job == Job.Manual ? window.RecycleCommand : window.CleanCommand).Execute(null));
+            confirmed = true;
+        }, () =>
+        {
+            (job == Job.Manual ? window.RecycleCommand : window.CleanCommand).Execute(null);
+            WpfTestHost.PumpUntil(() => confirmed || !model.IsBusy);
+        });
+        Assert.IsTrue(confirmed);
         Assert.IsTrue(model.IsBusy);
     }
 

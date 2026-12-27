@@ -104,7 +104,11 @@ public sealed partial class WindowTests
                 var comparison = (TextBlock)scope.FindName("ComparisonHint");
                 Assert.AreEqual(model.ShowWholeGroups, comparison.IsVisible);
                 if (model.ShowWholeGroups) Assert.AreEqual(strings.Format("ComparisonCopiesHint", 2), comparison.Text);
-            }, () => clean.Command.Execute(null));
+            }, () =>
+            {
+                clean.Command.Execute(null);
+                WpfTestHost.PumpUntil(() => clean.IsEnabled);
+            });
             Assert.IsTrue(seen);
         }
     });

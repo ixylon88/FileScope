@@ -215,13 +215,14 @@ public sealed partial class WindowTests
         var model = new ResultsViewModel();
         model.Replace([FileAt("archive", 30), FileAt("backup", 20), FileAt("download", 10)]);
         model.Filter("download", ResultKind.Duplicates, SignatureFilter.All);
-        var (filtered, all) = model.CreateCleanupPlans();
+        var preview = model.CreateCleanupPlans();
+        var (filtered, all) = preview;
         Assert.AreEqual("archive", filtered.Items.Single().Keeper!.Path);
         Assert.AreEqual("download", filtered.Items.Single().File.Path);
         Assert.AreSame(all.Items[0], filtered.Items.Single());
         Assert.HasCount(2, all.Items);
 
-        var dialog = new ScopeWindow(filtered, all);
+        var dialog = new ScopeWindow(preview);
         dialog.Show();
         Assert.IsTrue(((RadioButton)dialog.FindName("VisibleFiles")).IsChecked);
         Assert.IsTrue(((TextBlock)dialog.FindName("VisibleCount")).Text.Contains('1'));
@@ -234,8 +235,7 @@ public sealed partial class WindowTests
         var model = new ResultsViewModel();
         model.Replace([FileAt("high", 10), FileAt("low", 0)]);
         model.Filter("no match", ResultKind.AllFiles, SignatureFilter.All);
-        var (filtered, all) = model.CreateCleanupPlans();
-        var dialog = new ScopeWindow(filtered, all);
+        var dialog = new ScopeWindow(model.CreateCleanupPlans());
         dialog.Show();
         var confirm = (Button)dialog.FindName("Confirm");
         var cancel = VisualChildren<Button>(dialog).Single(button => button.IsCancel);
