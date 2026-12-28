@@ -118,18 +118,21 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
-    public Task LargeRecycleResultAcceptsInputBetweenBatches() => WpfTestHost.RunAsync((app, _) =>
+    public Task LargeRecycleResultAcceptsInputBeforePublishingOnce() => WpfTestHost.RunAsync((app, _) =>
     {
         var model = new ResultsViewModel();
         var files = Enumerable.Range(0, 1_000).Select(i => new FoundFile($"file-{i:D4}.bin", new("search", 1))).ToArray();
         model.Replace(files);
         var window = ShowResults(model, new ThemeService(app));
+        var changes = new List<NotifyCollectionChangedAction>();
+        ((INotifyCollectionChanged)model.View).CollectionChanged += (_, args) => changes.Add(args.Action);
         var countAtInput = -1;
         var input = window.Dispatcher.InvokeAsync(() => countAtInput = model.VisibleCount, DispatcherPriority.Input);
         var apply = window.ApplyRecycleResultsAsync(files.Select(file => new RecycleResult(file, true, null)).ToArray());
         WpfTestHost.PumpUntil(() => input.Task.IsCompleted && apply.IsCompleted);
         apply.GetAwaiter().GetResult();
-        Assert.IsTrue(countAtInput > 0 && countAtInput < files.Length);
+        Assert.AreEqual(files.Length, countAtInput);
+        Assert.AreEqual(NotifyCollectionChangedAction.Reset, changes.Single());
         Assert.AreEqual(0, model.VisibleCount);
         Assert.IsEmpty(model.Rows);
     });

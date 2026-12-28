@@ -57,18 +57,23 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     internal void NotifyMarkChanged() => OnPropertyChanged(nameof(Marked));
 
+    private RecycleResult? _recycleFailure;
     internal RecycleResult? RecycleFailure
     {
-        get;
+        get => _recycleFailure;
         set
         {
-            if (field == value) return;
-            field = value;
+            if (_recycleFailure == value) return;
+            _recycleFailure = value;
             _details.Clear();
-
-            OnPropertyChanged(nameof(Diagnostic));
-            OnPropertyChanged(nameof(Details));
+            NotifyFailureChanged();
         }
+    }
+
+    private void NotifyFailureChanged()
+    {
+        OnPropertyChanged(nameof(Diagnostic));
+        OnPropertyChanged(nameof(Details));
     }
 
     public string? Diagnostic => FormatDiagnostic(RecycleFailure, Strings);
@@ -84,20 +89,40 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         return error is null ? catalog : $"{error} — {catalog}";
     }
 
+    private ResultGroup? _group;
     public ResultGroup? Group
     {
-        get;
+        get => _group;
         internal set
         {
-            if (field == value) return;
-            field = value;
+            if (_group == value) return;
+            _group = value;
             _details.Clear();
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(CurrentGroup));
-            OnPropertyChanged(nameof(Streams));
-            OnPropertyChanged(nameof(Details));
+            NotifyGroupChanged();
         }
+    }
+
+    private void NotifyGroupChanged()
+    {
+        OnPropertyChanged(nameof(Group));
+        OnPropertyChanged(nameof(CurrentGroup));
+        OnPropertyChanged(nameof(Streams));
+        OnPropertyChanged(nameof(Details));
+    }
+
+    // Bindings can read any survivor during the grid reset. Install its new
+    // values first, then notify existing bindings in dispatcher batches.
+    internal void PublishRemoval(SearchEntry next)
+    {
+        _group = next.Group;
+        _recycleFailure = next.Failure;
+        _details.Clear();
+    }
+
+    internal void NotifyRemoval(SearchEntry previous)
+    {
+        if (previous.Group != Group) NotifyGroupChanged();
+        if (previous.Failure != RecycleFailure) NotifyFailureChanged();
     }
 
     public int CurrentGroup => Group?.Number ?? 0;

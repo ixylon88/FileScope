@@ -64,8 +64,8 @@ public partial class MainWindow : Window
     public AsyncRelayCommand AnalyzeInFileScopeCommand => field ??= new(
         _ => _openInFileScope(Files.SelectedItems.Cast<ResultRow>().Select(row => row.File.Path).ToArray()),
         ShowError, _ => _job is null && IsLoaded && Files.SelectedItems.Count > 0);
-    public RelayCommand RemoveFromSessionCommand => field ??= new(RemoveSelectedFromSession,
-        () => IsLoaded && _job is null && !_model.IsFiltering && Files.SelectedItems.Count > 0);
+    public AsyncRelayCommand RemoveFromSessionCommand => field ??= new(_ => RemoveSelectedFromSessionAsync(), ShowError,
+        _ => IsLoaded && _job is null && !_model.IsFiltering && Files.SelectedItems.Count > 0);
 
     public AsyncRelayCommand OpenFileCommand => _fileActions.Open;
     public AsyncRelayCommand OpenWithCommand => _fileActions.OpenWith;
@@ -183,12 +183,28 @@ public partial class MainWindow : Window
     private void FileMenuOpening(object sender, ContextMenuEventArgs args) =>
         FileRowContextMenu.SelectTargetRow(Files, (DataGridRow)sender);
 
-    private void RemoveSelectedFromSession()
+    private const int IncrementalRemovalLimit = 64;
+
+    private Task RemoveSelectedFromSessionAsync()
     {
-        // WPF changes SelectedItems as soon as the first row leaves the grid.
+        // Capture the selection at invocation, before the grid can change.
         var selected = Files.SelectedItems.Cast<ResultRow>().ToArray();
-        Files.UnselectAll();
-        _model.RemoveFromSession(selected);
+        if (selected.Length <= IncrementalRemovalLimit)
+        {
+            Files.UnselectAll();
+            _model.RemoveFromSession(selected);
+            return Task.CompletedTask;
+        }
+
+        return RunJobAsync(token =>
+        {
+            SetStatus(ScanStage.Summary, Strings["RemoveFromSession"]);
+            return _model.ApplyRemovalsAsync(selected, [], () =>
+            {
+                BeginCommit();
+                Files.UnselectAll();
+            }, token);
+        });
     }
 
     private void SetSavedPreferences(Preferences next)
@@ -670,22 +686,17 @@ public partial class MainWindow : Window
         }
     }
 
-    internal async Task ApplyRecycleResultsAsync(IReadOnlyList<RecycleResult> result)
+    internal Task ApplyRecycleResultsAsync(IReadOnlyList<RecycleResult> result)
     {
-        // Keep large sets of WPF collection notifications from occupying a whole dispatcher turn.
-        const int batchSize = 64;
-        if (result.Count <= batchSize)
+        if (result.Count <= IncrementalRemovalLimit)
         {
             _model.RemoveMoved(result);
-            return;
+            return Task.CompletedTask;
         }
-        var applied = 0;
-        foreach (var batch in result.Chunk(batchSize))
-        {
-            _model.RemoveMoved(batch);
-            applied += batch.Length;
-            if (applied < result.Count) await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
-        }
+
+        // Cancellation can stop the transfer, but every completed outcome must reach this session.
+        BeginCommit();
+        return _model.ApplyRemovalsAsync([], result, null, CancellationToken.None);
     }
 
     internal async Task RunJobAsync(Func<CancellationToken, Task> work)

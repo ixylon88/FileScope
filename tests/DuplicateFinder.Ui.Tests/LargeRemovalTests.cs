@@ -42,17 +42,25 @@ public sealed partial class WindowTests
             Assert.IsTrue(window.RemoveFromSessionCommand.CanExecute(null));
 
             var changes = 0;
-            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
+            var resets = 0;
+            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, e) =>
+            {
+                changes++;
+                if (e.Action == NotifyCollectionChangedAction.Reset) resets++;
+            };
             clock.Restart();
-            var input = window.Dispatcher.InvokeAsync(() => (clock.Elapsed, grid.Items.Count), DispatcherPriority.Input);
+            var input = window.Dispatcher.InvokeAsync(() => (clock.Elapsed, grid.Items.Count, model.IsBusy),
+                DispatcherPriority.Input);
             window.RemoveFromSessionCommand.Execute(null);
             WpfTestHost.PumpUntil(() => input.Task.IsCompleted && !model.IsBusy, timeoutSeconds: 300);
             Console.WriteLine($"DF session {fileCount} files, selected {expected.Length} in {selectTime} ms, " +
                 $"remove through layout {clock.ElapsedMilliseconds} ms, grid changes {changes}, " +
                 $"first input at {input.Result.Elapsed.TotalMilliseconds:F1} ms with {input.Result.Count} visible rows.");
 
-            // Keep the baseline independent of whether the command yields before publication.
-            Assert.IsTrue(changes > 0);
+            Assert.IsTrue(input.Result.IsBusy);
+            Assert.AreEqual(expected.Length, input.Result.Count);
+            Assert.AreEqual(1, changes);
+            Assert.AreEqual(1, resets);
             Assert.IsTrue(model.ExcludedPaths.SetEquals(expected.Select(file => file.Path)));
             Assert.IsEmpty(grid.Items);
             Assert.IsEmpty(grid.Items.Groups);
@@ -111,7 +119,12 @@ public sealed partial class WindowTests
 
             // Start at the boundary where the shell has already returned the outcomes.
             var changes = 0;
-            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, _) => changes++;
+            var resets = 0;
+            ((INotifyCollectionChanged)grid.Items).CollectionChanged += (_, e) =>
+            {
+                changes++;
+                if (e.Action == NotifyCollectionChangedAction.Reset) resets++;
+            };
             var clock = Stopwatch.StartNew();
             var input = window.Dispatcher.InvokeAsync(() => (clock.Elapsed, grid.Items.Count, model.IsBusy),
                 DispatcherPriority.Input);
@@ -123,9 +136,9 @@ public sealed partial class WindowTests
                 $"first input at {input.Result.Elapsed.TotalMilliseconds:F1} ms with {input.Result.Count} visible rows.");
 
             Assert.IsTrue(input.Result.IsBusy, "Process input while the result job is active.");
-            Assert.IsTrue(input.Result.Count > grid.Items.Count && input.Result.Count < fileCount,
-                "The grid must accept input between result batches.");
-            Assert.IsTrue(changes > 0);
+            Assert.AreEqual(fileCount, input.Result.Count);
+            Assert.AreEqual(1, changes);
+            Assert.AreEqual(1, resets);
             Assert.IsFalse(model.IsBusy);
             Assert.IsEmpty(model.ExcludedPaths);
             Assert.IsEmpty(bin.Paths);
@@ -152,6 +165,114 @@ public sealed partial class WindowTests
             Assert.IsTrue(model.Rows.All(row => row.CurrentGroup == 1));
             model.Filter("", ResultKind.Diagnostics, SignatureFilter.All);
             Assert.AreEqual(2, grid.Items.Count);
+        });
+
+    [TestMethod]
+    [DataRow(10_000, false)]
+    [DataRow(100_000, false)]
+    [DataRow(10_000, true)]
+    [DataRow(100_000, true)]
+    public Task RemovalCancellationRespectsCompletedTransfersAndTheLatestFilter(int fileCount, bool recycled) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
+            var files = RemovalPairs(fileCount);
+            files[0].Hashes = hashes;
+            var model = RemovalTable(files, false);
+            var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
+            var grid = (DataGrid)window.FindName("Files");
+            var first = model.Rows[0];
+            var other = model.Rows[^1];
+            other.Group!.IsExpanded = true;
+            first.Marked = other.Marked = true;
+            var job = Task.CompletedTask;
+            var copies = model.Rows.Where((_, i) => i % 2 == 1).Take(80).ToArray();
+            if (recycled)
+            {
+                var completed = copies.Select(row => new RecycleResult(row.File, true, null)).ToArray();
+                job = window.RunJobAsync(_ =>
+                {
+                    window.CancelCommand.Execute(null);
+                    return window.ApplyRecycleResultsAsync(completed);
+                });
+            }
+            else
+            {
+                foreach (var row in copies) grid.SelectedItems.Add(row);
+                window.RemoveFromSessionCommand.Execute(null);
+            }
+
+            try
+            {
+                // There are no singles in the live comparison. Only the worker
+                // can search the first survivor while preparing its new group.
+                WpfTestHost.CheckAtInputPriority(() => model.Filter("Copies", ResultKind.Singles, SignatureFilter.All));
+                WpfTestHost.PumpUntil(() => entered.IsSet || !model.IsBusy, drainLayout: false, timeoutSeconds: 60);
+                Assert.IsTrue(entered.IsSet);
+                Assert.IsFalse(hashes.ReadOnDispatcher);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsTrue(model.IsBusy);
+                    Assert.IsFalse(window.CleanCommand.CanExecute(null) || window.RemoveFromSessionCommand.CanExecute(null));
+                    Assert.AreEqual(fileCount, model.Rows.Count);
+                    Assert.AreEqual(1, first.CurrentGroup);
+                    Assert.IsEmpty(model.ExcludedPaths);
+                    Assert.AreEqual(!recycled, window.CancelCommand.CanExecute(null));
+                    if (recycled) model.Filter("Archive", ResultKind.Singles, SignatureFilter.All);
+                    else window.CancelCommand.Execute(null);
+                });
+            }
+            finally { release.Set(); }
+            WpfTestHost.PumpUntil(() => !model.IsBusy && job.IsCompleted, timeoutSeconds: 60);
+            job.GetAwaiter().GetResult();
+            Assert.AreEqual(recycled ? fileCount - copies.Length : fileCount, model.Rows.Count);
+            Assert.AreEqual(recycled ? copies.Length : 0, model.VisibleCount);
+            Assert.AreEqual(2, model.MarkedCount);
+            Assert.AreEqual(recycled ? 1 : 2, model.HiddenMarks);
+            Assert.AreSame(first, model.Rows[0]);
+            Assert.AreSame(other, model.Rows[^1]);
+            Assert.IsTrue(other.Group.IsExpanded);
+            Assert.AreEqual(recycled ? 0 : 1, first.CurrentGroup);
+            Assert.IsEmpty(model.ExcludedPaths);
+            if (recycled)
+            {
+                Assert.AreSame(first, grid.Items[0]);
+                Assert.IsNotNull(first.MatchHint);
+                model.SelectedKind = ResultKind.MarkedGroups;
+                Assert.AreEqual(1, model.VisibleCount);
+                other.Marked = false;
+                Assert.AreEqual(0, model.VisibleCount);
+            }
+        });
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task InterruptedSessionRemovalKeepsTheSelectionOrLeavesANewScanAlone(bool replace) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            var files = RemovalPairs(10_000);
+            var model = RemovalTable(files, true);
+            var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
+            var grid = (DataGrid)window.FindName("Files");
+            var selected = model.Rows[1];
+            selected.Marked = true;
+            grid.SelectAll();
+            window.RemoveFromSessionCommand.Execute(null);
+            WpfTestHost.CheckAtInputPriority(() =>
+            {
+                Assert.IsTrue(model.IsBusy);
+                if (replace) model.Replace([files[1]]);
+                else window.CancelCommand.Execute(null);
+            });
+            WpfTestHost.PumpUntil(() => !model.IsBusy);
+            Assert.IsEmpty(model.ExcludedPaths);
+            Assert.AreEqual(replace ? 1 : files.Length, model.Rows.Count);
+            Assert.AreEqual(replace ? 0 : 1, model.MarkedCount);
+            if (replace) Assert.AreNotSame(selected, model.Rows.Single());
+            else Assert.AreEqual(files.Length / 2, grid.SelectedItems.Count);
         });
 
     private static FoundFile[] RemovalPairs(int fileCount)
