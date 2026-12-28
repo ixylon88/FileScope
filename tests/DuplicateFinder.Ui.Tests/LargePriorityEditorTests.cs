@@ -30,6 +30,7 @@ public sealed partial class WindowTests
             Assert.Contains(strings.Format("Counts", 0, 0), dialog.Before.Text);
 
             // The pinned branch has the same number as the root, but owns that value.
+            var inactive = editor.Inactive;
             tree.Measure("type-1", () => input.Text = "1");
             Assert.AreEqual(fileCount / 400, pinned.DuplicateCount);
             var candidates = fileCount / 4 - pinned.DuplicateCount;
@@ -59,15 +60,53 @@ public sealed partial class WindowTests
             tree.Measure("one-folder", () => input.Text = "1");
             Assert.AreEqual(1, one.Source.Priority);
             Assert.Contains(strings.Format("Counts", 1, 1), dialog.After.Text);
+            var skipped = new List<Lazy<FolderPriorities>>();
             tree.Measure("rapid-edit", () =>
             {
                 input.Text = "10";
+                skipped.Add(editor.Snapshot);
                 input.Text = "11";
+                skipped.Add(editor.Snapshot);
                 input.Text = "10";
             });
+            Assert.HasCount(2, skipped);
+            Assert.IsTrue(skipped.All(snapshot => !snapshot.IsValueCreated));
+            Assert.AreSame(inactive, editor.Inactive);
             Assert.AreEqual(10, editor.Draft.Overrides[one.Path].Priority);
             Assert.AreEqual(dialog.Before.Text, dialog.After.Text);
             Assert.IsFalse(original.Overrides.ContainsKey(one.Path));
+
+            // A worker holding an old snapshot cannot prevent a new edit. The
+            // last snapshot remains independent even after the input changes.
+            var dispatcher = dialog.Dispatcher;
+            using var gate = new JobGate();
+            var paused = new Lazy<FolderPriorities>(() =>
+            {
+                if (!dispatcher.CheckAccess()) gate.Hold();
+                return skipped[1].Value;
+            });
+            var estimate = dialog.EstimateAsync(paused, CancellationToken.None);
+            try
+            {
+                WpfTestHost.PumpUntil(() => gate.Entered || estimate.IsCompleted);
+                Assert.IsTrue(gate.Entered);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsFalse(estimate.IsCompleted);
+                    input.Text = "12";
+                    Assert.AreEqual(12, one.Source.Priority);
+                    Assert.IsFalse(dialog.ApplyCommand.CanExecute(null));
+                });
+            }
+            finally
+            {
+                gate.Release();
+                WpfTestHost.PumpUntil(() => estimate.IsCompleted, timeoutSeconds: 60);
+            }
+            Assert.Contains(strings.Format("Counts", 1, 1), estimate.GetAwaiter().GetResult());
+            Assert.AreEqual(11, skipped[1].Value.Overrides[one.Path].Priority);
+            Assert.IsFalse(skipped[0].IsValueCreated);
+            Assert.AreEqual(12, one.Source.Priority);
 
             // Close with another estimate pending. No draft may escape the dialog.
             input.Text = "4";
@@ -171,6 +210,48 @@ public sealed partial class WindowTests
                 Assert.IsTrue(tree.Nodes.All(node => node.Children.SequenceEqual(
                     node.Branches.Where(child => !duplicatesOnly || child.DuplicateCount > 0))));
             }
+        });
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task LargePriorityProfileKeepsOfflinePathsAndSkipsSupersededSnapshots(int fileCount) =>
+        WithLargePriorityEditor(fileCount, (dialog, tree, strings) =>
+        {
+            var editor = dialog.Editor;
+            var one = tree.Select("One");
+            var load = Task.Run(() => editor.PrepareProfile(Enumerable.Range(0, fileCount)
+                .Select(i => new SearchRoot($@"E:\Offline\{i:D6}", i))));
+            WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
+            editor.Load(load.GetAwaiter().GetResult());
+            DrainLayout();
+            var inactive = editor.Inactive;
+            Assert.HasCount(fileCount, inactive);
+            Assert.AreEqual(@"E:\Offline\000000", inactive[0]);
+
+            var clock = new Stopwatch();
+            var input = dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Ready: dialog.ApplyCommand.CanExecute(null)),
+                DispatcherPriority.Input);
+            clock.Start();
+            dialog.PriorityInput.Text = "12";
+            var skipped = editor.Snapshot;
+            dialog.PriorityInput.Text = "1";
+            var returned = clock.Elapsed;
+            Assert.IsFalse(editor.Snapshot.IsValueCreated);
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
+            clock.Stop();
+            Assert.IsTrue(input.Task.IsCompletedSuccessfully);
+            Assert.IsFalse(input.Result.Ready);
+            Assert.IsFalse(skipped.IsValueCreated);
+            Assert.IsTrue(editor.Snapshot.IsValueCreated);
+            Assert.AreSame(inactive, editor.Inactive);
+            Assert.HasCount(fileCount + 1, editor.Draft.Overrides);
+            Assert.AreEqual(1, editor.Draft.Overrides[one.Path].Priority);
+            Assert.AreEqual(fileCount - 1, editor.Draft.Overrides[inactive[^1]].Priority);
+            Assert.Contains(strings.Format("Counts", 1, 1), dialog.After.Text);
+            Console.WriteLine($"DF priority profile {fileCount} files, {inactive.Count} offline paths, " +
+                $"two edits returned {returned.TotalMilliseconds:F1} ms, first input {input.Result.Elapsed.TotalMilliseconds:F1} ms, " +
+                $"ready {clock.Elapsed.TotalMilliseconds:F1} ms.");
         });
 
     [TestMethod]
@@ -299,11 +380,12 @@ public sealed partial class WindowTests
             // Keep the delayed cleanup estimate separate from the cost of updating the tree.
             _sources = ChildChanges = 0;
             var clock = new Stopwatch();
-            var input = _dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Changes: _sources + ChildChanges),
-                DispatcherPriority.Input);
+            var input = _dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Changes: _sources + ChildChanges,
+                Ready: _dialog.ApplyCommand.CanExecute(null)), DispatcherPriority.Input);
             clock.Start();
             change();
             var returned = clock.Elapsed;
+            if (expectedChildren == 0) Assert.IsFalse(_dialog.Editor.Snapshot.IsValueCreated);
             DrainLayout();
             var idle = clock.Elapsed;
             Assert.IsTrue(input.Task.IsCompletedSuccessfully);
@@ -315,6 +397,13 @@ public sealed partial class WindowTests
                 Assert.AreEqual(0, _sources);
                 Assert.IsTrue(input.Result.Changes > 0 && input.Result.Changes < expectedChildren,
                     "Input must run between tree notification batches.");
+            }
+            else
+            {
+                Assert.IsFalse(input.Result.Ready, "The dispatcher must accept input before the new estimate is ready.");
+                Assert.IsTrue(_dialog.Editor.Snapshot.IsValueCreated);
+                var edits = operation == "rapid-edit" ? 3 : 1;
+                Assert.AreEqual(edits, _sources, "Only the edited row of this collapsed branch needs a notification.");
             }
             Console.WriteLine($"DF priority editor {_fileCount} files, {Nodes.Count} folders, {operation}, " +
                 $"return {returned.TotalMilliseconds:F1} ms, first input {input.Result.Elapsed.TotalMilliseconds:F1} ms " +

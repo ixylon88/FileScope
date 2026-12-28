@@ -218,6 +218,33 @@ Bei 100.000 Dateien erreichte WPF den Leerlauf in fünf der sechs Vergleiche fr�
 
 Windows-Läufe im Release-Modus · [52347461612](https://github.com/ixylon88/FileScope/actions/runs/52347461612) → [52352775606](https://github.com/ixylon88/FileScope/actions/runs/52352775606)
 
+## DF · Ordnerprioritäten eingeben
+
+Bei 100.000 Dateien sank die Zahl der Meldungen über die Quelle der Priorität im zugeklappten Testzweig von **49.600 auf eine**. Bei 10.000 Dateien sank sie von 5.050 auf eine. Das gilt für die Eingabe von `1`, die Ergänzung zu `10` und das Wiederherstellen der Vererbung. Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargePriorityEditorTests.cs) erfasst diese Meldungen im gesamten Baum. [#140](https://github.com/ixylon88/FileScope/pull/140) → [#141](https://github.com/ixylon88/FileScope/pull/141)
+
+Jede Änderung betrifft einen Eintrag im Entwurf. Der Assistent aktualisiert die Auswahl und bereits angezeigte Ordner, deren Prioritätsquelle sich ändert. Beim Aufklappen liest jeder weitere Ordner den aktuellen Wert entlang seines Pfads. Ein expliziter Wert beendet die Vererbung auch dann, wenn er dem Wert des übergeordneten Ordners entspricht.
+
+Die Messung beginnt im geöffneten Assistenten. **Rückkehr** misst die synchrone Verarbeitung der Änderung. **Eingabe** misst die Zeit ab demselben Start bis zur ersten wartenden Eingabe in WPF. Alle Angaben zeigen vorher → nachher in Millisekunden.
+
+| Änderung | Dateien | Rückkehr x64 | Rückkehr ARM64 | Eingabe x64 | Eingabe ARM64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 eingeben | 10.000 | 0,8 → 0,5 | 1,2 → 0,6 | 2,3 → 3,5 | 4,3 → 3,4 |
+| Zu 10 ergänzen | 10.000 | 0,8 → 0,8 | 0,8 → 0,6 | 2,2 → 2,8 | 3,2 → 3,4 |
+| Vererbung wiederherstellen | 10.000 | 1,2 → 0,9 | 1,1 → 0,7 | 2,7 → 2,9 | 3,5 → 3,1 |
+| Einzelnen Ordner ändern | 10.000 | 0,7 → 0,7 | 0,7 → 0,5 | 2,4 → 2,4 | 3,2 → 2,9 |
+| Dreimal schnell ändern | 10.000 | 1,1 → 0,9 | 2,1 → 0,9 | 2,7 → 2,8 | 5,9 → 3,6 |
+| 1 eingeben | 100.000 | 4,3 → 0,4 | 4,5 → 0,4 | 5,7 → 2,3 | 8,5 → 2,9 |
+| Zu 10 ergänzen | 100.000 | 16,6 → 0,5 | 3,6 → 0,4 | 18,6 → 2,8 | 6,1 → 3,2 |
+| Vererbung wiederherstellen | 100.000 | 6,4 → 0,6 | 2,9 → 0,5 | 8,3 → 2,9 | 5,3 → 3,0 |
+| Einzelnen Ordner ändern | 100.000 | 2,8 → 0,5 | 3,1 → 0,4 | 4,5 → 2,5 | 5,7 → 3,0 |
+| Dreimal schnell ändern | 100.000 | 5,6 → 0,6 | 8,7 → 0,7 | 7,6 → 2,9 | 11,4 → 3,4 |
+
+Bei 100.000 Dateien kam die nächste Eingabe in allen zehn Vergleichen früher zum Zug. Bei 10.000 Dateien war das Ergebnis gemischt. Die Vorschau wartet weiterhin 150 ms auf weitere Eingaben. Erst dann berechnet ein Hintergrundthread die vollständige Zuordnung und den Bereinigungsplan. Bei 100.000 Dateien war „Übernehmen“ in neun Fällen nach 178,7 bis 224,6 ms verfügbar. Bei der ersten Ziffer auf ARM64 dauerte es 582,7 ms. Die nächste Eingabe kam dort bereits nach 2,9 ms zum Zug.
+
+Ein zusätzlicher Test lädt vor der Messung ein Profil mit 100.000 inaktiven Pfaden bei 100.000 Dateien. Nach zwei schnellen Änderungen verarbeitete WPF die nächste Eingabe nach 2,2 ms auf x64 und 2,1 ms auf ARM64. Die Liste der inaktiven Pfade blieb erhalten. Für diesen Test gibt es keine frühere Vergleichsmessung.
+
+Windows-Läufe im Release-Modus · [52355365686](https://github.com/ixylon88/FileScope/actions/runs/52355365686) → [52375072255](https://github.com/ixylon88/FileScope/actions/runs/52375072255)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.
