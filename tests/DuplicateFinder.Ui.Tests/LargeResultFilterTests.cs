@@ -98,9 +98,9 @@ public sealed partial class WindowTests
                     clock.Stop();
                     Assert.IsTrue(input.Task.IsCompletedSuccessfully);
                     Assert.IsNotNull(layout);
-                    var first = input.Result;
+                    var (elapsed, changesAtInput, filtering) = input.Result;
                     Console.WriteLine($"DF filter {fileCount} files, {operation}, return {returned.TotalMilliseconds:F1} ms, " +
-                        $"input {first.Elapsed.TotalMilliseconds:F1} ms after {first.Count} changes, filtering {first.IsFiltering}, " +
+                        $"input {elapsed.TotalMilliseconds:F1} ms after {changesAtInput} changes, filtering {filtering}, " +
                         $"last layout {layout.Value.TotalMilliseconds:F1} ms, idle {clock.Elapsed.TotalMilliseconds:F1} ms, " +
                         $"visible {grid.Items.Count}, hidden marks {model.HiddenMarks}, comparison copies {model.ComparisonCount}.");
                 }
