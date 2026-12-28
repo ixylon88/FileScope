@@ -53,11 +53,31 @@ Im gefilterten Sitzungstest sind nur die Kopien sichtbar und ausgewählt. Im Pap
 
 Bei mehr als 64 ausgewählten Zeilen oder Ergebnissen bereitet DF Gruppen, Sortierung und Filter im Hintergrund vor und aktualisiert die Tabelle einmal. Bei kleineren Vorgängen aktualisiert DF die betroffenen Zeilen einzeln.
 
-Beim Entfernen aller 100.000 Dateien sank die Wartezeit bis zur ersten verarbeiteten Eingabe auf x64 von 2.095,9 auf 5,8 ms und auf ARM64 von 2.743,2 auf 5,0 ms. Die Eingabe erreichte das Fenster bei noch vollständiger Tabelle. Die separat gemessene Auswahl aller Zeilen dauerte im zweiten Lauf 12.097 ms auf x64 und 12.514 ms auf ARM64. [Issue #124](https://github.com/ixylon88/FileScope/issues/124) erfasst diese Verzögerung.
+Beim Entfernen aller 100.000 Dateien sank die Wartezeit bis zur ersten verarbeiteten Eingabe auf x64 von 2.095,9 auf 5,8 ms und auf ARM64 von 2.743,2 auf 5,0 ms. Die Eingabe erreichte das Fenster bei noch vollständiger Tabelle. Die separat gemessene Auswahl aller Zeilen dauerte im zweiten Lauf 12.097 ms auf x64 und 12.514 ms auf ARM64. Der nächste Abschnitt zeigt die Messungen zu dieser Verzögerung aus [Issue #124](https://github.com/ixylon88/FileScope/issues/124).
 
 Die Zeiten schwanken je nach Testrechner. In einem [früheren x64-Lauf](https://github.com/ixylon88/FileScope/actions/runs/52234467493) benötigte derselbe Anwendungscode 44 ms für die Übernahme von 100.000 Papierkorbergebnissen. In beiden Läufen änderte sich die Tabelle genau einmal.
 
 Windows-Läufe im Release-Modus · [52190326608](https://github.com/ixylon88/FileScope/actions/runs/52190326608) → [52237625326](https://github.com/ixylon88/FileScope/actions/runs/52237625326)
+
+## DF · Zeilen auswählen und Gruppen aufklappen
+
+Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeGroupExpansionTests.cs) verwendet Duplikatpaare und zwei Einzeldateien. Beim Auf- und Zuklappen sind alle Zeilen blau ausgewählt und genau drei Dateien angehakt. Der sichtbare Ausschnitt liegt in der Listenmitte. Die Messung beginnt nach dem Scrollen und Auswählen und endet beim nächsten Leerlauf des WPF-Dispatchers. Die letzten drei Zeilen messen die Auswahl separat über die Schnittstelle des DataGrid. [#128](https://github.com/ixylon88/FileScope/pull/128) → [#129](https://github.com/ixylon88/FileScope/pull/129)
+
+| Vorgang | Dateien | x64 (ms) | Faktor | ARM64 (ms) | Faktor |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alle aufklappen | 10.000 | 914,3 → 31,1 | 29,4× | 886,2 → 37,6 | 23,6× |
+| Alle zuklappen | 10.000 | 337,8 → 6,8 | 49,7× | 324,1 → 17,4 | 18,6× |
+| Alle aufklappen | 100.000 | 99.877,5 → 249,0 | 401,1× | 103.440,3 → 240,3 | 430,5× |
+| Alle zuklappen | 100.000 | 37.552,6 → 61,7 | 608,6× | 38.407,4 → 57,2 | 671,5× |
+| Alle auswählen, Gruppen zugeklappt | 100.000 | 13.196,7 → 229,4 | 57,5× | 13.222,2 → 229,1 | 57,7× |
+| Alle auswählen, Gruppen aufgeklappt | 100.000 | 12.834,6 → 199,0 | 64,5× | 13.030,3 → 211,2 | 61,7× |
+| Zeile im letzten Paar zusätzlich auswählen | 100.000 | 12.558,9 → 31,9 | 393,7× | 13.069,5 → 33,7 | 387,8× |
+
+Beim Aufklappen mit 100.000 ausgewählten Zeilen sank die Wartezeit bis zur ersten verarbeiteten Eingabe auf x64 von 87.425,0 auf 220,8 ms und auf ARM64 von 90.465,4 auf 214,0 ms. Schon vor der Änderung kehrte der Befehl selbst nach rund 2 ms zurück.
+
+Um eine ausgewählte Zeile zu finden, zählt WPF die Dateien der davorliegenden Gruppen zusammen. Das wiederholt sich beim Layout auch für Zeilen außerhalb des sichtbaren Bereichs. Bei 100.000 Dateien bündelt DF die 50.000 Überschriften im Test in 98 Blöcken mit jeweils bis zu 512 aufeinanderfolgenden Gruppennummern. Die Blöcke haben keine eigene sichtbare Überschrift. Die Reihenfolge und die Bedienung über die Pfeiltasten bleiben erhalten.
+
+Windows-Läufe im Release-Modus · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
 ## Weitere Messungen mit großen Dateilisten
 
