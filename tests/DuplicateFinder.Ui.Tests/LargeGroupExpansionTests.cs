@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -45,7 +46,7 @@ public sealed partial class WindowTests
             DrainLayout();
 
             var rows = grid.Items.Cast<ResultRow>().ToArray();
-            var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+            var groups = CheckGroupIndex(grid);
             var duplicates = groups.Where(group => ((ResultGroup)group.Name).Number > 0).ToArray();
             Assert.AreEqual(fileCount, model.Rows.Count);
             Assert.AreSame(selected, grid.SelectedItem);
@@ -101,6 +102,135 @@ public sealed partial class WindowTests
             }
         });
 
+    private static CollectionViewGroup[] CheckGroupIndex(DataGrid grid)
+    {
+        var blocks = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+        Assert.IsTrue(blocks.Length is > 1 and <= 512);
+        foreach (var block in blocks)
+        {
+            Assert.IsFalse(block.IsBottomLevel);
+            Assert.IsTrue(block.Items.Count is > 0 and <= 512);
+            Assert.AreEqual(block.Items.Cast<CollectionViewGroup>().Sum(group => group.ItemCount), block.ItemCount);
+        }
+        var groups = blocks.SelectMany(block => block.Items.Cast<CollectionViewGroup>()).ToArray();
+        Assert.IsTrue(groups.All(group => group.IsBottomLevel && group.ItemCount == group.Items.Count));
+        Assert.IsTrue(groups.SelectMany(group => group.Items).SequenceEqual(grid.Items.Cast<object>()));
+        Assert.IsTrue(groups.SequenceEqual(((ResultListView)grid.ItemsSource).FileGroups));
+        return groups;
+    }
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task FilteringPublishesGroupBlocksOnlyAfterPreparation(int fileCount) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
+            var files = ExpansionFiles(fileCount);
+            // The archive row halfway through display order misses the path
+            // match, so the worker pauses after preparing several blocks.
+            files[fileCount / 2].Hashes = hashes;
+            var model = new ResultsViewModel();
+            var load = model.ReplaceAsync(files, CancellationToken.None);
+            WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
+            load.GetAwaiter().GetResult();
+            var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
+            var grid = (DataGrid)window.FindName("Files");
+            var roots = grid.Items.Groups;
+            var selected = model.Rows[1];
+            selected.Marked = true;
+            grid.SelectedItem = selected;
+            DrainLayout();
+
+            try
+            {
+                model.SearchText = "subset";
+                WpfTestHost.PumpUntil(() => entered.IsSet);
+                Assert.IsFalse(hashes.ReadOnDispatcher);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsTrue(model.IsFiltering);
+                    Assert.AreSame(roots, grid.Items.Groups);
+                    Assert.AreEqual(fileCount, grid.Items.Count);
+                    Assert.AreSame(selected, grid.SelectedItem);
+                    Assert.IsTrue(selected.Marked);
+                });
+            }
+            finally { release.Set(); }
+
+            WpfTestHost.PumpUntil(() => !model.IsFiltering, timeoutSeconds: 60);
+            Assert.AreEqual(fileCount / 4 + 1, grid.Items.Count);
+            Assert.AreSame(selected, grid.SelectedItem);
+            Assert.IsTrue(selected.Marked);
+            CheckGroupIndex(grid);
+        });
+
+    [TestMethod]
+    public Task KeyboardAndSessionRemovalCrossGroupBlocks() => WpfTestHost.RunAsync((app, _) =>
+    {
+        // Group 512 is the last header in the first block, just above 511.
+        var model = ExpansionTable(1_028, filtered: false);
+        var window = ShowResults(model, new ThemeService(app));
+        window.Height = 570;
+        var grid = (DataGrid)window.FindName("Files");
+        DrainLayout();
+        var groups = CheckGroupIndex(grid);
+        var boundary = ((CollectionViewGroup)grid.Items.Groups[0]).Items.Count;
+        var previous = groups[boundary - 1];
+        var next = groups[boundary];
+        new ResultGridScrollChecks(grid).CheckWheelRoundTripFromTop();
+        var header = ShowGroupHeader(grid, previous);
+        Assert.IsTrue(GroupChevron(header).Header.Focus());
+        PressKey(Key.Down);
+        Assert.AreSame(next, Assert.IsInstanceOfType<FrameworkElement>(Keyboard.FocusedElement).DataContext);
+        PressKey(Key.Up);
+        Assert.AreSame(previous, Assert.IsInstanceOfType<FrameworkElement>(Keyboard.FocusedElement).DataContext);
+
+        var survivor = (ResultRow)previous.Items[0];
+        model.RemoveFromSession([(ResultRow)previous.Items[1]]);
+        DrainLayout();
+        var remaining = CheckGroupIndex(grid);
+        Assert.AreSame(next, remaining[boundary - 1]);
+        Assert.AreEqual(0, survivor.CurrentGroup);
+        Assert.IsTrue(remaining[^1].Items.Contains(survivor));
+        Assert.IsFalse(remaining.Contains(previous));
+    });
+
+    [TestMethod]
+    public Task MarkedGroupIndexRestoresAnEmptyBlockAndPreservesTheNextSelection() => WpfTestHost.RunAsync((app, _) =>
+    {
+        // Only group 1024 occupies the first block. The following block is full.
+        var model = ExpansionTable(2_050, filtered: false);
+        for (var index = 0; index < model.Rows.Count - 2; index += 2) model.Rows[index].Marked = true;
+        var window = ShowResults(model, new ThemeService(app));
+        var grid = (DataGrid)window.FindName("Files");
+        model.SelectedKind = ResultKind.MarkedGroups;
+        DrainLayout();
+        var groups = CheckGroupIndex(grid);
+        var original = (ResultRow)groups[0].Items[0];
+        var selected = groups[1].Items[0];
+        grid.SelectedItem = selected;
+        Assert.AreEqual(1_024, original.CurrentGroup);
+        Assert.HasCount(3, grid.Items.Groups);
+
+        original.Marked = false;
+        DrainLayout();
+        Assert.HasCount(2, grid.Items.Groups);
+        Assert.AreSame(groups[1], CheckGroupIndex(grid)[0]);
+        Assert.AreSame(selected, grid.SelectedItem);
+
+        original.Marked = true;
+        DrainLayout();
+        Assert.HasCount(3, grid.Items.Groups);
+        var restored = CheckGroupIndex(grid);
+        Assert.AreSame(original, restored[0].Items[0]);
+        Assert.AreSame(groups[1], restored[1]);
+        Assert.AreSame(selected, grid.SelectedItem);
+        Assert.AreEqual(1_024, model.MarkedCount);
+    });
+
     private enum GroupPosition { Top, Middle, Bottom }
 
     [TestMethod]
@@ -153,14 +283,9 @@ public sealed partial class WindowTests
             InvokeButton(collapse);
             CheckPositions();
 
-            // Repeating the commands with all 100,000 rows selected adds roughly
-            // ten minutes per configuration. Keep the 10,000-row case in every run.
-            if (fileCount == 100_000 && Environment.GetEnvironmentVariable("FILESCOPE_FULL_GROUP_SELECTION") != "1")
-            {
-                Console.WriteLine("Set FILESCOPE_FULL_GROUP_SELECTION=1 to also measure all 100,000 rows selected.");
-                return;
-            }
-
+            // Guard against restoring a flat list of tens of thousands of
+            // headers before exercising full selection on both data sets.
+            CheckGroupIndex(grid);
             grid.UnselectAll();
             MoveTo(GroupPosition.Top);
             MeasureSelection("all-collapsed", grid.SelectAll);
@@ -239,6 +364,11 @@ public sealed partial class WindowTests
                 Assert.IsTrue(groups.All(group => group.IsExpanded == expanded));
                 CheckSelection();
                 CheckGroupState(VisibleGroup(), expanded);
+                foreach (var row in VisualChildren<DataGridRow>(grid).Where(row => row.IsVisible))
+                {
+                    Assert.AreEqual(selection.Contains((ResultRow)row.Item), row.IsSelected);
+                    Assert.AreSame(row, grid.ItemContainerGenerator.ContainerFromIndex(grid.Items.IndexOf(row.Item)));
+                }
                 Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < groups.Length / 2);
                 Assert.IsTrue(VisualChildren<DataGridRow>(grid).Count() < rows.Length / 2);
             }

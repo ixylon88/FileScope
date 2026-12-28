@@ -170,7 +170,7 @@ public sealed partial class WindowTests
     {
         var viewer = (ScrollViewer)grid.Template.FindName("DG_ScrollViewer", grid);
         var viewport = (ScrollContentPresenter)viewer.Template.FindName("PART_ScrollContentPresenter", viewer);
-        var groups = grid.Items.Groups;
+        var groups = ((ResultListView)grid.ItemsSource).FileGroups;
         var target = groups.IndexOf(group);
 
         // An open group has an addressable row, even when its header has been recycled.

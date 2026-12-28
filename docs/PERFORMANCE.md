@@ -53,11 +53,31 @@ In the filtered session test, only copies are visible and selected. In the Recyc
 
 For more than 64 selected rows or transfer results, DF prepares groups, sorting and filtering on a worker and updates the grid once. Smaller operations update the affected rows in place.
 
-When removing all 100,000 files, the first input callback ran earlier on x64 (2,095.9 → 5.8 ms) and ARM64 (2,743.2 → 5.0 ms). It saw the full original grid. Selecting all rows separately took 12,097 ms on x64 and 12,514 ms on ARM64 in the later run. [Issue #124](https://github.com/ixylon88/FileScope/issues/124) tracks that delay.
+When removing all 100,000 files, the first input callback ran earlier on x64 (2,095.9 → 5.8 ms) and ARM64 (2,743.2 → 5.0 ms). It saw the full original grid. Selecting all rows separately took 12,097 ms on x64 and 12,514 ms on ARM64 in the later run. The next section measures this delay from [issue #124](https://github.com/ixylon88/FileScope/issues/124).
 
 The times vary with the runner. The same application code took 44 ms to apply 100,000 results in an [earlier x64 run](https://github.com/ixylon88/FileScope/actions/runs/52234467493). Both runs produced exactly one grid change.
 
 Windows Release runs · [52190326608](https://github.com/ixylon88/FileScope/actions/runs/52190326608) → [52237625326](https://github.com/ixylon88/FileScope/actions/runs/52237625326)
+
+## DF · Selecting rows and expanding groups
+
+The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeGroupExpansionTests.cs) uses duplicate pairs and two single files. The group commands start in the middle of the list with every row selected and exactly three files checked. Timing starts after scrolling and selection and runs through WPF application idle. The last three rows measure selection separately using the DataGrid API. [#128](https://github.com/ixylon88/FileScope/pull/128) → [#129](https://github.com/ixylon88/FileScope/pull/129)
+
+| Operation | Files | x64 (ms) | Factor | ARM64 (ms) | Factor |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Expand all | 10,000 | 914.3 → 31.1 | 29.4× | 886.2 → 37.6 | 23.6× |
+| Collapse all | 10,000 | 337.8 → 6.8 | 49.7× | 324.1 → 17.4 | 18.6× |
+| Expand all | 100,000 | 99,877.5 → 249.0 | 401.1× | 103,440.3 → 240.3 | 430.5× |
+| Collapse all | 100,000 | 37,552.6 → 61.7 | 608.6× | 38,407.4 → 57.2 | 671.5× |
+| Select all, collapsed | 100,000 | 13,196.7 → 229.4 | 57.5× | 13,222.2 → 229.1 | 57.7× |
+| Select all, expanded | 100,000 | 12,834.6 → 199.0 | 64.5× | 13,030.3 → 211.2 | 61.7× |
+| Add a row from the last pair | 100,000 | 12,558.9 → 31.9 | 393.7× | 13,069.5 → 33.7 | 387.8× |
+
+With 100,000 rows selected, the first input callback during expansion arrived earlier on x64 (87,425.0 → 220.8 ms) and ARM64 (90,465.4 → 214.0 ms). The command itself returned in about 2 ms even before the change.
+
+To locate a selected row, WPF adds up the sizes of preceding groups. Layout repeats this work even for rows outside the viewport. For 100,000 files in this test, DF organizes the 50,000 headers into 98 blocks of up to 512 consecutive group numbers. The blocks add no labels or controls to the display. The displayed order and arrow-key navigation stay the same.
+
+Windows Release runs · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
 ## Other large sessions
 
