@@ -62,7 +62,26 @@ public sealed partial class WindowTests
                 pairs.Where(row => row.CurrentGroup <= 2).ToArray(), hidden: 1);
             Change("duplicates", () => window.KindBox.SelectedValue = ResultKind.Duplicates, pairs, hidden: 1);
             Change("online signature", () => window.SignatureBox.SelectedValue = online, copies, hidden: 2);
+            // The first and last originals gain comparison hints in separate
+            // batches. All new values must already be readable between them.
+            var lastNotified = false;
+            var betweenBatches = false;
+            pairs[^2].PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ResultRow.MatchHint)) lastNotified = true;
+            };
+            pairs[0].PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(ResultRow.MatchHint) || lastNotified) return;
+                grid.Dispatcher.InvokeAsync(() =>
+                {
+                    betweenBatches = model.IsFiltering && !lastNotified && pairs[^2].IsComparisonCopy
+                        && grid.Items.Count == pairs.Length && model.HiddenMarks == 1;
+                }, DispatcherPriority.Input);
+            };
             Change("whole groups", () => picker.WholeGroups.IsChecked = true, pairs, hidden: 1, peers: true);
+            Assert.IsTrue(betweenBatches);
+            Assert.IsTrue(lastNotified);
             Change("matches only", () => picker.MatchesOnly.IsChecked = true, copies, hidden: 2);
             Change("folder search", () => window.FilterField.Editor.Text = "subset", subset, hidden: 3, text: true);
             Change("whole groups with text", () => picker.WholeGroups.IsChecked = true, odd, hidden: 2, peers: true, text: true);
@@ -94,11 +113,13 @@ public sealed partial class WindowTests
                     clock.Start();
                     apply();
                     var returned = clock.Elapsed;
-                    WpfTestHost.PumpUntil(() => !model.IsFiltering, timeoutSeconds: 60);
+                    WaitForFilter(model);
                     clock.Stop();
                     Assert.IsTrue(input.Task.IsCompletedSuccessfully);
                     Assert.IsNotNull(layout);
                     var (elapsed, changesAtInput, filtering) = input.Result;
+                    Assert.AreEqual(0, changesAtInput, operation);
+                    Assert.IsTrue(filtering, operation);
                     Console.WriteLine($"DF filter {fileCount} files, {operation}, return {returned.TotalMilliseconds:F1} ms, " +
                         $"input {elapsed.TotalMilliseconds:F1} ms after {changesAtInput} changes, filtering {filtering}, " +
                         $"last layout {layout.Value.TotalMilliseconds:F1} ms, idle {clock.Elapsed.TotalMilliseconds:F1} ms, " +
@@ -207,6 +228,79 @@ public sealed partial class WindowTests
                 Assert.AreEqual(1, model.HiddenMarks);
             }
         });
+
+    [TestMethod]
+    [DataRow(10_000, false)]
+    [DataRow(100_000, false)]
+    [DataRow(10_000, true)]
+    [DataRow(100_000, true)]
+    public Task DirectKindChangeAccountsForNewMarksOrWindowClose(int fileCount, bool close) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
+            var files = ExpansionFiles(fileCount);
+            // Only the direct switch to all files evaluates this single.
+            files[^2].Hashes = hashes;
+            var model = LoadFilterTable(files);
+            model.Filter("Archive", ResultKind.Duplicates, SignatureFilter.All);
+            WaitForFilter(model);
+            var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
+            var selected = model.Rows[0];
+            var single = model.Rows[^1];
+            model.Rows[1].Marked = true;
+            window.Files.SelectedItem = selected;
+            DrainLayout();
+            Assert.IsFalse(entered.IsSet);
+            var changes = new List<NotifyCollectionChangedAction>();
+            ((INotifyCollectionChanged)model.View).CollectionChanged += (_, e) => changes.Add(e.Action);
+
+            var request = new SearchCallbacks(new DispatcherSynchronizationContext(window.Dispatcher), release);
+            try
+            {
+                request.Run(() => window.KindBox.SelectedValue = ResultKind.AllFiles);
+                WpfTestHost.PumpUntil(() => entered.IsSet || !model.IsFiltering, timeoutSeconds: 60);
+                Assert.IsTrue(entered.IsSet);
+                Assert.IsFalse(hashes.ReadOnDispatcher);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsTrue(model.IsFiltering);
+                    Assert.IsFalse(window.CleanCommand.CanExecute(null));
+                    Assert.IsFalse(window.RemoveFromSessionCommand.CanExecute(null));
+                    Assert.AreEqual(fileCount / 2 - 1, model.VisibleCount);
+                    Assert.IsNull(single.MatchHint);
+                    Assert.IsEmpty(changes);
+                    if (close) window.Close();
+                    else selected.Marked = true;
+                });
+            }
+            finally { release.Set(); }
+
+            WpfTestHost.PumpUntil(() => request.Returned && !model.IsFiltering, timeoutSeconds: 60);
+            Assert.AreEqual(1, model.HiddenMarks);
+            if (close)
+            {
+                Assert.IsFalse(window.IsVisible);
+                Assert.IsEmpty(changes);
+                Assert.IsNull(single.MatchHint);
+                Assert.AreEqual(fileCount / 2 - 1, model.VisibleCount);
+                return;
+            }
+
+            Assert.AreEqual(NotifyCollectionChangedAction.Reset, changes.Single());
+            Assert.AreEqual(fileCount / 2, model.VisibleCount);
+            Assert.AreEqual(2, model.MarkedCount);
+            Assert.IsTrue(selected.Marked);
+            Assert.AreSame(selected, window.Files.SelectedItem);
+            Assert.AreSame(single, model.View.GetItemAt(model.VisibleCount - 1));
+            Assert.AreEqual(SearchSource.Path, single.MatchHint?.Source);
+            Assert.IsTrue(window.CleanCommand.CanExecute(null));
+            Assert.IsTrue(window.RemoveFromSessionCommand.CanExecute(null));
+        });
+
+    private static void WaitForFilter(ResultsViewModel model) =>
+        WpfTestHost.PumpUntil(() => !model.IsFiltering, timeoutSeconds: 60);
 
     private static ResultsViewModel LoadFilterTable(FoundFile[] files)
     {

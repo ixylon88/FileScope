@@ -16,6 +16,7 @@ public sealed class ResultsViewModel : ObservableObject
     private SignatureFilter _signature;
     private bool _batchingMarks;
     private int _resultsRevision;
+    private int _formatRevision;
     private CancellationTokenSource? _search;
     private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
 
@@ -42,8 +43,7 @@ public sealed class ResultsViewModel : ObservableObject
         {
             if (!SetProperty(ref _searchText, value)) return;
             _query = value.Trim();
-            if (CurrentFilter == _displayFilter) CancelPendingSearch();
-            else QueueTextSearch();
+            RefreshView(debounce: true);
         }
     }
     public ResultKind SelectedKind { get => _kind; set => Filter(_searchText, value, _signature); }
@@ -55,8 +55,7 @@ public sealed class ResultsViewModel : ObservableObject
         {
             if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(OnlyMatches));
-            if (_query.Length > 0) QueueTextSearch();
-            else RefreshView();
+            RefreshView();
         }
     }
     public bool OnlyMatches
@@ -136,19 +135,7 @@ public sealed class ResultsViewModel : ObservableObject
             var strings = LocalizationService.Instance.Snapshot();
             var change = await Task.Run(() =>
             {
-                var display = filter.Prepare(update.SearchRows, strings, token);
-                foreach (var entry in update.SearchRows)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var row = entry.Row;
-                    update.State.Items[row.ScanIndex].Hint = display.Hints.GetValueOrDefault(row);
-                }
-                var visibleMarks = 0;
-                foreach (var row in display.Rows)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (marked[row.ScanIndex]) visibleMarks++;
-                }
+                var (display, visibleMarks) = filter.Prepare(update.SearchRows, update.State.Items, marked, strings, token);
                 return new PriorityChange(request, filter, update, display, visibleMarks);
             }, token).ConfigureAwait(true);
             token.ThrowIfCancellationRequested();
@@ -216,7 +203,11 @@ public sealed class ResultsViewModel : ObservableObject
         _hashFormat = format;
         foreach (var row in Rows) row.SetHashFormat(format);
         _table.InvalidateSearchRows();
-        if (_query.Length != 0 || IsFiltering) RefreshView();
+        if (_query.Length != 0 || IsFiltering)
+        {
+            _formatRevision++;
+            RefreshView();
+        }
     }
 
     public void Relocalize()
@@ -227,6 +218,7 @@ public sealed class ResultsViewModel : ObservableObject
         foreach (var group in _table.Groups.Values) group.Relocalize();
         foreach (var row in Rows) row.Relocalize();
 
+        _formatRevision++;
         RefreshView();
     }
 
@@ -335,7 +327,7 @@ public sealed class ResultsViewModel : ObservableObject
         if (removed.Count > 0) NotifyMarkedCountChanged();
         if (removed.Count > 0 || visibilityChanged || affectedGroups.Count > 0) NotifyVisibleCountChanged();
         _table.InvalidateSearchRows();
-        if (IsFiltering) QueueTextSearch();
+        if (IsFiltering) QueueFilter(debounce: false);
     }
 
     private void Install(ResultTable table, ResultListView.Display display)
@@ -382,32 +374,47 @@ public sealed class ResultsViewModel : ObservableObject
                 RefreshGroup(row.CurrentGroup);
                 NotifyVisibleCountChanged();
             }
-            if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
         }
         NotifyMarkedCountChanged();
     }
 
-    // Capture in display order so the marked-groups view can be prepared
-    // without touching the live sort tree or changing any bound checkbox.
-    internal async Task SetAllMarksAsync(bool marked, Action committing, CancellationToken token)
+    // Only the dispatcher reads live marks and the sort tree. Filter requests can
+    // reuse an immutable search index. Bulk marking edits its own copy on a worker.
+    private async Task<ResultRow.SearchEntry[]?> CaptureOrderedAsync(int revision, ResultRow.Values[] values,
+        bool[]? marked, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        var revision = ++_resultsRevision;
-        var entries = new ResultRow.SearchEntry[Rows.Count];
-        var previous = _table.Marks.Flags;
-        var values = new ResultRow.Values[previous.Length];
+        var cached = marked == null ? null : _table.CachedSearchRows;
+        var entries = cached ?? new ResultRow.SearchEntry[Rows.Count];
+        var rows = cached == null ? _table.InDisplayOrder : cached.Select(entry => entry.Row);
         var index = 0;
-        foreach (var row in _table.InDisplayOrder)
+        foreach (var row in rows)
         {
             if (index > 0 && index % RowBatchSize == 0)
             {
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
-                if (revision != _resultsRevision) return;
+                if (revision != _resultsRevision) return null;
             }
-            entries[index++] = row.ForSearch();
+            if (cached == null) entries[index] = row.ForSearch();
             values[row.ScanIndex].Source = row.PrioritySource;
+            if (marked != null)
+            {
+                marked[row.ScanIndex] = row.Marked;
+                values[row.ScanIndex].Hint = row.MatchHint;
+            }
+            index++;
         }
+        return entries;
+    }
+
+    internal async Task SetAllMarksAsync(bool marked, Action committing, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var revision = ++_resultsRevision;
+        var previous = _table.Marks.Flags;
+        var values = new ResultRow.Values[previous.Length];
+        var entries = await CaptureOrderedAsync(revision, values, null, token);
+        if (entries == null || revision != _resultsRevision) return;
 
         // Preserve the immediate response for a single small batch. Larger
         // sessions yield during capture, filtering and binding notifications.
@@ -440,6 +447,7 @@ public sealed class ResultsViewModel : ObservableObject
         // The entire session changes together, including filtered rows and
         // singles. Cancellation before this point leaves every mark intact.
         committing();
+        _resultsRevision++;
         var oldValues = _table.PublishMarks(next, entries, display == null ? null : values);
         if (display != null)
         {
@@ -450,7 +458,6 @@ public sealed class ResultsViewModel : ObservableObject
         {
             _view.SetVisibleMarks(marked ? VisibleCount : 0);
         }
-        if (IsFiltering && _kind == ResultKind.MarkedGroups) QueueTextSearch();
         NotifyMarkedCountChanged();
         await VisitRowsAsync((_, row) =>
         {
@@ -470,47 +477,80 @@ public sealed class ResultsViewModel : ObservableObject
         SetProperty(ref _searchText, text, nameof(SearchText));
         SetProperty(ref _kind, kind, nameof(SelectedKind));
         SetProperty(ref _signature, signature, nameof(SelectedSignature));
-        if (CurrentFilter != _displayFilter) RefreshView();
-        else CancelPendingSearch();
+        RefreshView();
     }
 
-    private ResultListView.Display PrepareDisplay() =>
-        _displayFilter.Prepare(_table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None);
-
-    private void RefreshView()
+    private void RefreshView(bool debounce = false)
     {
+        var filter = CurrentFilter;
+        if (filter == _displayFilter)
+        {
+            CancelPendingSearch();
+            return;
+        }
+
+        // Direct changes start immediately. Only keyboard edits wait for more text.
+        if (debounce || Rows.Count > RowBatchSize)
+        {
+            QueueFilter(debounce);
+            return;
+        }
+
         CancelPendingSearch();
-        _displayFilter = CurrentFilter;
-        _view.Apply(PrepareDisplay());
+        var display = filter.Prepare(_table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None);
+        _displayFilter = filter;
+        _view.Apply(display);
         NotifyVisibleCountChanged();
     }
 
-    private void QueueTextSearch()
+    private void QueueFilter(bool debounce)
     {
         var previous = _search;
         var search = new CancellationTokenSource();
         _search = search;
         previous?.Cancel();
         if (previous == null) OnPropertyChanged(nameof(IsFiltering));
-        _ = ApplyTextSearchAsync(search);
+        _ = ApplyFilterAsync(search, debounce);
     }
 
-    private async Task ApplyTextSearchAsync(CancellationTokenSource search)
+    private async Task ApplyFilterAsync(CancellationTokenSource search, bool debounce)
     {
         using (search)
         {
             var token = search.Token;
             try
             {
-                await Task.Delay(200, token).ConfigureAwait(true);
-                var rows = _table.GetSearchRows();
-                var filter = CurrentFilter;
-                var strings = LocalizationService.Instance.Snapshot();
-                var display = await Task.Run(() => filter.Prepare(rows, strings, token), token).ConfigureAwait(true);
-                token.ThrowIfCancellationRequested();
-                _displayFilter = filter;
-                _view.Apply(display);
-                NotifyVisibleCountChanged();
+                if (debounce) await Task.Delay(200, token).ConfigureAwait(true);
+                while (true)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var revision = _resultsRevision;
+                    var filter = CurrentFilter;
+                    var capacity = Rows.Count == 0 ? 0 : Rows[^1].ScanIndex + 1;
+                    var values = new ResultRow.Values[capacity];
+                    var marked = new bool[capacity];
+                    var entries = await CaptureOrderedAsync(revision, values, marked, token);
+                    token.ThrowIfCancellationRequested();
+                    if (entries == null || revision != _resultsRevision) continue;
+
+                    var strings = LocalizationService.Instance.Snapshot();
+                    var changedHints = new List<ResultRow>();
+                    var (display, visibleMarks) = await Task.Run(
+                        () => filter.Prepare(entries, values, marked, strings, token, changedHints), token).ConfigureAwait(true);
+                    token.ThrowIfCancellationRequested();
+                    // A check mark can change both membership and the hidden count
+                    // while the same filter is running. Retry with current marks.
+                    if (revision != _resultsRevision || filter != CurrentFilter) continue;
+
+                    _displayFilter = filter;
+                    var previous = _table.PublishFilter(entries, values);
+                    _view.ApplyPrepared(display, visibleMarks);
+                    NotifyVisibleCountChanged();
+                    // Finish notifications for the committed view even if another edit arrives.
+                    await VisitRowsAsync((_, row) => row.NotifyChanges(previous[row.ScanIndex]),
+                        CancellationToken.None, changedHints);
+                    return;
+                }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -544,9 +584,11 @@ public sealed class ResultsViewModel : ObservableObject
         CollapseAllGroupsCommand.NotifyCanExecuteChanged();
     }
 
-    private ResultFilter CurrentFilter => new(_query, _kind, _signature, ShowWholeGroups);
+    // A return to the same controls can still need a rebuild after a format or language change.
+    private ResultFilter CurrentFilter => new(_query, _kind, _signature, ShowWholeGroups, _formatRevision);
 
-    internal readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature, bool WholeGroups)
+    internal readonly record struct ResultFilter(string Query, ResultKind Kind, SignatureFilter Signature, bool WholeGroups,
+        int FormatRevision = 0)
     {
         internal bool IncludePeers => WholeGroups && Kind != ResultKind.Singles &&
             (Query.Length > 0 || Signature != SignatureFilter.All || Kind == ResultKind.Diagnostics);
@@ -555,6 +597,29 @@ public sealed class ResultsViewModel : ObservableObject
         {
             var filter = this;
             return ResultListView.Prepare(rows, entry => filter.FindMatch(entry, strings), IncludePeers, token);
+        }
+
+        internal (ResultListView.Display Display, int VisibleMarks) Prepare(ResultRow.SearchEntry[] rows,
+            ResultRow.Values[] values, bool[] marked, LocalizationService strings, CancellationToken token,
+            List<ResultRow>? changedHints = null)
+        {
+            var display = Prepare(rows, strings, token);
+            foreach (var entry in rows)
+            {
+                token.ThrowIfCancellationRequested();
+                var row = entry.Row;
+                var hint = display.Hints.GetValueOrDefault(row);
+                ref var item = ref values[row.ScanIndex];
+                if (item.Hint != hint) changedHints?.Add(row);
+                item.Hint = hint;
+            }
+            var visibleMarks = 0;
+            foreach (var row in display.Rows)
+            {
+                token.ThrowIfCancellationRequested();
+                if (marked[row.ScanIndex]) visibleMarks++;
+            }
+            return (display, visibleMarks);
         }
 
         internal SearchHit? FindMatch(ResultRow.SearchEntry entry, LocalizationService strings)
@@ -597,9 +662,10 @@ public sealed class ResultsViewModel : ObservableObject
     private const int RowBatchSize = 2048;
 
     // Snapshot reads and binding notifications stay on the dispatcher in short batches.
-    private async Task VisitRowsAsync(Action<int, ResultRow> capture, CancellationToken token)
+    private async Task VisitRowsAsync(Action<int, ResultRow> capture, CancellationToken token,
+        IReadOnlyList<ResultRow>? subset = null)
     {
-        var rows = Rows;
+        var rows = subset ?? Rows;
         for (var i = 0; i < rows.Count; i++)
         {
             if (i > 0 && i % RowBatchSize == 0)

@@ -19,6 +19,7 @@ internal sealed partial class ResultTable
     internal IComparer<SortKey> Order => _ordered.Comparer;
     private readonly ResultRow.Presentation _state;
     private ResultRow.SearchEntry[]? _searchRows;
+    internal ResultRow.SearchEntry[]? CachedSearchRows => _searchRows;
     internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
     internal void InvalidateSearchRows() => _searchRows = null;
     internal Dictionary<int, ResultGroup> Groups { get; private set; } = [];
@@ -268,8 +269,14 @@ internal sealed partial class ResultTable
     internal ResultRow.Values[]? PublishMarks(MarkedRows next, ResultRow.SearchEntry[] entries, ResultRow.Values[]? items)
     {
         Marks.Replace(next);
+        if (items != null) return PublishFilter(entries, items);
         _searchRows = entries;
-        if (items == null) return null;
+        return null;
+    }
+
+    internal ResultRow.Values[] PublishFilter(ResultRow.SearchEntry[] entries, ResultRow.Values[] items)
+    {
+        _searchRows = entries;
         var previous = _state.Items;
         _state.Items = items;
         return previous;

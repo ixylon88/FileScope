@@ -128,6 +128,7 @@ public sealed partial class WindowTests
         Assert.AreSame(groups[1].Items[^1], grid.Items[^1]);
 
         model.SelectedKind = ResultKind.Duplicates;
+        WaitForFilter(model);
         Assert.AreEqual(2, grid.Items.Count);
         Assert.AreEqual(1, grid.Items.Groups.Count);
         previous.Marked = false;

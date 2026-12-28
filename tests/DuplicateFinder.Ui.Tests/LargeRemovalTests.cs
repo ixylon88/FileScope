@@ -73,6 +73,7 @@ public sealed partial class WindowTests
             Assert.IsFalse(scanner.Started.Task.IsCompleted);
 
             model.ResetFiltersCommand.Execute(null);
+            WaitForFilter(model);
             Assert.AreEqual(fileCount - expected.Length, grid.Items.Count);
             Assert.AreEqual(0, model.HiddenMarks);
             if (!copiesOnly)
@@ -164,6 +165,7 @@ public sealed partial class WindowTests
             Assert.AreEqual(outcomes[1], model.Rows[1].RecycleFailure);
             Assert.IsTrue(model.Rows.All(row => row.CurrentGroup == 1));
             model.Filter("", ResultKind.Diagnostics, SignatureFilter.All);
+            WaitForFilter(model);
             Assert.AreEqual(2, grid.Items.Count);
         });
 
@@ -186,6 +188,7 @@ public sealed partial class WindowTests
             foreach (var copy in copies) copy.Diagnostic = "Retry";
             var model = RemovalTable(files, false);
             model.Filter("", ResultKind.Diagnostics, SignatureFilter.All);
+            WaitForFilter(model);
             var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
             var grid = (DataGrid)window.FindName("Files");
             var first = model.Rows[0];
@@ -231,7 +234,7 @@ public sealed partial class WindowTests
                 });
             }
             finally { release.Set(); }
-            WpfTestHost.PumpUntil(() => !model.IsBusy && job.IsCompleted, timeoutSeconds: 60);
+            WpfTestHost.PumpUntil(() => !model.IsBusy && job.IsCompleted && !model.IsFiltering, timeoutSeconds: 60);
             job.GetAwaiter().GetResult();
             Assert.AreEqual(recycled ? fileCount - copies.Length : fileCount, model.Rows.Count);
             Assert.AreEqual(recycled ? copies.Length : 0, model.VisibleCount);
@@ -247,6 +250,7 @@ public sealed partial class WindowTests
                 Assert.AreSame(first, grid.Items[0]);
                 Assert.IsNotNull(first.MatchHint);
                 model.SelectedKind = ResultKind.MarkedGroups;
+                WaitForFilter(model);
                 Assert.AreEqual(1, model.VisibleCount);
                 other.Marked = false;
                 Assert.AreEqual(0, model.VisibleCount);
