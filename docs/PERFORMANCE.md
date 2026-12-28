@@ -197,6 +197,27 @@ Some language changes took longer. For 100,000 files with text search on ARM64, 
 
 Windows Release runs · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52331617020](https://github.com/ixylon88/FileScope/actions/runs/52331617020)
 
+## DF · Filtering folders in the priority editor
+
+With 100,000 files, notifications about changed child lists fell from **100,304 to 25,102** per switch. At 10,000 files the count fell from 10,304 to 2,602. Across all 24 measurements on x64 and ARM64 in Release and Debug, WPF handled the first queued input after 2,048 notifications. Previously it waited for the entire set. The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargePriorityEditorTests.cs) counts notifications even on collapsed branches. These events do not count screen redraws. [#139](https://github.com/ixylon88/FileScope/pull/139) → [#140](https://github.com/ixylon88/FileScope/pull/140)
+
+The editor prepares both views on a worker when building the tree. Folders with identical children in both modes share one list. A switch makes the new view available immediately. WPF receives changes in batches of up to 2,048 folders. Another switch or closing the window stops pending batches. When the selected folder disappears from view, its priority survives.
+
+Timing starts in the open editor. **Input** measures the first queued input callback. **Idle** includes the remaining notifications and layout. Times show before → after in milliseconds.
+
+| Folder filter | Files | Input x64 | Input ARM64 | Idle x64 | Idle ARM64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Show all folders | 10,000 | 118.7 → 21.4 | 33.0 → 50.9 | 135.2 → 24.9 | 48.7 → 51.8 |
+| Folders with duplicates only | 10,000 | 28.3 → 22.6 | 26.1 → 37.6 | 48.7 → 24.1 | 60.8 → 38.5 |
+| Show all again | 10,000 | 22.2 → 26.4 | 28.7 → 45.3 | 46.2 → 28.6 | 40.7 → 46.1 |
+| Show all folders | 100,000 | 31.6 → 24.9 | 50.3 → 36.0 | 43.9 → 29.4 | 65.7 → 37.9 |
+| Folders with duplicates only | 100,000 | 37.3 → 23.5 | 34.4 → 31.4 | 58.6 → 26.8 | 62.6 → 33.5 |
+| Show all again | 100,000 | 24.5 → 23.8 | 24.0 → 39.7 | 40.3 → 27.9 | 35.2 → 41.7 |
+
+With 100,000 files, WPF reached idle sooner in five of the six comparisons. Showing all folders again on ARM64 took longer. [Opening the editor](../tests/DuplicateFinder.Ui.Tests/FolderTreePreparationTests.cs) with a different tree was also slower in this run. At 100,000 files, the time from the command to modal entry went from 356.0 to 583.0 ms on x64 and from 273.6 to 405.5 ms on ARM64. [#140](https://github.com/ixylon88/FileScope/pull/140) records the repeat measurements.
+
+Windows Release runs · [52347461612](https://github.com/ixylon88/FileScope/actions/runs/52347461612) → [52352775606](https://github.com/ixylon88/FileScope/actions/runs/52352775606)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.

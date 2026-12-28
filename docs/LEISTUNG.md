@@ -197,6 +197,27 @@ Der Sprachwechsel dauerte in einzelnen Fällen länger. Bei 100.000 Dateien mit 
 
 Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52331617020](https://github.com/ixylon88/FileScope/actions/runs/52331617020)
 
+## DF · Ordner im Prioritätenassistenten filtern
+
+Bei 100.000 Dateien sank die Zahl der Meldungen über geänderte Unterordnerlisten pro Filterwechsel von **100.304 auf 25.102**. Bei 10.000 Dateien sank sie von 10.304 auf 2.602. In allen 24 Messungen auf x64 und ARM64 in Release und Debug verarbeitete WPF die nächste wartende Eingabe nach 2.048 Meldungen. Zuvor musste sie alle Meldungen abwarten. Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargePriorityEditorTests.cs) zählt die Meldungen auch für zugeklappte Zweige. Die Zahl der Bildschirmaktualisierungen lässt sich daraus nicht ablesen. [#139](https://github.com/ixylon88/FileScope/pull/139) → [#140](https://github.com/ixylon88/FileScope/pull/140)
+
+Der Assistent bereitet beide Ansichten beim Aufbau des Baums im Hintergrund vor. Wenn ein Ordner in beiden Ansichten dieselben Unterordner hat, verwendet der Assistent die vorhandene Liste weiter. Beim Wechsel ist die neue Ansicht sofort abrufbar. WPF erhält die Änderungen in Paketen von höchstens 2.048 Ordnern. Ein neuer Wechsel oder das Schließen des Fensters stoppt die ausstehenden Pakete. Wird der ausgewählte Ordner ausgeblendet, bleibt seine Priorität erhalten.
+
+Die Messung beginnt im geöffneten Assistenten. **Eingabe** misst die Zeit bis zur ersten wartenden Eingabe. **Leerlauf** schließt die restlichen Meldungen und das Layout ein. Alle Angaben zeigen vorher → nachher in Millisekunden.
+
+| Ordnerfilter | Dateien | Eingabe x64 | Eingabe ARM64 | Leerlauf x64 | Leerlauf ARM64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alle Ordner zeigen | 10.000 | 118,7 → 21,4 | 33,0 → 50,9 | 135,2 → 24,9 | 48,7 → 51,8 |
+| Nur Ordner mit Duplikaten | 10.000 | 28,3 → 22,6 | 26,1 → 37,6 | 48,7 → 24,1 | 60,8 → 38,5 |
+| Erneut alle zeigen | 10.000 | 22,2 → 26,4 | 28,7 → 45,3 | 46,2 → 28,6 | 40,7 → 46,1 |
+| Alle Ordner zeigen | 100.000 | 31,6 → 24,9 | 50,3 → 36,0 | 43,9 → 29,4 | 65,7 → 37,9 |
+| Nur Ordner mit Duplikaten | 100.000 | 37,3 → 23,5 | 34,4 → 31,4 | 58,6 → 26,8 | 62,6 → 33,5 |
+| Erneut alle zeigen | 100.000 | 24,5 → 23,8 | 24,0 → 39,7 | 40,3 → 27,9 | 35,2 → 41,7 |
+
+Bei 100.000 Dateien erreichte WPF den Leerlauf in fünf der sechs Vergleiche früher. Beim erneuten Einblenden aller Ordner auf ARM64 dauerte es länger. Auch das [Öffnen des Assistenten](../tests/DuplicateFinder.Ui.Tests/FolderTreePreparationTests.cs) mit einem anderen Testbaum dauerte in diesem Lauf länger. Die Zeit vom Befehl bis zum Öffnen stieg bei 100.000 Dateien auf x64 von 356,0 auf 583,0 ms und auf ARM64 von 273,6 auf 405,5 ms. [#140](https://github.com/ixylon88/FileScope/pull/140) dokumentiert die Wiederholungsmessung.
+
+Windows-Läufe im Release-Modus · [52347461612](https://github.com/ixylon88/FileScope/actions/runs/52347461612) → [52352775606](https://github.com/ixylon88/FileScope/actions/runs/52352775606)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.

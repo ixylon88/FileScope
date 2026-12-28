@@ -95,10 +95,14 @@ public sealed partial class WindowTests
             var peer = new CheckBoxAutomationPeer(dialog.DuplicatesOnly);
             var toggle = (IToggleProvider)peer.GetPattern(PatternInterface.Toggle)!;
             var library = tree.Root.Children.Single(node => node.Name == "Library");
+            var roots = editor.Roots;
+            var matching = tree.Nodes.Select(node => node.Children).ToArray();
+            var changed = tree.Nodes.Count(node => node.Branches.Any(child => child.DuplicateCount == 0));
+            Assert.AreEqual(fileCount / 4 + 102, changed);
             library.IsExpanded = true;
             DrainLayout();
             CheckView(true);
-            tree.Measure("all-folders", toggle.Toggle);
+            tree.Measure("all-folders", toggle.Toggle, expectedChildren: changed);
             CheckView(false);
 
             var singles = tree.Select("Archive");
@@ -106,7 +110,7 @@ public sealed partial class WindowTests
             WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
             var draft = editor.Draft;
             var preview = dialog.After.Text;
-            tree.Measure("duplicates-only", toggle.Toggle);
+            tree.Measure("duplicates-only", toggle.Toggle, expectedChildren: changed);
             CheckView(true);
             Assert.AreNotSame(singles, editor.Selected);
             Assert.IsFalse(editor.CanEdit);
@@ -114,7 +118,7 @@ public sealed partial class WindowTests
             Assert.AreEqual(7, draft.Overrides[singles.Path].Priority);
             Assert.AreEqual(7, singles.Branches[0].Branches[0].Source.Priority);
 
-            tree.Measure("show-again", toggle.Toggle);
+            tree.Measure("show-again", toggle.Toggle, expectedChildren: changed);
             CheckView(false);
             Assert.AreSame(singles, tree.Select("Archive"));
             Assert.AreEqual("7", dialog.PriorityInput.Text);
@@ -122,15 +126,90 @@ public sealed partial class WindowTests
             Assert.AreEqual(preview, dialog.After.Text);
             Assert.AreEqual(@"E:\Offline", editor.Inactive.Single());
 
+            // Reverse the filter at input priority while the first pass still has
+            // pending notifications. Even a late container must see the new mode.
+            var before = tree.ChildChanges;
+            var reverse = dialog.Dispatcher.InvokeAsync(() =>
+            {
+                var sent = tree.ChildChanges - before;
+                Assert.IsTrue(sent > 0 && sent < changed);
+                Assert.IsTrue(editor.DuplicatesOnly);
+                Assert.IsEmpty(library.Children[^1].Children[^1].Children);
+                editor.Selected = singles;
+                Assert.IsNull(editor.Selected);
+                toggle.Toggle();
+                return sent;
+            }, DispatcherPriority.Input);
+            toggle.Toggle();
+            DrainLayout();
+            Assert.IsTrue(reverse.Task.IsCompleted);
+            Assert.AreEqual(before + reverse.Task.GetAwaiter().GetResult() + changed, tree.ChildChanges);
+            CheckView(false);
+            Assert.AreSame(draft, editor.Draft);
+
+            before = tree.ChildChanges;
+            var close = dialog.Dispatcher.InvokeAsync(() =>
+            {
+                dialog.CloseCommand.Execute(null);
+                return tree.ChildChanges;
+            }, DispatcherPriority.Input);
+            toggle.Toggle();
+            DrainLayout();
+            Assert.IsTrue(close.Task.IsCompletedSuccessfully);
+            Assert.IsTrue(close.Result > before && close.Result < before + changed);
+            Assert.AreEqual(close.Result, tree.ChildChanges);
+            Assert.IsFalse(dialog.IsVisible);
+
             void CheckView(bool duplicatesOnly)
             {
                 Assert.AreEqual(duplicatesOnly, editor.DuplicatesOnly);
+                Assert.AreSame(roots, editor.Roots);
+                if (duplicatesOnly) Assert.IsTrue(tree.Nodes.Select(node => node.Children).SequenceEqual(matching));
                 Assert.AreEqual<bool?>(duplicatesOnly, dialog.DuplicatesOnly.IsChecked);
                 Assert.IsTrue(library.IsExpanded);
                 Assert.AreEqual(fileCount / 2, tree.Root.DuplicateCount);
                 Assert.IsTrue(tree.Nodes.All(node => node.Children.SequenceEqual(
                     node.Branches.Where(child => !duplicatesOnly || child.DuplicateCount > 0))));
             }
+        });
+
+    [TestMethod]
+    public Task FolderFilterReusesRootViewsAndLeavesUnchangedChildrenAlone() =>
+        WpfTestHost.RunWithBindingChecksAsync((_, _) =>
+        {
+            var photos = new SearchRoot(@"D:\Photos", 10);
+            var archive = new SearchRoot(@"E:\Archive", 5);
+            var model = new ResultsViewModel();
+            model.Replace([Photo(photos, @"A\one"), Photo(photos, @"B\two"), Photo(archive, "single", 0)]);
+            var editor = PrepareEditor(model);
+            var dialog = new FolderPriorityWindow(model, editor, CleanupRule.AllStreams, Store.FolderProfiles,
+                FolderProfile.Empty, null, new FileShellService());
+            dialog.Show();
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null));
+            var matches = editor.Roots;
+            var root = matches.Single();
+            var children = root.Children;
+            var events = 0;
+            root.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(FolderNode.Children)) events++;
+            };
+
+            editor.DuplicatesOnly = false;
+            DrainLayout();
+            var all = editor.Roots;
+            Assert.HasCount(2, dialog.Folders.Items);
+            Assert.AreSame(root, all[0]);
+            Assert.AreEqual(archive.Path, all[1].Path);
+            Assert.AreSame(children, root.Children);
+            editor.DuplicatesOnly = true;
+            DrainLayout();
+            Assert.AreSame(matches, editor.Roots);
+            Assert.AreSame(root, dialog.Folders.Items.Cast<FolderNode>().Single());
+            editor.DuplicatesOnly = false;
+            DrainLayout();
+            Assert.AreSame(all, editor.Roots);
+            Assert.AreEqual(0, events);
         });
 
     private Task WithLargePriorityEditor(int fileCount, Action<FolderPriorityWindow, PriorityTreeProbe, LocalizationService> inspect) =>
@@ -162,7 +241,7 @@ public sealed partial class WindowTests
             WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
             dialog.Remember.IsChecked = true;
             inspect(dialog, new PriorityTreeProbe(dialog, fileCount), strings);
-            dialog.CloseCommand.Execute(null);
+            if (dialog.IsVisible) dialog.CloseCommand.Execute(null);
             DrainLayout();
             Assert.IsFalse(dialog.IsVisible);
             Assert.IsNull(dialog.Prepared);
@@ -177,7 +256,7 @@ public sealed partial class WindowTests
         private readonly FolderPriorityWindow _dialog;
         private readonly int _fileCount;
         private int _sources;
-        private int _children;
+        internal int ChildChanges { get; private set; }
 
         internal FolderNode Root { get; }
         internal List<FolderNode> Nodes { get; }
@@ -191,7 +270,7 @@ public sealed partial class WindowTests
             PropertyChangedEventHandler observe = (_, args) =>
             {
                 if (args.PropertyName == nameof(FolderNode.Source)) _sources++;
-                if (args.PropertyName == nameof(FolderNode.Children)) _children++;
+                if (args.PropertyName == nameof(FolderNode.Children)) ChildChanges++;
             };
             for (var i = 0; i < nodes.Count; i++)
             {
@@ -215,12 +294,12 @@ public sealed partial class WindowTests
             return folder;
         }
 
-        internal void Measure(string operation, Action change)
+        internal void Measure(string operation, Action change, int expectedChildren = 0)
         {
             // Keep the delayed cleanup estimate separate from the cost of updating the tree.
-            _sources = _children = 0;
+            _sources = ChildChanges = 0;
             var clock = new Stopwatch();
-            var input = _dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Changes: _sources + _children),
+            var input = _dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Changes: _sources + ChildChanges),
                 DispatcherPriority.Input);
             clock.Start();
             change();
@@ -230,10 +309,17 @@ public sealed partial class WindowTests
             Assert.IsTrue(input.Task.IsCompletedSuccessfully);
             WpfTestHost.PumpUntil(() => _dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
             clock.Stop();
+            Assert.AreEqual(expectedChildren, ChildChanges);
+            if (expectedChildren > 0)
+            {
+                Assert.AreEqual(0, _sources);
+                Assert.IsTrue(input.Result.Changes > 0 && input.Result.Changes < expectedChildren,
+                    "Input must run between tree notification batches.");
+            }
             Console.WriteLine($"DF priority editor {_fileCount} files, {Nodes.Count} folders, {operation}, " +
                 $"return {returned.TotalMilliseconds:F1} ms, first input {input.Result.Elapsed.TotalMilliseconds:F1} ms " +
                 $"after {input.Result.Changes} changes, idle {idle.TotalMilliseconds:F1} ms, " +
-                $"ready {clock.Elapsed.TotalMilliseconds:F1} ms, sources {_sources}, children {_children}.");
+                $"ready {clock.Elapsed.TotalMilliseconds:F1} ms, sources {_sources}, children {ChildChanges}.");
         }
     }
 }

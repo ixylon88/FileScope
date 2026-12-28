@@ -3,8 +3,9 @@ using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 
-internal sealed class FolderNode(SearchRoot source, string path, FolderNode? parent) : ObservableObject
+internal sealed class FolderNode(FolderPriorityEditor editor, SearchRoot source, string path, FolderNode? parent) : ObservableObject
 {
+    private IReadOnlyList<FolderNode> _matching = [];
     internal FolderNode? Parent { get; } = parent;
     internal List<FolderNode> Branches { get; } = [];
     public string Path { get; } = path;
@@ -21,10 +22,21 @@ internal sealed class FolderNode(SearchRoot source, string path, FolderNode? par
             if (SetProperty(ref field, value)) OnPropertyChanged(nameof(IsExplicit));
         }
     } = source;
-    public IReadOnlyList<FolderNode> Children { get; internal set => SetProperty(ref field, value); } = [];
 
-    internal void Filter(bool duplicatesOnly) =>
-        Children = duplicatesOnly ? Branches.Where(node => node.DuplicateCount > 0).ToArray() : Branches;
+    public IReadOnlyList<FolderNode> Children => editor.DuplicatesOnly ? _matching : Branches;
+
+    internal static IReadOnlyList<FolderNode> WithDuplicates(List<FolderNode> folders) =>
+        folders.TrueForAll(node => node.DuplicateCount > 0)
+            ? folders
+            : folders.Where(node => node.DuplicateCount > 0).ToArray();
+
+    internal bool PrepareFilter()
+    {
+        _matching = WithDuplicates(Branches);
+        return !ReferenceEquals(_matching, Branches);
+    }
+
+    internal void NotifyChildren() => OnPropertyChanged(nameof(Children));
 }
 
 /// <summary>Edits a draft over all remaining results, including filtered and collapsed rows.</summary>
@@ -33,6 +45,7 @@ internal sealed class FolderPriorityEditor : ObservableObject
     private static LocalizationService Strings => LocalizationService.Instance;
     private readonly List<FolderNode> _nodes = [];
     private readonly List<FolderNode> _roots = [];
+    private readonly IReadOnlyList<FolderNode> _matchingRoots;
     private readonly Dictionary<string, FolderNode> _folders = new(StringComparer.Ordinal);
     private string _input = "";
 
@@ -54,7 +67,7 @@ internal sealed class FolderPriorityEditor : ObservableObject
             var root = Draft.BaseFor(file.Root);
             if (!roots.TryGetValue(root.Path, out var current))
             {
-                current = new(root, root.Path, null);
+                current = new(this, root, root.Path, null);
                 roots.Add(root.Path, current);
                 _roots.Add(current);
                 _nodes.Add(current);
@@ -72,7 +85,7 @@ internal sealed class FolderPriorityEditor : ObservableObject
             }
             while (pending.TryPop(out var path))
             {
-                var child = new FolderNode(current.Source, path, current);
+                var child = new FolderNode(this, current.Source, path, current);
                 _folders.Add(path, child);
                 _nodes.Add(child);
                 current.Branches.Add(child);
@@ -93,9 +106,10 @@ internal sealed class FolderPriorityEditor : ObservableObject
             var node = _nodes[index];
             if (node.Parent != null) node.Parent.DuplicateCount += node.DuplicateCount;
             node.Branches.Sort(CompareNames);
+            if (node.PrepareFilter()) FilteredParents.Add(node);
         }
         _roots.Sort(CompareNames);
-        Filter(token);
+        _matchingRoots = FolderNode.WithDuplicates(_roots);
         RefreshSources(token);
         token.ThrowIfCancellationRequested();
     }
@@ -104,29 +118,31 @@ internal sealed class FolderPriorityEditor : ObservableObject
 
     internal IReadOnlyList<FoundFile> Copies { get; }
     internal FolderPriorities Draft { get; private set; }
-    public IReadOnlyList<FolderNode> Roots { get; private set => SetProperty(ref field, value); } = [];
+
+    // Both views are fixed for the lifetime of the draft. A single flag switches
+    // every getter, including collapsed folders awaiting a binding notification.
+    internal List<FolderNode> FilteredParents { get; } = [];
+    public IReadOnlyList<FolderNode> Roots => DuplicatesOnly ? _matchingRoots : _roots;
     public bool DuplicatesOnly
     {
         get;
-        set { if (SetProperty(ref field, value)) Filter(); }
-    } = true;
-
-    private void Filter(CancellationToken token = default)
-    {
-        if (DuplicatesOnly && Selected?.DuplicateCount == 0) Selected = null;
-        foreach (var node in _nodes)
+        set
         {
-            token.ThrowIfCancellationRequested();
-            node.Filter(DuplicatesOnly);
+            if (field == value) return;
+            field = value;
+            if (value && Selected?.DuplicateCount == 0) Selected = null;
+            if (!ReferenceEquals(_matchingRoots, _roots)) OnPropertyChanged(nameof(Roots));
+            OnPropertyChanged();
         }
-        Roots = DuplicatesOnly ? _roots.Where(node => node.DuplicateCount > 0).ToArray() : _roots;
-    }
+    } = true;
 
     public FolderNode? Selected
     {
         get;
         set
         {
+            // An old container can still receive input between two notification batches.
+            if (DuplicatesOnly && value?.DuplicateCount == 0) value = null;
             if (!SetProperty(ref field, value)) return;
             OnPropertyChanged(nameof(CanEdit));
             ShowSelection();
