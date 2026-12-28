@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -132,6 +133,7 @@ public partial class MainWindow : Window
         ColumnLayoutBehavior.SetOptions(Files, _columns);
         _columns.ColumnOrderChanged += SaveColumnOrder;
         _model.PropertyChanged += ModelChanged;
+        _model.AppearanceChanged += RefreshBoundResults;
         _model.FilterFailed += ShowError;
 
         UpdateButtons();
@@ -471,6 +473,37 @@ public partial class MainWindow : Window
         SettingsRecoveryText.Visibility = Visibility.Visible;
     }
 
+    private void RefreshBoundResults(bool language)
+    {
+        // The two grouped grids virtualize headers as well as file rows.
+        // Snapshot their live bindings before a notification can change layout.
+        var rows = new HashSet<ResultRow>();
+        var headers = new HashSet<FileGroupHeader>();
+        if (DetailsPanel.DataContext is ResultRow selected) rows.Add(selected);
+        Collect(Files);
+        if (language && _candidateWindow != null) Collect(_candidateWindow.Candidates);
+
+        foreach (var header in headers) header.Relocalize();
+        foreach (var row in rows) row.RefreshAppearance(language);
+
+        void Collect(DependencyObject parent)
+        {
+            if (parent is DataGridRow container)
+            {
+                if (container.Item is ResultRow row) rows.Add(row);
+                return;
+            }
+            if (language && parent is GroupItem { DataContext: CollectionViewGroup { Name: FileGroupHeader header } })
+            {
+                headers.Add(header);
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                Collect(VisualTreeHelper.GetChild(parent, i));
+            }
+        }
+    }
+
     private void ApplyAppearance(Preferences next)
     {
         if (Strings.Culture.Name != next.Language)
@@ -478,6 +511,7 @@ public partial class MainWindow : Window
             Strings.SetCulture(next.Language);
             _model.Relocalize();
             _overview?.Relocalize();
+            Summary();
             RefreshFileActionError();
         }
 
@@ -818,6 +852,7 @@ public partial class MainWindow : Window
     {
         _timer.Stop();
         _model.PropertyChanged -= ModelChanged;
+        _model.AppearanceChanged -= RefreshBoundResults;
         _model.FilterFailed -= ShowError;
         _model.CancelPendingSearch();
 

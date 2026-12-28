@@ -150,6 +150,29 @@ Ein separater Test filtert die Tabelle auf zwei Dateien, deren Prüfsummen je na
 
 Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52322553740](https://github.com/ixylon88/FileScope/actions/runs/52322553740)
 
+## DF · Sprache und Hashformat wechseln
+
+Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeAppearanceTests.cs) wechselt in den geöffneten Optionen von Englisch auf Deutsch oder von der Hexadezimaldarstellung auf Base64url. DF zeigt nur Duplikate und bei einer Textsuche nur die passenden Dateien. Eine Gruppe ist aufgeklappt, eine Datei ausgewählt und drei Dateien sind angehakt. **Erste Eingabe** misst die Zeit von der Auswahl in den Optionen bis zum Aufruf einer mit Eingabepriorität eingereihten Testfunktion. **Bis Leerlauf** umfasst auch die Suche, die Aktualisierung der Ansicht und die anschließenden Benachrichtigungen. Alle Werte zeigen vorher → nachher in Millisekunden. [#134](https://github.com/ixylon88/FileScope/pull/134) → [#136](https://github.com/ixylon88/FileScope/pull/136)
+
+| Dateien | Wechsel | Textsuche | Erste Eingabe x64 | Erste Eingabe ARM64 | Bis Leerlauf x64 | Bis Leerlauf ARM64 |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 10.000 | Sprache | Nein | 43,4 → 19,9 | 21,9 → 30,4 | 98,2 → 20,9 | 74,8 → 31,1 |
+| 10.000 | Sprache | Ja | 15,3 → 24,3 | 26,3 → 26,3 | 106,2 → 135,0 | 147,4 → 136,8 |
+| 10.000 | Hashformat | Nein | 3,8 → 2,4 | 3,5 → 2,6 | 4,2 → 3,0 | 3,8 → 2,9 |
+| 10.000 | Hashformat | Ja | 4,2 → 2,5 | 38,8 → 2,8 | 110,7 → 63,0 | 118,0 → 73,3 |
+| 100.000 | Sprache | Nein | 59,2 → 17,1 | 44,8 → 40,2 | 230,7 → 17,9 | 181,9 → 40,8 |
+| 100.000 | Sprache | Ja | 18,0 → 15,4 | 41,0 → 21,5 | 534,9 → 367,4 | 563,3 → 569,2 |
+| 100.000 | Hashformat | Nein | 44,0 → 2,2 | 80,2 → 2,7 | 44,5 → 2,6 | 80,6 → 2,9 |
+| 100.000 | Hashformat | Ja | 78,3 → 2,6 | 90,9 → 2,9 | 500,2 → 478,8 | 414,6 → 335,1 |
+
+Bei 100.000 Dateien löste der Hashformatwechsel vor der ersten Eingabe bisher 200.000 Zeilenbenachrichtigungen aus, je eine für Prüfsumme und Details. Im Messfenster waren es danach vier ohne Textsuche und zwei mit Textsuche. Beim Sprachwechsel sank die Zahl von 100.000 auf zwei beziehungsweise eine. Die genaue Zahl hängt vom sichtbaren Ausschnitt ab. DF aktualisiert die von WPF bereitgestellten Zeilen und Gruppenköpfe sowie die ausgewählte Datei im Detailbereich. Andere Zeilen übernehmen das Format beim nächsten Zugriff.
+
+Ohne Textsuche bleibt die Ansicht erhalten. Bei 100.000 Dateien findet die Textsuche anfangs 49.999 Dateien anhand ihres Namens. In der Vorschau kommen 49.999 Treffer über den deutschen Signaturtext oder die Base64url-Prüfsumme hinzu. DF aktualisiert die Ansicht einmal nach der ersten Eingabe und meldet die geänderten Trefferhinweise in Blöcken von bis zu 2.048 Zeilen. Zwischen den Blöcken kann das Fenster Eingaben verarbeiten. Nach dem Abbrechen bleibt dieselbe Datei ausgewählt. Zwei der drei angehakten Dateien sind wieder ausgeblendet.
+
+Der Sprachwechsel dauerte in einzelnen Fällen länger. Bei 100.000 Dateien mit Textsuche auf ARM64 reagierte das Fenster zwar früher, erreichte den Leerlauf aber erst nach 569,2 statt 563,3 ms. Die Tests prüfen die Reihenfolge der Ereignisse und den Endzustand. Die Zeiten dienen dem Vergleich.
+
+Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52331617020](https://github.com/ixylon88/FileScope/actions/runs/52331617020)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.

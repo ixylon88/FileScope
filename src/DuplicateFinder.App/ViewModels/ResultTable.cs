@@ -18,6 +18,17 @@ internal sealed partial class ResultTable
     private SortedSet<SortKey> _ordered;
     internal IComparer<SortKey> Order => _ordered.Comparer;
     private readonly ResultRow.Presentation _state;
+    internal HashFormat Format
+    {
+        get => _state.Format;
+        set
+        {
+            if (_state.Format == value) return;
+            _state.Format = value;
+            InvalidateSearchRows();
+        }
+    }
+
     internal ResultRow.SearchEntry[]? CachedSearchRows { get; private set; }
     internal ResultRow.SearchEntry[] GetSearchRows() => CachedSearchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
     internal void InvalidateSearchRows() => CachedSearchRows = null;
@@ -44,7 +55,7 @@ internal sealed partial class ResultTable
             if (excludedPaths?.Contains(file.Path) == true) continue;
             rows.Add(new(file, format));
         }
-        var table = new ResultTable(rows, culture, token, priorities);
+        var table = new ResultTable(rows, culture, token, priorities) { Format = format };
         if (excludedPaths != null) table.ExcludedPaths.UnionWith(excludedPaths);
         return table;
     }

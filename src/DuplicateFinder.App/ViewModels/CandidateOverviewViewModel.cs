@@ -72,12 +72,7 @@ internal sealed class CandidateOverviewViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
     }
 
-    internal void Relocalize()
-    {
-        if (View != null)
-            foreach (var header in View.Headers) header.Relocalize();
-        OnPropertyChanged(nameof(Summary));
-    }
+    internal void Relocalize() => OnPropertyChanged(nameof(Summary));
 
     private void Expand(bool expanded)
     {

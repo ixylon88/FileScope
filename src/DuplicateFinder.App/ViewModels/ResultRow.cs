@@ -20,6 +20,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
 
     internal sealed class Presentation(int count)
     {
+        internal HashFormat Format { get; set; }
         internal Values[] Items { get; set; } = new Values[count];
         internal HashSet<int> MixedGroups { get; set; } = [];
     }
@@ -131,7 +132,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     public string Signature => FormatSignature(Strings);
     internal string FormatSignature(LocalizationService strings) =>
         SignatureGroup.From(File.Embedded.Status, File.Embedded.RevocationMode)?.Format(strings) ?? strings["Signature_CheckFailed"];
-    public string Sha256 => _hashes.Formatted.GetValueOrDefault(ChecksumAlgorithm.SHA256, "");
+    public string Sha256 => DisplayHashes.Formatted.GetValueOrDefault(ChecksumAlgorithm.SHA256, "");
     public string ModifiedText => Strings.FormatModificationTime(File.ModifiedUtc);
     public CatalogPresentation CatalogResult { get; } = CatalogPresentation.From(file.Catalogs);
     public IEnumerable<SignatureBadgeItem> CatalogBadges => CatalogResult.Badges(Strings);
@@ -144,12 +145,13 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     {
         get
         {
+            var hashes = DisplayHashes;
             if (_detailsSource != PrioritySource)
             {
                 _details.Clear();
                 _detailsSource = PrioritySource;
             }
-            return _details[Strings.Culture] ??= BuildDetails();
+            return _details[Strings.Culture] ??= BuildDetails(hashes);
         }
     }
 
@@ -169,7 +171,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         OnPropertyChanged(nameof(Details));
     }
 
-    private string BuildDetails()
+    private string BuildDetails(FileHashDisplay hashes)
     {
         var sourceLabel = PrioritySource.Path == File.Root.Path ? Strings["Folder"] : Strings["Priority"];
         var lines = new List<string> { File.Path, $"{sourceLabel} · {PrioritySource.Path} ({PrioritySource.Priority})" };
@@ -187,7 +189,7 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         lines.Add($"{Strings["Column_Catalog"]} · {Catalog}");
         if (File.Catalogs is { } lookup) lines.AddRange(CatalogPresentation.Details(lookup, Strings));
 
-        lines.AddRange(_hashes.Formatted.Select(pair => $"{pair.Key}  {pair.Value}"));
+        lines.AddRange(hashes.Formatted.Select(pair => $"{pair.Key}  {pair.Value}"));
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -198,27 +200,40 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
         return $"{signer.Index} · {status} · {signer.Certificate?.Publisher} · {thumbprint}";
     }
 
-    internal void SetHashFormat(HashFormat format)
+    private bool HasHashText => File.Hashes.Count != 0 || File.Embedded.Signatures.Count != 0;
+
+    // A row outside the viewport picks up the table format on its next read.
+    // Previously captured searches keep their own immutable display value.
+    private FileHashDisplay DisplayHashes
     {
-        if (_hashes.Format == format) return;
-        _hashes = new(File.Hashes, format);
-        if (File.Hashes.Count == 0 && File.Embedded.Signatures.Count == 0) return;
-
-        _details.Clear();
-
-        OnPropertyChanged(nameof(Sha256));
-        OnPropertyChanged(nameof(Details));
+        get
+        {
+            if (State is { } state && state.Format != _hashes.Format)
+            {
+                _hashes = new(File.Hashes, state.Format);
+                if (_detailsSource != null && HasHashText) _details.Clear();
+            }
+            return _hashes;
+        }
     }
 
     // A running filter can outlive a recycle result or a change of hash format.
     internal readonly record struct SearchEntry(ResultRow Row, ResultGroup Group, RecycleResult? Failure, FileHashDisplay Hashes,
         bool MixedPriorities, bool MarkedGroup);
-    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, _hashes,
+    internal SearchEntry ForSearch() => new(this, Group!, RecycleFailure, DisplayHashes,
         State!.MixedGroups.Contains(CurrentGroup), CurrentGroup > 0 && Group!.MarkedCount > 0);
 
-    internal void Relocalize()
+    internal void RefreshAppearance(bool language)
     {
-        _details.Clear();
-        OnPropertyChanged(string.Empty);
+        // LocalizedTextCache already keys details by culture.
+        if (language)
+        {
+            OnPropertyChanged(string.Empty);
+        }
+        else if (HasHashText)
+        {
+            OnPropertyChanged(nameof(Sha256));
+            OnPropertyChanged(nameof(Details));
+        }
     }
 }
