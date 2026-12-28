@@ -170,7 +170,7 @@ public sealed partial class WindowTests
     [TestMethod]
     public Task KeyboardAndSessionRemovalCrossGroupBlocks() => WpfTestHost.RunAsync((app, _) =>
     {
-        // 513 pairs and the singles group put a block boundary near the bottom.
+        // Group 512 is the last header in the first block, just above 511.
         var model = ExpansionTable(1_028, filtered: false);
         var window = ShowResults(model, new ThemeService(app));
         window.Height = 570;
@@ -180,7 +180,7 @@ public sealed partial class WindowTests
         var boundary = ((CollectionViewGroup)grid.Items.Groups[0]).Items.Count;
         var previous = groups[boundary - 1];
         var next = groups[boundary];
-        new ResultGridScrollChecks(grid).ScrollToBottom();
+        new ResultGridScrollChecks(grid).CheckWheelRoundTripFromTop();
         var header = ShowGroupHeader(grid, previous);
         Assert.IsTrue(GroupChevron(header).Header.Focus());
         PressKey(Key.Down);
@@ -196,6 +196,39 @@ public sealed partial class WindowTests
         Assert.AreEqual(0, survivor.CurrentGroup);
         Assert.IsTrue(remaining[^1].Items.Contains(survivor));
         Assert.IsFalse(remaining.Contains(previous));
+    });
+
+    [TestMethod]
+    public Task MarkedGroupIndexRestoresAnEmptyBlockAndPreservesTheNextSelection() => WpfTestHost.RunAsync((app, _) =>
+    {
+        // Only group 1024 occupies the first block. The following block is full.
+        var model = ExpansionTable(2_050, filtered: false);
+        for (var index = 0; index < model.Rows.Count - 2; index += 2) model.Rows[index].Marked = true;
+        var window = ShowResults(model, new ThemeService(app));
+        var grid = (DataGrid)window.FindName("Files");
+        model.SelectedKind = ResultKind.MarkedGroups;
+        DrainLayout();
+        var groups = CheckGroupIndex(grid);
+        var original = (ResultRow)groups[0].Items[0];
+        var selected = groups[1].Items[0];
+        grid.SelectedItem = selected;
+        Assert.AreEqual(1_024, original.CurrentGroup);
+        Assert.HasCount(3, grid.Items.Groups);
+
+        original.Marked = false;
+        DrainLayout();
+        Assert.HasCount(2, grid.Items.Groups);
+        Assert.AreSame(groups[1], CheckGroupIndex(grid)[0]);
+        Assert.AreSame(selected, grid.SelectedItem);
+
+        original.Marked = true;
+        DrainLayout();
+        Assert.HasCount(3, grid.Items.Groups);
+        var restored = CheckGroupIndex(grid);
+        Assert.AreSame(original, restored[0].Items[0]);
+        Assert.AreSame(groups[1], restored[1]);
+        Assert.AreSame(selected, grid.SelectedItem);
+        Assert.AreEqual(1_024, model.MarkedCount);
     });
 
     private enum GroupPosition { Top, Middle, Bottom }
@@ -331,6 +364,11 @@ public sealed partial class WindowTests
                 Assert.IsTrue(groups.All(group => group.IsExpanded == expanded));
                 CheckSelection();
                 CheckGroupState(VisibleGroup(), expanded);
+                foreach (var row in VisualChildren<DataGridRow>(grid).Where(row => row.IsVisible))
+                {
+                    Assert.AreEqual(selection.Contains((ResultRow)row.Item), row.IsSelected);
+                    Assert.AreSame(row, grid.ItemContainerGenerator.ContainerFromIndex(grid.Items.IndexOf(row.Item)));
+                }
                 Assert.IsTrue(VisualChildren<GroupItem>(grid).Count() < groups.Length / 2);
                 Assert.IsTrue(VisualChildren<DataGridRow>(grid).Count() < rows.Length / 2);
             }

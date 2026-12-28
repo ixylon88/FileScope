@@ -203,29 +203,41 @@ internal sealed class ResultListView : ListCollectionView
         {
             if (_headers.Count == BlockSize)
             {
-                var first = new GroupBlock();
-                foreach (var header in _headers.Cast<RowGroup>()) first.Insert(first.Items.Count, header);
-                _blocks = [first];
+                _blocks = [];
+                foreach (var header in _headers.Cast<RowGroup>()) AppendToBlock(_blocks, header);
             }
-            if (_blocks != null)
-            {
-                if (_headers.Count % BlockSize == 0) _blocks.Add(new GroupBlock());
-                var block = (GroupBlock)_blocks[^1];
-                block.Insert(block.Items.Count, group);
-            }
+            if (_blocks != null) AppendToBlock(_blocks, group);
             _headers.Add(group);
         }
 
-        // A single match change must preserve the other containers. Insert
-        // next to a surviving header, including the singles group at the end.
+        private static void AppendToBlock(ObservableCollection<object> blocks, RowGroup group)
+        {
+            var key = group.Number / BlockSize;
+            var block = blocks.Count == 0 ? null : (GroupBlock)blocks[^1];
+            if (block is null || block.Key != key)
+            {
+                block = new(key);
+                blocks.Add(block);
+            }
+            block.Insert(block.Items.Count, group);
+        }
+
+        // A filtered group can disappear and reappear. Stable number ranges
+        // keep it in the same block without moving the neighboring headers.
         internal void Insert(int index, RowGroup group)
         {
             if (_blocks != null)
             {
-                if (_blocks.Count == 0) _blocks.Add(new GroupBlock());
-                var next = index < _headers.Count ? (RowGroup)_headers[index] : null;
-                var block = next?.Block ?? (GroupBlock)_blocks[^1];
-                block.Insert(next == null ? block.Items.Count : block.Items.IndexOf(next), group);
+                var key = group.Number / BlockSize;
+                var position = LowerBound(_blocks, item => key.CompareTo(((GroupBlock)item).Key));
+                var block = position < _blocks.Count ? (GroupBlock)_blocks[position] : null;
+                if (block is null || block.Key != key)
+                {
+                    block = new(key);
+                    _blocks.Insert(position, block);
+                }
+                var local = LowerBound(block.Items, item => group.Number.CompareTo(((RowGroup)item).Number));
+                block.Insert(local, group);
             }
             _headers.Insert(index, group);
         }
@@ -241,8 +253,9 @@ internal sealed class ResultListView : ListCollectionView
         }
     }
 
-    internal sealed class GroupBlock() : CollectionViewGroup(string.Empty)
+    internal sealed class GroupBlock(int key) : CollectionViewGroup(key)
     {
+        internal int Key => (int)Name;
         public override bool IsBottomLevel => false;
 
         internal void Insert(int index, RowGroup group)
