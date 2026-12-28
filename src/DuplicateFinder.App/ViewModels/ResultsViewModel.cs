@@ -23,7 +23,7 @@ public sealed class ResultsViewModel : ObservableObject
     internal bool IsFiltering => _search != null;
     internal event Action<Exception>? FilterFailed;
 
-    private HashFormat _hashFormat;
+    internal event Action<bool>? AppearanceChanged;
 
     public ResultsViewModel()
     {
@@ -93,7 +93,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void Replace(IEnumerable<FoundFile> files)
     {
-        var table = ResultTable.FromFiles(files, _hashFormat, View.Culture, CancellationToken.None);
+        var table = ResultTable.FromFiles(files, _table.Format, View.Culture, CancellationToken.None);
         Install(table, CurrentFilter.Prepare(table.GetSearchRows(), LocalizationService.Instance, CancellationToken.None));
     }
 
@@ -161,7 +161,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     internal async Task ReplaceAsync(IReadOnlyList<FoundFile> files, CancellationToken token, FolderPriorities? priorities = null)
     {
-        var format = _hashFormat;
+        var format = _table.Format;
         var culture = View.Culture;
         var table = await Task.Run(() => ResultTable.FromFiles(files, format, culture, token, priorities: priorities), token).ConfigureAwait(true);
         ResultFilter filter;
@@ -169,11 +169,14 @@ public sealed class ResultsViewModel : ObservableObject
         do
         {
             filter = CurrentFilter;
+            // A preview can change while the private table is still being built.
+            // Only update that table between worker passes.
+            table.Format = _table.Format;
             var strings = LocalizationService.Instance.Snapshot();
             display = await Task.Run(() => filter.Prepare(table.GetSearchRows(), strings, token), token).ConfigureAwait(true);
             token.ThrowIfCancellationRequested();
         }
-        while (filter != CurrentFilter);
+        while (filter != CurrentFilter || table.Format != _table.Format);
 
         // The existing table, its marks and its selection survive cancellation until this single handover.
         Install(table, display);
@@ -198,26 +201,26 @@ public sealed class ResultsViewModel : ObservableObject
     public void SetHashFormat(HashFormat format)
     {
         if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
-        if (_hashFormat == format) return;
-        ResultsRevision++;
-        _hashFormat = format;
-        foreach (var row in Rows) row.SetHashFormat(format);
-        _table.InvalidateSearchRows();
-        if (_query.Length != 0 || IsFiltering)
-        {
-            _formatRevision++;
-            RefreshView();
-        }
+        if (_table.Format == format) return;
+        _table.Format = format;
+        RefreshAppearance(language: false);
     }
 
     public void Relocalize()
     {
-        ResultsRevision++;
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
-        foreach (var group in _table.Groups.Values) group.Relocalize();
-        foreach (var row in Rows) row.Relocalize();
+        RefreshAppearance(language: true);
+    }
 
+    private void RefreshAppearance(bool language)
+    {
+        ResultsRevision++;
+        AppearanceChanged?.Invoke(language);
+
+        // Group order, marks, signature codes and diagnostic presence stay
+        // unchanged. Only a text match can depend on the displayed values.
+        if (_query.Length == 0 && !IsFiltering) return;
         _formatRevision++;
         RefreshView();
     }
@@ -521,6 +524,8 @@ public sealed class ResultsViewModel : ObservableObject
             try
             {
                 if (debounce) await Task.Delay(200, token).ConfigureAwait(true);
+                else if (Rows.Count > RowBatchSize && _displayFilter.FormatRevision != _formatRevision)
+                    await Dispatcher.Yield(DispatcherPriority.Background);
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();

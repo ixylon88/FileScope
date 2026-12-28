@@ -184,6 +184,21 @@ public sealed partial class WindowTests
         Assert.IsNull(rows.Single(row => row.Path == other.Path).ConfirmedGroup);
         Assert.AreEqual("22,12 MB (22.123.455 Byte)", model.Rows[0].Group!.SizeDetail);
         Assert.AreEqual("", model.Rows[2].Group!.SizeDetail);
+
+        DrainLayout();
+        var expander = VisualChildren<Expander>(reopened.Candidates).Single();
+        string Title() => System.Windows.Automation.AutomationProperties.GetName(expander);
+        Assert.AreEqual("22,12 MB (22.123.455 Byte)", Title());
+        InOptions(window, dialog =>
+        {
+            OptionsHeaderChecks.From(dialog).LanguageSelector.SelectedValue = "en";
+            DrainLayout();
+            Assert.AreEqual("en", strings.Culture.Name);
+            Assert.AreNotEqual("22,12 MB (22.123.455 Byte)", Title());
+            Assert.AreEqual(rows[0].Group.Title, Title());
+        });
+        DrainLayout();
+        Assert.AreEqual("22,12 MB (22.123.455 Byte)", Title());
         InvokeButton(reopened.Dismiss);
         Assert.AreEqual(0, window.OwnedWindows.Count);
     });
