@@ -174,8 +174,10 @@ public sealed partial class WindowTests
         Assert.AreSame(survivor, ((ResultRow)singleGroup.Items[0]).File);
 
         model.SelectedKind = ResultKind.Duplicates;
+        WaitForFilter(model);
         CollectionAssert.AreEqual(new[] { keep, peer }, view.Cast<ResultRow>().Select(row => row.File).ToArray());
         model.SelectedKind = ResultKind.Singles;
+        WaitForFilter(model);
         Assert.AreEqual(12_001, model.VisibleCount);
         Assert.AreSame(survivor, ((ResultRow)view.GetItemAt(0)).File);
     });
