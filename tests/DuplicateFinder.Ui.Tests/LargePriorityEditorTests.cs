@@ -1,0 +1,239 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using DuplicateFinder.App;
+using DuplicateFinder.App.Services;
+using DuplicateFinder.App.ViewModels;
+using DuplicateFinder.Core.Models;
+using FileScope.Ui.Tests;
+
+namespace DuplicateFinder.Ui.Tests;
+
+public sealed partial class WindowTests
+{
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task LargePriorityEditsRespectExplicitDescendantsAndPreviewOnlyTheLatestDraft(int fileCount) =>
+        WithLargePriorityEditor(fileCount, (dialog, tree, strings) =>
+        {
+            var editor = dialog.Editor;
+            var input = dialog.PriorityInput;
+            var library = tree.Select("Library");
+            var pinned = library.Children.Single(node => node.Name == "01");
+            var original = editor.Draft;
+            Assert.IsEmpty(input.Text);
+            Assert.AreEqual(dialog.Before.Text, dialog.After.Text);
+            Assert.Contains(strings.Format("Counts", 0, 0), dialog.Before.Text);
+
+            // The pinned branch has the same number as the root, but owns that value.
+            tree.Measure("type-1", () => input.Text = "1");
+            Assert.AreEqual(fileCount / 400, pinned.DuplicateCount);
+            var candidates = fileCount / 4 - pinned.DuplicateCount;
+            CheckLibrary(1, candidates);
+            tree.Measure("type-10", () => input.Text = "10");
+            Assert.IsTrue(library.IsExplicit);
+            Assert.AreEqual(10, editor.Draft.Overrides[library.Path].Priority);
+            CheckLibrary(10, 0);
+
+            var valid = editor.Draft;
+            input.Text = "2147483648";
+            DrainLayout();
+            Assert.IsFalse(editor.Valid);
+            Assert.IsFalse(dialog.ApplyCommand.CanExecute(null));
+            Assert.IsFalse(dialog.ExportCommand.CanExecute(null));
+            Assert.IsFalse(dialog.DuplicatesOnly.IsEnabled);
+            Assert.AreSame(valid, editor.Draft);
+            tree.Measure("inherit", () => dialog.InheritCommand.Execute(null));
+            Assert.IsEmpty(input.Text);
+            Assert.IsTrue(editor.Valid && dialog.DuplicatesOnly.IsEnabled);
+            Assert.IsFalse(library.IsExplicit);
+            Assert.AreEqual(tree.Root.Source, library.Source);
+            Assert.HasCount(original.Overrides.Count, editor.Draft.Overrides);
+            CheckLibrary(10, 0);
+
+            var one = tree.Select("One");
+            tree.Measure("one-folder", () => input.Text = "1");
+            Assert.AreEqual(1, one.Source.Priority);
+            Assert.Contains(strings.Format("Counts", 1, 1), dialog.After.Text);
+            tree.Measure("rapid-edit", () =>
+            {
+                input.Text = "10";
+                input.Text = "11";
+                input.Text = "10";
+            });
+            Assert.AreEqual(10, editor.Draft.Overrides[one.Path].Priority);
+            Assert.AreEqual(dialog.Before.Text, dialog.After.Text);
+            Assert.IsFalse(original.Overrides.ContainsKey(one.Path));
+
+            // Close with another estimate pending. No draft may escape the dialog.
+            input.Text = "4";
+            Assert.IsFalse(dialog.ApplyCommand.CanExecute(null));
+
+            void CheckLibrary(int priority, int count)
+            {
+                Assert.AreEqual(priority, library.Source.Priority);
+                Assert.IsTrue(pinned.IsExplicit);
+                Assert.AreEqual(original.Overrides[pinned.Path], pinned.Source);
+                Assert.IsTrue(tree.Nodes.All(node => node.Parent == null ||
+                    node.Source == editor.Draft.Overrides.GetValueOrDefault(node.Path, node.Parent.Source)));
+                Assert.Contains(strings.Format("Counts", count, count), dialog.After.Text);
+                Assert.AreEqual(@"E:\Offline", editor.Inactive.Single());
+            }
+        });
+
+    [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task LargePriorityTreeFilterPreservesHiddenOverridesAndDropsHiddenSelection(int fileCount) =>
+        WithLargePriorityEditor(fileCount, (dialog, tree, _) =>
+        {
+            var editor = dialog.Editor;
+            var peer = new CheckBoxAutomationPeer(dialog.DuplicatesOnly);
+            var toggle = (IToggleProvider)peer.GetPattern(PatternInterface.Toggle)!;
+            var library = tree.Root.Children.Single(node => node.Name == "Library");
+            library.IsExpanded = true;
+            DrainLayout();
+            CheckView(true);
+            tree.Measure("all-folders", toggle.Toggle);
+            CheckView(false);
+
+            var singles = tree.Select("Archive");
+            dialog.PriorityInput.Text = "7";
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
+            var draft = editor.Draft;
+            var preview = dialog.After.Text;
+            tree.Measure("duplicates-only", toggle.Toggle);
+            CheckView(true);
+            Assert.AreNotSame(singles, editor.Selected);
+            Assert.IsFalse(editor.CanEdit);
+            Assert.IsFalse(dialog.PriorityInput.IsEnabled);
+            Assert.AreEqual(7, draft.Overrides[singles.Path].Priority);
+            Assert.AreEqual(7, singles.Branches[0].Branches[0].Source.Priority);
+
+            tree.Measure("show-again", toggle.Toggle);
+            CheckView(false);
+            Assert.AreSame(singles, tree.Select("Archive"));
+            Assert.AreEqual("7", dialog.PriorityInput.Text);
+            Assert.AreSame(draft, editor.Draft);
+            Assert.AreEqual(preview, dialog.After.Text);
+            Assert.AreEqual(@"E:\Offline", editor.Inactive.Single());
+
+            void CheckView(bool duplicatesOnly)
+            {
+                Assert.AreEqual(duplicatesOnly, editor.DuplicatesOnly);
+                Assert.AreEqual<bool?>(duplicatesOnly, dialog.DuplicatesOnly.IsChecked);
+                Assert.IsTrue(library.IsExpanded);
+                Assert.AreEqual(fileCount / 2, tree.Root.DuplicateCount);
+                Assert.IsTrue(tree.Nodes.All(node => node.Children.SequenceEqual(
+                    node.Branches.Where(child => !duplicatesOnly || child.DuplicateCount > 0))));
+            }
+        });
+
+    private Task WithLargePriorityEditor(int fileCount, Action<FolderPriorityWindow, PriorityTreeProbe, LocalizationService> inspect) =>
+        WpfTestHost.RunWithBindingChecksAsync((_, strings) =>
+        {
+            var root = new SearchRoot(@"D:\Photos", 10);
+            var priorities = new FolderPriorities([new(@"D:\Photos\Library\01", 10), new(@"E:\Offline", 11)]);
+            var files = new FoundFile[fileCount];
+            // Each pair has a single file below its Library folder and another in
+            // an entirely unmatched branch. One copy has a folder of its own.
+            for (var group = 1; group <= fileCount / 4; group++)
+            {
+                var i = (group - 1) * 4;
+                var branch = $@"{group % 100:D2}\{group:D6}";
+                files[i] = Photo(root, $@"Library\{branch}\image.jpg", group);
+                files[i + 1] = Photo(root, group == 1 ? @"One\image.jpg" : $@"Copies\{branch}\image.jpg", group);
+                files[i + 2] = Photo(root, $@"Library\{branch}\Other\single.jpg", 0);
+                files[i + 3] = Photo(root, $@"Archive\{branch}\single.jpg", 0);
+            }
+
+            var model = new ResultsViewModel();
+            var load = model.ReplaceAsync(files, CancellationToken.None, priorities);
+            WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
+            load.GetAwaiter().GetResult();
+            model.Rows[1].Marked = true;
+            var dialog = new FolderPriorityWindow(model, PrepareEditor(model), CleanupRule.AllStreams, Store.FolderProfiles,
+                FolderProfile.Empty, null, new FileShellService());
+            dialog.Show();
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
+            dialog.Remember.IsChecked = true;
+            inspect(dialog, new PriorityTreeProbe(dialog, fileCount), strings);
+            dialog.CloseCommand.Execute(null);
+            DrainLayout();
+            Assert.IsFalse(dialog.IsVisible);
+            Assert.IsNull(dialog.Prepared);
+            Assert.IsFalse(Store.FolderProfiles.ReadAutomatic().Remember);
+            Assert.AreSame(priorities, model.Priorities);
+            Assert.IsTrue(model.Rows[1].Marked);
+            Assert.AreEqual(1, model.MarkedCount);
+        });
+
+    private sealed class PriorityTreeProbe
+    {
+        private readonly FolderPriorityWindow _dialog;
+        private readonly int _fileCount;
+        private int _sources;
+        private int _children;
+
+        internal FolderNode Root { get; }
+        internal IReadOnlyList<FolderNode> Nodes { get; }
+
+        internal PriorityTreeProbe(FolderPriorityWindow dialog, int fileCount)
+        {
+            _dialog = dialog;
+            _fileCount = fileCount;
+            Root = dialog.Editor.Roots.Single();
+            var nodes = new List<FolderNode> { Root };
+            PropertyChangedEventHandler observe = (_, args) =>
+            {
+                if (args.PropertyName == nameof(FolderNode.Source)) _sources++;
+                if (args.PropertyName == nameof(FolderNode.Children)) _children++;
+            };
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                nodes.AddRange(nodes[i].Branches);
+                nodes[i].PropertyChanged += observe;
+            }
+            // Three sets of 100 numbered folders, three branches and the root sit above the per-file folders.
+            Assert.HasCount(fileCount + 304, nodes);
+            Nodes = nodes;
+        }
+
+        internal FolderNode Select(string name)
+        {
+            var parent = Assert.IsInstanceOfType<TreeViewItem>(_dialog.Folders.ItemContainerGenerator.ContainerFromItem(Root));
+            var folder = Root.Children.Single(node => node.Name == name);
+            var item = Assert.IsInstanceOfType<TreeViewItem>(parent.ItemContainerGenerator.ContainerFromItem(folder));
+            item.IsSelected = true;
+            DrainLayout();
+            Assert.AreSame(folder, _dialog.Editor.Selected);
+            Assert.IsTrue(_dialog.PriorityInput.IsEnabled);
+            return folder;
+        }
+
+        internal void Measure(string operation, Action change)
+        {
+            // Keep the delayed cleanup estimate separate from the cost of updating the tree.
+            _sources = _children = 0;
+            var clock = new Stopwatch();
+            var input = _dialog.Dispatcher.InvokeAsync(() => (clock.Elapsed, Changes: _sources + _children),
+                DispatcherPriority.Input);
+            clock.Start();
+            change();
+            var returned = clock.Elapsed;
+            DrainLayout();
+            var idle = clock.Elapsed;
+            Assert.IsTrue(input.Task.IsCompletedSuccessfully);
+            WpfTestHost.PumpUntil(() => _dialog.ApplyCommand.CanExecute(null), timeoutSeconds: 60);
+            clock.Stop();
+            Console.WriteLine($"DF priority editor {_fileCount} files, {Nodes.Count} folders, {operation}, " +
+                $"return {returned.TotalMilliseconds:F1} ms, first input {input.Result.Elapsed.TotalMilliseconds:F1} ms " +
+                $"after {input.Result.Changes} changes, idle {idle.TotalMilliseconds:F1} ms, " +
+                $"ready {clock.Elapsed.TotalMilliseconds:F1} ms, sources {_sources}, children {_children}.");
+        }
+    }
+}
