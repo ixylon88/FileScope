@@ -4,22 +4,21 @@ namespace FileScope.App.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private CancellationTokenSource? _textSearch;
-    private Dictionary<FileRowViewModel, SearchHit>? _textMatches;
-    private bool _refreshTextWhenIdle;
-    public bool IsFiltering => _textSearch != null;
+    private CancellationTokenSource? _filter;
+    private bool _refreshViewWhenIdle;
+    public bool IsFiltering => _filter != null;
 
-    private void StartTextSearch(bool debounce)
+    private void StartFilter(bool debounce)
     {
-        var previous = _textSearch;
+        var previous = _filter;
         var search = new CancellationTokenSource();
-        _textSearch = search;
+        _filter = search;
         previous?.Cancel();
         if (previous == null) NotifyFilterState();
-        _ = FindTextMatchesAsync(_query, debounce, search);
+        _ = ApplyFilterAsync(_query, debounce, search);
     }
 
-    private async Task FindTextMatchesAsync(string query, bool debounce, CancellationTokenSource search)
+    private async Task ApplyFilterAsync(string query, bool debounce, CancellationTokenSource search)
     {
         using (search)
         {
@@ -29,6 +28,14 @@ public sealed partial class MainViewModel
                 if (debounce) await Task.Delay(200, token);
                 else await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
+
+                // Let input and newer settings win before WPF re-sorts a large
+                // view. With no text there is no search snapshot to build.
+                if (query.Length == 0)
+                {
+                    PublishTextMatches(null);
+                    return;
+                }
 
                 var language = _strings.Snapshot();
                 var rows = new (FileRowViewModel Row, FileRowViewModel.DisplayState State)[Rows.Count];
@@ -67,9 +74,9 @@ public sealed partial class MainViewModel
             }
             finally
             {
-                if (ReferenceEquals(_textSearch, search))
+                if (ReferenceEquals(_filter, search))
                 {
-                    _textSearch = null;
+                    _filter = null;
                     NotifyFilterState();
                 }
             }
@@ -79,29 +86,20 @@ public sealed partial class MainViewModel
     // Publish markers and membership together, only after the latest search has completed.
     private void PublishTextMatches(Dictionary<FileRowViewModel, SearchHit>? matches)
     {
-        if (_textMatches != null)
+        var previous = _rows.Presentation.Matches;
+        _rows.Presentation.Matches = matches;
+        if (previous != null || matches != null)
         {
-            foreach (var (row, hit) in _textMatches)
-            {
-                if (hit != SearchHit.Direct && matches?.ContainsKey(row) != true) row.MatchHint = null;
-            }
+            NotifyBoundRows(row => row.NotifyMatchHint(previous));
         }
-        if (matches != null)
-        {
-            foreach (var (row, hit) in matches)
-            {
-                row.MatchHint = hit == SearchHit.Direct ? null : hit;
-            }
-        }
-        _textMatches = matches;
         PublishView();
     }
 
-    private void CancelTextSearch()
+    private void CancelPendingFilter()
     {
-        if (_textSearch == null) return;
-        var search = _textSearch;
-        _textSearch = null;
+        if (_filter == null) return;
+        var search = _filter;
+        _filter = null;
         search.Cancel();
         NotifyFilterState();
     }
