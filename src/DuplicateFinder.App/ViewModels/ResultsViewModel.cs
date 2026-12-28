@@ -16,6 +16,7 @@ public sealed class ResultsViewModel : ObservableObject
     private SignatureFilter _signature;
     private bool _batchingMarks;
     private int _resultsRevision;
+    internal int ResultsRevision => _resultsRevision;
     private int _formatRevision;
     private CancellationTokenSource? _search;
     private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
@@ -708,12 +709,27 @@ public sealed class ResultsViewModel : ObservableObject
 
     public int LastCopiesSelected()
     {
-        // Only the diagnosed base path loses its scan identity. An unconfirmed transfer
-        // may still be selectable, but cannot serve as the surviving copy for another row.
-        var copies = Rows.Where(row => !_table.UnavailableCopies.Contains(row.File.Path));
-        var singles = copies.Count(r => r.File.Variant == 0 && r.Marked);
-        var variants = copies.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
-        return singles + variants.Count(group => group.Any(r => r.Marked)
-            && group.All(r => r.Marked || _table.UnconfirmedTransfers.Contains(r.File.Path)));
+        var copies = new ManualRecyclePreview.LastCopyCounter();
+        foreach (var row in Rows) copies.Add(ManualEntry(_table, row));
+        return copies.Count;
+    }
+
+    private static ManualRecyclePreview.Entry ManualEntry(ResultTable table, ResultRow row) =>
+        new(row.File, row.File.Variant, row.Marked, table.UnavailableCopies.Contains(row.File.Path),
+            table.UnconfirmedTransfers.Contains(row.File.Path));
+
+    internal async Task<ManualRecyclePreview?> PrepareManualAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var revision = _resultsRevision;
+        var table = _table;
+        var marked = MarkedCount;
+        var snapshot = new ManualRecyclePreview.Entry[table.Rows.Count];
+        await VisitRowsAsync((i, row) => snapshot[i] = ManualEntry(table, row), token);
+        if (revision != _resultsRevision) return null;
+
+        var preview = await ManualRecyclePreview.PrepareAsync(snapshot, marked, token);
+        token.ThrowIfCancellationRequested();
+        return revision == _resultsRevision ? preview : null;
     }
 }

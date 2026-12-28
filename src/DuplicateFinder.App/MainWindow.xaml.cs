@@ -558,8 +558,9 @@ public partial class MainWindow : Window
     }
 
     private Task EditPrioritiesAsync(object? parameter) =>
-        RunPreviewAsync(async token =>
+        RunJobAsync(async token =>
         {
+            BeginViewPreview();
             var editor = await _model.PreparePriorityEditorAsync(token);
             token.ThrowIfCancellationRequested();
             Summary();
@@ -596,61 +597,62 @@ public partial class MainWindow : Window
         });
     }
 
-    // Reserve the session through the modal loop. Both dialogs must discard a
-    // cancelled or superseded preview, even if it was already on screen.
-    private Task RunPreviewAsync(Func<CancellationToken, Task> preview) =>
-        RunJobAsync(async token =>
-        {
-            _previewJob = _job;
-            try
-            {
-                SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
-                await preview(token);
-            }
-            finally { _previewJob = null; }
-        });
-
-    private async Task ChooseScopeAsync(object? parameter)
+    // The priority editor and automatic cleanup depend on the displayed scope.
+    // Manual recycling always uses the checked files across the whole session.
+    private void BeginViewPreview()
     {
-        IReadOnlyList<CleanupItem>? confirmed = null;
-        await RunPreviewAsync(async token =>
+        _previewJob = _job;
+        SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
+    }
+
+    private Task ChooseScopeAsync(object? parameter) =>
+        RecycleAsync(async token =>
         {
+            BeginViewPreview();
             var preview = await _model.PrepareCleanupAsync(SelectedRule, token);
             token.ThrowIfCancellationRequested();
             Summary();
             var dialog = new ScopeWindow(preview) { Owner = this };
-            if (dialog.ShowDialog() != true) return;
-            token.ThrowIfCancellationRequested();
-            confirmed = (dialog.Filtered ? preview.Filtered : preview.All).Items;
+            if (dialog.ShowDialog() != true) return null;
+            return (dialog.Filtered ? preview.Filtered : preview.All).Items;
         });
 
-        if (confirmed != null) await RecycleAsync(confirmed);
-    }
-
-    private async Task ManualRecycleAsync(object? parameter)
-    {
-        var items = _model.Manual();
-        if (items.Count == 0) return;
-        var last = _model.LastCopiesSelected();
-        var paths = items.Select(item => item.File.Path).ToArray();
-
-        string Prompt(LocalizationService strings)
+    private Task ManualRecycleAsync(object? parameter) =>
+        RecycleAsync(async token =>
         {
-            var intro = strings.Format("ManualPrompt", paths.Length);
-            return last == 0 ? intro : intro + Environment.NewLine + strings.Format("LastCopy", last);
-        }
+            SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
+            var preview = await _model.PrepareManualAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (preview == null || preview.Items.Count == 0) return null;
 
-        var dialog = ReportDialog.ForLines("Recycle", Prompt, _ => paths, confirmationKey: "Recycle");
-        dialog.Owner = this;
-        if (dialog.ShowDialog() == true) await RecycleAsync(items);
-    }
+            string Prompt(LocalizationService strings)
+            {
+                var intro = strings.Format("ManualPrompt", preview.Paths.Count);
+                return preview.LastCopies == 0 ? intro : intro + Environment.NewLine + strings.Format("LastCopy", preview.LastCopies);
+            }
 
-    private async Task RecycleAsync(IReadOnlyList<CleanupItem> items)
+            Summary();
+            var dialog = ReportDialog.ForLines("Recycle", Prompt, _ => preview.Paths, confirmationKey: "Recycle");
+            dialog.Owner = this;
+            return dialog.ShowDialog() == true ? preview.Items : null;
+        });
+
+    private async Task RecycleAsync(Func<CancellationToken, Task<IReadOnlyList<CleanupItem>?>> confirm)
     {
         using var journal = new FileOperationJournal(_journalDirectory);
         IReadOnlyList<RecycleResult>? result = null;
+        var requested = 0;
         await RunJobAsync(async token =>
         {
+            // Keep the same reservation through preparation, the modal dispatcher
+            // loop and the transfer. Equal counts do not guarantee the same files.
+            var revision = _model.ResultsRevision;
+            var items = await confirm(token);
+            token.ThrowIfCancellationRequested();
+            if (items == null || items.Count == 0 || revision != _model.ResultsRevision) return;
+            _previewJob = null;
+            requested = items.Count;
+
             // The shell transfer provider lives on one STA for the entire operation.
             var completion = new TaskCompletionSource<IReadOnlyList<RecycleResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
@@ -670,7 +672,7 @@ public partial class MainWindow : Window
 
         if (result == null) return;
         var moved = result.Count(item => item.Moved);
-        ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, items.Count), ReportLines));
+        ShowOwnedDialog(ReportDialog.ForLines("Recycle", strings => strings.Format("RecycledCount", moved, requested), ReportLines));
         await JournalRecovery.AfterReportAsync(journal, this);
 
         IReadOnlyList<string> ReportLines(LocalizationService strings)
@@ -681,7 +683,7 @@ public partial class MainWindow : Window
                 var reason = FileDiagnosticText.Format(item.NotFound, item.Reason, strings, item.File.Path);
                 return $"{status} · {item.File.Path}  {reason}";
             }).ToList();
-            if (result.Count < items.Count) lines.Add(strings.Format("Unprocessed", items.Count - result.Count));
+            if (result.Count < requested) lines.Add(strings.Format("Unprocessed", requested - result.Count));
             return lines;
         }
     }
@@ -715,6 +717,7 @@ public partial class MainWindow : Window
         {
             _timer.Stop();
             _progress.Take();
+            _previewJob = null;
             _job = null;
             _committing = false;
             UpdateButtons();
