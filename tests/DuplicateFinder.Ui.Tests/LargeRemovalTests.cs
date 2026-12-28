@@ -180,7 +180,12 @@ public sealed partial class WindowTests
             var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
             var files = RemovalPairs(fileCount);
             files[0].Hashes = hashes;
+            // Keep the full comparison, but select the same 80 copies with one
+            // grid command. Adding off-screen rows one by one dominates this test.
+            var copies = files.Where((_, i) => i % 2 == 1).Take(80).ToArray();
+            foreach (var copy in copies) copy.Diagnostic = "Retry";
             var model = RemovalTable(files, false);
+            model.Filter("", ResultKind.Diagnostics, SignatureFilter.All);
             var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
             var grid = (DataGrid)window.FindName("Files");
             var first = model.Rows[0];
@@ -188,10 +193,10 @@ public sealed partial class WindowTests
             other.Group!.IsExpanded = true;
             first.Marked = other.Marked = true;
             var job = Task.CompletedTask;
-            var copies = model.Rows.Where((_, i) => i % 2 == 1).Take(80).ToArray();
+            Assert.AreEqual(copies.Length, grid.Items.Count);
             if (recycled)
             {
-                var completed = copies.Select(row => new RecycleResult(row.File, true, null)).ToArray();
+                var completed = copies.Select(file => new RecycleResult(file, true, null)).ToArray();
                 job = window.RunJobAsync(_ =>
                 {
                     window.CancelCommand.Execute(null);
@@ -200,7 +205,8 @@ public sealed partial class WindowTests
             }
             else
             {
-                foreach (var row in copies) grid.SelectedItems.Add(row);
+                grid.SelectAll();
+                Assert.AreEqual(copies.Length, grid.SelectedItems.Count);
                 window.RemoveFromSessionCommand.Execute(null);
             }
 
@@ -273,6 +279,49 @@ public sealed partial class WindowTests
             Assert.AreEqual(replace ? 0 : 1, model.MarkedCount);
             if (replace) Assert.AreNotSame(selected, model.Rows.Single());
             else Assert.AreEqual(files.Length / 2, grid.SelectedItems.Count);
+        });
+
+    [TestMethod]
+    public Task BulkRecycleRetainsSessionExclusionsAndLastCopyEvidenceAcrossRetries() =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            var files = RemovalPairs(200);
+            var model = RemovalTable(files, false);
+            var rows = model.Rows.ToArray();
+            model.RemoveFromSession([rows[0]]);
+            foreach (var i in new[] { 2, 4, 6, 8 }) rows[i].Marked = true;
+            var changed = new RecycleResult(files[5], false, "Changed") { ChangedCopies = [files[5].Path] };
+            model.RemoveMoved([new(files[3], false, "Unconfirmed", Unconfirmed: true), changed]);
+            Assert.AreEqual(2, model.LastCopiesSelected());
+
+            var window = ShowResults(model, new ThemeService(app));
+            model.Filter("", ResultKind.MarkedGroups, SignatureFilter.All);
+            var retry = new RecycleResult(files[3], false, "Access denied on retry");
+            RecycleResult[] results =
+            [
+                retry,
+                new(files[7], false, "Missing") { MissingCopies = [files[7].Path] },
+                new(files[9], false, "Missing") { NotFound = new(files[9].Path, false) },
+                .. files.Skip(10).Select(file => new RecycleResult(file, true, null))
+            ];
+            var job = window.RunJobAsync(_ => window.ApplyRecycleResultsAsync(results));
+            WpfTestHost.PumpUntil(() => job.IsCompleted);
+            job.GetAwaiter().GetResult();
+
+            Assert.AreEqual(files[0].Path, model.ExcludedPaths.Single());
+            Assert.IsTrue(model.Rows.SequenceEqual(rows.Skip(1).Take(9)));
+            Assert.AreSame(retry, rows[3].RecycleFailure);
+            Assert.AreSame(changed, rows[5].RecycleFailure);
+            Assert.AreEqual(4, model.LastCopiesSelected());
+            Assert.AreEqual(8, model.VisibleCount);
+            Assert.AreEqual(0, model.HiddenMarks);
+
+            // The incremental path must still use the published group and mark indexes.
+            model.RemoveFromSession([rows[9]]);
+            Assert.AreEqual(0, rows[8].CurrentGroup);
+            Assert.AreEqual(6, model.VisibleCount);
+            Assert.AreEqual(1, model.HiddenMarks);
+            Assert.AreEqual(4, model.LastCopiesSelected());
         });
 
     private static FoundFile[] RemovalPairs(int fileCount)
