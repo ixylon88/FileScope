@@ -44,6 +44,26 @@ public sealed partial class WindowTests
     });
 
     [TestMethod]
+    public Task RemovingTheLastPendingRowDiscardsTheManualSnapshot() => WpfTestHost.RunAsync((_, _) =>
+    {
+        var model = new ResultsViewModel();
+        // One full capture batch and exactly one remaining row. Change the
+        // live list directly to exercise the model even with commands locked.
+        model.Replace(Enumerable.Range(0, 2_049).Select(i => FileAt($"file-{i}.bin", 1)));
+        model.Rows[0].Marked = true;
+        var pending = model.PrepareManualAsync(CancellationToken.None);
+        WpfTestHost.CheckAtInputPriority(() =>
+        {
+            Assert.IsFalse(pending.IsCompleted);
+            model.RemoveFromSession([model.Rows[^1]]);
+        });
+        WpfTestHost.PumpUntil(() => pending.IsCompleted);
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        Assert.HasCount(2_048, model.Rows);
+        Assert.AreEqual(1, model.MarkedCount);
+    });
+
+    [TestMethod]
     [DataRow(10_000, "cancel")]
     [DataRow(100_000, "cancel")]
     [DataRow(10_000, "close")]

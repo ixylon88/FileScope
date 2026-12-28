@@ -606,19 +606,19 @@ public partial class MainWindow : Window
     }
 
     private Task ChooseScopeAsync(object? parameter) =>
-        RecycleAsync(async token =>
+        RecycleAsync(async (revision, token) =>
         {
             BeginViewPreview();
             var preview = await _model.PrepareCleanupAsync(SelectedRule, token);
             token.ThrowIfCancellationRequested();
             Summary();
             var dialog = new ScopeWindow(preview) { Owner = this };
-            if (dialog.ShowDialog() != true) return null;
+            if (revision != _model.ResultsRevision || dialog.ShowDialog() != true) return null;
             return (dialog.Filtered ? preview.Filtered : preview.All).Items;
         });
 
     private Task ManualRecycleAsync(object? parameter) =>
-        RecycleAsync(async token =>
+        RecycleAsync(async (revision, token) =>
         {
             SetStatus(ScanStage.Summary, Strings["PriorityCalculating"]);
             var preview = await _model.PrepareManualAsync(token);
@@ -634,10 +634,11 @@ public partial class MainWindow : Window
             Summary();
             var dialog = ReportDialog.ForLines("Recycle", Prompt, _ => preview.Paths, confirmationKey: "Recycle");
             dialog.Owner = this;
-            return dialog.ShowDialog() == true ? preview.Items : null;
+            if (revision != _model.ResultsRevision || dialog.ShowDialog() != true) return null;
+            return preview.Items;
         });
 
-    private async Task RecycleAsync(Func<CancellationToken, Task<IReadOnlyList<CleanupItem>?>> confirm)
+    private async Task RecycleAsync(Func<int, CancellationToken, Task<IReadOnlyList<CleanupItem>?>> confirm)
     {
         using var journal = new FileOperationJournal(_journalDirectory);
         IReadOnlyList<RecycleResult>? result = null;
@@ -647,7 +648,7 @@ public partial class MainWindow : Window
             // Keep the same reservation through preparation, the modal dispatcher
             // loop and the transfer. Equal counts do not guarantee the same files.
             var revision = _model.ResultsRevision;
-            var items = await confirm(token);
+            var items = await confirm(revision, token);
             token.ThrowIfCancellationRequested();
             if (items == null || items.Count == 0 || revision != _model.ResultsRevision) return;
             _previewJob = null;

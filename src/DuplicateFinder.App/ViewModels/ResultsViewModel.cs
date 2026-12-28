@@ -668,12 +668,14 @@ public sealed class ResultsViewModel : ObservableObject
         var rows = subset ?? Rows;
         for (var i = 0; i < rows.Count; i++)
         {
-            if (i > 0 && i % RowBatchSize == 0)
+            capture(i, rows[i]);
+            // Yield at the end of the batch. The loop must recheck Count
+            // before indexing a list that could shrink while processing input.
+            if ((i + 1) % RowBatchSize == 0 && i + 1 < rows.Count)
             {
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
             }
-            capture(i, rows[i]);
         }
     }
 
