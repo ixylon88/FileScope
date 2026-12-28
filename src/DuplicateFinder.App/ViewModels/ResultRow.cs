@@ -226,7 +226,10 @@ public sealed class ResultRow(FoundFile file, HashFormat hashFormat = HashFormat
     internal void RefreshAppearance(bool language)
     {
         // LocalizedTextCache already keys details by culture.
-        if (language) OnPropertyChanged(string.Empty);
+        if (language)
+        {
+            OnPropertyChanged(string.Empty);
+        }
         else if (HasHashText)
         {
             OnPropertyChanged(nameof(Sha256));

@@ -523,9 +523,14 @@ public sealed class ResultsViewModel : ObservableObject
             var token = search.Token;
             try
             {
-                if (debounce) await Task.Delay(200, token).ConfigureAwait(true);
+                if (debounce)
+                {
+                    await Task.Delay(200, token).ConfigureAwait(true);
+                }
                 else if (Rows.Count > RowBatchSize && _displayFilter.FormatRevision != _formatRevision)
+                {
                     await Dispatcher.Yield(DispatcherPriority.Background);
+                }
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();

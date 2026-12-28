@@ -494,9 +494,13 @@ public partial class MainWindow : Window
                 return;
             }
             if (language && parent is GroupItem { DataContext: CollectionViewGroup { Name: FileGroupHeader header } })
+            {
                 headers.Add(header);
+            }
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
                 Collect(VisualTreeHelper.GetChild(parent, i));
+            }
         }
     }
 
