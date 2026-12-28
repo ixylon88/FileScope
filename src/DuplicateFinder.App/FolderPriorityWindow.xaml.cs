@@ -1,8 +1,10 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -19,7 +21,8 @@ public partial class FolderPriorityWindow : Window
     private readonly IFileShellService _shell;
     private readonly CancellationToken _session;
     private readonly CleanupRule _rule;
-    private readonly FolderPriorities _original;
+    private readonly Lazy<FolderPriorities> _original;
+    private ImmutableDictionary<string, SearchRoot> _displayed;
     private CancellationTokenSource? _preview;
     private CancellationTokenSource? _applying;
     internal ResultsViewModel.PriorityChange? Prepared { get; private set; }
@@ -38,7 +41,8 @@ public partial class FolderPriorityWindow : Window
         _rule = rule;
         Saved = saved;
         _session = session;
-        _original = editor.Draft;
+        _original = editor.Snapshot;
+        _displayed = editor.Overrides;
         Editor = editor;
         InitializeComponent();
         DataContext = Editor;
@@ -82,7 +86,11 @@ public partial class FolderPriorityWindow : Window
     {
         if (args.PropertyName == nameof(Editor.DuplicatesOnly))
             RefreshChildren(++_filterRevision, Editor.FilteredParents.Count);
-        if (args.PropertyName == nameof(Editor.Draft)) RefreshPreview();
+        if (args.PropertyName == nameof(Editor.Draft))
+        {
+            RefreshPreview();
+            RefreshBoundPriorities();
+        }
         if (args.PropertyName == nameof(Editor.Valid))
         {
             ApplyCommand.NotifyCanExecuteChanged();
@@ -106,6 +114,25 @@ public partial class FolderPriorityWindow : Window
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => RefreshChildren(revision, end)));
     }
 
+    private void RefreshBoundPriorities()
+    {
+        // Recycled containers read the latest value when bound. Collect the
+        // live nodes first so a notification cannot change the traversal.
+        var previous = _displayed;
+        _displayed = Editor.Overrides;
+        var bound = new HashSet<FolderNode>();
+        if (Editor.Selected is { } selected) bound.Add(selected);
+        Collect(Folders);
+        foreach (var node in bound) node.RefreshSource(previous);
+
+        void Collect(DependencyObject parent)
+        {
+            if (parent is TreeViewItem { DataContext: FolderNode node }) bound.Add(node);
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+                Collect(VisualTreeHelper.GetChild(parent, i));
+        }
+    }
+
     private void RefreshPreview()
     {
         var previous = _preview;
@@ -115,12 +142,12 @@ public partial class FolderPriorityWindow : Window
         _ready = false;
         After.Text = Strings["PriorityCalculating"];
         ApplyCommand.NotifyCanExecuteChanged();
-        _ = PreviewAsync(request, Editor.Draft);
+        _ = PreviewAsync(request, Editor.Snapshot);
     }
 
     // Never consult the file system to estimate a draft. Use the same rule and complete
     // comparison as the All scope of the final confirmation, independent of the table filter.
-    private async Task PreviewAsync(CancellationTokenSource request, FolderPriorities draft)
+    private async Task PreviewAsync(CancellationTokenSource request, Lazy<FolderPriorities> draft)
     {
         using (request)
         {
@@ -147,12 +174,15 @@ public partial class FolderPriorityWindow : Window
         }
     }
 
-    private async Task<string> EstimateAsync(FolderPriorities priorities, CancellationToken token)
+    internal async Task<string> EstimateAsync(Lazy<FolderPriorities> draft, CancellationToken token)
     {
         var copies = Editor.Copies;
         var rule = _rule;
         var (files, groups, bytes) = await Task.Run(() =>
         {
+            token.ThrowIfCancellationRequested();
+            var priorities = draft.Value;
+            token.ThrowIfCancellationRequested();
             var plan = CleanupPlan.Create(copies.TakeWhile(_ => !token.IsCancellationRequested), rule: rule, priorities: priorities);
             token.ThrowIfCancellationRequested();
             return (plan.Items.Count, plan.Groups, plan.Items.Sum(item => item.File.Size ?? 0L));
@@ -179,8 +209,10 @@ public partial class FolderPriorityWindow : Window
         var dialog = new OpenFileDialog { Filter = Strings["ProfileFilter"], Title = Strings["PriorityLoad"] };
         if (dialog.ShowDialog(this) != true) return;
         var path = dialog.FileName;
-        var profile = await RunFileActionAsync(() => FolderProfileStore.Read(path)).ConfigureAwait(true);
-        Editor.Load(profile.Folders);
+        var editor = Editor;
+        var profile = await RunFileActionAsync(() => editor.PrepareProfile(FolderProfileStore.Read(path).Folders)).ConfigureAwait(true);
+        if (_session.IsCancellationRequested || !IsVisible) return;
+        editor.Load(profile);
         ShowPath(path);
     }
 
@@ -189,8 +221,8 @@ public partial class FolderPriorityWindow : Window
         var dialog = new SaveFileDialog { Filter = Strings["ProfileFilter"], DefaultExt = ".json", Title = Strings["PrioritySaveAs"] };
         if (dialog.ShowDialog(this) != true) return;
         var path = dialog.FileName;
-        var draft = Editor.Draft;
-        await RunFileActionAsync(() => { _store.Export(path, draft); return true; }).ConfigureAwait(true);
+        var draft = Editor.Snapshot;
+        await RunFileActionAsync(() => { _store.Export(path, draft.Value); return true; }).ConfigureAwait(true);
         ShowPath(path);
     }
 

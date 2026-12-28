@@ -75,6 +75,48 @@ public sealed partial class WindowTests
         });
 
     [TestMethod]
+    public Task PriorityLabelsFollowEditsBeforeAndAfterExpandingABranch() =>
+        WpfTestHost.RunWithBindingChecksAsync((_, _) =>
+        {
+            var root = new SearchRoot(@"D:\Pictures", 5);
+            var model = new ResultsViewModel();
+            model.Replace([Photo(root, @"Family\Trip\a"), Photo(root, @"Family\Fixed\b")]);
+            var editor = PrepareEditor(model);
+            var family = editor.Roots.Single().Children.Single();
+            var trip = family.Children.Single(child => child.Name == "Trip");
+            var fixedFolder = family.Children.Single(child => child.Name == "Fixed");
+            editor.Selected = fixedFolder;
+            editor.PriorityText = "5";
+            editor.Selected = family;
+            var dialog = new FolderPriorityWindow(model, editor, CleanupRule.AllStreams, Store.FolderProfiles,
+                FolderProfile.Empty, null, new FileShellService());
+            dialog.Show();
+            WpfTestHost.PumpUntil(() => dialog.ApplyCommand.CanExecute(null));
+
+            dialog.PriorityInput.Text = "9";
+            Assert.IsFalse(family.IsExpanded);
+            family.IsExpanded = true;
+            DrainLayout();
+            Assert.AreEqual("9", Label(trip).Text);
+            Assert.AreEqual("5", Label(fixedFolder).Text);
+            Assert.AreEqual(System.Windows.FontWeights.Bold, Label(family).FontWeight);
+
+            dialog.PriorityInput.Text = "12";
+            DrainLayout();
+            Assert.AreEqual("12", Label(trip).Text);
+            Assert.AreEqual("5", Label(fixedFolder).Text);
+            dialog.InheritCommand.Execute(null);
+            DrainLayout();
+            Assert.AreEqual("5", Label(trip).Text);
+            Assert.AreNotEqual(System.Windows.FontWeights.Bold, Label(family).FontWeight);
+            Assert.AreEqual(System.Windows.FontWeights.Bold, Label(fixedFolder).FontWeight);
+
+            TextBlock Label(FolderNode node) => VisualTreeQueries.VisualChildren<TextBlock>(dialog.Folders)
+                .Single(text => ReferenceEquals(text.DataContext, node) &&
+                    text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path?.Path == "Source.Priority");
+        });
+
+    [TestMethod]
     public Task RestoringInheritanceSupersedesAnUnfinishedPreviewAndClearsInvalidInput() =>
         WpfTestHost.RunAsync((_, strings) =>
         {
@@ -285,7 +327,7 @@ public sealed partial class WindowTests
         var localTrip = editor.Roots.Single(node => node.Path == pictures.Path).Children.Single();
         editor.Selected = localTrip;
         editor.PriorityText = "99";
-        editor.Load(FolderProfileStore.Read(path).Folders);
+        editor.Load(editor.PrepareProfile(FolderProfileStore.Read(path).Folders));
         Assert.IsEmpty(editor.PriorityText);
         Assert.AreEqual(trip.Path, editor.Inactive.Single());
         Assert.AreEqual(pictures, localTrip.Source);

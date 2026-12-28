@@ -1,9 +1,10 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using DuplicateFinder.Core.Models;
 
 namespace DuplicateFinder.App.ViewModels;
 
-internal sealed class FolderNode(FolderPriorityEditor editor, SearchRoot source, string path, FolderNode? parent) : ObservableObject
+internal sealed class FolderNode(FolderPriorityEditor editor, SearchRoot root, string path, FolderNode? parent) : ObservableObject
 {
     private IReadOnlyList<FolderNode> _matching = [];
     internal FolderNode? Parent { get; } = parent;
@@ -13,15 +14,30 @@ internal sealed class FolderNode(FolderPriorityEditor editor, SearchRoot source,
     public bool IsRoot => Parent == null;
     public bool IsExpanded { get; set => SetProperty(ref field, value); } = parent == null;
     public int DuplicateCount { get; internal set; }
-    public bool IsExplicit => !IsRoot && Source.Path == Path;
-    public SearchRoot Source
+    public bool IsExplicit => !IsRoot && editor.Overrides.ContainsKey(Path);
+    public SearchRoot Source => Resolve(editor.Overrides);
+
+    // Walk only the requested path. An explicit value equal to the parent's
+    // priority still stops inheritance. Never cross the owning search root.
+    private SearchRoot Resolve(ImmutableDictionary<string, SearchRoot> overrides)
     {
-        get;
-        internal set
+        var node = this;
+        while (node.Parent is { } parent)
         {
-            if (SetProperty(ref field, value)) OnPropertyChanged(nameof(IsExplicit));
+            if (overrides.TryGetValue(node.Path, out var own)) return own;
+            node = parent;
         }
-    } = source;
+        return root;
+    }
+
+    internal void RefreshSource(ImmutableDictionary<string, SearchRoot> previous)
+    {
+        if (IsRoot) return;
+        var before = Resolve(previous);
+        if (before == Source) return;
+        OnPropertyChanged(nameof(Source));
+        if ((before.Path == Path) != IsExplicit) OnPropertyChanged(nameof(IsExplicit));
+    }
 
     public IReadOnlyList<FolderNode> Children => editor.DuplicatesOnly ? _matching : Branches;
 
@@ -43,7 +59,7 @@ internal sealed class FolderNode(FolderPriorityEditor editor, SearchRoot source,
 internal sealed class FolderPriorityEditor : ObservableObject
 {
     private static LocalizationService Strings => LocalizationService.Instance;
-    private readonly List<FolderNode> _nodes = [];
+    private readonly FolderPriorities _original;
     private readonly List<FolderNode> _roots = [];
     private readonly IReadOnlyList<FolderNode> _matchingRoots;
     private readonly Dictionary<string, FolderNode> _folders = new(StringComparer.Ordinal);
@@ -57,20 +73,23 @@ internal sealed class FolderPriorityEditor : ObservableObject
     private FolderPriorityEditor(IEnumerable<(FoundFile File, bool IsDuplicate)> files,
         FolderPriorities priorities, CancellationToken token)
     {
-        Draft = priorities;
+        _original = priorities;
+        Snapshot = new(priorities);
+        Overrides = priorities.Overrides.ToImmutableDictionary(StringComparer.Ordinal);
+        var nodes = new List<FolderNode>();
         var copies = new List<FoundFile>();
         var roots = new Dictionary<string, FolderNode>(StringComparer.Ordinal);
         var pending = new Stack<string>();
         foreach (var (file, isDuplicate) in files)
         {
             token.ThrowIfCancellationRequested();
-            var root = Draft.BaseFor(file.Root);
+            var root = priorities.BaseFor(file.Root);
             if (!roots.TryGetValue(root.Path, out var current))
             {
                 current = new(this, root, root.Path, null);
                 roots.Add(root.Path, current);
                 _roots.Add(current);
-                _nodes.Add(current);
+                nodes.Add(current);
             }
 
             // Stop at the first known directory. All its ancestors are already indexed.
@@ -85,9 +104,9 @@ internal sealed class FolderPriorityEditor : ObservableObject
             }
             while (pending.TryPop(out var path))
             {
-                var child = new FolderNode(this, current.Source, path, current);
+                var child = new FolderNode(this, root, path, current);
                 _folders.Add(path, child);
-                _nodes.Add(child);
+                nodes.Add(child);
                 current.Branches.Add(child);
                 current = child;
             }
@@ -100,24 +119,26 @@ internal sealed class FolderPriorityEditor : ObservableObject
         Copies = copies;
 
         // Every parent precedes its children. A reverse pass counts the whole subtree once.
-        for (var index = _nodes.Count - 1; index >= 0; index--)
+        for (var index = nodes.Count - 1; index >= 0; index--)
         {
             token.ThrowIfCancellationRequested();
-            var node = _nodes[index];
+            var node = nodes[index];
             if (node.Parent != null) node.Parent.DuplicateCount += node.DuplicateCount;
             node.Branches.Sort(CompareNames);
             if (node.PrepareFilter()) FilteredParents.Add(node);
         }
         _roots.Sort(CompareNames);
         _matchingRoots = FolderNode.WithDuplicates(_roots);
-        RefreshSources(token);
+        Inactive = InactivePaths(Overrides);
         token.ThrowIfCancellationRequested();
     }
 
     private static int CompareNames(FolderNode a, FolderNode b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
 
     internal IReadOnlyList<FoundFile> Copies { get; }
-    internal FolderPriorities Draft { get; private set; }
+    internal ImmutableDictionary<string, SearchRoot> Overrides { get; private set; }
+    internal Lazy<FolderPriorities> Snapshot { get; private set; }
+    internal FolderPriorities Draft => Snapshot.Value;
 
     // Both views are fixed for the lifetime of the draft. A single flag switches
     // every getter, including collapsed folders awaiting a binding notification.
@@ -165,39 +186,42 @@ internal sealed class FolderPriorityEditor : ObservableObject
             var priority = 0;
             Valid = value.Length == 0 || int.TryParse(value, NumberStyles.Integer, Strings.Culture, out priority);
             if (!Valid) return;
-            var entries = Draft.Overrides.Values.Where(entry => entry.Path != node.Path);
-            if (value.Length > 0) entries = entries.Append(new(node.Path, priority));
-            SetDraft(entries);
+            var entries = value.Length == 0 ? Overrides.Remove(node.Path) : Overrides.SetItem(node.Path, new(node.Path, priority));
+            if (!ReferenceEquals(entries, Overrides)) SetDraft(entries);
         }
     }
 
-    public string ProfileSummary => Strings.Format("PrioritySummary", Draft.Overrides.Count - Inactive.Count, Inactive.Count);
-    public IReadOnlyList<string> Inactive { get; private set; } = [];
+    public string ProfileSummary => Strings.Format("PrioritySummary", Overrides.Count - Inactive.Count, Inactive.Count);
+    public IReadOnlyList<string> Inactive { get; private set; }
 
-    internal void Load(IEnumerable<SearchRoot> entries)
+    private string[] InactivePaths(ImmutableDictionary<string, SearchRoot> entries) =>
+        entries.Keys.Where(path => !_folders.ContainsKey(path)).Order(StringComparer.Ordinal).ToArray();
+
+    // Only replacing the profile can change the set of paths outside this tree.
+    internal (ImmutableDictionary<string, SearchRoot> Entries, string[] Inactive) PrepareProfile(IEnumerable<SearchRoot> folders)
     {
-        SetDraft(entries);
+        var entries = folders.ToImmutableDictionary(folder => folder.Path, StringComparer.Ordinal);
+        return (entries, InactivePaths(entries));
+    }
+
+    internal void Load((ImmutableDictionary<string, SearchRoot> Entries, string[] Inactive) profile)
+    {
+        Inactive = profile.Inactive;
+        SetDraft(profile.Entries);
+        OnPropertyChanged(nameof(Inactive));
         ShowSelection();
     }
 
-    private void SetDraft(IEnumerable<SearchRoot> entries)
+    private void SetDraft(ImmutableDictionary<string, SearchRoot> entries)
     {
-        Draft = Draft.WithOverrides(entries);
-        RefreshSources();
+        // Keep each edit independent of later input. The preview worker freezes
+        // only the surviving draft after the existing delay.
+        var original = _original;
+        Overrides = entries;
+        Snapshot = new(() => original.WithOverrides(entries.Values));
         OnPropertyChanged(nameof(ProfileSummary));
-        OnPropertyChanged(nameof(Inactive));
         OnPropertyChanged(nameof(Origin));
         OnPropertyChanged(nameof(Draft));
-    }
-
-    private void RefreshSources(CancellationToken token = default)
-    {
-        foreach (var node in _nodes)
-        {
-            token.ThrowIfCancellationRequested();
-            if (node.Parent != null) node.Source = Draft.Overrides.GetValueOrDefault(node.Path, node.Parent.Source);
-        }
-        Inactive = Draft.Overrides.Keys.Where(path => !_folders.ContainsKey(path)).Order(StringComparer.Ordinal).ToArray();
     }
 
     private void ShowSelection()
