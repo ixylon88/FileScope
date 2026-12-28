@@ -289,7 +289,7 @@ public sealed partial class WindowTests
             var model = RemovalTable(files, false);
             var rows = model.Rows.ToArray();
             model.RemoveFromSession([rows[0]]);
-            foreach (var i in new[] { 2, 4, 6, 8 }) rows[i].Marked = true;
+            for (var i = 2; i <= 8; i += 2) rows[i].Marked = true;
             var changed = new RecycleResult(files[5], false, "Changed") { ChangedCopies = [files[5].Path] };
             model.RemoveMoved([new(files[3], false, "Unconfirmed", Unconfirmed: true), changed]);
             Assert.AreEqual(2, model.LastCopiesSelected());
