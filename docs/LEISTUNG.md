@@ -79,6 +79,31 @@ Um eine ausgewählte Zeile zu finden, zählt WPF die Dateien der davorliegenden 
 
 Windows-Läufe im Release-Modus · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
+## DF · Ergebnisfilter wechseln
+
+Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeResultFilterTests.cs) wechselt die Filter in der angegebenen Reihenfolge. Die 100.000 Dateien bilden 49.999 Paare und zwei Einzeldateien. Drei Dateien sind angekreuzt. Eine andere Zeile ist ausgewählt. [#130](https://github.com/ixylon88/FileScope/pull/130) → [#131](https://github.com/ixylon88/FileScope/pull/131)
+
+Beide Messungen starten beim Filterwechsel. **Eingabe** misst die Zeit, bis WPF die erste wartende Eingabe verarbeitet. **Leerlauf** umfasst auch den Aufbau der Tabelle, das Layout und die regelmäßige Prüfung, ob der Filter fertig ist. Die Angaben zeigen vorher → nachher in Millisekunden.
+
+| Filterwechsel | Eingabe x64 | Eingabe ARM64 | Leerlauf x64 | Leerlauf ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| Gruppen mit Häkchen | 14,1 → 2,1 | 9,2 → 1,9 | 14,7 → 23,0 | 9,5 → 25,8 |
+| Duplikatgruppen | 107,8 → 1,2 | 120,9 → 2,0 | 112,4 → 127,7 | 126,5 → 110,3 |
+| Online geprüfte Signatur | 109,1 → 1,4 | 151,0 → 1,7 | 116,3 → 111,8 | 153,5 → 94,0 |
+| Ganze Gruppen | 120,5 → 1,5 | 235,7 → 1,5 | 127,8 → 148,0 | 238,7 → 130,8 |
+| Nur Treffer | 71,2 → 1,2 | 48,8 → 1,5 | 78,1 → 180,9 | 51,5 → 105,0 |
+| Ordnername im Textfeld | 1,3 → 1,3 | 0,9 → 1,8 | 360,7 → 355,1 | 283,2 → 410,8 |
+| Ganze Gruppen mit Suchtext | 1,3 → 1,1 | 0,6 → 1,4 | 435,5 → 168,2 | 295,2 → 184,7 |
+| Filter zurücksetzen | 132,5 → 2,2 | 63,7 → 2,3 | 140,2 → 142,9 | 66,9 → 116,5 |
+
+Bei 100.000 Dateien und aktivem Signaturfilter reagierte „Ganze Gruppen“ auf beiden Architekturen nach **1,5 ms**. Die Zeit bis zum Leerlauf hing vom Filter ab. Der Wechsel zurück zu „Nur Treffer“ dauerte auf beiden Rechnern länger als zuvor. Mit eingegebenem Ordnernamen war der Wechsel zu „Ganze Gruppen“ früher abgeschlossen.
+
+Bei mehr als 2.048 Zeilen erfasst der UI-Thread die aktuellen Daten in Blöcken von höchstens 2.048 Zeilen. Ein Hintergrundthread ermittelt Treffer, Gruppen, Hinweise und die Anzahl sichtbarer Häkchen. Die bisherige Ansicht bleibt sichtbar, bis DF die Tabelle in einem Schritt aktualisiert. Danach meldet DF geänderte Hinweise in Blöcken an WPF. Nur die Texteingabe wartet 200 ms auf weitere Zeichen. Der Wechsel zu „Ganze Gruppen“ startet auch mit Suchtext sofort.
+
+Bei 10.000 und 100.000 Dateien verarbeitete WPF die Eingabe bei allen acht Wechseln vor der Aktualisierung der Tabelle. Der Test prüft auch, dass WPF zwischen den Benachrichtigungen zu den Vergleichshinweisen auf Eingaben reagiert. Weitere Tests halten die Berechnung gezielt an und ändern ein Häkchen, wechseln den Filter, setzen ihn zurück oder schließen das Fenster.
+
+Windows-Läufe im Release-Modus · [52268320722](https://github.com/ixylon88/FileScope/actions/runs/52268320722) → [52288399935](https://github.com/ixylon88/FileScope/actions/runs/52288399935)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.
