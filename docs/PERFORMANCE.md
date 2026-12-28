@@ -34,6 +34,31 @@ The tests queue a callback at WPF input priority just before invoking the comman
 
 Previously the callback saw the finished grid. It now sees the original list, with one row before Add and 100,000 before Remove. Closing the dialog at this point discards the pending change. The callback measures when WPF first handles queued input. It cannot establish the longest pause later in the operation.
 
+## DF · Removing files from the results grid
+
+The [WPF tests](../tests/DuplicateFinder.Ui.Tests/LargeRemovalTests.cs) use synthetic pairs of originals and copies. The session timer starts after row selection, when the removal command runs. The Recycle Bin timer starts when the simulated transfer results arrive. Both timers include WPF layout and exclude file transfers. The arrows compare individual observations from [#125](https://github.com/ixylon88/FileScope/pull/125) → [#126](https://github.com/ixylon88/FileScope/pull/126).
+
+| Operation | Files | Selected or returned | Grid changes | x64 (ms) | Factor | ARM64 (ms) | Factor |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Remove from session | 10,000 | 10,000 | 10,000 → 1 | 179 → 62 | 2.9× | 241 → 131 | 1.8× |
+| Remove from session | 10,000 | 5,000 | 5,000 → 1 | 78 → 38 | 2.1× | 74 → 68 | 1.1× |
+| Remove from session | 100,000 | 100,000 | 100,000 → 1 | 2,096 → 359 | 5.8× | 2,752 → 413 | 6.7× |
+| Remove from session | 100,000 | 50,000 | 50,000 → 1 | 1,091 → 496 | 2.2× | 1,256 → 304 | 4.1× |
+| Apply Recycle Bin results | 10,000 | 10,000 | 9,998 → 1 | 383 → 30 | 12.8× | 353 → 38 | 9.3× |
+| Apply Recycle Bin results | 10,000 | 5,000 | 15,000 → 1 | 287 → 56 | 5.1× | 341 → 40 | 8.5× |
+| Apply Recycle Bin results | 100,000 | 100,000 | 99,998 → 1 | 15,817 → 237 | 66.7× | 15,889 → 52 | 306× |
+| Apply Recycle Bin results | 100,000 | 50,000 | 150,000 → 1 | 13,959 → 134 | 104× | 14,195 → 175 | 81.1× |
+
+In the filtered session test, only copies are visible and selected. In the Recycle Bin test with one result per pair, moving the copy leaves the original as a single. Previously the grid removed the copy, removed the original from its group and inserted it again as a single. With one result per file, two rows remain visible because one transfer was refused and another was unconfirmed.
+
+For more than 64 selected rows or transfer results, DF prepares groups, sorting and filtering on a worker and updates the grid once. Smaller operations update the affected rows in place.
+
+When removing all 100,000 files, the first input callback ran earlier on x64 (2,095.9 → 5.8 ms) and ARM64 (2,743.2 → 5.0 ms). It saw the full original grid. Selecting all rows separately took 12,097 ms on x64 and 12,514 ms on ARM64 in the later run. [Issue #124](https://github.com/ixylon88/FileScope/issues/124) tracks that delay.
+
+The times vary with the runner. The same application code took 44 ms to apply 100,000 results in an [earlier x64 run](https://github.com/ixylon88/FileScope/actions/runs/52234467493). Both runs produced exactly one grid change.
+
+Windows Release runs · [52190326608](https://github.com/ixylon88/FileScope/actions/runs/52190326608) → [52237625326](https://github.com/ixylon88/FileScope/actions/runs/52237625326)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.

@@ -34,6 +34,31 @@ Direkt vor dem Befehl reiht der Test einen Aufruf mit WPF-Eingabepriorität ein.
 
 Früher sah der Aufruf bereits die fertige Tabelle. Jetzt enthält sie zu diesem Zeitpunkt noch die ursprünglichen Einträge, also eine Zeile beim Hinzufügen und 100.000 beim Entfernen. Wird der Dialog jetzt geschlossen, verwirft DF die ausstehende Änderung. Die Messung erfasst, wann der Dispatcher diesen Aufruf verarbeitet. Spätere Pausen können länger sein.
 
+## DF · Dateien aus der Ergebnisliste entfernen
+
+Die [WPF-Tests](../tests/DuplicateFinder.Ui.Tests/LargeRemovalTests.cs) verwenden künstliche Dateipaare aus Original und Kopie. Beim Entfernen aus der Sitzung beginnt die Messung nach der Zeilenauswahl mit dem Aufruf des Befehls. Beim Papierkorb beginnt sie mit der Rückgabe simulierter Ergebnisse. Beide Messungen schließen das WPF-Layout ein. Es werden keine Dateien verschoben. Die Pfeile vergleichen Einzelmessungen aus [#125](https://github.com/ixylon88/FileScope/pull/125) → [#126](https://github.com/ixylon88/FileScope/pull/126).
+
+| Vorgang | Dateien | Auswahl bzw. Ergebnisse | Tabellenänderungen | x64 (ms) | Faktor | ARM64 (ms) | Faktor |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Aus Sitzung entfernen | 10.000 | 10.000 | 10.000 → 1 | 179 → 62 | 2,9× | 241 → 131 | 1,8× |
+| Aus Sitzung entfernen | 10.000 | 5.000 | 5.000 → 1 | 78 → 38 | 2,1× | 74 → 68 | 1,1× |
+| Aus Sitzung entfernen | 100.000 | 100.000 | 100.000 → 1 | 2.096 → 359 | 5,8× | 2.752 → 413 | 6,7× |
+| Aus Sitzung entfernen | 100.000 | 50.000 | 50.000 → 1 | 1.091 → 496 | 2,2× | 1.256 → 304 | 4,1× |
+| Papierkorb auswerten | 10.000 | 10.000 | 9.998 → 1 | 383 → 30 | 12,8× | 353 → 38 | 9,3× |
+| Papierkorb auswerten | 10.000 | 5.000 | 15.000 → 1 | 287 → 56 | 5,1× | 341 → 40 | 8,5× |
+| Papierkorb auswerten | 100.000 | 100.000 | 99.998 → 1 | 15.817 → 237 | 66,7× | 15.889 → 52 | 306× |
+| Papierkorb auswerten | 100.000 | 50.000 | 150.000 → 1 | 13.959 → 134 | 104× | 14.195 → 175 | 81,1× |
+
+Im gefilterten Sitzungstest sind nur die Kopien sichtbar und ausgewählt. Im Papierkorbtest mit einem Ergebnis pro Paar bleibt nach dem Verschieben der Kopie das Original als Einzeldatei übrig. Dafür entfernte die Tabelle früher erst die Kopie, dann das Original aus der Gruppe und fügte es als Einzeldatei wieder ein. Im Test mit einem Ergebnis pro Datei bleiben zwei Zeilen sichtbar, weil eine Übertragung abgewiesen wurde und eine weitere unbestätigt blieb.
+
+Bei mehr als 64 ausgewählten Zeilen oder Ergebnissen bereitet DF Gruppen, Sortierung und Filter im Hintergrund vor und aktualisiert die Tabelle einmal. Bei kleineren Vorgängen aktualisiert DF die betroffenen Zeilen einzeln.
+
+Beim Entfernen aller 100.000 Dateien sank die Wartezeit bis zur ersten verarbeiteten Eingabe auf x64 von 2.095,9 auf 5,8 ms und auf ARM64 von 2.743,2 auf 5,0 ms. Die Eingabe erreichte das Fenster bei noch vollständiger Tabelle. Die separat gemessene Auswahl aller Zeilen dauerte im zweiten Lauf 12.097 ms auf x64 und 12.514 ms auf ARM64. [Issue #124](https://github.com/ixylon88/FileScope/issues/124) erfasst diese Verzögerung.
+
+Die Zeiten schwanken je nach Testrechner. In einem [früheren x64-Lauf](https://github.com/ixylon88/FileScope/actions/runs/52234467493) benötigte derselbe Anwendungscode 44 ms für die Übernahme von 100.000 Papierkorbergebnissen. In beiden Läufen änderte sich die Tabelle genau einmal.
+
+Windows-Läufe im Release-Modus · [52190326608](https://github.com/ixylon88/FileScope/actions/runs/52190326608) → [52237625326](https://github.com/ixylon88/FileScope/actions/runs/52237625326)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.

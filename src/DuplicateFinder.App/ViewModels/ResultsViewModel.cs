@@ -101,11 +101,8 @@ public sealed class ResultsViewModel : ObservableObject
     internal sealed record PriorityChange(int Request, ResultFilter Filter, ResultTable.PriorityUpdate Update,
         ResultListView.Display Display, int VisibleMarks);
 
-    internal async Task<PriorityChange?> PreparePrioritiesAsync(FolderPriorities priorities, CancellationToken token)
+    private async Task<(ResultRow.SearchEntry[] Entries, bool[] Marked)> CaptureRowsAsync(CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        var request = ++_resultsRevision;
-        var order = _table.Order;
         var snapshot = new ResultRow.SearchEntry[Rows.Count];
         var marked = new bool[Rows.Count == 0 ? 0 : Rows[^1].ScanIndex + 1];
         await VisitRowsAsync((i, row) =>
@@ -113,14 +110,28 @@ public sealed class ResultsViewModel : ObservableObject
             snapshot[i] = row.ForSearch();
             marked[row.ScanIndex] = row.Marked;
         }, token);
+        return (snapshot, marked);
+    }
+
+    internal async Task<PriorityChange?> PreparePrioritiesAsync(FolderPriorities priorities, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var request = ++_resultsRevision;
+        var order = _table.Order;
+        var (snapshot, marked) = await CaptureRowsAsync(token);
         if (request != _resultsRevision) return null;
 
         var update = await Task.Run(() => ResultTable.PreparePriorities(snapshot, priorities, order, token), token)
             .ConfigureAwait(true);
+        return await PrepareViewAsync(request, update, marked, token);
+    }
+
+    private async Task<PriorityChange?> PrepareViewAsync(int request, ResultTable.PriorityUpdate update,
+        bool[] marked, CancellationToken token)
+    {
         while (request == _resultsRevision)
         {
-            // The options dialog may already be closed. Reuse the new order
-            // if the user types another query while the worker is filtering.
+            // Reuse the prepared order if the query changes while filtering.
             var filter = CurrentFilter;
             var strings = LocalizationService.Instance.Snapshot();
             var change = await Task.Run(() =>
@@ -228,6 +239,42 @@ public sealed class ResultsViewModel : ObservableObject
         ApplyRowChanges(removed, []);
     }
 
+    internal async Task ApplyRemovalsAsync(ResultRow[] selected, IReadOnlyList<RecycleResult> outcomes,
+        Action? committing, CancellationToken token)
+    {
+        var table = _table;
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        while (table == _table)
+        {
+            token.ThrowIfCancellationRequested();
+            var revision = ++_resultsRevision;
+            var (snapshot, marked) = await CaptureRowsAsync(token);
+            if (revision != _resultsRevision) continue;
+
+            var removal = new ResultTable.Removal(table);
+            var update = await Task.Run(() => removal.Prepare(snapshot, marked, selected, outcomes, token), token);
+            var change = await PrepareViewAsync(revision, update, removal.Marks.Flags, token);
+            token.ThrowIfCancellationRequested();
+            // Rebase on same-session edits, but never apply old outcomes to a new scan.
+            if (change == null || revision != _resultsRevision || change.Filter != CurrentFilter) continue;
+
+            committing?.Invoke();
+            _resultsRevision++;
+            CancelPendingSearch();
+            _displayFilter = change.Filter;
+            var previous = removal.Publish(table, update);
+            _view.ApplyPrepared(change.Display, change.VisibleMarks);
+            NotifyMarkedCountChanged();
+            NotifyVisibleCountChanged();
+            await VisitRowsAsync((i, row) =>
+            {
+                row.NotifyRemoval(snapshot[i]);
+                row.NotifyChanges(previous[row.ScanIndex]);
+            }, CancellationToken.None);
+            return;
+        }
+    }
+
     private SearchHit? FindMatch(ResultRow row) => _displayFilter.FindMatch(row.ForSearch(), LocalizationService.Instance);
 
     private bool NeedsGroupRefresh(ResultRow row) => row.CurrentGroup > 0 &&
@@ -245,9 +292,7 @@ public sealed class ResultsViewModel : ObservableObject
         foreach (var outcome in result)
         {
             if (!_table.ByFile.TryGetValue(outcome.File, out var row)) continue;
-            _table.UnavailableCopies.UnionWith(outcome.MissingCopies);
-            _table.UnavailableCopies.UnionWith(outcome.ChangedCopies);
-            if (outcome.Unconfirmed) _table.UnconfirmedTransfers.Add(row.File.Path);
+            ResultTable.RecordEvidence(outcome, _table.UnavailableCopies, _table.UnconfirmedTransfers);
             if (outcome.Moved)
             {
                 moved.Add(row);
@@ -257,7 +302,6 @@ public sealed class ResultsViewModel : ObservableObject
             if (updateGroup) affectedGroups.Add(row.CurrentGroup);
             if (outcome.Reason == null || outcome == row.RecycleFailure) continue;
 
-            if (outcome.NotFound?.Path is { } missing) _table.UnavailableCopies.Add(missing);
             var checkRow = filterUsesDiagnostics && !updateGroup;
             row.RecycleFailure = outcome;
             if (checkRow)

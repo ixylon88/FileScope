@@ -4,9 +4,9 @@ using DuplicateFinder.Core.Models;
 namespace DuplicateFinder.App.ViewModels;
 
 /// <summary>Rows in scan order and display order, ready to publish together.</summary>
-internal sealed class ResultTable
+internal sealed partial class ResultTable
 {
-    internal List<ResultRow> Rows { get; }
+    internal List<ResultRow> Rows { get; private set; }
     internal FolderPriorities Priorities { get; private set; }
 
     // Never use live priorities or group membership as keys in the worker's tree.
@@ -21,15 +21,15 @@ internal sealed class ResultTable
     private ResultRow.SearchEntry[]? _searchRows;
     internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
     internal void InvalidateSearchRows() => _searchRows = null;
-    internal Dictionary<int, ResultGroup> Groups { get; } = [];
+    internal Dictionary<int, ResultGroup> Groups { get; private set; } = [];
     internal MarkedRows Marks { get; }
     internal IEnumerable<ResultRow> InDisplayOrder => _ordered.Select(key => key.Row);
-    internal Dictionary<FoundFile, ResultRow> ByFile { get; } = [];
+    internal Dictionary<FoundFile, ResultRow> ByFile { get; private set; } = [];
     // A completed scan installs a new table. A cancelled scan keeps this comparison and its exclusions.
-    internal HashSet<string> ExcludedPaths { get; } = new(StringComparer.Ordinal);
-    internal HashSet<string> UnavailableCopies { get; } = new(StringComparer.Ordinal);
-    internal HashSet<string> UnconfirmedTransfers { get; } = new(StringComparer.Ordinal);
-    private readonly Dictionary<int, HashSet<ResultRow>> _members = [];
+    internal HashSet<string> ExcludedPaths { get; private set; } = new(StringComparer.Ordinal);
+    internal HashSet<string> UnavailableCopies { get; private set; } = new(StringComparer.Ordinal);
+    internal HashSet<string> UnconfirmedTransfers { get; private set; } = new(StringComparer.Ordinal);
+    private Dictionary<int, HashSet<ResultRow>> _members = [];
     internal IReadOnlyCollection<ResultRow> Members(int number) => _members.TryGetValue(number, out var rows) ? rows : [];
 
     // A fresh comparison starts empty. When preparing results for the same session, match by
@@ -64,9 +64,7 @@ internal sealed class ResultTable
             row.State = _state;
             ByFile.Add(row.File, row);
             if (row.File.NotFound?.Path is { } missing) UnavailableCopies.Add(missing);
-            if (row.File.Group == 0) continue;
-            if (!_members.TryGetValue(row.File.Group, out var members)) _members.Add(row.File.Group, members = []);
-            members.Add(row);
+            AddMember(_members, row, row.File.Group);
         }
 
         var paths = StringComparer.Create(culture ?? CultureInfo.InvariantCulture, ignoreCase: false);
@@ -87,6 +85,13 @@ internal sealed class ResultTable
             row.Marks = Marks;
             _ordered.Add(new(row));
         }
+    }
+
+    private static void AddMember(Dictionary<int, HashSet<ResultRow>> groups, ResultRow row, int number)
+    {
+        if (number == 0) return;
+        if (!groups.TryGetValue(number, out var members)) groups.Add(number, members = []);
+        members.Add(row);
     }
 
     private ResultGroup Header(int number, long? size)
@@ -238,6 +243,13 @@ internal sealed class ResultTable
             Count = next.Count;
         }
 
+        internal void Add(int index, int number)
+        {
+            Flags[index] = true;
+            Count++;
+            if (number > 0) _groups[number] = CountIn(number) + 1;
+        }
+
         internal static MarkedRows Prepare(ResultRow.SearchEntry[] entries, int capacity, bool marked, CancellationToken token)
         {
             var next = new MarkedRows(capacity);
@@ -247,10 +259,7 @@ internal sealed class ResultTable
                 var entry = entries[i];
                 var number = entry.Group.Number;
                 entries[i] = entry with { MarkedGroup = marked && number > 0 };
-                if (!marked) continue;
-                next.Flags[entry.Row.ScanIndex] = true;
-                next.Count++;
-                if (number > 0) next._groups[number] = next.CountIn(number) + 1;
+                if (marked) next.Add(entry.Row.ScanIndex, number);
             }
             return next;
         }
