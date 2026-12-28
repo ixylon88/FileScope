@@ -802,6 +802,9 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        // Saving placement can defer Closed. Stop a pending filter as soon as
+        // the close is accepted so it cannot reset the grid during the save.
+        if (!e.Cancel) _model.CancelPendingSearch();
         _placement.SaveBeforeClosing(e, _job, (placement, opened) =>
             _writes.EnqueueAsync(() => TrySaveAsync(_preferences with { MainWindow = opened ?? _preferences.MainWindow },
                 _preferences with { MainWindow = placement })));

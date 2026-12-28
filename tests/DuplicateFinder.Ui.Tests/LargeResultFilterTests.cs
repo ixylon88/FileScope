@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows.Data;
 using System.Windows.Threading;
@@ -271,13 +272,27 @@ public sealed partial class WindowTests
                     Assert.AreEqual(fileCount / 2 - 1, model.VisibleCount);
                     Assert.IsNull(single.MatchHint);
                     Assert.IsEmpty(changes);
-                    if (close) window.Close();
-                    else selected.Marked = true;
+                    if (close)
+                    {
+                        window.Close();
+                        Assert.IsFalse(model.IsFiltering);
+                    }
+                    else
+                    {
+                        static void KeepOpen(object? sender, CancelEventArgs e) => e.Cancel = true;
+                        window.Closing += KeepOpen;
+                        window.Close();
+                        window.Closing -= KeepOpen;
+                        Assert.IsTrue(window.IsVisible);
+                        Assert.IsTrue(model.IsFiltering);
+                        selected.Marked = true;
+                    }
                 });
             }
             finally { release.Set(); }
 
-            WpfTestHost.PumpUntil(() => request.Returned && !model.IsFiltering, timeoutSeconds: 60);
+            WpfTestHost.PumpUntil(() => request.Returned && !model.IsFiltering && (!close || !window.IsVisible),
+                timeoutSeconds: 60);
             Assert.AreEqual(1, model.HiddenMarks);
             if (close)
             {
