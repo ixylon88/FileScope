@@ -120,6 +120,54 @@ public sealed partial class WindowTests
     }
 
     [TestMethod]
+    [DataRow(10_000)]
+    [DataRow(100_000)]
+    public Task FilteringPublishesGroupBlocksOnlyAfterPreparation(int fileCount) =>
+        WpfTestHost.RunAsync((app, _) =>
+        {
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var hashes = new PausedResultHashes(Dispatcher.CurrentDispatcher, entered, release);
+            var files = ExpansionFiles(fileCount);
+            // The archive row halfway through display order misses the path
+            // match, so the worker pauses after preparing several blocks.
+            files[fileCount / 2].Hashes = hashes;
+            var model = new ResultsViewModel();
+            var load = model.ReplaceAsync(files, CancellationToken.None);
+            WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
+            load.GetAwaiter().GetResult();
+            var window = ShowResults(model, new ThemeService(app), new Preferences { ShowWholeGroups = false });
+            var grid = (DataGrid)window.FindName("Files");
+            var roots = grid.Items.Groups;
+            var selected = model.Rows[1];
+            selected.Marked = true;
+            grid.SelectedItem = selected;
+            DrainLayout();
+
+            try
+            {
+                model.SearchText = "subset";
+                WpfTestHost.PumpUntil(() => entered.IsSet);
+                Assert.IsFalse(hashes.ReadOnDispatcher);
+                WpfTestHost.CheckAtInputPriority(() =>
+                {
+                    Assert.IsTrue(model.IsFiltering);
+                    Assert.AreSame(roots, grid.Items.Groups);
+                    Assert.AreEqual(fileCount, grid.Items.Count);
+                    Assert.AreSame(selected, grid.SelectedItem);
+                    Assert.IsTrue(selected.Marked);
+                });
+            }
+            finally { release.Set(); }
+
+            WpfTestHost.PumpUntil(() => !model.IsFiltering, timeoutSeconds: 60);
+            Assert.AreEqual(fileCount / 4 + 1, grid.Items.Count);
+            Assert.AreSame(selected, grid.SelectedItem);
+            Assert.IsTrue(selected.Marked);
+            CheckGroupIndex(grid);
+        });
+
+    [TestMethod]
     public Task KeyboardAndSessionRemovalCrossGroupBlocks() => WpfTestHost.RunAsync((app, _) =>
     {
         // 513 pairs and the singles group put a block boundary near the bottom.

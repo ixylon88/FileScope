@@ -204,7 +204,7 @@ internal sealed class ResultListView : ListCollectionView
             if (_headers.Count == BlockSize)
             {
                 var first = new GroupBlock();
-                foreach (RowGroup header in _headers) first.Insert(first.Items.Count, header);
+                foreach (var header in _headers.Cast<RowGroup>()) first.Insert(first.Items.Count, header);
                 _blocks = [first];
             }
             if (_blocks != null)
