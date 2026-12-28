@@ -145,16 +145,27 @@ public sealed partial class WindowTests
             Assert.IsTrue(VisualChildren<DataGridRow>(grid).Any(row => row.Item == rows[1] && row.IsVisible));
             Assert.IsFalse(VisualChildren<DataGridRow>(grid).Any(row => row.Item == rows[^3]));
             MeasureSelection("add-near", () => grid.SelectedItems.Add(rows[1]));
-            MeasureSelection("add-far", () => grid.SelectedItems.Add(rows[^3]));
             selection.Add(rows[1]);
+            CheckSelection();
+            MeasureSelection("add-far", () => grid.SelectedItems.Add(rows[^3]));
             selection.Add(rows[^3]);
+            CheckSelection();
             InvokeButton(collapse);
             CheckPositions();
+
+            // Repeating the commands with all 100,000 rows selected adds roughly
+            // ten minutes per configuration. Keep the 10,000-row case in every run.
+            if (fileCount == 100_000 && Environment.GetEnvironmentVariable("FILESCOPE_FULL_GROUP_SELECTION") != "1")
+            {
+                Console.WriteLine("Set FILESCOPE_FULL_GROUP_SELECTION=1 to also measure all 100,000 rows selected.");
+                return;
+            }
 
             grid.UnselectAll();
             MoveTo(GroupPosition.Top);
             MeasureSelection("all-collapsed", grid.SelectAll);
             selection.UnionWith(rows);
+            CheckSelection();
             CheckPositions();
 
             // Repeat the same selection with the groups already open. Keep
@@ -208,7 +219,9 @@ public sealed partial class WindowTests
 
             void CheckCommand(GroupPosition position, bool expanded)
             {
+                var scroll = Stopwatch.StartNew();
                 MoveTo(position);
+                scroll.Stop();
                 CheckSelection();
                 var button = expanded ? expand : collapse;
                 Assert.IsTrue(button.IsEnabled);
@@ -219,7 +232,8 @@ public sealed partial class WindowTests
                 var timing = MeasureGroupGridAction(model, grid, () => button.Command.Execute(button.CommandParameter),
                     () => headerChanges, requireLayout: true);
                 Console.WriteLine($"DF {(expanded ? "expand" : "collapse")} {fileCount} files, selected {selection.Count}, " +
-                    $"{position} group {number}, {timing}, header changes {headerChanges}, grid changes {gridChanges}.");
+                    $"{position} group {number}, {timing}, header changes {headerChanges}, grid changes {gridChanges}. " +
+                    $"Scroll setup {scroll.Elapsed.TotalMilliseconds:F1} ms.");
 
                 Assert.AreEqual(groups.Length, headerChanges);
                 Assert.IsTrue(groups.All(group => group.IsExpanded == expanded));
