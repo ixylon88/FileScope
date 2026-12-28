@@ -180,7 +180,7 @@ public sealed partial class WindowTests
         private int _children;
 
         internal FolderNode Root { get; }
-        internal IReadOnlyList<FolderNode> Nodes { get; }
+        internal List<FolderNode> Nodes { get; }
 
         internal PriorityTreeProbe(FolderPriorityWindow dialog, int fileCount)
         {
