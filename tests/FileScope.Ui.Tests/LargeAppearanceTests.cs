@@ -55,10 +55,15 @@ public sealed partial class UiTests
             Assert.AreEqual(fileCount, analysis.Calls);
             Assert.IsFalse(vm.HasError);
 
-            // Scroll away from the single selection. Change a live cell, then
-            // recycle its container for a row that missed the notification.
+            // Give the grid room beside the expanded details even on a small
+            // desktop. Keep the original layout for the measurements above.
+            ((Expander)window.FindName("MenuExpander")).IsExpanded = false;
+            window.UpdateLayout();
             var column = grid.Columns.Single(c => ColumnLayoutBehavior.GetId(c) == (language ? "Status" : "SHA256"));
+            new ResultGridScrollChecks(grid).ScrollToBottom();
             ShowCell(rows[^1]);
+            Assert.IsNotNull(column.GetCellContent(rows[^1]));
+            // Change a live cell, then scroll to a row that missed the notification.
             if (language) options.SelectedLanguage = options.Languages.Single(item => item.CultureName == "de");
             else options.SelectedHashFormat = options.HashFormats.Single(item => item.Value == HashFormat.Base64Url);
             WpfTestHost.DrainLayout();
@@ -74,6 +79,7 @@ public sealed partial class UiTests
                 grid.ScrollIntoView(row, column);
                 WpfTestHost.DrainLayout();
                 grid.UpdateLayout();
+                CheckFileInViewport(grid, row);
             }
 
             void CheckCell(FileRowViewModel row)
@@ -116,6 +122,7 @@ public sealed partial class UiTests
             using var options = CreateOptions(strings);
             using var vm = CreateMainViewModel(new ImmediateAnalysis(), new EmptyPicker(), strings, options);
             var sample = Result(@"C:\Preview\sample.bin", new AnalysisOptions([ChecksumAlgorithm.SHA256], true));
+            vm.StateFilter = vm.StateFilters.Single(item => item.Value == RowStatus.Completed);
             for (var i = 0; i < fileCount; i++)
             {
                 var row = new FileRowViewModel($@"C:\Preview\{i:D6}.bin", strings);
@@ -131,7 +138,7 @@ public sealed partial class UiTests
             }
             // Only two rows pass the status filter. The sort order of their
             // display values reverses from 00FF, D000 to 0AA, AP8.
-            vm.StateFilter = vm.StateFilters.Single(item => item.Value == RowStatus.Completed);
+            Assert.AreEqual(2, vm.RowsView.Count);
             vm.RowsView.SortDescriptions.Add(new SortDescription(nameof(FileRowViewModel.SHA256), ListSortDirection.Ascending));
             var first = vm.Rows[0];
             var last = vm.Rows[^1];
