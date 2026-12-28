@@ -260,7 +260,7 @@ public sealed partial class WindowTests
             });
 
             Assert.AreEqual(2, dialogs);
-            CollectionAssert.AreEqual(new[] { true, false }, busy, "Keep one reservation from preparation through transfer.");
+            Assert.IsTrue(busy is [true, false], "Keep one reservation from preparation through transfer.");
             Assert.IsTrue(gate.Returned);
             Assert.AreEqual(hidden.Path, bin.Paths.Single());
             Assert.AreEqual(fileCount - 1, model.Rows.Count);

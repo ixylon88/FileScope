@@ -2,7 +2,6 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
-using DuplicateFinder.Core.Models;
 using FileScope.Core.Files;
 using FileScope.Ui.Tests;
 
