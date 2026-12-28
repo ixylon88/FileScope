@@ -190,7 +190,11 @@ public sealed partial class WindowTests
             var report = Assert.IsInstanceOfType<ReportDialog>(dialog);
             Assert.IsTrue(((Button)report.FindName("ConfirmButton")).IsVisible);
             paths = ((ListBox)report.FindName("Lines")).Items.Cast<string>().ToArray();
-        }, () => { InvokeMenuItem(recycle); DrainLayout(); });
+        }, () =>
+        {
+            InvokeMenuItem(recycle);
+            WpfTestHost.PumpUntil(() => paths != null && !((ResultsViewModel)window.DataContext).IsBusy);
+        });
         Assert.IsNotNull(paths);
         return paths;
     }

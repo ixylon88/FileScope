@@ -15,11 +15,11 @@ public sealed class ResultsViewModel : ObservableObject
     private ResultKind _kind;
     private SignatureFilter _signature;
     private bool _batchingMarks;
-    private int _resultsRevision;
     private int _formatRevision;
     private CancellationTokenSource? _search;
     private ResultFilter _displayFilter = new("", ResultKind.AllFiles, SignatureFilter.All, false);
 
+    internal int ResultsRevision { get; private set; }
     internal bool IsFiltering => _search != null;
     internal event Action<Exception>? FilterFailed;
 
@@ -115,10 +115,10 @@ public sealed class ResultsViewModel : ObservableObject
     internal async Task<PriorityChange?> PreparePrioritiesAsync(FolderPriorities priorities, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var request = ++_resultsRevision;
+        var request = ++ResultsRevision;
         var order = _table.Order;
         var (snapshot, marked) = await CaptureRowsAsync(token);
-        if (request != _resultsRevision) return null;
+        if (request != ResultsRevision) return null;
 
         var update = await Task.Run(() => ResultTable.PreparePriorities(snapshot, priorities, order, token), token)
             .ConfigureAwait(true);
@@ -128,7 +128,7 @@ public sealed class ResultsViewModel : ObservableObject
     private async Task<PriorityChange?> PrepareViewAsync(int request, ResultTable.PriorityUpdate update,
         bool[] marked, CancellationToken token)
     {
-        while (request == _resultsRevision)
+        while (request == ResultsRevision)
         {
             // Reuse the prepared order if the query changes while filtering.
             var filter = CurrentFilter;
@@ -139,15 +139,15 @@ public sealed class ResultsViewModel : ObservableObject
                 return new PriorityChange(request, filter, update, display, visibleMarks);
             }, token).ConfigureAwait(true);
             token.ThrowIfCancellationRequested();
-            if (filter == CurrentFilter && request == _resultsRevision) return change;
+            if (filter == CurrentFilter && request == ResultsRevision) return change;
         }
         return null;
     }
 
     internal Task PublishPrioritiesAsync(PriorityChange change)
     {
-        if (change.Request != _resultsRevision || change.Filter != CurrentFilter) return Task.CompletedTask;
-        _resultsRevision++;
+        if (change.Request != ResultsRevision || change.Filter != CurrentFilter) return Task.CompletedTask;
+        ResultsRevision++;
         CancelPendingSearch();
         _displayFilter = CurrentFilter;
 
@@ -199,7 +199,7 @@ public sealed class ResultsViewModel : ObservableObject
     {
         if (!Enum.IsDefined(format)) throw new ArgumentOutOfRangeException(nameof(format));
         if (_hashFormat == format) return;
-        _resultsRevision++;
+        ResultsRevision++;
         _hashFormat = format;
         foreach (var row in Rows) row.SetHashFormat(format);
         _table.InvalidateSearchRows();
@@ -212,7 +212,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     public void Relocalize()
     {
-        _resultsRevision++;
+        ResultsRevision++;
         foreach (var option in ResultKinds) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
         foreach (var group in _table.Groups.Values) group.Relocalize();
@@ -239,19 +239,19 @@ public sealed class ResultsViewModel : ObservableObject
         while (table == _table)
         {
             token.ThrowIfCancellationRequested();
-            var revision = ++_resultsRevision;
+            var revision = ++ResultsRevision;
             var (snapshot, marked) = await CaptureRowsAsync(token);
-            if (revision != _resultsRevision) continue;
+            if (revision != ResultsRevision) continue;
 
             var removal = new ResultTable.Removal(table);
             var update = await Task.Run(() => removal.Prepare(snapshot, marked, selected, outcomes, token), token);
             var change = await PrepareViewAsync(revision, update, removal.Marks.Flags, token);
             token.ThrowIfCancellationRequested();
             // Rebase on same-session edits, but never apply old outcomes to a new scan.
-            if (change == null || revision != _resultsRevision || change.Filter != CurrentFilter) continue;
+            if (change == null || revision != ResultsRevision || change.Filter != CurrentFilter) continue;
 
             committing?.Invoke();
-            _resultsRevision++;
+            ResultsRevision++;
             CancelPendingSearch();
             _displayFilter = change.Filter;
             var previous = removal.Publish(table, update);
@@ -309,7 +309,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void ApplyRowChanges(HashSet<ResultRow> removed, HashSet<int> affectedGroups, bool visibilityChanged = false)
     {
-        _resultsRevision++;
+        ResultsRevision++;
         if (removed.Count > 0)
         {
             foreach (var row in removed)
@@ -332,7 +332,7 @@ public sealed class ResultsViewModel : ObservableObject
 
     private void Install(ResultTable table, ResultListView.Display display)
     {
-        _resultsRevision++;
+        ResultsRevision++;
         CancelPendingSearch();
         _displayFilter = CurrentFilter;
         var view = new ResultListView(table.Order, display);
@@ -363,7 +363,7 @@ public sealed class ResultsViewModel : ObservableObject
     private void MarkChanged(ResultRow row)
     {
         if (_batchingMarks) return;
-        _resultsRevision++;
+        ResultsRevision++;
         _view.MarkChanged(row);
         // Only the first and last check in a group can change membership in the review view.
         if (row.CurrentGroup > 0 && row.Group!.MarkedCount == (row.Marked ? 1 : 0))
@@ -393,7 +393,7 @@ public sealed class ResultsViewModel : ObservableObject
             {
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
-                if (revision != _resultsRevision) return null;
+                if (revision != ResultsRevision) return null;
             }
             if (cached == null) entries[index] = row.ForSearch();
             values[row.ScanIndex].Source = row.PrioritySource;
@@ -410,11 +410,11 @@ public sealed class ResultsViewModel : ObservableObject
     internal async Task SetAllMarksAsync(bool marked, Action committing, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var revision = ++_resultsRevision;
+        var revision = ++ResultsRevision;
         var previous = _table.Marks.Flags;
         var values = new ResultRow.Values[previous.Length];
         var entries = await CaptureOrderedAsync(revision, values, null, token);
-        if (entries == null || revision != _resultsRevision) return;
+        if (entries == null || revision != ResultsRevision) return;
 
         // Preserve the immediate response for a single small batch. Larger
         // sessions yield during capture, filtering and binding notifications.
@@ -422,7 +422,7 @@ public sealed class ResultsViewModel : ObservableObject
         ResultTable.MarkedRows PrepareMarks() => ResultTable.MarkedRows.Prepare(entries, previous.Length, marked, token);
         var next = large ? await Task.Run(PrepareMarks, token).ConfigureAwait(true) : PrepareMarks();
         ResultListView.Display? display = null;
-        while (revision == _resultsRevision && _displayFilter.Kind == ResultKind.MarkedGroups)
+        while (revision == ResultsRevision && _displayFilter.Kind == ResultKind.MarkedGroups)
         {
             var filter = _displayFilter;
             var strings = LocalizationService.Instance.Snapshot();
@@ -443,11 +443,11 @@ public sealed class ResultsViewModel : ObservableObject
         }
 
         token.ThrowIfCancellationRequested();
-        if (revision != _resultsRevision) return;
+        if (revision != ResultsRevision) return;
         // The entire session changes together, including filtered rows and
         // singles. Cancellation before this point leaves every mark intact.
         committing();
-        _resultsRevision++;
+        ResultsRevision++;
         var oldValues = _table.PublishMarks(next, entries, display == null ? null : values);
         if (display != null)
         {
@@ -524,14 +524,14 @@ public sealed class ResultsViewModel : ObservableObject
                 while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    var revision = _resultsRevision;
+                    var revision = ResultsRevision;
                     var filter = CurrentFilter;
                     var capacity = Rows.Count == 0 ? 0 : Rows[^1].ScanIndex + 1;
                     var values = new ResultRow.Values[capacity];
                     var marked = new bool[capacity];
                     var entries = await CaptureOrderedAsync(revision, values, marked, token);
                     token.ThrowIfCancellationRequested();
-                    if (entries == null || revision != _resultsRevision) continue;
+                    if (entries == null || revision != ResultsRevision) continue;
 
                     var strings = LocalizationService.Instance.Snapshot();
                     var changedHints = new List<ResultRow>();
@@ -540,7 +540,7 @@ public sealed class ResultsViewModel : ObservableObject
                     token.ThrowIfCancellationRequested();
                     // A check mark can change both membership and the hidden count
                     // while the same filter is running. Retry with current marks.
-                    if (revision != _resultsRevision || filter != CurrentFilter) continue;
+                    if (revision != ResultsRevision || filter != CurrentFilter) continue;
 
                     _displayFilter = filter;
                     var previous = _table.PublishFilter(entries, values);
@@ -668,12 +668,14 @@ public sealed class ResultsViewModel : ObservableObject
         var rows = subset ?? Rows;
         for (var i = 0; i < rows.Count; i++)
         {
-            if (i > 0 && i % RowBatchSize == 0)
+            capture(i, rows[i]);
+            // Yield at the end of the batch. The loop must recheck Count
+            // before indexing a list that could shrink while processing input.
+            if ((i + 1) % RowBatchSize == 0 && i + 1 < rows.Count)
             {
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 token.ThrowIfCancellationRequested();
             }
-            capture(i, rows[i]);
         }
     }
 
@@ -708,12 +710,27 @@ public sealed class ResultsViewModel : ObservableObject
 
     public int LastCopiesSelected()
     {
-        // Only the diagnosed base path loses its scan identity. An unconfirmed transfer
-        // may still be selectable, but cannot serve as the surviving copy for another row.
-        var copies = Rows.Where(row => !_table.UnavailableCopies.Contains(row.File.Path));
-        var singles = copies.Count(r => r.File.Variant == 0 && r.Marked);
-        var variants = copies.Where(r => r.File.Variant > 0).GroupBy(r => r.File.Variant);
-        return singles + variants.Count(group => group.Any(r => r.Marked)
-            && group.All(r => r.Marked || _table.UnconfirmedTransfers.Contains(r.File.Path)));
+        var copies = new ManualRecyclePreview.LastCopyCounter();
+        foreach (var row in Rows) copies.Add(ManualEntry(_table, row));
+        return copies.Count;
+    }
+
+    private static ManualRecyclePreview.Entry ManualEntry(ResultTable table, ResultRow row) =>
+        new(row.File, row.File.Variant, row.Marked, table.UnavailableCopies.Contains(row.File.Path),
+            table.UnconfirmedTransfers.Contains(row.File.Path));
+
+    internal async Task<ManualRecyclePreview?> PrepareManualAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var revision = ResultsRevision;
+        var table = _table;
+        var marked = MarkedCount;
+        var snapshot = new ManualRecyclePreview.Entry[table.Rows.Count];
+        await VisitRowsAsync((i, row) => snapshot[i] = ManualEntry(table, row), token);
+        if (revision != ResultsRevision) return null;
+
+        var preview = await ManualRecyclePreview.PrepareAsync(snapshot, marked, token);
+        token.ThrowIfCancellationRequested();
+        return revision == ResultsRevision ? preview : null;
     }
 }

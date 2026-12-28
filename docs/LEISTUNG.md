@@ -104,6 +104,27 @@ Bei 10.000 und 100.000 Dateien verarbeitete WPF die Eingabe bei allen acht Wechs
 
 Windows-Läufe im Release-Modus · [52268320722](https://github.com/ixylon88/FileScope/actions/runs/52268320722) → [52288399935](https://github.com/ixylon88/FileScope/actions/runs/52288399935)
 
+## DF · Manuelles Verschieben in den Papierkorb bestätigen
+
+Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeManualRecycleTests.cs) öffnet „In den Papierkorb…“ mit bereits gesetzten Häkchen. Beide Zeiten beginnen beim Aufruf. **Erste Eingabe** misst, wann WPF eine wartende Eingabe verarbeitet. **Dialogstart** bezeichnet den Beginn des modalen Dialogs. Das erste Renderereignis folgt später. Alle Werte zeigen vorher → nachher in Millisekunden. [#132](https://github.com/ixylon88/FileScope/pull/132) → [#133](https://github.com/ixylon88/FileScope/pull/133)
+
+| Dateien | Auswahl | Erste Eingabe x64 | Erste Eingabe ARM64 | Dialogstart x64 | Dialogstart ARM64 |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10.000 | Alle angehakt | 47,9 → 2,0 | 43,7 → 4,4 | 23,1 → 23,6 | 40,0 → 53,9 |
+| 10.000 | Alle Häkchen ausgeblendet | 59,2 → 1,8 | 38,1 → 3,1 | 42,6 → 22,3 | 37,7 → 34,8 |
+| 10.000 | Kopien mit unklarem Status | 30,6 → 2,5 | 37,9 → 3,1 | 16,0 → 25,5 | 37,6 → 39,9 |
+| 100.000 | Alle angehakt | 92,6 → 2,0 | 86,5 → 3,4 | 78,8 → 22,4 | 82,8 → 60,9 |
+| 100.000 | Alle Häkchen ausgeblendet | 116,1 → 2,3 | 59,2 → 3,1 | 94,7 → 36,5 | 55,6 → 56,7 |
+| 100.000 | Kopien mit unklarem Status | 81,1 → 1,6 | 84,2 → 3,1 | 59,8 → 42,7 | 64,2 → 61,2 |
+
+In allen 24 Messungen in Release und Debug verarbeitete WPF die Eingabe **vor** dem Dialogstart. Zuvor gelang das immer erst **danach**. Der Dialog selbst öffnete sich in einigen Fällen später, etwa bei 10.000 angehakten Dateien auf ARM64. Bei 100.000 Häkchen brauchte DF zum Zählen der letzten Kopien auf x64 3,3 statt 53,2 ms und auf ARM64 4,1 statt 36,9 ms. Der Test misst diesen Schritt separat nach dem Abbrechen des Dialogs.
+
+Der Filter zeigt nur Dateien aus dem zweiten Ordner. Sind alle 100.000 Dateien angehakt, umfasst die Warnung 49.999 vollständige Paare und zwei Einzeldateien. Sind nur die 49.999 ausgeblendeten Originale angehakt, bleibt von jedem eine bestätigte Kopie übrig. Im dritten Fall zählt DF sieben gefährdete Inhalte. Vier Kopien fehlen, wurden verändert oder ihre Verschiebung blieb unbestätigt. Hinzu kommen eine abweichende Datenstromvariante, ein vollständig angehaktes Paar und eine Einzeldatei.
+
+Der UI-Thread erfasst den Status der Dateien und die Häkchen in Blöcken von höchstens 2.048 Zeilen. Nach jeder Eingabepause prüft er die Listenlänge erneut. Ein Hintergrundthread erstellt die Pfadliste und zählt im selben Durchlauf die gefährdeten Varianten. DF prüft den Datenstand vor dem Öffnen und nach der Bestätigung. Auch wenn die Anzahl der Häkchen gleich bleibt, macht der [Austausch einer angehakten Datei](../tests/DuplicateFinder.Ui.Tests/ManualRecyclePreparationTests.cs) die Bestätigung ungültig. Ein reiner Filterwechsel behält die Häkchen bei. Unmittelbar vor dem Verschieben prüft DF jede Datei erneut.
+
+Windows-Läufe im Release-Modus · [52294330064](https://github.com/ixylon88/FileScope/actions/runs/52294330064) → [52300258480](https://github.com/ixylon88/FileScope/actions/runs/52300258480)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.

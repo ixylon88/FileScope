@@ -104,6 +104,27 @@ At 10,000 and 100,000 files, WPF processed input before the reset in all eight t
 
 Windows Release runs · [52268320722](https://github.com/ixylon88/FileScope/actions/runs/52268320722) → [52288399935](https://github.com/ixylon88/FileScope/actions/runs/52288399935)
 
+## DF · Confirming a manual Recycle Bin operation
+
+The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeManualRecycleTests.cs) invokes “Move to Recycle Bin…” with files already checked. Both timers start at invocation. **First input** measures when WPF handles a queued input callback. **Modal entry** marks the beginning of the modal dialog. The first render event follows later. Values show before → after in milliseconds. [#132](https://github.com/ixylon88/FileScope/pull/132) → [#133](https://github.com/ixylon88/FileScope/pull/133)
+
+| Files | Selection | First input x64 | First input ARM64 | Modal entry x64 | Modal entry ARM64 |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | All checked | 47.9 → 2.0 | 43.7 → 4.4 | 23.1 → 23.6 | 40.0 → 53.9 |
+| 10,000 | All marks hidden | 59.2 → 1.8 | 38.1 → 3.1 | 42.6 → 22.3 | 37.7 → 34.8 |
+| 10,000 | Mixed evidence | 30.6 → 2.5 | 37.9 → 3.1 | 16.0 → 25.5 | 37.6 → 39.9 |
+| 100,000 | All checked | 92.6 → 2.0 | 86.5 → 3.4 | 78.8 → 22.4 | 82.8 → 60.9 |
+| 100,000 | All marks hidden | 116.1 → 2.3 | 59.2 → 3.1 | 94.7 → 36.5 | 55.6 → 56.7 |
+| 100,000 | Mixed evidence | 81.1 → 1.6 | 84.2 → 3.1 | 59.8 → 42.7 | 64.2 → 61.2 |
+
+In all 24 openings across Release and Debug, WPF handled input **before** modal entry. Previously it handled input **after** modal entry in every case. Opening the dialog itself took longer in some cases, including all 10,000 files checked on ARM64. In a separate check with all 100,000 files marked, counting the last copies took 3.3 ms on x64 and 4.1 ms on ARM64, down from 53.2 and 36.9 ms. This separate check runs after cancellation and is outside the command timer.
+
+Only the second folder is visible. With all 100,000 files checked, DF warns about losing every copy in 49,999 pairs and both single files. When only the 49,999 hidden originals are checked, a confirmed copy protects each one. The mixed case counts seven risks. Four peers are missing, changed or unconfirmed. The remaining three are a distinct stream variant, one fully checked pair and one single file.
+
+The dispatcher captures file state and marks in batches of at most 2,048 rows and rechecks the list length after each yield. A worker builds the path list and counts at-risk variants in one pass. DF checks the session revision before opening the dialog and after confirmation. [Swapping one checked file for another](../tests/DuplicateFinder.Ui.Tests/ManualRecyclePreparationTests.cs) invalidates approval even if the count stays the same. Changing only the filter preserves the marks. DF validates each file again immediately before transfer.
+
+Windows Release runs · [52294330064](https://github.com/ixylon88/FileScope/actions/runs/52294330064) → [52300258480](https://github.com/ixylon88/FileScope/actions/runs/52300258480)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.

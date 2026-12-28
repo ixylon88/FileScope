@@ -110,8 +110,8 @@ public sealed partial class WindowTests
             Assert.IsEmpty(FileOperationJournal.PendingFiles(_settingsFolder));
             Assert.IsFalse(scanner.Started.Task.IsCompleted);
 
-            // Repeat the three preparation steps separately after cancellation.
-            // These samples do not contribute to the command timing.
+            // Keep the isolated checks from the baseline. The live command now
+            // prepares all three results together on a worker.
             var clock = Stopwatch.StartNew();
             var items = model.Manual();
             var selection = clock.Elapsed;
@@ -150,7 +150,9 @@ public sealed partial class WindowTests
         ComponentDispatcher.EnterThreadModal += ObserveOpening;
         try
         {
-            var input = window.Dispatcher.InvokeAsync(() => (clock.Elapsed, opened.HasValue), DispatcherPriority.Input);
+            var model = (ResultsViewModel)window.DataContext;
+            var input = window.Dispatcher.InvokeAsync(() =>
+                (clock.Elapsed, opened.HasValue, model.IsBusy, window.CancelCommand.CanExecute(null)), DispatcherPriority.Input);
             WpfTestHost.InspectOwnedDialogs(window, child =>
             {
                 dialogs++;
@@ -166,7 +168,9 @@ public sealed partial class WindowTests
             Assert.IsNotNull(rendered);
             Assert.IsNotNull(nextInput);
             Assert.IsTrue(input.Task.IsCompletedSuccessfully);
-            var (elapsed, modal) = input.Result;
+            var (elapsed, modal, busy, cancellable) = input.Result;
+            Assert.IsFalse(modal, "Input must run before the confirmation opens.");
+            Assert.IsTrue(busy && cancellable);
             Console.WriteLine($"DF manual dialog {label}, first input {elapsed.TotalMilliseconds:F1} ms, modal at input {modal}, " +
                 $"command to modal {opened.Value.TotalMilliseconds:F1} ms, render {(rendered.Value - opened.Value).TotalMilliseconds:F1} ms, " +
                 $"next input {(nextInput.Value - rendered.Value).TotalMilliseconds:F1} ms.");
@@ -204,6 +208,11 @@ public sealed partial class WindowTests
             window.Files.SelectedItem = selected;
             DrainLayout();
             Assert.AreEqual(1, model.HiddenMarks);
+            var busy = new List<bool>();
+            model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ResultsViewModel.IsBusy)) busy.Add(model.IsBusy);
+            };
             var dialogs = 0;
             WpfTestHost.InspectOwnedDialogs(window, child =>
             {
@@ -212,6 +221,7 @@ public sealed partial class WindowTests
                 var lines = ((ListBox)dialog.FindName("Lines")).Items.Cast<string>().ToArray();
                 if (++dialogs == 1)
                 {
+                    Assert.IsTrue(model.IsBusy && !model.CanMark);
                     Assert.AreEqual(strings.Format("ManualPrompt", 2) + Environment.NewLine + strings.Format("LastCopy", 1), summary);
                     CollectionAssert.AreEqual(new[] { changed.Path, hidden.Path }, lines);
                     Assert.IsEmpty(bin.Paths);
@@ -250,6 +260,7 @@ public sealed partial class WindowTests
             });
 
             Assert.AreEqual(2, dialogs);
+            Assert.IsTrue(busy is [true, false], "Keep one reservation from preparation through transfer.");
             Assert.IsTrue(gate.Returned);
             Assert.AreEqual(hidden.Path, bin.Paths.Single());
             Assert.AreEqual(fileCount - 1, model.Rows.Count);
