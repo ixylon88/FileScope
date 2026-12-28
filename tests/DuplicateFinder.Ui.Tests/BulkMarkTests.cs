@@ -36,6 +36,7 @@ public sealed partial class WindowTests
             selected.Marked = true;
             selected.Group!.IsExpanded = true;
             model.Filter("Copies", ResultKind.MarkedGroups, SignatureFilter.All);
+            WaitForFilter(model);
             var bin = new RecordingRecycleBin();
             var window = ShowResults(model, new ThemeService(app),
                 new Preferences { Roots = [root], ShowWholeGroups = true }, recycleBin: bin);

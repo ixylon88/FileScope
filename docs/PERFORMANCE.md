@@ -79,6 +79,31 @@ To locate a selected row, WPF adds up the sizes of preceding groups. Layout repe
 
 Windows Release runs · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
+## DF · Switching result filters
+
+The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeResultFilterTests.cs) changes the controls in the order shown. The 100,000 files comprise 49,999 pairs and two singles. Three files are checked and a different row is selected. [#130](https://github.com/ixylon88/FileScope/pull/130) → [#131](https://github.com/ixylon88/FileScope/pull/131)
+
+Both timers start at the control change. **First input** measures when WPF handles a queued input callback. **Idle** also includes building the grid, layout and the test host polling for completion. Values show before → after in milliseconds.
+
+| Change | First input x64 | First input ARM64 | Idle x64 | Idle ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| Marked groups | 14.1 → 2.1 | 9.2 → 1.9 | 14.7 → 23.0 | 9.5 → 25.8 |
+| Duplicates | 107.8 → 1.2 | 120.9 → 2.0 | 112.4 → 127.7 | 126.5 → 110.3 |
+| Online signature | 109.1 → 1.4 | 151.0 → 1.7 | 116.3 → 111.8 | 153.5 → 94.0 |
+| Whole groups | 120.5 → 1.5 | 235.7 → 1.5 | 127.8 → 148.0 | 238.7 → 130.8 |
+| Matches only | 71.2 → 1.2 | 48.8 → 1.5 | 78.1 → 180.9 | 51.5 → 105.0 |
+| Folder search | 1.3 → 1.3 | 0.9 → 1.8 | 360.7 → 355.1 | 283.2 → 410.8 |
+| Whole groups with text | 1.3 → 1.1 | 0.6 → 1.4 | 435.5 → 168.2 | 295.2 → 184.7 |
+| Reset filters | 132.5 → 2.2 | 63.7 → 2.3 | 140.2 → 142.9 | 66.9 → 116.5 |
+
+At 100,000 files, WPF handled input **1.5 ms** after the switch to whole groups with an online signature filter on each architecture. Time to idle varied by operation. Switching back to matches only took longer on both runners, while switching to whole groups with a folder query finished sooner.
+
+Above 2,048 rows the dispatcher captures live state in batches of at most 2,048 rows. A worker prepares matches, groups, hints and the visible mark count. The previous table stays visible until one reset publishes the new view. DF then notifies WPF of changed hints in batches. Only typing waits 200 ms for further edits. Switching to whole groups starts immediately even with text present.
+
+At 10,000 and 100,000 files, WPF processed input before the reset in all eight transitions. The test also checks that WPF handles input between batches of comparison hint notifications. Separate tests pause preparation to edit a check mark, change or reset the filter, or close the window.
+
+Windows Release runs · [52268320722](https://github.com/ixylon88/FileScope/actions/runs/52268320722) → [52288399935](https://github.com/ixylon88/FileScope/actions/runs/52288399935)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.

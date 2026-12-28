@@ -67,6 +67,7 @@ public sealed partial class WindowTests
         var window = ShowResults(model, new ThemeService(app),
             new Preferences { CleanupRule = CleanupRule.AllStreams }, recycleBin: bin);
         model.Filter("west", ResultKind.AllFiles, SignatureFilter.All);
+        WaitForFilter(model);
         Assert.AreEqual(5_000, model.VisibleCount);
 
         var command = priorities ? window.PrioritiesCommand : window.CleanCommand;
@@ -90,7 +91,7 @@ public sealed partial class WindowTests
                     default: Assert.Fail("Unexpected interruption."); break;
                 }
             });
-            WpfTestHost.PumpUntil(() => !model.IsBusy && (action != "close" || !window.IsVisible));
+            WpfTestHost.PumpUntil(() => !model.IsBusy && !model.IsFiltering && (action != "close" || !window.IsVisible));
         });
 
         Assert.AreEqual(0, dialogs);

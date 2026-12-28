@@ -439,6 +439,7 @@ public sealed partial class WindowTests
         model.Replace([first, second, link, .. copies]);
         SetMarks(model, true);
         model.Filter(@"Copies\", ResultKind.MixedPriorities, SignatureFilter.All);
+        WaitForFilter(model);
         Assert.AreEqual(0, model.VisibleCount);
         ApplyPriorities(model, new([new(@"D:\Pictures\Keep", int.MaxValue), new(@"D:\Pictures\Copies", int.MinValue)]));
 

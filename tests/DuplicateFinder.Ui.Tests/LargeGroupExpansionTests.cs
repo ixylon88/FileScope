@@ -207,7 +207,7 @@ public sealed partial class WindowTests
         var window = ShowResults(model, new ThemeService(app));
         var grid = (DataGrid)window.FindName("Files");
         model.SelectedKind = ResultKind.MarkedGroups;
-        DrainLayout();
+        WaitForFilter(model);
         var groups = CheckGroupIndex(grid);
         var original = (ResultRow)groups[0].Items[0];
         var selected = groups[1].Items[0];

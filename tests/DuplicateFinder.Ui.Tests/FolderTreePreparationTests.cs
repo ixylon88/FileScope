@@ -35,6 +35,7 @@ public sealed partial class WindowTests
             WpfTestHost.PumpUntil(() => load.IsCompleted, timeoutSeconds: 60);
             load.GetAwaiter().GetResult();
             model.Filter("Library", ResultKind.Duplicates, SignatureFilter.All);
+            WaitForFilter(model);
             var window = ShowResults(model, new ThemeService(app), new Preferences { Roots = [root] });
             var grid = (DataGrid)window.FindName("Files");
             var selected = model.Rows[0];

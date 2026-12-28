@@ -469,9 +469,11 @@ public sealed partial class WindowTests
         }));
         model.Rows[0].Marked = model.Rows[^1].Marked = true;
         model.SelectedKind = ResultKind.MixedPriorities;
+        WaitForFilter(model);
         Assert.AreEqual(5000, model.VisibleCount);
         model.SearchText = "2500";
         model.SelectedKind = ResultKind.MarkedGroups;
+        WaitForFilter(model);
         Assert.AreEqual(2, model.VisibleCount);
         model.SearchText = ".bin";
         model.ShowWholeGroups = true;
