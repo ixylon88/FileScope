@@ -18,10 +18,9 @@ internal sealed partial class ResultTable
     private SortedSet<SortKey> _ordered;
     internal IComparer<SortKey> Order => _ordered.Comparer;
     private readonly ResultRow.Presentation _state;
-    private ResultRow.SearchEntry[]? _searchRows;
-    internal ResultRow.SearchEntry[]? CachedSearchRows => _searchRows;
-    internal ResultRow.SearchEntry[] GetSearchRows() => _searchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
-    internal void InvalidateSearchRows() => _searchRows = null;
+    internal ResultRow.SearchEntry[]? CachedSearchRows { get; private set; }
+    internal ResultRow.SearchEntry[] GetSearchRows() => CachedSearchRows ??= _ordered.Select(key => key.Row.ForSearch()).ToArray();
+    internal void InvalidateSearchRows() => CachedSearchRows = null;
     internal Dictionary<int, ResultGroup> Groups { get; private set; } = [];
     internal MarkedRows Marks { get; }
     internal IEnumerable<ResultRow> InDisplayOrder => _ordered.Select(key => key.Row);
@@ -164,7 +163,7 @@ internal sealed partial class ResultTable
         _state.Items = update.State.Items;
         _state.MixedGroups = update.State.MixedGroups;
         _ordered = update.Ordered;
-        _searchRows = update.SearchRows;
+        CachedSearchRows = update.SearchRows;
         return previous;
     }
 
@@ -270,13 +269,13 @@ internal sealed partial class ResultTable
     {
         Marks.Replace(next);
         if (items != null) return PublishFilter(entries, items);
-        _searchRows = entries;
+        CachedSearchRows = entries;
         return null;
     }
 
     internal ResultRow.Values[] PublishFilter(ResultRow.SearchEntry[] entries, ResultRow.Values[] items)
     {
-        _searchRows = entries;
+        CachedSearchRows = entries;
         var previous = _state.Items;
         _state.Items = items;
         return previous;
