@@ -21,7 +21,7 @@ public sealed partial class UiTests
             using var checks = new LargeAppearanceChecks(language, hex);
             var paths = Enumerable.Range(0, fileCount).Select(i =>
                 $@"C:\Preview\{(i % 2 == 0 ? checks.Query : "other")}-{i:D6}.bin").ToArray();
-            var last = checks.PauseLastRow();
+            var last = checks.LastRow;
             var analysis = new AppearanceAnalysis(sample, paths[^1], last);
             using var options = CreateOptions(strings);
             using var vm = CreateMainViewModel(analysis, new EmptyPicker(), strings, options);

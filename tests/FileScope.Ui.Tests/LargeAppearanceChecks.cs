@@ -19,7 +19,7 @@ internal sealed class LargeAppearanceChecks(bool language, string hex) : IDispos
         : "-pBQUDe";
     internal SearchSource Source => language ? SearchSource.Signature : SearchSource.Checksum;
     internal string ExpectedHash(bool preview) => preview && !language ? DigestFormatter.Format(hex, HashFormat.Base64Url) : hex;
-    internal PausedResultHashes PauseLastRow() => new(Dispatcher.CurrentDispatcher, _entered, _release)
+    internal PausedResultHashes LastRow => field ??= new(Dispatcher.CurrentDispatcher, _entered, _release)
     {
         [ChecksumAlgorithm.SHA256] = hex
     };
@@ -35,11 +35,10 @@ internal sealed class LargeAppearanceChecks(bool language, string hex) : IDispos
         items.CollectionChanged += Changed;
         try
         {
-            var previous = new SearchCallbacks(new DispatcherSynchronizationContext(grid.Dispatcher), _release);
             try
             {
                 Assert.IsFalse(_entered.IsSet);
-                previous.Run(() => search(Query));
+                search(Query);
                 WpfTestHost.PumpUntil(() => _entered.IsSet || !filtering(), timeoutSeconds: 60);
                 Assert.IsTrue(_entered.IsSet && filtering());
                 open(dialog =>
@@ -52,8 +51,7 @@ internal sealed class LargeAppearanceChecks(bool language, string hex) : IDispos
                     });
                     Wait();
                     Assert.AreEqual(NotifyCollectionChangedAction.Reset, changes.Single());
-                    _release.Set();
-                    WpfTestHost.PumpUntil(() => previous.Returned, timeoutSeconds: 60);
+                    LastRow.ReleaseAndWaitForCallback();
                     Assert.AreEqual(NotifyCollectionChangedAction.Reset, changes.Single());
                     Check(true, true);
                 });

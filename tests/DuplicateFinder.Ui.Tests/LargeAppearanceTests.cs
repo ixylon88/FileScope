@@ -29,7 +29,7 @@ public sealed partial class WindowTests
                 file.Hashes = hashes;
                 file.Embedded = signature;
             }
-            var last = checks.PauseLastRow();
+            var last = checks.LastRow;
             // Groups are displayed in descending order, with the original first.
             files[1].Hashes = last;
             var model = LoadFilterTable(files);
