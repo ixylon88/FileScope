@@ -150,6 +150,29 @@ A separate test filters the grid to two files whose checksum order reverses with
 
 Windows Release runs · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52322553740](https://github.com/ixylon88/FileScope/actions/runs/52322553740)
 
+## DF · Changing the language and hash format
+
+The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeAppearanceTests.cs) switches from English to German or from hexadecimal to Base64url in an open Options dialog. DF shows duplicates only and limits text searches to matching rows. One group is expanded, one file is selected and three files are checked. **First input** measures the time from changing the selector until WPF runs a queued input callback. **Through idle** includes the search, view update and subsequent notifications. Values show before → after in milliseconds. [#134](https://github.com/ixylon88/FileScope/pull/134) → [#136](https://github.com/ixylon88/FileScope/pull/136)
+
+| Files | Change | Text search | First input x64 | First input ARM64 | Through idle x64 | Through idle ARM64 |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 10,000 | Language | No | 43.4 → 19.9 | 21.9 → 30.4 | 98.2 → 20.9 | 74.8 → 31.1 |
+| 10,000 | Language | Yes | 15.3 → 24.3 | 26.3 → 26.3 | 106.2 → 135.0 | 147.4 → 136.8 |
+| 10,000 | Hash format | No | 3.8 → 2.4 | 3.5 → 2.6 | 4.2 → 3.0 | 3.8 → 2.9 |
+| 10,000 | Hash format | Yes | 4.2 → 2.5 | 38.8 → 2.8 | 110.7 → 63.0 | 118.0 → 73.3 |
+| 100,000 | Language | No | 59.2 → 17.1 | 44.8 → 40.2 | 230.7 → 17.9 | 181.9 → 40.8 |
+| 100,000 | Language | Yes | 18.0 → 15.4 | 41.0 → 21.5 | 534.9 → 367.4 | 563.3 → 569.2 |
+| 100,000 | Hash format | No | 44.0 → 2.2 | 80.2 → 2.7 | 44.5 → 2.6 | 80.6 → 2.9 |
+| 100,000 | Hash format | Yes | 78.3 → 2.6 | 90.9 → 2.9 | 500.2 → 478.8 | 414.6 → 335.1 |
+
+At 100,000 files, changing the hash format used to raise 200,000 row notifications before input, one for the checksum and one for the details of each file. In the measured layout this fell to four without text search and two with it. Language changes went from 100,000 to two and one respectively. The counts depend on the viewport. DF refreshes realized rows and group headers plus the file in the details panel. Other rows pick up the format on their next read.
+
+Without text search, the view stays intact. With text search, 49,999 of the 100,000 files match initially by name. The preview adds 49,999 matches through the German signature description or the Base64url checksum. DF resets the view once after input, then notifies the changed search hints in batches of up to 2,048 rows. The window can handle input between batches. Cancelling restores the original subset with the same selection and two of the three checked files hidden again.
+
+Some language changes took longer. For 100,000 files with text search on ARM64, WPF handled input sooner but reached idle after 569.2 ms compared with 563.3 ms. The tests check event order and final state. The timings are for comparison only.
+
+Windows Release runs · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52331617020](https://github.com/ixylon88/FileScope/actions/runs/52331617020)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.
