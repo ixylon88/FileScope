@@ -20,3 +20,27 @@ internal sealed class PausedResultHashes(Dispatcher dispatcher, ManualResetEvent
         }
     }
 }
+
+// IsFiltering describes only the latest request. Forward the old search's
+// callbacks to the real dispatcher and observe its return after release.
+internal sealed class SearchCallbacks(SynchronizationContext dispatcher, ManualResetEventSlim release) : SynchronizationContext
+{
+    internal bool Returned { get; private set; }
+
+    internal void Run(Action action)
+    {
+        var previous = Current;
+        try
+        {
+            SetSynchronizationContext(this);
+            action();
+        }
+        finally { SetSynchronizationContext(previous); }
+    }
+
+    public override void Post(SendOrPostCallback d, object? state) => dispatcher.Post(_ =>
+    {
+        Run(() => d(state));
+        if (release.IsSet) Returned = true;
+    }, null);
+}
