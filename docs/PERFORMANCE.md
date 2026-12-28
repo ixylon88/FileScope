@@ -79,6 +79,30 @@ To locate a selected row, WPF adds up the sizes of preceding groups. Layout repe
 
 Windows Release runs · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
+## DF · Selecting multiple rows with the keyboard and mouse
+
+The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeSelectionTests.cs) measures each action through dispatcher idle. Files come in pairs. The copies-only filter shows one file per pair. Ctrl+A starts on a group header with no selection when collapsed and in a cell with two rows selected when expanded. Scrolling finishes before the Ctrl-click measurement starts. All three check marks survive each change of selection.
+
+| Operation | 10,000 x64 | 10,000 ARM64 | 100,000 x64 | 100,000 ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| Ctrl+A, collapsed | 16.4 | 25.8 | 270.2 | 249.4 |
+| Ctrl+A, expanded | 22.4 | 33.6 | 208.6 | 228.0 |
+| Ctrl+A, copies only, collapsed | 10.3 | 9.6 | 91.1 | 121.1 |
+| Ctrl+A, copies only, expanded | 13.2 | 16.4 | 101.6 | 127.2 |
+| Ctrl-click the next row | 17.6 | 5.2 | 17.8 | 3.7 |
+| Ctrl-click the last row after scrolling | 40.3 | 4.0 | 29.6 | 3.7 |
+| Add 80 rows individually via the API | 166.9 | 168.7 | 2,432.2 | 2,678.6 |
+| Reset filters after individual additions | 18.9 | 22.3 | 92.2 | 95.3 |
+| Filter to the same 80 copies | 12.7 | 54.2 | 24.1 | 22.2 |
+| Select all 80 in the filtered view | 1.1 | 1.7 | 1.1 | 1.0 |
+| Reset filters after Select All | 47.3 | 24.5 | 100.6 | 91.7 |
+
+For Ctrl+A with 100,000 files and collapsed groups, WPF handled the next queued input after 269.7 ms on x64 and 248.9 ms on ARM64. Selection was already complete. During each filter change, input ran before the grid reset.
+
+The last five rows cover two ways to select the same 80 copies at the end of the list. The test first calls `SelectedItems.Add` 80 times in a row with the groups collapsed. Only the test uses this loop. In the second case the diagnostics filter narrows the view to the 80 copies and a single Select All selects them. Both filter resets preserve exactly those 80 rows.
+
+Windows Release run · [52339460678](https://github.com/ixylon88/FileScope/actions/runs/52339460678) · [#137](https://github.com/ixylon88/FileScope/pull/137)
+
 ## DF · Switching result filters
 
 The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargeResultFilterTests.cs) changes the controls in the order shown. The 100,000 files comprise 49,999 pairs and two singles. Three files are checked and a different row is selected. [#130](https://github.com/ixylon88/FileScope/pull/130) → [#131](https://github.com/ixylon88/FileScope/pull/131)
