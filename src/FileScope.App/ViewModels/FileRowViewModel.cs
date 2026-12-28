@@ -21,10 +21,22 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
 
     private void EnsureHashFormat()
     {
-        if (Presentation is not { } display || _hashes.Format == display.Format) return;
-        _hashes = new(Result?.Checksums, display.Format);
+        if (Presentation is { } display) UpdateHashFormat(display.Format);
+    }
+
+    // Standalone rows also support format changes without a result table.
+    public void SetHashFormat(HashFormat format)
+    {
+        if (UpdateHashFormat(format)) OnPropertyChanged(null);
+    }
+
+    private bool UpdateHashFormat(HashFormat format)
+    {
+        if (_hashes.Format == format) return false;
+        _hashes = new(Result?.Checksums, format);
         RebuildCertificateHashText();
         _details.Clear();
+        return true;
     }
 
     private SignatureOption? _selectedSignature;
@@ -291,6 +303,8 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         State = RowStatus.Cancelled;
         RefreshRow();
     }
+
+    public void RefreshLanguage() => RefreshPresentation(language: true);
 
     internal void RefreshPresentation(bool language)
     {
