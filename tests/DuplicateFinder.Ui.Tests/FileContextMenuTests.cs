@@ -160,26 +160,34 @@ public sealed partial class WindowTests
 
     private static void RightClick(Window window, DataGridCell cell)
     {
+        ClickCell(window, cell, MouseButton.Right);
+        DrainLayout();
+    }
+
+    private static void ClickCell(Window window, DataGridCell cell, MouseButton button)
+    {
         var center = new Point(cell.ActualWidth / 2, cell.ActualHeight / 2);
         var position = cell.TranslatePoint(center, window);
         var hit = window.InputHitTest(position) as DependencyObject;
         Assert.IsTrue(hit == cell || (hit != null && cell.IsAncestorOf(hit)), "The clicked cell must be visible.");
 
-        // WPF opens mouse context menus on the element under the pointer. Capture the hit cell
-        // for this press and release so the test also works on unattended Windows desktops.
+        // Capture the hit cell so the press and release reach the intended
+        // target even on unattended Windows desktops.
         Assert.IsTrue(cell.CaptureMouse());
         try
         {
             Mouse.Synchronize();
             Assert.AreSame(cell, Mouse.DirectlyOver);
-            RightButton(Mouse.PreviewMouseDownEvent);
-            RightButton(Mouse.PreviewMouseUpEvent);
+            Route(Mouse.PreviewMouseDownEvent);
+            Route(Mouse.PreviewMouseUpEvent);
         }
-        finally { if (cell.IsMouseCaptured) cell.ReleaseMouseCapture(); }
-        DrainLayout();
+        finally
+        {
+            if (cell.IsMouseCaptured) cell.ReleaseMouseCapture();
+        }
 
-        void RightButton(RoutedEvent routedEvent) => InputManager.Current.ProcessInput(
-            new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right) { RoutedEvent = routedEvent, Source = cell });
+        void Route(RoutedEvent routedEvent) => InputManager.Current.ProcessInput(
+            new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, button) { RoutedEvent = routedEvent, Source = cell });
     }
 
     private static string[] ReadRecycleConfirmation(Window window, MenuItem recycle)

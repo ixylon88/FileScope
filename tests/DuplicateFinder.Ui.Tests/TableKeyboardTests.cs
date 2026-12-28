@@ -199,20 +199,33 @@ public sealed partial class WindowTests
         CollectionAssert.AreEqual(new[] { strings["Path"] }.Concat(files.Select(row => row.File.Path)).ToArray(), paths.ToArray());
     });
 
-    private static void PressKey(Key key, ModifierKeys modifier = ModifierKeys.None)
+    private static void WithKeyboardState(ModifierKeys modifier, Action<byte[]> send)
     {
         var original = new byte[256];
         Assert.AreNotEqual(0, GetKeyboardState(original));
 
-        // WPF reads modifiers from this STA thread's input queue, even for routed key events.
+        // Both mouse and keyboard gestures read modifiers from this STA thread's input queue.
         var state = new byte[256];
-        var virtualKey = KeyInterop.VirtualKeyFromKey(key);
-        state[virtualKey] = 0x80;
         if (modifier == ModifierKeys.Shift) state[0x10] = state[KeyInterop.VirtualKeyFromKey(Key.LeftShift)] = 0x80;
         if (modifier == ModifierKeys.Control) state[0x11] = state[KeyInterop.VirtualKeyFromKey(Key.LeftCtrl)] = 0x80;
 
         try
         {
+            Assert.AreNotEqual(0, SetKeyboardState(state));
+            send(state);
+        }
+        finally
+        {
+            Assert.AreNotEqual(0, SetKeyboardState(original));
+        }
+    }
+
+    private static void PressKey(Key key, ModifierKeys modifier = ModifierKeys.None)
+    {
+        WithKeyboardState(modifier, state =>
+        {
+            var virtualKey = KeyInterop.VirtualKeyFromKey(key);
+            state[virtualKey] = 0x80;
             Assert.AreNotEqual(0, SetKeyboardState(state));
             Route(Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent);
 
@@ -220,11 +233,7 @@ public sealed partial class WindowTests
             state[virtualKey] = 0;
             Assert.AreNotEqual(0, SetKeyboardState(state));
             Route(Keyboard.PreviewKeyUpEvent, Keyboard.KeyUpEvent);
-        }
-        finally
-        {
-            Assert.AreNotEqual(0, SetKeyboardState(original));
-        }
+        });
 
         void Route(RoutedEvent preview, RoutedEvent bubble)
         {
