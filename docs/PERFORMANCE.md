@@ -125,6 +125,31 @@ The dispatcher captures file state and marks in batches of at most 2,048 rows an
 
 Windows Release runs · [52294330064](https://github.com/ixylon88/FileScope/actions/runs/52294330064) → [52300258480](https://github.com/ixylon88/FileScope/actions/runs/52300258480)
 
+## FS · Changing the language and hash format
+
+The [WPF test](../tests/FileScope.Ui.Tests/LargeAppearanceTests.cs) switches from English to German or from hexadecimal to Base64url in an open Options dialog. The unsorted grid shows completed files. **First input** measures the time from changing the selector until WPF runs a queued input callback. **Through idle** includes any search and the subsequent dispatcher idle callback. The window can handle input during that interval. Values show before → after in milliseconds. [#134](https://github.com/ixylon88/FileScope/pull/134) → [#135](https://github.com/ixylon88/FileScope/pull/135)
+
+| Files | Change | Text search | First input x64 | First input ARM64 | Through idle x64 | Through idle ARM64 |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 10,000 | Language | No | 51.5 → 25.1 | 72.6 → 53.9 | 54.1 → 26.2 | 74.5 → 54.8 |
+| 10,000 | Language | Yes | 47.6 → 32.5 | 68.1 → 45.6 | 149.9 → 84.8 | 236.7 → 200.5 |
+| 10,000 | Hash format | No | 41.3 → 8.0 | 81.3 → 12.1 | 43.0 → 9.7 | 82.5 → 13.9 |
+| 10,000 | Hash format | Yes | 14.0 → 9.3 | 13.1 → 35.6 | 47.2 → 27.8 | 47.5 → 74.3 |
+| 100,000 | Language | No | 118.9 → 60.9 | 159.8 → 87.4 | 121.3 → 62.0 | 161.3 → 88.1 |
+| 100,000 | Language | Yes | 106.4 → 19.8 | 110.8 → 33.7 | 876.9 → 511.0 | 924.4 → 829.9 |
+| 100,000 | Hash format | No | 121.9 → 6.6 | 130.2 → 75.3 | 123.8 → 7.5 | 131.2 → 76.2 |
+| 100,000 | Hash format | Yes | 224.2 → 30.3 | 110.6 → 11.1 | 548.4 → 263.0 | 431.4 → 389.4 |
+
+FileScope notifies only rows with live cells and the file shown in the separate details panel. Other rows pick up the format on their next read. An unsorted view without text search needs no reset. For 100,000 files, row notifications before input fell from 100,000 to one. The number of rows WPF realizes depends on the available space. The test also checks live cells while scrolling with the menu collapsed.
+
+WPF handled input sooner in all eight cases with 100,000 files. At 10,000 files the hash format change with text search took longer on ARM64 in this run. The tests check event order and results. The timings are for comparison only.
+
+With text search, half the file names match initially. The preview also matches the other half through German signature text or a Base64url checksum. The dispatcher captures rows in batches of up to 1,024. A worker searches the snapshot. FileScope publishes the matches and their hints together, then refreshes the view once after input. A late result from an earlier search cannot replace the new view.
+
+A separate test filters the grid to two files whose checksum order reverses with the format. WPF still sorts on the dispatcher after yielding to input. The table does not measure a full sort.
+
+Windows Release runs · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52322553740](https://github.com/ixylon88/FileScope/actions/runs/52322553740)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.

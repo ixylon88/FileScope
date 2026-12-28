@@ -125,6 +125,31 @@ Der UI-Thread erfasst den Status der Dateien und die Häkchen in Blöcken von h�
 
 Windows-Läufe im Release-Modus · [52294330064](https://github.com/ixylon88/FileScope/actions/runs/52294330064) → [52300258480](https://github.com/ixylon88/FileScope/actions/runs/52300258480)
 
+## FS · Sprache und Hashformat wechseln
+
+Der [WPF-Test](../tests/FileScope.Ui.Tests/LargeAppearanceTests.cs) wechselt in den geöffneten Optionen von Englisch auf Deutsch oder von der Hexadezimaldarstellung auf Base64url. Der Statusfilter zeigt abgeschlossene Dateien. Die Tabelle ist unsortiert. **Erste Eingabe** misst die Zeit von der Auswahl bis zum Aufruf einer mit Eingabepriorität eingereihten Testfunktion. **Bis Leerlauf** umfasst auch die Suche und endet, wenn der Dispatcher anschließend den Leerlauf erreicht. Währenddessen sind weitere Eingaben möglich. Alle Werte zeigen vorher → nachher in Millisekunden. [#134](https://github.com/ixylon88/FileScope/pull/134) → [#135](https://github.com/ixylon88/FileScope/pull/135)
+
+| Dateien | Wechsel | Textsuche | Erste Eingabe x64 | Erste Eingabe ARM64 | Bis Leerlauf x64 | Bis Leerlauf ARM64 |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 10.000 | Sprache | Nein | 51,5 → 25,1 | 72,6 → 53,9 | 54,1 → 26,2 | 74,5 → 54,8 |
+| 10.000 | Sprache | Ja | 47,6 → 32,5 | 68,1 → 45,6 | 149,9 → 84,8 | 236,7 → 200,5 |
+| 10.000 | Hashformat | Nein | 41,3 → 8,0 | 81,3 → 12,1 | 43,0 → 9,7 | 82,5 → 13,9 |
+| 10.000 | Hashformat | Ja | 14,0 → 9,3 | 13,1 → 35,6 | 47,2 → 27,8 | 47,5 → 74,3 |
+| 100.000 | Sprache | Nein | 118,9 → 60,9 | 159,8 → 87,4 | 121,3 → 62,0 | 161,3 → 88,1 |
+| 100.000 | Sprache | Ja | 106,4 → 19,8 | 110,8 → 33,7 | 876,9 → 511,0 | 924,4 → 829,9 |
+| 100.000 | Hashformat | Nein | 121,9 → 6,6 | 130,2 → 75,3 | 123,8 → 7,5 | 131,2 → 76,2 |
+| 100.000 | Hashformat | Ja | 224,2 → 30,3 | 110,6 → 11,1 | 548,4 → 263,0 | 431,4 → 389,4 |
+
+FileScope aktualisiert nur die von WPF bereitgestellten Tabellenzeilen und die ausgewählte Datei im Detailbereich. Alle übrigen Zeilen übernehmen das Format beim nächsten Zugriff. Ohne Textsuche bleibt die unsortierte Ansicht erhalten. Bei 100.000 Dateien sank die Zahl der Zeilenbenachrichtigungen vor der ersten Eingabe von 100.000 auf eine. Wie viele Zeilen WPF bereitstellt, hängt vom verfügbaren Platz ab. Der Test prüft deshalb zusätzlich die sichtbaren Zellen beim Scrollen mit eingeklapptem Menü.
+
+Bei 100.000 Dateien konnte WPF in allen acht Fällen früher auf Eingaben reagieren. Bei 10.000 Dateien dauerte der Wechsel des Hashformats mit Textsuche auf ARM64 in diesem Lauf länger. Die Tests prüfen die Reihenfolge der Ereignisse und die Ergebnisse. Die Zeiten dienen dem Vergleich.
+
+Die Textsuche findet zunächst die Hälfte der Dateien anhand ihres Namens. In der Vorschau findet sie die übrigen Dateien über den deutschen Signaturtext oder die Base64url-Prüfsumme. Der UI-Thread erfasst den Stand der Tabelle in Blöcken von bis zu 1.024 Zeilen. Ein Hintergrundthread durchsucht diese Kopie. FileScope übernimmt die Treffer und ihre Hinweise gemeinsam und aktualisiert die Ansicht einmal nach der ersten Eingabe. Der Test stellt sicher, dass ein verspätetes Ergebnis einer älteren Suche die neue Ansicht nicht überschreibt.
+
+Ein separater Test filtert die Tabelle auf zwei Dateien, deren Prüfsummen je nach Format in umgekehrter Reihenfolge stehen. WPF sortiert weiterhin auf dem UI-Thread, nachdem dieser Eingaben verarbeiten konnte. Die Zeiten oben schließen keine vollständige Sortierung ein.
+
+Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52322553740](https://github.com/ixylon88/FileScope/actions/runs/52322553740)
+
 ## Weitere Messungen mit großen Dateilisten
 
 Diese Tests verwenden synthetische Dateien. Beim Prioritätsbaum endet die Messung mit dem Öffnen des Dialogs. Beim Übernehmen der Prioritäten und beim Setzen der Häkchen läuft sie bis zur letzten Benachrichtigung. Beim Abbruch der erneuten Prüfung von 100.000 Dateien nach 50 % behielt FileScope genau 50.000 fertige Ergebnisse samt korrekter Bytensumme.

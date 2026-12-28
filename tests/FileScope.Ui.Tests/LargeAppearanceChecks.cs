@@ -25,7 +25,8 @@ internal sealed class LargeAppearanceChecks(bool language, string hex) : IDispos
     };
 
     internal void Run(string product, DataGrid grid, IReadOnlyList<INotifyPropertyChanged> rows,
-        Func<bool> filtering, Action<string> search, Action<Action<Window>> open, Action<bool, bool> verify)
+        Func<bool> filtering, Action<string> search, Action<Action<Window>> open, Action<bool, bool> verify,
+        bool requireBoundedUpdates = false)
     {
         var selected = grid.SelectedItem;
         Assert.IsNotNull(selected);
@@ -99,6 +100,14 @@ internal sealed class LargeAppearanceChecks(bool language, string hex) : IDispos
                     clock.Stop();
                     Assert.IsTrue(input.Task.IsCompletedSuccessfully);
                     var (elapsed, notified, resets, busy) = input.Result;
+                    if (requireBoundedUpdates)
+                    {
+                        Assert.AreEqual(0, resets, "Input precedes any reset for the new query.");
+                        Assert.AreEqual(text, busy);
+                        Assert.AreEqual(text ? 1 : 0, changes.Count);
+                        Assert.IsTrue(notifications > 0 && notifications < rows.Count,
+                            $"Expected notifications for bound rows only, got {notifications} for {rows.Count} rows.");
+                    }
                     Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                         $"{product} appearance {rows.Count} files, {(language ? "language" : "format")}, text {text}, " +
                         $"return {returned.TotalMilliseconds:F1} ms, input {elapsed.TotalMilliseconds:F1} ms, " +

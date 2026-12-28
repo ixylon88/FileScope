@@ -23,6 +23,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         FileDetailsLoader.Attach(DetailsPanel);
         ShortcutsDialog.BindHelp(this, CreateShortcutsDialog);
+        ResultsGrid.LoadingRow += (_, args) =>
+        {
+            if (args.Row.Item is FileRowViewModel row) viewModel.SetRowRealized(row, true);
+        };
+        ResultsGrid.UnloadingRow += (_, args) =>
+        {
+            if (args.Row.Item is FileRowViewModel row) viewModel.SetRowRealized(row, false);
+        };
         DataContext = viewModel;
         _placement = new WindowPlacement(this, _options.WindowPreferences, centerOnWorkArea: true);
         Closed += (_, _) =>

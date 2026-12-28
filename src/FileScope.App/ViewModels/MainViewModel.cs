@@ -46,6 +46,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private CurrentAnalysis? _displayedAnalysis;
     private AnalysisOptions? _runningOptions;
     private bool _applyingAnalysisPreferences;
+    private readonly HashSet<FileRowViewModel> _realizedRows = [];
     private bool _refreshingRowPresentation;
     private bool _diagnosticDisplayDirty;
     private const int IntakeBatchSize = 128;
@@ -96,6 +97,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _journalDirectory = journalDirectory;
         _strings = strings;
         Options = options;
+        _rows.Presentation.Format = options.SelectedHashFormat.Value;
         // Restore before attaching change handlers: initialization must not save
         // defaults over the loaded choices or write a partially restored state.
         ChecksumOptions = Array.AsReadOnly(
@@ -145,12 +147,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref field, value)) return;
             if (value && IsFiltering)
             {
-                _refreshTextWhenIdle = true;
-                CancelTextSearch();
+                _refreshViewWhenIdle = true;
+                CancelPendingFilter();
             }
-            else if (!value && _refreshTextWhenIdle)
+            else if (!value && _refreshViewWhenIdle)
             {
-                _refreshTextWhenIdle = false;
+                _refreshViewWhenIdle = false;
                 RefreshView();
             }
             OnPropertyChanged(nameof(IsIdle));
@@ -370,19 +372,48 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         get => _signatureFilter;
         set { if (IsIdle && value is not null && SetProperty(ref _signatureFilter, value) && !IsFiltering) PublishView(); }
     }
-    private void OnHashFormatChanged(object? sender, EventArgs args)
+
+    // DataGrid recycles containers. Only realized cells and the separate
+    // details panel have live bindings when a presentation change arrives.
+    internal void SetRowRealized(FileRowViewModel row, bool realized)
     {
-        var format = Options.SelectedHashFormat.Value;
-        RefreshRowPresentation(row => row.SetHashFormat(format));
-        RefreshView();
+        if (realized) _realizedRows.Add(row);
+        else _realizedRows.Remove(row);
     }
 
-    private void RefreshRowPresentation(Action<FileRowViewModel> refresh)
+    private void NotifyBoundRows(Action<FileRowViewModel> notify)
     {
-        // The following view refresh publishes the move command and its localized label once for the selection.
+        var selected = SingleSelectedRow;
+        // A notification can itself cause a layout change.
+        var bound = _realizedRows.ToArray();
+        foreach (var row in bound) notify(row);
+        if (selected != null && !bound.Contains(selected)) notify(selected);
+    }
+
+    private void OnHashFormatChanged(object? sender, EventArgs args)
+    {
+        _rows.Presentation.Format = Options.SelectedHashFormat.Value;
+        RefreshRowPresentation(language: false);
+    }
+
+    private void RefreshRowPresentation(bool language)
+    {
         _refreshingRowPresentation = true;
-        try { foreach (var row in Rows) refresh(row); }
+        try { NotifyBoundRows(row => row.RefreshPresentation(language)); }
         finally { _refreshingRowPresentation = false; }
+
+        // State and signature filters use stable codes. Re-evaluate text and
+        // sort keys that can depend on the displayed language or encoding.
+        if (_query.Length != 0 || RowsView.SortDescriptions.Count != 0 || RowsView.CustomSort != null
+            || RowsView.GroupDescriptions.Count != 0)
+        {
+            RefreshView(deferSort: true);
+        }
+        else
+        {
+            OnPropertyChanged(nameof(Statistics));
+            NotifyMoveSelectionChanged();
+        }
     }
 
     private bool IsChecksumSelected(ChecksumAlgorithm algorithm) =>
@@ -740,7 +771,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             foreach (var normalized in prepared.accepted)
             {
                 token.ThrowIfCancellationRequested();
-                var row = new FileRowViewModel(normalized, _strings, Options.SelectedHashFormat.Value);
+                var row = new FileRowViewModel(normalized, _strings, _rows.Presentation.Format)
+                {
+                    Presentation = _rows.Presentation
+                };
                 nextPaths.Add(row.FullPath);
                 SubscribeRow(row);
                 added.Add(row);
@@ -886,9 +920,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     }
                     var row = batch[prepared];
                     paths[prepared] = row.FullPath;
-                    // Staged rows can miss a format change before publication.
-                    if (row.State == RowStatus.Queued) row.SetHashFormat(Options.SelectedHashFormat.Value);
-                    else row.Reset();
+                    if (row.State != RowStatus.Queued) row.Reset();
                 }
 
                 _displayTimer.Start();
@@ -1078,7 +1110,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _diagnosticRows.Clear();
         NotifyDiagnosticsChanged();
         _paths = paths;
-        _textMatches = null;
+        _rows.Presentation.Matches = null;
         _catalogPaths.Clear();
         SetSelectedRows([]);
         SelectedRow = null;
@@ -1095,6 +1127,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private sealed class ResultRows : ObservableCollection<FileRowViewModel>
     {
+        internal ResultPresentation Presentation { get; } = new();
+
+        protected override void InsertItem(int index, FileRowViewModel item)
+        {
+            item.Presentation = Presentation;
+            base.InsertItem(index, item);
+        }
+
+        protected override void SetItem(int index, FileRowViewModel item)
+        {
+            item.Presentation = Presentation;
+            base.SetItem(index, item);
+        }
+
         internal void ReplaceWith(List<FileRowViewModel> replacement)
         {
             CheckReentrancy();
@@ -1146,7 +1192,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (sender is not FileRowViewModel row || (args.PropertyName is not (null or "" or nameof(FileRowViewModel.Diagnostic)))) return;
-        if (!_refreshingRowPresentation && IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
+        // A display-only notification changes neither diagnostic membership nor the selection.
+        if (_refreshingRowPresentation) return;
+        if (IsIdle && _selectedRows.Contains(row)) NotifyMoveSelectionChanged();
         // Diagnostic or all-property notifications cover result, reset and signature changes.
         // Track all loaded rows, independent of filters, without rescanning a large table.
         var changed = string.IsNullOrWhiteSpace(row.Diagnostic)
@@ -1181,7 +1229,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (item is not FileRowViewModel row) return false;
         if (StateFilter.Value is RowStatus status && row.State != status) return false;
         var matchesSignature = SignatureFilterOption.Value.Matches(row.SignatureState, row.SignatureMode, row.CatalogResult);
-        return matchesSignature && (_textMatches == null || _textMatches.ContainsKey(row));
+        return matchesSignature && (_rows.Presentation.Matches?.ContainsKey(row) ?? true);
     }
 
     private void RefreshAfterStateChange()
@@ -1200,20 +1248,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void RefreshView(bool debounce = false)
+    private void RefreshView(bool debounce = false, bool deferSort = false)
     {
         if (_disposed || _analysisDisplay is not null) return;
         if (IsBusy)
         {
-            _refreshTextWhenIdle = _query.Length > 0;
+            _refreshViewWhenIdle = _query.Length > 0 || deferSort;
             return;
         }
-        if (_query.Length > 0)
+        if (_query.Length > 0 || (deferSort && Rows.Count > RowBatchSize))
         {
-            StartTextSearch(debounce);
+            StartFilter(debounce);
             return;
         }
-        CancelTextSearch();
+        CancelPendingFilter();
         PublishTextMatches(null);
     }
 
@@ -1264,18 +1312,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(FileActionError));
         OnPropertyChanged(nameof(IntakeFilterError));
-        RefreshRowPresentation(row => row.RefreshLanguage());
         foreach (var option in StateFilters) option.RefreshLanguage();
         foreach (var option in SignatureFilters) option.RefreshLanguage();
         OnPropertyChanged(nameof(UiLanguage));
         OnPropertyChanged(nameof(StatusText));
-        RefreshView();
+        RefreshRowPresentation(language: true);
     }
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        CancelTextSearch();
+        CancelPendingFilter();
+        _realizedRows.Clear();
+        _rows.Presentation.Matches = null;
         _displayTimer?.Stop();
         _analysisDisplay?.Close();
         _strings.CultureChanged -= OnCultureChanged;

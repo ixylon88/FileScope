@@ -6,9 +6,39 @@ using FileScope.Core.Models;
 
 namespace FileScope.App.ViewModels;
 
+// A window changes its formatting and publishes a complete search result in
+// one step. A row outside the viewport reads the same state when next bound.
+internal sealed class ResultPresentation
+{
+    internal HashFormat Format { get; set; }
+    internal Dictionary<FileRowViewModel, SearchHit>? Matches { get; set; }
+}
+
 public sealed class FileRowViewModel(string path, LocalizationService strings, HashFormat format = HashFormat.HexUpper) : ObservableObject
 {
+    internal ResultPresentation? Presentation { get; set; }
     private FileHashDisplay _hashes = new(null, format);
+
+    private void EnsureHashFormat()
+    {
+        if (Presentation is { } display) UpdateHashFormat(display.Format);
+    }
+
+    // Standalone rows also support format changes without a result table.
+    public void SetHashFormat(HashFormat format)
+    {
+        if (UpdateHashFormat(format)) OnPropertyChanged(null);
+    }
+
+    private bool UpdateHashFormat(HashFormat format)
+    {
+        if (_hashes.Format == format) return false;
+        _hashes = new(Result?.Checksums, format);
+        RebuildCertificateHashText();
+        _details.Clear();
+        return true;
+    }
+
     private SignatureOption? _selectedSignature;
     private RevocationMode _runningRevocationMode;
     private LocalizedTextCache _details;
@@ -48,7 +78,18 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     }
     public string FullPath { get; private set; } = path;
     public string FileName => GetName(FullPath);
-    public SearchHit? MatchHint { get; internal set => SetProperty(ref field, value); }
+    public SearchHit? MatchHint => Hint(Presentation?.Matches);
+
+    private SearchHit? Hint(Dictionary<FileRowViewModel, SearchHit>? matches)
+    {
+        var hit = matches?.GetValueOrDefault(this);
+        return hit == SearchHit.Direct ? null : hit;
+    }
+
+    internal void NotifyMatchHint(Dictionary<FileRowViewModel, SearchHit>? previous)
+    {
+        if (Hint(previous) != MatchHint) OnPropertyChanged(nameof(MatchHint));
+    }
 
     /// <summary>Keep the analysis and selected signer when a successful move changes only the path.</summary>
     public void Relocate(string fullPath, WindowsFileInformation? version = null)
@@ -100,8 +141,16 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
     public string Subject => Certificate?.Subject ?? "";
     public string Issuer => Certificate?.Issuer ?? "";
     public string SerialNumber => Certificate?.SerialNumber ?? "";
-    public string CertificateSha1 { get; private set; } = "";
-    public string CertificateSha256 { get; private set; } = "";
+    public string CertificateSha1
+    {
+        get { EnsureHashFormat(); return field; }
+        private set;
+    } = "";
+    public string CertificateSha256
+    {
+        get { EnsureHashFormat(); return field; }
+        private set;
+    } = "";
     public DateTimeOffset? ValidFromDate => Certificate?.NotBefore;
     public DateTimeOffset? ValidUntilDate => Certificate?.NotAfter;
     public string ValidFrom => FormatDate(Certificate?.NotBefore);
@@ -130,7 +179,14 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         CatalogPresentation.IncompleteDiagnostic(Result.Catalogs, strings)
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-    public string Details => _details[strings.Culture] ??= BuildDetails();
+    public string Details
+    {
+        get
+        {
+            EnsureHashFormat();
+            return _details[strings.Culture] ??= BuildDetails();
+        }
+    }
 
     private string BuildDetails()
     {
@@ -176,7 +232,8 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         AnalysisStage Stage, RevocationMode Revocation, FileHashDisplay Hashes, CatalogPresentation Catalog, EmbeddedSignature? Signer)
     {
         internal SearchHit? FindMatch(string query, LocalizationService language) =>
-            SearchHit.InPath(Path, query, StringComparison.CurrentCultureIgnoreCase) ?? ForDisplay(language).FindField(query);
+            SearchHit.InPath(Path, query, StringComparison.CurrentCultureIgnoreCase)
+                ?? Hashes.Find(query) ?? ForDisplay(language).FindMetadata(query);
 
         // Workers localize their own row, sharing the immutable catalog and thread-safe checksum cache.
         internal FileRowViewModel ForDisplay(LocalizationService language)
@@ -197,7 +254,11 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         }
     }
 
-    internal DisplayState CaptureDisplayState() => new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, CatalogResult, SelectedSignature?.Value);
+    internal DisplayState CaptureDisplayState()
+    {
+        EnsureHashFormat();
+        return new(FullPath, Result, State, Stage, _runningRevocationMode, _hashes, CatalogResult, SelectedSignature?.Value);
+    }
 
     public void Reset()
     {
@@ -243,11 +304,16 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         RefreshRow();
     }
 
-    public void RefreshLanguage()
+    public void RefreshLanguage() => RefreshPresentation(language: true);
+
+    internal void RefreshPresentation(bool language)
     {
-        _details.Clear();
-        _catalogDetails.Clear();
-        foreach (var signature in Signatures) signature.RefreshLanguage();
+        if (language)
+        {
+            foreach (var signature in Signatures) signature.RefreshLanguage();
+        }
+        // Localized caches are keyed by culture. The hash cache checks the
+        // session format before any bound value or details text is read.
         OnPropertyChanged(null);
     }
 
@@ -262,7 +328,7 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         Result = result;
         CatalogResult = CatalogPresentation.From(result?.Catalogs);
         RebuildSignatures();
-        _hashes = new(result?.Checksums, _hashes.Format);
+        _hashes = new(result?.Checksums, Presentation?.Format ?? _hashes.Format);
         RebuildCertificateHashText();
 
         _details.Clear();
@@ -285,14 +351,6 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
         _selectedSignature = Signatures.Count > 0 ? Signatures[0] : default;
     }
 
-    public void SetHashFormat(HashFormat format)
-    {
-        if (_hashes.Format == format) return;
-        _hashes = new(Result?.Checksums, format);
-        RebuildCertificateHashText();
-        RefreshRow();
-    }
-
     private void RebuildCertificateHashText()
     {
         CertificateSha1 = DigestFormatter.Format(Certificate?.ThumbprintSha1, _hashes.Format);
@@ -301,16 +359,19 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
 
     public bool Matches(string query) => FindMatch(query) != null;
 
-    internal SearchHit? FindMatch(string query) =>
-        SearchHit.InPath(FullPath, query, StringComparison.CurrentCultureIgnoreCase) ?? FindField(query);
+    internal SearchHit? FindMatch(string query)
+    {
+        EnsureHashFormat();
+        return SearchHit.InPath(FullPath, query, StringComparison.CurrentCultureIgnoreCase)
+            ?? _hashes.Find(query) ?? FindMetadata(query);
+    }
 
-    private SearchHit? FindField(string query)
+    private SearchHit? FindMetadata(string query)
     {
         SearchHit? Signature(string field, string value) => SearchHit.In(SearchSource.Signature, field, value, query);
         SearchHit? Property(string field, string value) => SearchHit.In(SearchSource.Property, field, value, query);
 
-        var hit = _hashes.Find(query)
-            ?? DigestSearch.FindThumbprint("Column_CertSha1", Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
+        var hit = DigestSearch.FindThumbprint("Column_CertSha1", Certificate?.ThumbprintSha1, CertificateSha1, _hashes.Format, query)
             ?? DigestSearch.FindThumbprint("Column_CertSha256", Certificate?.ThumbprintSha256, CertificateSha256, _hashes.Format, query)
             ?? Signature("Column_Signature", SignatureText)
             ?? Signature("Column_Publisher", Publisher)
@@ -338,8 +399,11 @@ public sealed class FileRowViewModel(string path, LocalizationService strings, H
             ?? Signature("Column_Catalog", CatalogDetails);
     }
 
-    private string Hash(ChecksumAlgorithm algorithm) =>
-        _hashes.Formatted.GetValueOrDefault(algorithm, "");
+    private string Hash(ChecksumAlgorithm algorithm)
+    {
+        EnsureHashFormat();
+        return _hashes.Formatted.GetValueOrDefault(algorithm, "");
+    }
     private string? MetadataDiagnostic(string key, string? diagnostic) =>
         string.IsNullOrWhiteSpace(diagnostic) ? null : strings.Format(key, diagnostic);
     private string FormatDate(DateTimeOffset? date) =>
