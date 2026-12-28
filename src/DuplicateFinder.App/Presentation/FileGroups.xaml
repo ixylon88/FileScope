@@ -42,6 +42,18 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+    <Style.Triggers>
+      <!-- Index blocks contribute only their virtualized children. -->
+      <DataTrigger Binding="{Binding IsBottomLevel}" Value="False">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="GroupItem">
+              <ItemsPresenter />
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </DataTrigger>
+    </Style.Triggers>
   </Style>
   <GroupStyle x:Key="FileGroupStyle" ContainerStyle="{StaticResource ResultGroup}">
     <GroupStyle.Panel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></GroupStyle.Panel>

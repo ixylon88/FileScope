@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using DuplicateFinder.App.Services;
 using DuplicateFinder.App.ViewModels;
@@ -45,7 +46,7 @@ public sealed partial class WindowTests
             DrainLayout();
 
             var rows = grid.Items.Cast<ResultRow>().ToArray();
-            var groups = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+            var groups = CheckGroupIndex(grid);
             var duplicates = groups.Where(group => ((ResultGroup)group.Name).Number > 0).ToArray();
             Assert.AreEqual(fileCount, model.Rows.Count);
             Assert.AreSame(selected, grid.SelectedItem);
@@ -101,6 +102,54 @@ public sealed partial class WindowTests
             }
         });
 
+    private static CollectionViewGroup[] CheckGroupIndex(DataGrid grid)
+    {
+        var blocks = grid.Items.Groups.Cast<CollectionViewGroup>().ToArray();
+        Assert.IsTrue(blocks.Length is > 1 and <= 512);
+        foreach (var block in blocks)
+        {
+            Assert.IsFalse(block.IsBottomLevel);
+            Assert.IsTrue(block.Items.Count is > 0 and <= 512);
+            Assert.AreEqual(block.Items.Cast<CollectionViewGroup>().Sum(group => group.ItemCount), block.ItemCount);
+        }
+        var groups = blocks.SelectMany(block => block.Items.Cast<CollectionViewGroup>()).ToArray();
+        Assert.IsTrue(groups.All(group => group.IsBottomLevel && group.ItemCount == group.Items.Count));
+        Assert.IsTrue(groups.SelectMany(group => group.Items).SequenceEqual(grid.Items.Cast<object>()));
+        Assert.IsTrue(groups.SequenceEqual(((ResultListView)grid.ItemsSource).FileGroups));
+        return groups;
+    }
+
+    [TestMethod]
+    public Task KeyboardAndSessionRemovalCrossGroupBlocks() => WpfTestHost.RunAsync((app, _) =>
+    {
+        // 513 pairs and the singles group put a block boundary near the bottom.
+        var model = ExpansionTable(1_028, filtered: false);
+        var window = ShowResults(model, new ThemeService(app));
+        window.Height = 570;
+        var grid = (DataGrid)window.FindName("Files");
+        DrainLayout();
+        var groups = CheckGroupIndex(grid);
+        var boundary = ((CollectionViewGroup)grid.Items.Groups[0]).Items.Count;
+        var previous = groups[boundary - 1];
+        var next = groups[boundary];
+        new ResultGridScrollChecks(grid).ScrollToBottom();
+        var header = ShowGroupHeader(grid, previous);
+        Assert.IsTrue(GroupChevron(header).Header.Focus());
+        PressKey(Key.Down);
+        Assert.AreSame(next, Assert.IsInstanceOfType<FrameworkElement>(Keyboard.FocusedElement).DataContext);
+        PressKey(Key.Up);
+        Assert.AreSame(previous, Assert.IsInstanceOfType<FrameworkElement>(Keyboard.FocusedElement).DataContext);
+
+        var survivor = (ResultRow)previous.Items[0];
+        model.RemoveFromSession([(ResultRow)previous.Items[1]]);
+        DrainLayout();
+        var remaining = CheckGroupIndex(grid);
+        Assert.AreSame(next, remaining[boundary - 1]);
+        Assert.AreEqual(0, survivor.CurrentGroup);
+        Assert.IsTrue(remaining[^1].Items.Contains(survivor));
+        Assert.IsFalse(remaining.Contains(previous));
+    });
+
     private enum GroupPosition { Top, Middle, Bottom }
 
     [TestMethod]
@@ -153,14 +202,9 @@ public sealed partial class WindowTests
             InvokeButton(collapse);
             CheckPositions();
 
-            // Repeating the commands with all 100,000 rows selected adds roughly
-            // ten minutes per configuration. Keep the 10,000-row case in every run.
-            if (fileCount == 100_000 && Environment.GetEnvironmentVariable("FILESCOPE_FULL_GROUP_SELECTION") != "1")
-            {
-                Console.WriteLine("Set FILESCOPE_FULL_GROUP_SELECTION=1 to also measure all 100,000 rows selected.");
-                return;
-            }
-
+            // Guard against restoring a flat list of tens of thousands of
+            // headers before exercising full selection on both data sets.
+            CheckGroupIndex(grid);
             grid.UnselectAll();
             MoveTo(GroupPosition.Top);
             MeasureSelection("all-collapsed", grid.SelectAll);

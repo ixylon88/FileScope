@@ -195,7 +195,7 @@ public sealed class ResultsViewModel : ObservableObject
     private IEnumerable<ResultGroup> DuplicateGroupsInView()
     {
         // Number zero holds the single files. Numbered groups qualify even if the filter shows just one member.
-        foreach (var group in View.Groups.Cast<CollectionViewGroup>())
+        foreach (var group in _view.FileGroups.Cast<CollectionViewGroup>())
         {
             if (group.Name is ResultGroup { Number: > 0 } duplicate) yield return duplicate;
         }

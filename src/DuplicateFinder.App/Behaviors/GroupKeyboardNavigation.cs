@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using DuplicateFinder.App.ViewModels;
 
 namespace DuplicateFinder.App.Behaviors;
 
@@ -36,7 +37,7 @@ internal static class GroupKeyboardNavigation
             return;
         }
 
-        var groups = grid.Items.Groups;
+        var groups = ((ResultListView)grid.ItemsSource).FileGroups;
         var next = groups.IndexOf(group) + (down ? 1 : -1);
         if (next < 0 || next >= groups.Count)
         {
@@ -53,7 +54,7 @@ internal static class GroupKeyboardNavigation
 
     internal static bool FocusAdjacentHeader(DataGrid grid, DataGridCell cell)
     {
-        var groups = grid.Items.Groups;
+        var groups = ((ResultListView)grid.ItemsSource).FileGroups;
         if (groups.Count < 2 || Ancestor<Expander>(cell)?.DataContext is not CollectionViewGroup current) return false;
 
         var index = groups.IndexOf(current);
