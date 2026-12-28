@@ -218,6 +218,33 @@ With 100,000 files, WPF reached idle sooner in five of the six comparisons. Show
 
 Windows Release runs · [52347461612](https://github.com/ixylon88/FileScope/actions/runs/52347461612) → [52352775606](https://github.com/ixylon88/FileScope/actions/runs/52352775606)
 
+## DF · Editing folder priorities
+
+With 100,000 files, notifications about the source of a priority fell from **49,600 to one** for the collapsed test branch. With 10,000 files the count fell from 5,050 to one. This held for entering `1`, completing `10` and restoring inheritance. The [WPF test](../tests/DuplicateFinder.Ui.Tests/LargePriorityEditorTests.cs) counts these notifications across the entire tree. [#140](https://github.com/ixylon88/FileScope/pull/140) → [#141](https://github.com/ixylon88/FileScope/pull/141)
+
+Each edit changes one entry in the draft. The editor updates the selection and displayed folders whose priority source changes. As a branch expands, each new row reads its current value by following its parent chain. An explicit value stops inheritance even when it equals the parent’s value.
+
+Timing starts in the open editor. **Return** measures synchronous processing of the change. **Input** measures the time from the same start until WPF handles the first queued input callback. Times show before → after in milliseconds.
+
+| Edit | Files | Return x64 | Return ARM64 | Input x64 | Input ARM64 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Enter 1 | 10,000 | 0.8 → 0.5 | 1.2 → 0.6 | 2.3 → 3.5 | 4.3 → 3.4 |
+| Complete 10 | 10,000 | 0.8 → 0.8 | 0.8 → 0.6 | 2.2 → 2.8 | 3.2 → 3.4 |
+| Restore inheritance | 10,000 | 1.2 → 0.9 | 1.1 → 0.7 | 2.7 → 2.9 | 3.5 → 3.1 |
+| Change one folder | 10,000 | 0.7 → 0.7 | 0.7 → 0.5 | 2.4 → 2.4 | 3.2 → 2.9 |
+| Three rapid edits | 10,000 | 1.1 → 0.9 | 2.1 → 0.9 | 2.7 → 2.8 | 5.9 → 3.6 |
+| Enter 1 | 100,000 | 4.3 → 0.4 | 4.5 → 0.4 | 5.7 → 2.3 | 8.5 → 2.9 |
+| Complete 10 | 100,000 | 16.6 → 0.5 | 3.6 → 0.4 | 18.6 → 2.8 | 6.1 → 3.2 |
+| Restore inheritance | 100,000 | 6.4 → 0.6 | 2.9 → 0.5 | 8.3 → 2.9 | 5.3 → 3.0 |
+| Change one folder | 100,000 | 2.8 → 0.5 | 3.1 → 0.4 | 4.5 → 2.5 | 5.7 → 3.0 |
+| Three rapid edits | 100,000 | 5.6 → 0.6 | 8.7 → 0.7 | 7.6 → 2.9 | 11.4 → 3.4 |
+
+At 100,000 files, WPF handled input sooner in all ten comparisons. Results were mixed at 10,000 files. The preview still waits 150 ms for further edits before a worker builds the full priority lookup and cleanup plan. With 100,000 files, Apply became available after 178.7 to 224.6 ms in nine cases. The first digit on ARM64 took 582.7 ms to reach Apply, with input handled after 2.9 ms.
+
+A separate test with 100,000 files loads a profile with 100,000 inactive paths before timing starts. After two rapid edits, WPF handled the next input after 2.2 ms on x64 and 2.1 ms on ARM64. Both edits reused the list of inactive paths. This test has no earlier baseline.
+
+Windows Release runs · [52355365686](https://github.com/ixylon88/FileScope/actions/runs/52355365686) → [52375072255](https://github.com/ixylon88/FileScope/actions/runs/52375072255)
+
 ## Other large sessions
 
 These observations use synthetic files. The priority tree interval ends when the dialog opens. Applying priorities and changing marks include the final notifications. In FileScope, cancelling halfway through a 100,000-file reanalysis retained exactly 50,000 completed results and their byte total.
