@@ -79,6 +79,30 @@ Um eine ausgewählte Zeile zu finden, zählt WPF die Dateien der davorliegenden 
 
 Windows-Läufe im Release-Modus · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
 
+## DF · Mehrfachauswahl mit Tastatur und Maus
+
+Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeSelectionTests.cs) misst vom Auslösen der Aktion bis zum Leerlauf des Dispatchers. Die Dateien liegen in Paaren vor. Der Filter für Kopien zeigt genau eine Datei je Paar. Bei zugeklappten Gruppen startet Strg+A auf einer Gruppenüberschrift ohne Auswahl, bei aufgeklappten Gruppen in einer Zelle mit zwei ausgewählten Zeilen. Vor dem Strg+Klick ist das Scrollen abgeschlossen. Die drei Häkchen bleiben unabhängig von der Zeilenauswahl erhalten.
+
+| Vorgang | 10.000 x64 | 10.000 ARM64 | 100.000 x64 | 100.000 ARM64 |
+| --- | ---: | ---: | ---: | ---: |
+| Strg+A, zugeklappt | 16,4 | 25,8 | 270,2 | 249,4 |
+| Strg+A, aufgeklappt | 22,4 | 33,6 | 208,6 | 228,0 |
+| Strg+A, nur Kopien, zugeklappt | 10,3 | 9,6 | 91,1 | 121,1 |
+| Strg+A, nur Kopien, aufgeklappt | 13,2 | 16,4 | 101,6 | 127,2 |
+| Strg+Klick auf die nächste Zeile | 17,6 | 5,2 | 17,8 | 3,7 |
+| Strg+Klick auf die letzte Zeile nach dem Scrollen | 40,3 | 4,0 | 29,6 | 3,7 |
+| 80 Zeilen einzeln per API auswählen | 166,9 | 168,7 | 2.432,2 | 2.678,6 |
+| Filter nach Einzelauswahl zurücksetzen | 18,9 | 22,3 | 92,2 | 95,3 |
+| Auf dieselben 80 Kopien filtern | 12,7 | 54,2 | 24,1 | 22,2 |
+| Alle 80 gefilterten Zeilen auswählen | 1,1 | 1,7 | 1,1 | 1,0 |
+| Filter nach Gesamtauswahl zurücksetzen | 47,3 | 24,5 | 100,6 | 91,7 |
+
+Bei Strg+A mit 100.000 Dateien und zugeklappten Gruppen verarbeitete WPF die nächste eingereihte Eingabe nach 269,7 ms auf x64 und 248,9 ms auf ARM64. Die Auswahl war dann bereits vollständig. Bei jedem Filterwechsel verarbeitete WPF die Eingabe schon vor der Aktualisierung der Tabelle.
+
+Die letzten fünf Zeilen zeigen zwei Wege zu denselben 80 Kopien am Listenende. Der Test ruft zunächst `SelectedItems.Add` 80-mal ohne Pause für zugeklappte Gruppen auf. Diese Schleife kommt nur im Test vor. Im zweiten Fall grenzt der Diagnosefilter die Liste auf die 80 Kopien ein. Einmal „Alle auswählen“ genügt. In beiden Fällen bleiben nach dem Zurücksetzen des Filters genau diese 80 Zeilen ausgewählt.
+
+Windows-Lauf im Release-Modus · [52339460678](https://github.com/ixylon88/FileScope/actions/runs/52339460678) · [#137](https://github.com/ixylon88/FileScope/pull/137)
+
 ## DF · Ergebnisfilter wechseln
 
 Der [WPF-Test](../tests/DuplicateFinder.Ui.Tests/LargeResultFilterTests.cs) wechselt die Filter in der angegebenen Reihenfolge. Die 100.000 Dateien bilden 49.999 Paare und zwei Einzeldateien. Drei Dateien sind angekreuzt. Eine andere Zeile ist ausgewählt. [#130](https://github.com/ixylon88/FileScope/pull/130) → [#131](https://github.com/ixylon88/FileScope/pull/131)
