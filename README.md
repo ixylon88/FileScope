@@ -381,6 +381,8 @@ The workflow uses the SDK specified in `global.json`.
 
 CI builds each of the eight Release ZIPs twice in different checkout directories. It compares the published files and ZIPs by SHA-256 and checks that the uploaded bytes match. The ZIPs and a separate `FileScope-reproducibility-<runtime>` report for each architecture are available under **Artifacts** for seven days.
 
+Pull request ZIP names end in `-PR<number>-<merge commit>-<attempt>.zip`. The comparison reports use the original package names. CI always tests DuplicateFinder in Debug on pushes and pull requests. To download its self-contained Debug packages, start **CI** manually and select `debug_package`.
+
 ### Reproducing a build
 
 Use a full Git checkout with the same commit, version tags, SDK, dependencies and diagnostic setting. The comparison builds both applications with and without the runtime from the committed `HEAD`. It writes verified ZIPs and checksums to `artifacts/packages/`. To match a CI preview or release candidate, set `$env:FileScopeCrashDiagnostics = 'true'` first. Stable releases use the default setting of `false`.

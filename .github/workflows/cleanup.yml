@@ -1,0 +1,63 @@
+name: Clean up CI runs
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Delete eligible CI runs and their logs (leave unchecked to preview)
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cleanup-old-ci-runs
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: List eligible CI runs
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.CLEANUP_OLD_CI_RUNS == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      candidates: ${{ steps.plan.outputs.candidates }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/cleanup_ci.py
+
+  delete:
+    name: Recheck and delete eligible CI runs
+    needs: preview
+    if: >-
+      needs.preview.outputs.candidates != '[]' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.apply) ||
+      (github.event_name == 'schedule' && vars.CLEANUP_OLD_CI_RUNS == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Recheck each run before deletion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATES: ${{ needs.preview.outputs.candidates }}
+        run: python3 .github/scripts/cleanup_ci.py --apply

@@ -365,7 +365,7 @@ Debug-Paket liegen außerhalb des Bytevergleichs.
 
 `.github/workflows/ci.yml` läuft bei Pushes und Pull Requests für `dev`, `main`
 und `master` sowie über `workflow_dispatch`. Ein Linux-Job prüft die
-Release-Vorbereitung ohne Netzwerkzugriff der Tests. Lokal genügt dafür
+Release-Vorbereitung und die Bereinigung ohne Netzwerkzugriff der Tests. Lokal genügt dafür
 `python3 -m unittest discover -s .github/scripts -v` mit Python ab 3.11.
 Zwei Windows-Jobs prüfen die unterstützten Architekturen.
 
@@ -382,8 +382,11 @@ Windows-Architektur. Ein fehlgeschlagener Job bricht den anderen nicht ab;
 dadurch bleiben beide Ergebnisse verfügbar. Ein neuer Lauf desselben Branches
 oder Pull Requests ersetzt dagegen einen noch laufenden älteren Lauf.
 
-Die zusätzlichen Debug-Schritte für DuplicateFinder prüfen Verify und Publish
-mit `-Restore`. Die Release-Schritte verwenden `-Package` mit eigenen
+Bei Pushes, Pull Requests und manuellen CI-Läufen prüft `Verify.ps1`
+DuplicateFinder zusätzlich in Debug mit `-Restore`. Nur wenn beim manuellen
+Start unter **Actions → CI → Run workflow** die Option `debug_package` aktiv
+ist, baut die CI auch die beiden Debug-Pakete mit Runtime, prüft ihre
+Versionen und lädt sie als Artefakte hoch. Die Release-Schritte verwenden `-Package` mit eigenen
 Zwischendateien für jede Variante.
 
 Auch normale CI-Läufe laden die vollständige Git-Historie mit Tags. Wie MinVer
@@ -403,6 +406,12 @@ hoch und vergleicht den gemeldeten SHA-256 mit dem lokalen Wert.
 Prüfsummen separat. Der [Release-Workflow](#tagbasierte-releases) prüft
 die Downloads erneut und ergänzt die Version im Dateinamen.
 
+Bei Pull Requests erhalten die acht Programm-ZIPs nach dem Vergleich einen
+Zusatz, etwa `-PR123-1a2b3c4d-1.zip`. Er enthält die PR-Nummer, die ersten
+acht Zeichen des geprüften Merge-Commits und die Nummer des Versuchs.
+Für den Abgleich mit den Prüfsummendateien den Zusatz entfernen.
+Der Inhalt der ZIPs bleibt identisch.
+
 Der Workflow benötigt nur `contents: read`, keine zusätzlichen Secrets und
 keine Schreibrechte auf Branches oder Releases. Die verwendeten GitHub-Actions
 sind auf vollständige Commit-SHAs festgelegt; der jeweilige Versionsname steht
@@ -418,6 +427,25 @@ und Breiten getrennt; abweichende Breiten enthalten Spalten-ID und Breitenmodus.
 GitHub-Referenzen:
 [Runner-Auswahl](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job),
 [SDK aus global.json](https://github.com/actions/setup-dotnet#using-the-global-json-file-input).
+
+### Alte CI-Läufe bereinigen
+
+Unter **Actions → Clean up CI runs → Run workflow** auf dem Standardbranch
+(`dev`) zeigt die [Bereinigung](../.github/workflows/cleanup.yml) zunächst
+nur die infrage kommenden Lauf-IDs in der Zusammenfassung. Für eine einmalige
+Löschung beim Start `apply` wählen. Dadurch gehen auch die Logs dieser Läufe
+verloren. Die Auswahl wird bei jedem Start neu ermittelt.
+
+Berücksichtigt werden ausschließlich abgeschlossene Push- und PR-Läufe von
+`ci.yml`, deren letzte Aktualisierung mehr als sieben Tage zurückliegt und
+deren Artefakte abgelaufen oder bereits entfernt sind. Vor jeder Löschung
+werden diese Bedingungen erneut geprüft. Manuelle Läufe und der gesamte
+Release-Workflow bleiben erhalten.
+
+Für die wöchentliche Löschung montags um 04:17 UTC unter **Settings → Secrets
+and variables → Actions → Variables** die Repository-Variable
+`CLEANUP_OLD_CI_RUNS` auf `true` setzen. Ohne diese Freigabe überspringt
+der Zeitplan beide Jobs. Nur der Löschjob erhält `actions: write`.
 
 ### Absturzdiagnose für CI und Vorabversionen
 
@@ -538,8 +566,14 @@ stimmen. Die Release Notes verlinken direkt auf den Commit und die Archive.
 Bei einem abgebrochenen Upload nur den fehlgeschlagenen Job desselben Laufs
 erneut starten. Dabei bleiben identische Anhänge erhalten. Ein fremder
 Entwurf, zusätzliche Dateien oder abweichende Bytes stoppen den Vorgang.
-Bei einem Fehler bleibt der Entwurf unveröffentlicht. Keine Datei wird
-überschrieben oder automatisch entfernt.
+Bei einem Fehler bleibt der Entwurf unveröffentlicht. Der Workflow überschreibt
+oder entfernt keine Release-Anhänge.
+
+Erst nach erfolgreicher Prüfung aller 13 Anhänge entfernt ein eigener Job
+die zwölf temporären Actions-Artefakte aus diesem Lauf. Dafür gleicht er
+Namen und IDs mit den geprüften Downloads ab. Der Job hat Schreibzugriff
+nur auf Actions. Bei einem Fehler in diesem Schritt nur den Bereinigungsjob
+erneut starten. Bereits entfernte Artefakte werden übersprungen.
 
 Für eine **Nachprüfung** den Standardbranch, `recheck` und den veröffentlichten
 Tag wählen. Bei unveränderlichen Releases prüft `gh release verify` zusätzlich

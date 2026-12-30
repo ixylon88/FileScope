@@ -1,5 +1,7 @@
 # Prüfstand der ausgelieferten Quellen
 
+Die historischen Laufnummern und IDs dienen der Zuordnung. Die folgenden Protokolle enthalten die damaligen Befunde und verlinken die dokumentierten Quellstände. Ältere Actions-Logs sind nicht mehr verfügbar.
+
 ## Gemeinsame WPF-Befehle
 
 Die Ressourcenprüfung erfasst die Aktionsschaltflächen beider Anwendungen und des gemeinsamen Über-Dialogs. Die WPF-Szenarien verwenden die gebundenen Befehle für die Dialogbedienung und prüfen die Freigabe der Papierkorb-Bestätigung bei leerer Filterauswahl. Die Erwartungen an den Titel der DuplicateFinder-Optionen folgen dem eigenen Ressourcenschlüssel für den Dialog.
@@ -34,13 +36,13 @@ Der Release-Build der Solution und die frameworkabhängigen DuplicateFinder-Pake
 
 ## Produktordner für Publish
 
-Auf `dev` bei `68f3873` brachen beide Windows-Jobs im Skripttest ab, weil er für FileScope noch den früheren Ausgabeordner erwartete. Der vorherige Lauf hatte die nativen Tests und die WPF-Tests auf x64 und ARM64 bestanden. [CI-Lauf 17](https://github.com/ixylon88/FileScope/actions/runs/45903348307) · [CI-Lauf 16](https://github.com/ixylon88/FileScope/actions/runs/45902764988)
+Auf `dev` bei [`68f3873`](https://github.com/ixylon88/FileScope/commit/68f3873dce97f342a99aa32bb1d93d7074c5c827) brachen beide Windows-Jobs im Skripttest ab, weil er für FileScope noch den früheren Ausgabeordner erwartete. Der vorherige Lauf hatte die nativen Tests und die WPF-Tests auf x64 und ARM64 bestanden. CI-Lauf 17 (45903348307) · CI-Lauf 16 (45902764988)
 
 Unter Linux x64 mit dem .NET SDK 10.0.404 bestanden alle 91 Skriptprüfungen. Die acht Publish-Aufrufe aus dem Workflow erzeugten ihre Pakete in den konfigurierten Upload-Ordnern. Für jedes Paket wurden EXE-Architektur, Runtime-Konfiguration, Lizenz sowie deutsche und chinesische Sprachressourcen geprüft.
 
 ## DuplicateFinder-Skripte, VS-Code-Tasks und FileScope-Katalogtest
 
-Basis ist `e9e2163` auf `dev`. Beide Windows-Jobs brachen in `FileScopeFindsOnlyTheSuppliedCatalogMember` ab. Der Test erwartete genau einen Treffer für den gesamten Katalogpfad. Der mitgelieferte V2-Katalog enthält den SHA-256-Mitgliedseintrag und einen SHA-1-Suchschlüssel. Die Prüfung wählt jetzt den eindeutigen Treffer anhand von Pfad und SHA-256-Mitgliedskennung. Bei einer um ein Bit geänderten Datei muss die vollständige Suche für diesen Katalog weiterhin leer bleiben. [CI-Lauf 15](https://github.com/ixylon88/FileScope/actions/runs/45901013141)
+Basis ist [`e9e2163`](https://github.com/ixylon88/FileScope/commit/e9e2163ae35b40e69d4c5c5919d0570f4432b022) auf `dev`. Beide Windows-Jobs brachen in `FileScopeFindsOnlyTheSuppliedCatalogMember` ab. Der Test erwartete genau einen Treffer für den gesamten Katalogpfad. Der mitgelieferte V2-Katalog enthält den SHA-256-Mitgliedseintrag und einen SHA-1-Suchschlüssel. Die Prüfung wählt jetzt den eindeutigen Treffer anhand von Pfad und SHA-256-Mitgliedskennung. Bei einer um ein Bit geänderten Datei muss die vollständige Suche für diesen Katalog weiterhin leer bleiben. CI-Lauf 15 (45901013141)
 
 | Prüfung unter Linux x64 mit .NET SDK 10.0.404 | Ergebnis |
 | --- | --- |
@@ -66,13 +68,13 @@ Basis ist `34456cc` auf `dev`. Die Release-Solution wurde mit .NET SDK 10.0.404 
 
 ## DuplicateFinder – Gruppen öffnen und Dateien markieren
 
-Auf `dev` bei `2716d58` kompilierten beide Windows-Jobs. Anschließend scheiterten auf x64 und ARM64 jeweils drei der sieben DuplicateFinder-WPF-Fälle beim Erzeugen der ersten Dateizeile. Die Farbressource für deren Markierung lieferte einen weiteren Ressourcenverweis. Die übrigen vier WPF-Fälle sowie alle 24 DuplicateFinder-Core-Fälle bestanden auf beiden Architekturen. [GitHub Actions, Lauf 12](https://github.com/ixylon88/FileScope/actions/runs/45879227251)
+Auf `dev` bei [`2716d58`](https://github.com/ixylon88/FileScope/commit/2716d587477eddf4defdf30530e6b80987177eaf) kompilierten beide Windows-Jobs. Anschließend scheiterten auf x64 und ARM64 jeweils drei der sieben DuplicateFinder-WPF-Fälle beim Erzeugen der ersten Dateizeile. Die Farbressource für deren Markierung lieferte einen weiteren Ressourcenverweis. Die übrigen vier WPF-Fälle sowie alle 24 DuplicateFinder-Core-Fälle bestanden auf beiden Architekturen. GitHub Actions, Lauf 12 (45879227251)
 
 Der neue achte WPF-Fall prüft im hellen und dunklen Theme die Trefferfläche des Gruppenkopfs, das Öffnen und Schließen sowie die Markierung einer Datei in der Namensspalte. Der Release-Build unter Linux umfasste die WPF-Projekte. Die 76 portablen C#-Tests und 66 Skriptprüfbedingungen bestanden. Der Lauf der korrigierten WPF-Oberfläche auf Windows steht aus.
 
 ## DuplicateFinder – Dateidetails, Dunkelmodus und Hash-Vorauswahl
 
-Basis `fcb20b9` auf `dev`, SDK 10.0.404. Der Ausgangsstand mit dem Größenfilter und dem festen Testkatalog bestand beide Windows-Jobs einschließlich WPF und Publish. [GitHub Actions, Lauf 11](https://github.com/ixylon88/FileScope/actions/runs/45868157743)
+Basis [`fcb20b9`](https://github.com/ixylon88/FileScope/commit/fcb20b9947a2ccd8065445d39b8086dffc0fa744) auf `dev`, SDK 10.0.404. Der Ausgangsstand mit dem Größenfilter und dem festen Testkatalog bestand beide Windows-Jobs einschließlich WPF und Publish. GitHub Actions, Lauf 11 (45868157743)
 
 Die überarbeitete Solution kompilierte unter Linux x64 in Release ohne Warnungen. Die direkten MSTest-Läufe bestanden mit 21 DuplicateFinder-Core-, 22 FileScope-Core- und 33 Präsentationsfällen. Der neue Core-Test vergleicht die gemeldeten Hash- und Signaturphasen bei einmaliger und mehrfach vorkommender Größe. Alle 66 Skriptprüfbedingungen bestanden. Die vier Publish-Varianten für x64 und ARM64 enthielten die überarbeiteten WPF-Fenster und die Sprachressourcen.
 
@@ -80,7 +82,7 @@ Die neuen WPF-Fälle prüfen den Fokuswechsel ins kopierbare Detailfeld samt UTC
 
 ## DuplicateFinder – Katalogtest und Größenfilter
 
-Basis `058980b` auf `dev`, SDK 10.0.404. Im CI-Lauf 10 meldeten x64 und ARM64 denselben Fehler. Jeweils 16 von 17 DuplicateFinder-Tests bestanden, darunter die nativen NTFS- und Papierkorbtests. Im verbleibenden Test beendete sich Windows PowerShell beim Erzeugen des Testkatalogs mit Exitcode 1. Weder das Jobprotokoll noch der TRX-Bericht enthielten die PowerShell-Fehlermeldung. Die nachfolgenden WPF- und Publish-Schritte wurden dadurch nicht erreicht. [GitHub Actions, Lauf 10](https://github.com/ixylon88/FileScope/actions/runs/45855826683)
+Basis [`058980b`](https://github.com/ixylon88/FileScope/commit/058980be4357229c539e7ff444a4e97542f55ed5) auf `dev`, SDK 10.0.404. Im CI-Lauf 10 meldeten x64 und ARM64 denselben Fehler. Jeweils 16 von 17 DuplicateFinder-Tests bestanden, darunter die nativen NTFS- und Papierkorbtests. Im verbleibenden Test beendete sich Windows PowerShell beim Erzeugen des Testkatalogs mit Exitcode 1. Weder das Jobprotokoll noch der TRX-Bericht enthielten die PowerShell-Fehlermeldung. Die nachfolgenden WPF- und Publish-Schritte wurden dadurch nicht erreicht. GitHub Actions, Lauf 10 (45855826683)
 
 Der Test verwendet jetzt einen festen, unsignierten V2-Katalog. Er prüft über die Windows-API den SHA-256-Mitgliedseintrag, eine um ein Bit veränderte Datei und einen fehlenden Katalog. Der Katalog liegt bewusst außerhalb der Größenlimits der Testsuche. Die Ausführung dieser Fassung und der fünf DuplicateFinder-WPF-Fälle auf Windows steht aus.
 
@@ -134,9 +136,9 @@ Patch steht noch aus; die Ergebnisse des vorherigen Windows-Stands folgen unten.
 
 ## Bestätigt: MSTest unter Windows x64 und ARM64
 
-Stand: 2026-11-15, geprüfter Commit `42471d6` (`dev`), .NET SDK **10.0.404**.
+Stand: 2026-11-15, geprüfter Commit [`42471d6`](https://github.com/ixylon88/FileScope/commit/42471d69c00a4603f9c303cb845bd3d0de75ae39) (`dev`), .NET SDK **10.0.404**.
 
-Der [CI-Lauf 4](https://github.com/ixylon88/FileScope/actions/runs/43726764438)
+Der CI-Lauf 4 (43726764438)
 ist für **win-x64 und win-arm64 erfolgreich abgeschlossen**. Beide Jobs
 führen die Tests auf einem Windows-Host der jeweiligen Architektur aus.
 Die folgenden Ergebnisse sind den vollständigen Joblogs entnommen:
@@ -178,9 +180,9 @@ Windows-/CI-Prüfungen sind durch den oben genannten Lauf abgeschlossen.
 
 ## Korrektur: Optionale Testparameter und WPF-Testhost
 
-Stand: 2026-11-15, Basis `8743d39` (`dev`), .NET SDK **10.0.404**.
+Stand: 2026-11-15, Basis [`8743d39`](https://github.com/ixylon88/FileScope/commit/8743d396e7ff4461b9deb722a50c59c50a496eb2) (`dev`), .NET SDK **10.0.404**.
 
-Der [CI-Lauf 3](https://github.com/ixylon88/FileScope/actions/runs/43724724400)
+Der CI-Lauf 3 (43724724400)
 steht bei der Prüfung auf x64 und ARM64 im Schritt **Build and verify, including
 WPF**. Die vollständigen Joblogs sind zu diesem Zeitpunkt noch nicht abrufbar.
 Die lokal gemeldeten Ausnahmen lassen sich auf Fehler der MSTest-Umstellung
@@ -289,9 +291,9 @@ Historie erhalten.
 
 ## Korrektur: Fixierte Spalten bei der Initialisierung
 
-Stand: 2026-11-12, Basis `58920d6` (`dev`), .NET SDK **10.0.404**.
+Stand: 2026-11-12, Basis [`58920d6`](https://github.com/ixylon88/FileScope/commit/58920d630b0733fcac1681018f41b5e8dc655a26) (`dev`), .NET SDK **10.0.404**.
 
-Im [ersten CI-Lauf](https://github.com/ixylon88/FileScope/actions/runs/43289884999)
+Im ersten CI-Lauf (43289884999)
 scheitern x64 und ARM64 an derselben UI-Assertion: `FrozenColumnCount` ist `0`
 statt `2`. Checkout, SDK-Installation, Strukturprüfung, Lösungsbuild sowie die
 Skript-, Core- und Präsentationsprüfungen sind auf beiden Runnern erfolgreich.

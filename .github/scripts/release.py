@@ -82,6 +82,13 @@ def digest(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def current_artifacts():
+    run = os.environ["GITHUB_RUN_ID"]
+    listing = api(f"actions/runs/{run}/artifacts?per_page=100")
+    require(len(listing["artifacts"]) == listing["total_count"], "Incomplete artifact listing")
+    return listing["artifacts"]
+
+
 def download(artifacts, name, file):
     matches = [item for item in artifacts if item["name"] == name and not item["expired"]]
     require(len(matches) == 1, f"Expected exactly one current artifact for {name}")
@@ -91,7 +98,7 @@ def download(artifacts, name, file):
                        stdout=stream, check=True)
     checksum = digest(file)
     require(f"sha256:{checksum}" == item["digest"], f"Download mismatch for {name}")
-    return checksum
+    return checksum, item["id"]
 
 
 def check_report(report, runtime, tag, sha, packages):
@@ -110,22 +117,21 @@ def check_report(report, runtime, tag, sha, packages):
 
 
 def collect(directory, tag, sha):
-    run = os.environ["GITHUB_RUN_ID"]
-    listing = api(f"actions/runs/{run}/artifacts?per_page=100")
-    artifacts = listing["artifacts"]
-    require(len(artifacts) == listing["total_count"], "Incomplete artifact listing")
+    artifacts = current_artifacts()
     version = tag[1:]
-    checksums = {}
+    checksums, staged = {}, {}
     for runtime in RUNTIMES:
         packages = {}
         for app in PRODUCTS:
             for mode in MODES:
                 name = f"{app}-{runtime}-{mode}.zip"
                 file = directory / f"{app}-{version}-{runtime}-{mode}.zip"
-                packages[name] = checksums[file] = download(artifacts, name, file)
+                checksums[file], staged[name] = download(artifacts, name, file)
+                packages[name] = checksums[file]
         for kind in ("test-results", "reproducibility"):
+            name = f"FileScope-{kind}-{runtime}"
             file = directory / f"FileScope-{version}-{kind}-{runtime}.zip"
-            checksums[file] = download(artifacts, f"FileScope-{kind}-{runtime}", file)
+            checksums[file], staged[name] = download(artifacts, name, file)
             if kind == "reproducibility":
                 check_report(file, runtime, tag, sha, packages)
             else:
@@ -135,7 +141,20 @@ def collect(directory, tag, sha):
     sums = directory / "SHA256SUMS"
     sums.write_text("".join(f"{checksums[f]}  {f.name}\n" for f in sorted(checksums)), encoding="ascii")
     checksums[sums] = digest(sums)
-    return checksums
+    return checksums, staged
+
+
+def cleanup_staging(staged):
+    # A retry may find fewer artifacts. Never follow a name to a replacement ID.
+    require(isinstance(staged, dict) and len(staged) == 12
+            and all(type(i) is int and i > 0 for i in staged.values())
+            and len(set(staged.values())) == 12, "Invalid verified artifact list")
+    for item in current_artifacts():
+        name, number = item["name"], item["id"]
+        if staged.get(name) == number and not item["expired"]:
+            subprocess.run(["gh", "api", "--method", "DELETE", endpoint(f"actions/artifacts/{number}")],
+                           check=True)
+            print(f"Removed temporary Actions artifact {number} ({name})")
 
 
 def marker(sha):
@@ -211,7 +230,7 @@ def prepare_draft(tag, sha, checksums):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("step", choices=("source", "draft"))
+    parser.add_argument("step", choices=("source", "draft", "cleanup"))
     step = parser.parse_args().step
     tag = os.environ["TAG"]
     operation = os.environ["OPERATION"]
@@ -225,9 +244,15 @@ def main():
         return
 
     require(operation == "draft" and sha == os.environ["SOURCE_SHA"], "Expected the tested draft commit")
+    if step == "cleanup":
+        cleanup_staging(json.loads(os.environ["VERIFIED_ARTIFACTS"]))
+        return
+
     with tempfile.TemporaryDirectory() as folder:
-        checksums = collect(Path(folder), tag, sha)
+        checksums, staged = collect(Path(folder), tag, sha)
         url = prepare_draft(tag, sha, checksums)
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        print(f"staged={json.dumps(staged)}", file=output)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
         print(f"[Review the draft]({url}) · {tag} · `{sha}` · {len(checksums)} verified assets.\n\n"
               "Check release immutability, the version tag, license, downloads and notes before publishing.",

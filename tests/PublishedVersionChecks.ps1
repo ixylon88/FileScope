@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Runtime,
-    [string]$ReleaseTag
+    [string]$ReleaseTag,
+    [switch]$IncludeDebug
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -27,7 +28,7 @@ elseif ($expected.FileVersion -eq '0.0.0.0') {
 
 foreach ($product in 'FileScope', 'DuplicateFinder') {
     $packages = @($Runtime, "${Runtime}_self-contained")
-    if ($product -eq 'DuplicateFinder' -and -not $ReleaseTag) {
+    if ($product -eq 'DuplicateFinder' -and $IncludeDebug) {
         $packages += "${Runtime}_self-contained_debug"
     }
     foreach ($package in $packages) {

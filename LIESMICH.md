@@ -381,6 +381,8 @@ nativen Prüfungen und WPF-Tests. Das SDK stammt aus `global.json`.
 
 Die CI baut jedes der acht Release-ZIPs zweimal in verschiedenen Arbeitsverzeichnissen. Sie vergleicht die veröffentlichten Dateien und die ZIPs per SHA-256 und prüft, ob die hochgeladenen Bytes übereinstimmen. Unter **Artifacts** liegen sieben Tage lang die ZIPs und je Architektur ein eigener Prüfbericht `FileScope-reproducibility-<Runtime>`.
 
+Bei Pull Requests enden die ZIP-Namen auf `-PR<Nummer>-<Merge-Commit>-<Versuch>.zip`. Die Prüfberichte verwenden die ursprünglichen Paketnamen. Bei Pushes und Pull Requests testet die CI DuplicateFinder auch in Debug. Für die Debug-Pakete mit enthaltener Runtime unter **CI → Run workflow** die Option `debug_package` wählen.
+
 ### Einen Build reproduzieren
 
 Der Vergleich baut beide Anwendungen mit und ohne Runtime aus dem eingecheckten Stand `HEAD`. Dafür ist die vollständige Git-Historie mit Versions-Tags nötig. Beim Nachbau müssen Commit, SDK, Abhängigkeiten und Diagnoseeinstellung mit dem ursprünglichen Build übereinstimmen. Für eine CI-Vorabversion oder einen Release-Kandidaten vorab `$env:FileScopeCrashDiagnostics = 'true'` setzen. Stabile Releases verwenden den Standardwert `false`. Die geprüften ZIPs und Prüfsummen liegen unter `artifacts/packages/`.
