@@ -8,6 +8,8 @@ In DuplicateFinder sank die Zeit zum Entfernen von 100.000 Suchordnern auf x64 v
 
 Alle Tabellen zeigen **Millisekunden** aus Windows-Tests mit Release-Builds. Auf jeder Architektur verwenden beide Läufe denselben WPF-Befehl, dieselben synthetischen Eingaben und dieselben Messpunkte. Der Faktor ergibt sich aus der früheren Zeit geteilt durch die spätere. Die Einzelmessungen auf GitHub-Runnern lassen keine Rückschlüsse auf die Geschwindigkeit der Festplatte, der Hashberechnung oder des Scanners zu.
 
+Die Tabellen halten die Messwerte dauerhaft fest. Neben jeder Lauf-ID steht der damalige PR-Commit. Die Läufe `52234467493` und `52251268076` wurden abgebrochen, nachdem beide Windows-Jobs ihre Testberichte hochgeladen hatten.
+
 | Vorgang | Einträge | x64 vorher | x64 nachher | Faktor | ARM64 vorher | ARM64 nachher | Faktor |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | FS · Dateien hinzufügen | 10.000 | 2.396 | 565 | 4,2× | 2.292 | 599 | 3,8× |
@@ -55,9 +57,9 @@ Bei mehr als 64 ausgewählten Zeilen oder Ergebnissen bereitet DF Gruppen, Sorti
 
 Beim Entfernen aller 100.000 Dateien sank die Wartezeit bis zur ersten verarbeiteten Eingabe auf x64 von 2.095,9 auf 5,8 ms und auf ARM64 von 2.743,2 auf 5,0 ms. Die Eingabe erreichte das Fenster bei noch vollständiger Tabelle. Die separat gemessene Auswahl aller Zeilen dauerte im zweiten Lauf 12.097 ms auf x64 und 12.514 ms auf ARM64. Der nächste Abschnitt zeigt die Messungen zu dieser Verzögerung aus [Issue #124](https://github.com/ixylon88/FileScope/issues/124).
 
-Die Zeiten schwanken je nach Testrechner. In einem [früheren x64-Lauf](https://github.com/ixylon88/FileScope/actions/runs/52234467493) benötigte derselbe Anwendungscode 44 ms für die Übernahme von 100.000 Papierkorbergebnissen. In beiden Läufen änderte sich die Tabelle genau einmal.
+Die Zeiten schwanken je nach Testrechner. In einem früheren x64-Lauf ([#126 · `25f3130`](https://github.com/ixylon88/FileScope/pull/126/commits/25f3130742cf9c7a1f5ba7213c58a566510d4edb), 52234467493) benötigte derselbe Anwendungscode 44 ms für die Übernahme von 100.000 Papierkorbergebnissen. In beiden Läufen änderte sich die Tabelle genau einmal.
 
-Windows-Läufe im Release-Modus · [52190326608](https://github.com/ixylon88/FileScope/actions/runs/52190326608) → [52237625326](https://github.com/ixylon88/FileScope/actions/runs/52237625326)
+Windows-Läufe im Release-Modus · [#125 · `2e01660`](https://github.com/ixylon88/FileScope/pull/125/commits/2e016606737f4e45df983d341d6422189b11abd3) (52190326608) → [#126 · `c20f1b8`](https://github.com/ixylon88/FileScope/pull/126/commits/c20f1b8435bcd1e98f7ded3551fbac0d1b49dbeb) (52237625326)
 
 ## DF · Zeilen auswählen und Gruppen aufklappen
 
@@ -77,7 +79,7 @@ Beim Aufklappen mit 100.000 ausgewählten Zeilen sank die Wartezeit bis zur erst
 
 Um eine ausgewählte Zeile zu finden, zählt WPF die Dateien der davorliegenden Gruppen zusammen. Das wiederholt sich beim Layout auch für Zeilen außerhalb des sichtbaren Bereichs. Bei 100.000 Dateien bündelt DF die 50.000 Überschriften im Test in 98 Blöcken mit jeweils bis zu 512 aufeinanderfolgenden Gruppennummern. Die Blöcke haben keine eigene sichtbare Überschrift. Die Reihenfolge und die Bedienung über die Pfeiltasten bleiben erhalten.
 
-Windows-Läufe im Release-Modus · [52251268076](https://github.com/ixylon88/FileScope/actions/runs/52251268076) → [52261615120](https://github.com/ixylon88/FileScope/actions/runs/52261615120)
+Windows-Läufe im Release-Modus · [#128 · `d029d5f`](https://github.com/ixylon88/FileScope/pull/128/commits/d029d5f60c8bac4666bb5e5c94eddd9fa2b9ae66) (52251268076) → [#129 · `fd6dc6d`](https://github.com/ixylon88/FileScope/pull/129/commits/fd6dc6dcd06c20173b891b484bba31a8324f1cf5) (52261615120)
 
 ## DF · Mehrfachauswahl mit Tastatur und Maus
 
@@ -101,7 +103,7 @@ Bei Strg+A mit 100.000 Dateien und zugeklappten Gruppen verarbeitete WPF die nä
 
 Die letzten fünf Zeilen zeigen zwei Wege zu denselben 80 Kopien am Listenende. Der Test ruft zunächst `SelectedItems.Add` 80-mal ohne Pause für zugeklappte Gruppen auf. Diese Schleife kommt nur im Test vor. Im zweiten Fall grenzt der Diagnosefilter die Liste auf die 80 Kopien ein. Einmal „Alle auswählen“ genügt. In beiden Fällen bleiben nach dem Zurücksetzen des Filters genau diese 80 Zeilen ausgewählt.
 
-Windows-Lauf im Release-Modus · [52339460678](https://github.com/ixylon88/FileScope/actions/runs/52339460678) · [#137](https://github.com/ixylon88/FileScope/pull/137)
+Windows-Lauf im Release-Modus · [#137 · `6ad019e`](https://github.com/ixylon88/FileScope/pull/137/commits/6ad019e07772dd3debdf64b8906d5c1dee1e4dd7) (52339460678)
 
 ## DF · Ergebnisfilter wechseln
 
@@ -126,7 +128,7 @@ Bei mehr als 2.048 Zeilen erfasst der UI-Thread die aktuellen Daten in Blöcken 
 
 Bei 10.000 und 100.000 Dateien verarbeitete WPF die Eingabe bei allen acht Wechseln vor der Aktualisierung der Tabelle. Der Test prüft auch, dass WPF zwischen den Benachrichtigungen zu den Vergleichshinweisen auf Eingaben reagiert. Weitere Tests halten die Berechnung gezielt an und ändern ein Häkchen, wechseln den Filter, setzen ihn zurück oder schließen das Fenster.
 
-Windows-Läufe im Release-Modus · [52268320722](https://github.com/ixylon88/FileScope/actions/runs/52268320722) → [52288399935](https://github.com/ixylon88/FileScope/actions/runs/52288399935)
+Windows-Läufe im Release-Modus · [#130 · `495f07f`](https://github.com/ixylon88/FileScope/pull/130/commits/495f07f6d0579f656b5abd8b04e9caad30485a6b) (52268320722) → [#131 · `eefd7e1`](https://github.com/ixylon88/FileScope/pull/131/commits/eefd7e1a4c807bc8db7bfefc888553cd1f315a0f) (52288399935)
 
 ## DF · Manuelles Verschieben in den Papierkorb bestätigen
 
@@ -147,7 +149,7 @@ Der Filter zeigt nur Dateien aus dem zweiten Ordner. Sind alle 100.000 Dateien a
 
 Der UI-Thread erfasst den Status der Dateien und die Häkchen in Blöcken von höchstens 2.048 Zeilen. Nach jeder Eingabepause prüft er die Listenlänge erneut. Ein Hintergrundthread erstellt die Pfadliste und zählt im selben Durchlauf die gefährdeten Varianten. DF prüft den Datenstand vor dem Öffnen und nach der Bestätigung. Auch wenn die Anzahl der Häkchen gleich bleibt, macht der [Austausch einer angehakten Datei](../tests/DuplicateFinder.Ui.Tests/ManualRecyclePreparationTests.cs) die Bestätigung ungültig. Ein reiner Filterwechsel behält die Häkchen bei. Unmittelbar vor dem Verschieben prüft DF jede Datei erneut.
 
-Windows-Läufe im Release-Modus · [52294330064](https://github.com/ixylon88/FileScope/actions/runs/52294330064) → [52300258480](https://github.com/ixylon88/FileScope/actions/runs/52300258480)
+Windows-Läufe im Release-Modus · [#132 · `5b25c76`](https://github.com/ixylon88/FileScope/pull/132/commits/5b25c7600b9ee988653fda62d462dece3f0784f0) (52294330064) → [#133 · `a3bc27b`](https://github.com/ixylon88/FileScope/pull/133/commits/a3bc27b6f678999037c5c33d2d726619c5a68ef3) (52300258480)
 
 ## FS · Sprache und Hashformat wechseln
 
@@ -172,7 +174,7 @@ Die Textsuche findet zunächst die Hälfte der Dateien anhand ihres Namens. In d
 
 Ein separater Test filtert die Tabelle auf zwei Dateien, deren Prüfsummen je nach Format in umgekehrter Reihenfolge stehen. WPF sortiert weiterhin auf dem UI-Thread, nachdem dieser Eingaben verarbeiten konnte. Die Zeiten oben schließen keine vollständige Sortierung ein.
 
-Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52322553740](https://github.com/ixylon88/FileScope/actions/runs/52322553740)
+Windows-Läufe im Release-Modus · [#134 · `1a4f0bc`](https://github.com/ixylon88/FileScope/pull/134/commits/1a4f0bc2a0a86d3b9194c663a3dd54353a1d56a6) (52313955436) → [#135 · `0541392`](https://github.com/ixylon88/FileScope/pull/135/commits/05413922bcb948ce7346996b15298cce1eeb6ecc) (52322553740)
 
 ## DF · Sprache und Hashformat wechseln
 
@@ -195,7 +197,7 @@ Ohne Textsuche bleibt die Ansicht erhalten. Bei 100.000 Dateien findet die Texts
 
 Der Sprachwechsel dauerte in einzelnen Fällen länger. Bei 100.000 Dateien mit Textsuche auf ARM64 reagierte das Fenster zwar früher, erreichte den Leerlauf aber erst nach 569,2 statt 563,3 ms. Die Tests prüfen die Reihenfolge der Ereignisse und den Endzustand. Die Zeiten dienen dem Vergleich.
 
-Windows-Läufe im Release-Modus · [52313955436](https://github.com/ixylon88/FileScope/actions/runs/52313955436) → [52331617020](https://github.com/ixylon88/FileScope/actions/runs/52331617020)
+Windows-Läufe im Release-Modus · [#134 · `1a4f0bc`](https://github.com/ixylon88/FileScope/pull/134/commits/1a4f0bc2a0a86d3b9194c663a3dd54353a1d56a6) (52313955436) → [#136 · `3c30686`](https://github.com/ixylon88/FileScope/pull/136/commits/3c30686d95294ac7dc65029bb8c526ac23c1c429) (52331617020)
 
 ## DF · Ordner im Prioritätenassistenten filtern
 
@@ -216,7 +218,7 @@ Die Messung beginnt im geöffneten Assistenten. **Eingabe** misst die Zeit bis z
 
 Bei 100.000 Dateien erreichte WPF den Leerlauf in fünf der sechs Vergleiche früher. Beim erneuten Einblenden aller Ordner auf ARM64 dauerte es länger. Auch das [Öffnen des Assistenten](../tests/DuplicateFinder.Ui.Tests/FolderTreePreparationTests.cs) mit einem anderen Testbaum dauerte in diesem Lauf länger. Die Zeit vom Befehl bis zum Öffnen stieg bei 100.000 Dateien auf x64 von 356,0 auf 583,0 ms und auf ARM64 von 273,6 auf 405,5 ms. [#140](https://github.com/ixylon88/FileScope/pull/140) dokumentiert die Wiederholungsmessung.
 
-Windows-Läufe im Release-Modus · [52347461612](https://github.com/ixylon88/FileScope/actions/runs/52347461612) → [52352775606](https://github.com/ixylon88/FileScope/actions/runs/52352775606)
+Windows-Läufe im Release-Modus · [#139 · `93d2f4f`](https://github.com/ixylon88/FileScope/pull/139/commits/93d2f4fadd595e9fc5bb7ac8373e46f51f0e20af) (52347461612) → [#140 · `2503423`](https://github.com/ixylon88/FileScope/pull/140/commits/250342306cea1b47f6bdc316bc7534105b08c308) (52352775606)
 
 ## DF · Ordnerprioritäten eingeben
 
@@ -243,7 +245,7 @@ Bei 100.000 Dateien kam die nächste Eingabe in allen zehn Vergleichen früher z
 
 Ein zusätzlicher Test lädt vor der Messung ein Profil mit 100.000 inaktiven Pfaden bei 100.000 Dateien. Nach zwei schnellen Änderungen verarbeitete WPF die nächste Eingabe nach 2,2 ms auf x64 und 2,1 ms auf ARM64. Die Liste der inaktiven Pfade blieb erhalten. Für diesen Test gibt es keine frühere Vergleichsmessung.
 
-Windows-Läufe im Release-Modus · [52355365686](https://github.com/ixylon88/FileScope/actions/runs/52355365686) → [52375072255](https://github.com/ixylon88/FileScope/actions/runs/52375072255)
+Windows-Läufe im Release-Modus · [#140 · `c65d85d`](https://github.com/ixylon88/FileScope/pull/140/commits/c65d85dbf479748f3375537a5786a565b7abccf5) (52355365686) → [#141 · `9708e41`](https://github.com/ixylon88/FileScope/pull/141/commits/9708e4134ceaa9b198c1668788a5e33d87ceaa89) (52375072255)
 
 ## Weitere Messungen mit großen Dateilisten
 
@@ -284,4 +286,4 @@ Unter Windows mit dem [festgelegten SDK](../global.json) genügt der zur Archite
 
 Die Ausgaben der UI-Tests stehen in den TRX-Berichten unter `artifacts/test-results`. Die [Testumgebung](../tests/FileScope.Ui.Tests/WpfTestHost.cs) verwendet den WPF-Dispatcher. Die Tests prüfen gemäß den [Projektregeln](../AGENTS.md) die Reihenfolge der Eingaben, die Anzahl der Tabellenänderungen, den Abbruch und den Endzustand unabhängig vom Tempo des Rechners.
 
-Die Vergleichsläufe für FileScope sind [52142678271](https://github.com/ixylon88/FileScope/actions/runs/52142678271) → [52145842094](https://github.com/ixylon88/FileScope/actions/runs/52145842094), für das Hinzufügen von Ordnern [52153701866](https://github.com/ixylon88/FileScope/actions/runs/52153701866) → [52157788493](https://github.com/ixylon88/FileScope/actions/runs/52157788493) und für das Entfernen [52175859092](https://github.com/ixylon88/FileScope/actions/runs/52175859092) → [52186442627](https://github.com/ixylon88/FileScope/actions/runs/52186442627). Die verlinkten Pull Requests enthalten die Messwerte auch nach Ablauf der CI-Artefakte.
+Die Vergleichsläufe für FileScope sind [#118 · `53e2694`](https://github.com/ixylon88/FileScope/pull/118/commits/53e2694ac86ea9c3dd9e4b6727cad764e8af8631) (52142678271) → [#119 · `972c0ad`](https://github.com/ixylon88/FileScope/pull/119/commits/972c0ad2a8585f504938947cab1b06380d849670) (52145842094), für das Hinzufügen von Ordnern [#120 · `d26bdb7`](https://github.com/ixylon88/FileScope/pull/120/commits/d26bdb79d2a9ab011fccdcdd0fc2e2e0ec300bea) (52153701866) → [#121 · `c87bd26`](https://github.com/ixylon88/FileScope/pull/121/commits/c87bd2643f27a3adff80950ede99d0aa0c35f495) (52157788493) und für das Entfernen [#122 · `11ada5a`](https://github.com/ixylon88/FileScope/pull/122/commits/11ada5ae61abc4438c954404acfd69dccdd64865) (52175859092) → [#123 · `dbd2ad1`](https://github.com/ixylon88/FileScope/pull/123/commits/dbd2ad15c92d647160af9f2a444c665530e60dc8) (52186442627). Die verlinkten Pull Requests enthalten die Messwerte auch nach Ablauf der CI-Artefakte.

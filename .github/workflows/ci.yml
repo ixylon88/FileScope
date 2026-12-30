@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [dev, main, master]
   workflow_dispatch:
+    inputs:
+      debug_package:
+        description: Also publish the self-contained DuplicateFinder Debug packages
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       source_sha:
@@ -45,6 +50,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
+      PUBLISH_DEBUG: ${{ github.event_name == 'workflow_dispatch' && !inputs.source_sha && inputs.debug_package == true }}
       FileScopeCrashDiagnostics: ${{ (!inputs.source_sha || contains(inputs.release_tag, '-')) && 'true' || 'false' }}
     strategy:
       fail-fast: false
@@ -133,14 +139,33 @@ jobs:
         run: ./scripts/Test-ReproducibleBuild.ps1 -ComparePublished -Runtime ${{ matrix.runtime }} -NoColor
 
       - name: Publish DuplicateFinder Debug
-        if: ${{ !inputs.source_sha }}
+        if: env.PUBLISH_DEBUG == 'true'
         run: ./Build.ps1 -Application DuplicateFinder -Configuration Debug -Publish -Runtime ${{ matrix.runtime }} -SelfContained -Restore -NoColor
 
       - name: Verify product and file versions before uploading packages
         if: ${{ !inputs.reports_only }}
         env:
           RELEASE_TAG: ${{ inputs.release_tag || '' }}
-        run: ./tests/PublishedVersionChecks.ps1 -Runtime ${{ matrix.runtime }} -ReleaseTag $env:RELEASE_TAG
+        run: |
+          ./tests/PublishedVersionChecks.ps1 -Runtime ${{ matrix.runtime }} -ReleaseTag $env:RELEASE_TAG `
+            -IncludeDebug:($env:PUBLISH_DEBUG -eq 'true')
+
+      # With archive: false the filename is the artifact name. Keep the original
+      # names in the comparison reports and use the tested merge commit for PRs.
+      - name: Label pull request downloads
+        id: labels
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $suffix = "-PR$env:PR_NUMBER-$($env:GITHUB_SHA.Substring(0, 8))-$env:GITHUB_RUN_ATTEMPT"
+          foreach ($app in 'FileScope', 'DuplicateFinder') {
+            foreach ($mode in 'framework-dependent', 'self-contained') {
+              $name = "$app-${{ matrix.runtime }}-$mode"
+              Rename-Item -LiteralPath "artifacts/packages/$name.zip" -NewName "$name$suffix.zip"
+            }
+          }
+          "suffix=$suffix" >> $env:GITHUB_OUTPUT
 
       # Upload the exact bytes that passed comparison without a second ZIP wrapper.
       - name: Upload FileScope framework-dependent package
@@ -149,7 +174,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: artifacts/packages/FileScope-${{ matrix.runtime }}-framework-dependent.zip
+          path: artifacts/packages/FileScope-${{ matrix.runtime }}-framework-dependent${{ steps.labels.outputs.suffix }}.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -159,7 +184,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: artifacts/packages/FileScope-${{ matrix.runtime }}-self-contained.zip
+          path: artifacts/packages/FileScope-${{ matrix.runtime }}-self-contained${{ steps.labels.outputs.suffix }}.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -169,7 +194,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-framework-dependent.zip
+          path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-framework-dependent${{ steps.labels.outputs.suffix }}.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -179,7 +204,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-self-contained.zip
+          path: artifacts/packages/DuplicateFinder-${{ matrix.runtime }}-self-contained${{ steps.labels.outputs.suffix }}.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -211,7 +236,7 @@ jobs:
           retention-days: 7
 
       - name: Upload DuplicateFinder Debug package
-        if: ${{ !inputs.source_sha }}
+        if: env.PUBLISH_DEBUG == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: DuplicateFinder-${{ matrix.runtime }}-debug

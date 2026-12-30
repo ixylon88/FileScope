@@ -67,6 +67,8 @@ jobs:
     permissions:
       actions: read
       contents: write
+    outputs:
+      staged: ${{ steps.draft.outputs.staged }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,7 +76,30 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/scripts
       - name: Collect this run's archives and verify every draft asset
+        id: draft
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
         run: python3 .github/scripts/release.py draft
+
+  cleanup:
+    name: Remove verified temporary Actions artifacts
+    needs: [source, draft]
+    if: success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.operation == 'draft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Match the verified IDs to this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          VERIFIED_ARTIFACTS: ${{ needs.draft.outputs.staged }}
+        run: python3 .github/scripts/release.py cleanup

@@ -131,7 +131,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_moved_master_or_tag_after_build_blocks_drafting(self):
         self.stage()
-        files = release.collect(self.directory, RC, SHA)
+        files, _ = release.collect(self.directory, RC, SHA)
         self.master = "b" * 40
         with self.assertRaisesRegex(ValueError, "master"):
             release.prepare_draft(RC, SHA, files)
@@ -185,6 +185,43 @@ class ReleaseTests(unittest.TestCase):
         self.step("draft")
         self.assertFalse(self.posted[0]["prerelease"])
         self.assertEqual(STABLE, self.posted[0]["tag_name"])
+
+    def test_only_verified_staging_ids_from_this_run_are_removed(self):
+        self.stage()
+        self.step("draft")
+        key, value = (self.directory / "outputs").read_text().strip().split("=", 1)
+        self.assertEqual("staged", key)
+        self.assertEqual({a["name"]: a["id"] for a in self.artifacts}, json.loads(value))
+        os.environ["VERIFIED_ARTIFACTS"] = value
+        self.artifacts[0]["id"] = 101  # replacement with the same name
+        self.artifacts[1]["expired"] = True
+        self.artifacts[2]["name"] = "unrelated"
+        self.artifact("another-report", b"unrelated")
+        self.run.reset_mock()
+        self.run.side_effect = None
+        self.step("cleanup")
+        self.assertEqual([["gh", "api", "--method", "DELETE", f"repos/owner/repo/actions/artifacts/{i}"]
+                          for i in range(4, 13)], [call.args[0] for call in self.run.call_args_list])
+        self.assertEqual(13, len(self.releases[0]["assets"]))
+        self.artifacts.clear()
+        self.run.reset_mock()
+        self.step("cleanup")
+        self.run.assert_not_called()
+
+    def test_failed_verification_never_outputs_artifacts_for_cleanup(self):
+        self.stage()
+        with patch("release.upload", side_effect=lambda _, f: metadata(f.name, f.read_bytes())):
+            with self.assertRaisesRegex(ValueError, "Missing release assets"):
+                self.step("draft")
+        self.assertFalse((self.directory / "outputs").exists())
+        self.run.reset_mock()
+        with patch.dict(os.environ, VERIFIED_ARTIFACTS="{}"), self.assertRaises(ValueError):
+            self.step("cleanup")
+        with patch.dict(os.environ, GITHUB_REF="refs/heads/dev", OPERATION="recheck"):
+            self.releases[0]["draft"] = False
+            with self.assertRaisesRegex(ValueError, "tested draft"):
+                self.step("cleanup")
+        self.run.assert_not_called()
 
     def test_published_release_or_foreign_draft_blocks_writes(self):
         for draft in (False, True):
