@@ -12,10 +12,10 @@ on:
         description: Exact release commit to check out
         required: true
         type: string
-      prerelease:
-        description: The validated release tag has a prerelease suffix
+      release_tag:
+        description: Validated version tag, independent of the selected workflow branch
         required: true
-        type: boolean
+        type: string
       reports_only:
         description: Recheck an existing release without rebuilding its packages
         required: true
@@ -29,12 +29,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-tests:
+    name: Test release preparation offline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - run: python3 -m unittest discover -s .github/scripts -v
+
   verify:
     name: Verify and publish (${{ matrix.runtime }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     env:
-      FileScopeCrashDiagnostics: ${{ (!inputs.source_sha || inputs.prerelease) && 'true' || 'false' }}
+      FileScopeCrashDiagnostics: ${{ (!inputs.source_sha || contains(inputs.release_tag, '-')) && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -128,7 +139,7 @@ jobs:
       - name: Verify product and file versions before uploading packages
         if: ${{ !inputs.reports_only }}
         env:
-          RELEASE_TAG: ${{ inputs.source_sha && github.ref_name || '' }}
+          RELEASE_TAG: ${{ inputs.release_tag || '' }}
         run: ./tests/PublishedVersionChecks.ps1 -Runtime ${{ matrix.runtime }} -ReleaseTag $env:RELEASE_TAG
 
       # Upload the exact bytes that passed comparison without a second ZIP wrapper.

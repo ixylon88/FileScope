@@ -1,13 +1,17 @@
 name: Release
-run-name: Release ${{ inputs.tag || github.ref_name }} · ${{ github.event_name == 'workflow_dispatch' && 'Recheck' || 'Draft' }}
+run-name: Release ${{ inputs.tag }} · ${{ inputs.operation }}
 
 on:
-  push:
-    tags: ['v[0-9]*']
   workflow_dispatch:
     inputs:
+      operation:
+        description: Recheck a published release from dev or prepare a draft from master
+        type: choice
+        options: [recheck, draft]
+        default: recheck
+        required: true
       tag:
-        description: Existing release tag to recheck (for example v1.0.0)
+        description: Existing version tag (for example v1.2.0-rc.1)
         type: string
         required: true
 
@@ -15,59 +19,35 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ inputs.tag }}
   cancel-in-progress: false
 
 env:
-  GH_REPO: ${{ github.repository }}
-  TAG: ${{ inputs.tag || github.ref_name }}
+  TAG: ${{ inputs.tag }}
+  OPERATION: ${{ inputs.operation }}
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
 jobs:
   source:
-    name: Identify the release commit
-    if: (github.event_name == 'push' && github.event.created && !github.event.deleted) || (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch')
-    runs-on: ubuntu-latest
+    name: Check the release source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      attestations: read
     outputs:
       sha: ${{ steps.source.outputs.sha }}
-      duplicate_finder: ${{ steps.source.outputs.duplicate_finder }}
     steps:
-      - name: Resolve tag and verify its source
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Resolve the tag and verify the requested operation
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          number='(0|[1-9][0-9]*)'
-          identifier='(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
-          if ! [[ $TAG =~ ^v${number}\.${number}\.${number}(-${identifier}(\.${identifier})*)?$ ]]; then
-            echo "::error::Use a version tag such as v1.0.0 or v1.1.0-rc.1."
-            exit 1
-          fi
-
-          commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG")
-          sha=$(jq -er '.sha' <<< "$commit")
-          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            gh release view "$TAG" --json tagName
-          else
-            # Select packages from the tagged source. A missing build artifact must fail the release.
-            tree=$(jq -er '.commit.tree.sha' <<< "$commit")
-            duplicate_finder=$(gh api "repos/$GH_REPO/git/trees/$tree?recursive=1" --jq '
-              if .truncated then error("Incomplete Git tree") else
-                any(.tree[]; .path == "src/DuplicateFinder.App/DuplicateFinder.App.csproj") end')
-            echo "duplicate_finder=$duplicate_finder" >> "$GITHUB_OUTPUT"
-
-            # Annotated tags may identify a tag object in the push event.
-            object=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')
-            if [[ $GITHUB_SHA != "$sha" && $GITHUB_SHA != "$object" ]]; then
-              echo "::error::The version tag moved after this push."
-              exit 1
-            fi
-            if ! jq -e '.commit.verification.verified == true' <<< "$commit" >/dev/null; then
-              echo "::error::New releases require a commit marked Verified by GitHub."
-              exit 1
-            fi
-          fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/release.py source
 
   verify:
     name: Windows
@@ -75,28 +55,26 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       source_sha: ${{ needs.source.outputs.sha }}
-      prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
-      reports_only: ${{ github.event_name == 'workflow_dispatch' }}
+      release_tag: ${{ inputs.tag }}
+      reports_only: ${{ inputs.operation == 'recheck' }}
 
-  archive:
-    name: Preserve release evidence
+  draft:
+    name: Prepare and verify the release draft
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.operation == 'draft'
     needs: [source, verify]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
     steps:
-      - name: Check out the release tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.workflow_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: .github/scripts
-
-      - name: Attach test reports or prepare a release draft
-        shell: bash
+      - name: Collect this run's archives and verify every draft asset
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
-          DUPLICATE_FINDER: ${{ needs.source.outputs.duplicate_finder }}
-        run: bash .github/scripts/archive-release.sh
+        run: python3 .github/scripts/release.py draft

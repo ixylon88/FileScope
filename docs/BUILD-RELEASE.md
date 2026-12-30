@@ -364,8 +364,10 @@ Debug-Paket liegen außerhalb des Bytevergleichs.
 ## GitHub-CI
 
 `.github/workflows/ci.yml` läuft bei Pushes und Pull Requests für `dev`, `main`
-und `master` sowie über `workflow_dispatch`. Zwei voneinander getrennte Jobs
-prüfen die unterstützten Architekturen:
+und `master` sowie über `workflow_dispatch`. Ein Linux-Job prüft die
+Release-Vorbereitung ohne Netzwerkzugriff der Tests. Lokal genügt dafür
+`python3 -m unittest discover -s .github/scripts -v` mit Python ab 3.11.
+Zwei Windows-Jobs prüfen die unterstützten Architekturen.
 
 | Runtime | GitHub-Runner | SDK-Architektur |
 | --- | --- | --- |
@@ -425,9 +427,26 @@ Der Windows-Prüflauf löst über einen ausschließlich im Test geladenen .NET-S
 
 ## Tagbasierte Releases
 
-Unter **Actions → Release** erscheinen Versions-Tags und ihre manuell gestarteten
-Nachprüfungen. Pushes auf Entwicklungsbranches und Pull Requests bleiben unter
-**Actions → CI**. Beide Workflows nutzen dieselben Windows-Jobs und `Verify.ps1`.
+[Release](../.github/workflows/release.yml) startet ausschließlich manuell
+über **Actions → Release → Run workflow**. Das Anlegen eines Tags allein
+startet keinen Release-Lauf. Beide Vorgänge verwenden die Windows-Jobs aus
+[CI](../.github/workflows/ci.yml) und `Verify.ps1`.
+
+| Vorgang | Workflow-Branch | Tag | Ergebnis |
+| --- | --- | --- | --- |
+| `recheck` (Voreinstellung) | Standardbranch (`dev`) | Bereits veröffentlicht | Neue Testberichte im Actions-Lauf |
+| `draft` | `master` | Vorhandener Tag am aktuellen Stand von `master` | Unveröffentlichter Entwurf zur manuellen Freigabe |
+
+### Unveränderliche Veröffentlichungen
+
+Vor dem ersten neuen Release einschließlich eines RCs unter **Settings →
+General → Releases** die Option **Enable release immutability** aktivieren.
+Die [GitHub-Einstellung](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
+gilt für künftige Veröffentlichungen. Der Workflow braucht keine Adminrechte und
+kann den Schalter weder prüfen noch setzen. Vor der Freigabe die Einstellung
+und alle Anhänge kontrollieren. Nach der Veröffentlichung sind der Tag und die
+Dateien gesperrt. Korrekturen an den Paketen erfordern eine neue Version.
+Titel und Release Notes bleiben bearbeitbar.
 
 ### Künftiger Release-Ablauf
 
@@ -457,8 +476,10 @@ auf dem PR-Branch `1.2.0-alpha.0.1`. Der zusätzliche Merge-Commit beim
 
 #### Checkliste für die Freigabe
 
-1. **Release vorbereiten.** Vom getesteten Stand auf `dev` einen Release-Branch
-   anlegen, etwa `release/v1.2.0`. Den Pull Request nach `master` öffnen und
+1. **Release vorbereiten.** Vor dem Taggen die freigegebene `LICENSE` im
+   Quellstand prüfen. Beide Programme liefern diese Datei in ihren ZIPs mit.
+   Vom getesteten Stand auf `dev` einen Release-Branch anlegen, etwa
+   `release/v1.2.0`. Den Pull Request nach `master` öffnen und
    die erfolgreichen CI-Läufe für Windows x64 und ARM64 prüfen.
 2. **Erst mergen, dann taggen.** Den PR mit **Create a merge commit** übernehmen.
    Auf GitHub am neuen Commit auf `master` die Kennzeichnung **Verified** prüfen.
@@ -466,18 +487,24 @@ auf dem PR-Branch `1.2.0-alpha.0.1`. Der zusätzliche Merge-Commit beim
    `dev` gesetzter Tag würde beim Merge auf seinem ursprünglichen Commit bleiben.
    Der getaggte Stand muss den [Release-Workflow](../.github/workflows/release.yml)
    bereits enthalten.
-3. **Entwurf prüfen und veröffentlichen.** Der Tag-Push startet **Actions → Release**.
-   Der Workflow testet beide Architekturen und vergleicht die eingebetteten
-   Versionen mit dem Tag. Der Entwurf enthält vier ZIPs pro Programm,
-   zwei MSTest-Berichtsarchive und `SHA256SUMS`. Die Pakete auf der passenden
-   Architektur starten, Symbol, Splash und beide Designs prüfen, die Release Notes
-   ergänzen und den Entwurf veröffentlichen.
-4. **Nach dem stabilen Release zurückmergen.** Einen PR von `master` nach `dev`
+3. **Entwurf anfordern.** Unter **Actions → Release → Run workflow** den Branch
+   `master`, den Vorgang `draft` und den soeben gesetzten Tag wählen. Der Workflow
+   testet auf x64 und ARM64. Er vergleicht die eingebetteten Versionen beider
+   Programme mit dem eingegebenen Tag und prüft den unabhängigen zweiten Build.
+4. **Entwurf prüfen und veröffentlichen.** Der Entwurf enthält 13 Dateien.
+   Die acht Programmpakete, zwei MSTest-Archive und zwei Archive mit
+   Reproduzierbarkeitsberichten sind in `SHA256SUMS` verzeichnet. Alle Dateien in
+   ein gemeinsames Verzeichnis laden und dort mit `sha256sum -c SHA256SUMS`
+   kontrollieren. Die Pakete auf der passenden Architektur starten, die
+   enthaltene Lizenz, Symbol, Splash und beide Designs prüfen und die Release
+   Notes ergänzen. Erst nach erfolgreichem Workflow und manueller Abnahme
+   **Publish release** wählen.
+5. **Nach dem stabilen Release zurückmergen.** Einen PR von `master` nach `dev`
    öffnen und **Create a merge commit** wählen. So bleibt der getaggte Commit
    von `dev` aus erreichbar und MinVer beginnt die nächste Minor-Version.
    Bei einem Squash ginge diese Verbindung verloren.
 
-Für einen optionalen **Release-Kandidaten** gelten die Schritte 1 bis 3 mit
+Für einen optionalen **Release-Kandidaten** gelten die Schritte 1 bis 4 mit
 einem eigenen Branch und Tag, etwa `release/v1.2.0-rc.1` und `v1.2.0-rc.1`.
 Die Produktversion lautet dann `1.2.0-rc.1`. Der Workflow kennzeichnet den
 Entwurf als Vorabversion. Der Rückmerge folgt erst nach dem stabilen Release.
@@ -500,13 +527,28 @@ Build und vor dem Hochladen jeweils den vollständigen Namen `refs/tags/<Tag>`
 über die GitHub-API auf. Für einen neuen Entwurf muss GitHub die Signatur des
 Ziel-Commits bestätigen. Eine eigene Signatur des Tag-Objekts ist optional.
 
-Für eine **Nachprüfung** unter **Actions → Release → Run workflow** den
-Standardbranch als Workflow-Quelle auswählen und den bestehenden Release-Tag
-eingeben. Die Windows-Jobs prüfen genau dessen Commit, auch bei älteren Tags.
-Fehlende Berichtsarchive werden am Release ergänzt. Bereits veröffentlichte
-Pakete und Prüfberichte behalten ihre ursprünglichen Bytes. Die direkt im
-Release verlinkten TRX-Archive bleiben beim Aufräumen der normalen CI-Läufe
-verfügbar.
+Die [Release-Vorbereitung](../.github/scripts/release.py) prüft vor dem
+Windows-Build und vor dem Schreiben des Entwurfs, dass Tag, gestarteter
+Commit und `master` übereinstimmen. Sie prüft die SHA-256-Werte der
+heruntergeladenen Actions-Artefakte und ordnet die Vergleichsberichte über
+Commit, Architektur, Diagnosemodus, Version und Pakethashes zu. Nach dem
+Upload müssen Dateiname, Status, Größe und SHA-256 für alle 13 Anhänge
+stimmen. Die Release Notes verlinken direkt auf den Commit und die Archive.
+
+Bei einem abgebrochenen Upload nur den fehlgeschlagenen Job desselben Laufs
+erneut starten. Dabei bleiben identische Anhänge erhalten. Ein fremder
+Entwurf, zusätzliche Dateien oder abweichende Bytes stoppen den Vorgang.
+Bei einem Fehler bleibt der Entwurf unveröffentlicht. Keine Datei wird
+überschrieben oder automatisch entfernt.
+
+Für eine **Nachprüfung** den Standardbranch, `recheck` und den veröffentlichten
+Tag wählen. Bei unveränderlichen Releases prüft `gh release verify` zusätzlich
+den von GitHub ausgestellten Nachweis. Die Windows-Jobs testen den Commit des
+Tags auch bei älteren Releases. Neue TRX-Berichte stehen sieben Tage als
+Actions-Artefakte zur Verfügung. Die Nachprüfung hat ausschließlich Lesezugriff
+auf Releases. Auch ältere Veröffentlichungen erhalten keine nachträglichen
+Anhänge. Die beim Release archivierten Prüfberichte bleiben unabhängig vom
+Actions-Lauf verfügbar.
 
 Beim [FileScope-Release 1.0.0](https://github.com/ixylon88/FileScope/releases/tag/v1.0.0)
 verweist der ursprüngliche Tag auf den damals veröffentlichten Commit. Die
